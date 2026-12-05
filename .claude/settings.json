@@ -1,15 +1,31 @@
 {
   "autoMemoryEnabled": false,
   "permissions": {
-    "ask": [
-      "Write(/docs/PRODUCT.md)",
-      "Edit(/docs/PRODUCT.md)",
-      "Write(/docs/ROADMAP.md)",
-      "Edit(/docs/ROADMAP.md)"
+    "allow": [
+      "Bash(npm *)",
+      "Bash(npx *)",
+      "Bash(node *)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git branch*)",
+      "Bash(git switch *)",
+      "Bash(git checkout -b *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push -u origin slice/*)",
+      "Bash(gh pr *)",
+      "Bash(gh issue *)",
+      "Bash(wc *)",
+      "Bash(ls *)"
     ],
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
+      "Edit(/docs/PRODUCT.md)",
+      "Write(/docs/PRODUCT.md)",
+      "Edit(/docs/ROADMAP.md)",
+      "Write(/docs/ROADMAP.md)",
       "Bash(git push --force*)",
       "Bash(git push origin main*)",
       "Bash(git commit --no-verify*)",
