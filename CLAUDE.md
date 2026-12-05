@@ -29,3 +29,7 @@
 - Convert slice acceptance criteria into failing tests before implementation.
 - Never implement out-of-scope ideas mid-slice; park them via `gh issue create --label idea` (or `docs/ICEBOX.md` before remote setup).
 - After 2 failed fix attempts on the same issue, stop patching and propose resetting to clean state.
+
+## Autonomous Execution Rule
+- Do NOT ask confirmation for routine technical details, file edits, or test runs.
+- Ask questions ONLY when facing a genuine business-rule contradiction in `docs/PRODUCT.md`.
