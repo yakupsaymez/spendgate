@@ -1,0 +1,41 @@
+{
+  "autoMemoryEnabled": false,
+  "permissions": {
+    "ask": [
+      "Write(/docs/PRODUCT.md)",
+      "Edit(/docs/PRODUCT.md)",
+      "Write(/docs/ROADMAP.md)",
+      "Edit(/docs/ROADMAP.md)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(git push --force*)",
+      "Bash(git push origin main*)",
+      "Bash(git commit --no-verify*)",
+      "Bash(git reset --hard*)",
+      "Bash(rm -rf *)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": ".claude/hooks/context.sh" }] }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": ".claude/hooks/guard-paths.sh" }]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"$(git status --porcelain 2>/dev/null)\" ] && [ -x node_modules/.bin/tsc ]; then npm run check:fast 1>&2 || exit 2; fi"
+          }
+        ]
+      }
+    ]
+  }
+}
