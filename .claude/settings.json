@@ -33,17 +33,31 @@
       "Bash(git push origin main*)",
       "Bash(git commit --no-verify*)",
       "Bash(git reset --hard*)",
-      "Bash(rm -rf *)"
+      "Bash(rm -rf *)",
+      "Edit(/docs/MILESTONES.md)",
+      "Write(/docs/MILESTONES.md)"
     ]
   },
   "hooks": {
     "SessionStart": [
-      { "hooks": [{ "type": "command", "command": ".claude/hooks/context.sh" }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/context.sh"
+          }
+        ]
+      }
     ],
     "PreToolUse": [
       {
         "matcher": "Edit|Write",
-        "hooks": [{ "type": "command", "command": ".claude/hooks/guard-paths.sh" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/guard-paths.sh"
+          }
+        ]
       }
     ],
     "Stop": [
