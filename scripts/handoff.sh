@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PAYLOAD=$(
-  echo "/devir /critic /forge /builder"
+  echo "/devir"
   echo ""
   echo "# CANLI REPO DEVİR PAKETİ (OTOMATİK ÜRETİLDİ)"
   echo "- Tarih (UTC): $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
