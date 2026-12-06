@@ -3,6 +3,7 @@ import { hc } from "hono/client";
 import { type FormEvent, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { AppType } from "../server/app";
+import { DocumentsPage } from "./documents";
 
 const api = hc<AppType>("/");
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -79,6 +80,7 @@ function App() {
       <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>
         Çıkış yap
       </button>
+      <DocumentsPage role={me.data.role} />
     </main>
   );
 }

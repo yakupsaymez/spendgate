@@ -1,0 +1,76 @@
+/** Input handed to the extractor: the uploaded file only, never user instructions. */
+type ExtractionRequest = { fileName: string; mimeType: string; bytes: Uint8Array };
+
+type ExtractionFailureReason = "TIMEOUT" | "REFUSAL" | "MAX_TOKENS" | "PROVIDER_ERROR";
+
+/**
+ * `raw` is untrusted: the shell parses it with `extractionSchema` and the domain validates it.
+ * Adapters must return failures as values and never throw into routes.
+ */
+export type ExtractionResult =
+  | { ok: true; raw: unknown }
+  | { ok: false; reason: ExtractionFailureReason };
+
+export interface LLMExtractorPort {
+  extract(request: ExtractionRequest): Promise<ExtractionResult>;
+}
+
+export type FakeScript =
+  | { kind: "output"; raw: unknown }
+  | { kind: "fail"; reason: ExtractionFailureReason };
+
+/** Deterministic adapter: the result is looked up by file name. Unknown files fail as PROVIDER_ERROR. */
+export class FakeLLMAdapter implements LLMExtractorPort {
+  constructor(private readonly scripts: ReadonlyMap<string, FakeScript>) {}
+
+  async extract({ fileName }: ExtractionRequest): Promise<ExtractionResult> {
+    const script = this.scripts.get(fileName);
+    if (!script) return { ok: false, reason: "PROVIDER_ERROR" };
+    return script.kind === "output"
+      ? { ok: true, raw: script.raw }
+      : { ok: false, reason: script.reason };
+  }
+}
+
+const demoLines = (lineBVat: number) => [
+  {
+    description: "Sunucu bakım hizmeti",
+    quantityMilli: 2_000,
+    unitPriceMinor: 150_000,
+    discountMinor: 0,
+    vatRate: 20,
+    netMinor: 300_000,
+    vatMinor: 60_000,
+    withholding: false,
+  },
+  {
+    description: "Yedek parça",
+    quantityMilli: 1_500,
+    unitPriceMinor: 33_333,
+    discountMinor: 0,
+    vatRate: 10,
+    netMinor: 50_000,
+    vatMinor: lineBVat,
+    withholding: false,
+  },
+];
+
+const demoInvoice = (lineBVat: number, currency = "TRY") => ({
+  supplierTaxId: "1234567890",
+  invoiceNo: "DMO2026000000001",
+  invoiceDate: "2026-11-15",
+  currency,
+  documentDiscountMinor: 0,
+  netMinor: 350_000,
+  vatMinor: 65_000,
+  grossMinor: 415_000,
+  lines: demoLines(lineBVat),
+});
+
+/** Demo scripts for dev and E2E until the real Anthropic adapter lands (Slice 3). */
+export const DEMO_SCRIPTS: ReadonlyMap<string, FakeScript> = new Map<string, FakeScript>([
+  ["fatura-tutarli.pdf", { kind: "output", raw: demoInvoice(5_000) }],
+  ["fatura-kdv-hatali.pdf", { kind: "output", raw: demoInvoice(5_002) }],
+  ["fatura-usd.pdf", { kind: "output", raw: demoInvoice(5_000, "USD") }],
+  ["fatura-zaman-asimi.pdf", { kind: "fail", reason: "TIMEOUT" }],
+]);

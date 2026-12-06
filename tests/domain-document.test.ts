@@ -1,0 +1,162 @@
+import { describe, expect, it } from "vitest";
+import {
+  canCorrect,
+  canDiscard,
+  diffFields,
+  roundHalfUp,
+  validateExtraction,
+} from "../src/domain/document";
+import { invoice, line, threeLineInvoice, twoLineInvoice } from "./fixtures";
+
+describe("roundHalfUp", () => {
+  it("rounds exact halves up and everything below down", () => {
+    expect(roundHalfUp(49_999_500n, 1000n)).toBe(50_000n);
+    expect(roundHalfUp(49_999_499n, 1000n)).toBe(49_999n);
+    expect(roundHalfUp(5n, 10n)).toBe(1n);
+    expect(roundHalfUp(4n, 10n)).toBe(0n);
+    expect(roundHalfUp(0n, 100n)).toBe(0n);
+  });
+});
+
+describe("validateExtraction — arithmetic gate (M2/M3)", () => {
+  it("AC1.1 consistent 2-line invoice passes and computes half-up line values", () => {
+    const result = validateExtraction(twoLineInvoice());
+    expect(result.reason).toBeNull();
+    expect(result.lines).toEqual([
+      { netMinor: 300_000, vatMinor: 60_000 },
+      { netMinor: 50_000, vatMinor: 5_000 },
+    ]);
+  });
+
+  it("AC1.2 line VAT off by 1 kuruş is within tolerance", () => {
+    expect(validateExtraction(twoLineInvoice(5_001)).reason).toBeNull();
+    expect(validateExtraction(twoLineInvoice(4_999)).reason).toBeNull();
+  });
+
+  it("AC1.3 line VAT off by 2 kuruş is ARITHMETIC_MISMATCH", () => {
+    expect(validateExtraction(twoLineInvoice(5_002)).reason).toBe("ARITHMETIC_MISMATCH");
+    expect(validateExtraction(twoLineInvoice(4_998)).reason).toBe("ARITHMETIC_MISMATCH");
+  });
+
+  it("AC1.4 line-sum vs header net tolerance equals line count", () => {
+    expect(validateExtraction(threeLineInvoice(3)).reason).toBeNull();
+    expect(validateExtraction(threeLineInvoice(-3)).reason).toBeNull();
+    expect(validateExtraction(threeLineInvoice(4)).reason).toBe("ARITHMETIC_MISMATCH");
+    expect(validateExtraction(threeLineInvoice(-4)).reason).toBe("ARITHMETIC_MISMATCH");
+  });
+
+  it("line-sum vs header VAT tolerance equals line count", () => {
+    const base = threeLineInvoice(0);
+    const vat = (delta: number) =>
+      invoice(base.lines, {
+        netMinor: 300_000,
+        vatMinor: 60_000 + delta,
+        grossMinor: 360_000 + delta,
+      });
+    expect(validateExtraction(vat(3)).reason).toBeNull();
+    expect(validateExtraction(vat(4)).reason).toBe("ARITHMETIC_MISMATCH");
+  });
+
+  it("AC1.5 header net + VAT must equal gross with zero tolerance", () => {
+    const inv = twoLineInvoice();
+    expect(validateExtraction({ ...inv, grossMinor: inv.grossMinor + 1 }).reason).toBe(
+      "ARITHMETIC_MISMATCH",
+    );
+    expect(validateExtraction({ ...inv, grossMinor: inv.grossMinor - 1 }).reason).toBe(
+      "ARITHMETIC_MISMATCH",
+    );
+  });
+
+  it("discount larger than line gross is ARITHMETIC_MISMATCH", () => {
+    const inv = invoice([line({ discountMinor: 100_001, netMinor: 0, vatMinor: 0 })]);
+    expect(validateExtraction(inv).reason).toBe("ARITHMETIC_MISMATCH");
+  });
+
+  it("handles products beyond 2^53 exactly via bigint", () => {
+    const inv = invoice(
+      [
+        line({
+          quantityMilli: 1_000_000_000,
+          unitPriceMinor: 999_999_999,
+          vatRate: 0,
+          netMinor: 999_999_999_000_000,
+          vatMinor: 0,
+        }),
+      ],
+      { netMinor: 999_999_999_000_000, vatMinor: 0, grossMinor: 999_999_999_000_000 },
+    );
+    expect(validateExtraction(inv).reason).toBeNull();
+  });
+});
+
+describe("validateExtraction — unsupported content (AC1.7)", () => {
+  it("non-TRY currency is UNSUPPORTED_CONTENT", () => {
+    expect(validateExtraction({ ...twoLineInvoice(), currency: "USD" }).reason).toBe(
+      "UNSUPPORTED_CONTENT",
+    );
+  });
+
+  it("withholding (tevkifat) line is UNSUPPORTED_CONTENT", () => {
+    const inv = twoLineInvoice();
+    const lines = inv.lines.map((l, i) => (i === 0 ? { ...l, withholding: true } : l));
+    expect(validateExtraction({ ...inv, lines }).reason).toBe("UNSUPPORTED_CONTENT");
+  });
+
+  it("document-level discount and unsupported VAT rate are UNSUPPORTED_CONTENT", () => {
+    expect(validateExtraction({ ...twoLineInvoice(), documentDiscountMinor: 1 }).reason).toBe(
+      "UNSUPPORTED_CONTENT",
+    );
+    const inv = invoice([line({ vatRate: 18, vatMinor: 18_000 })], {
+      netMinor: 100_000,
+      vatMinor: 18_000,
+      grossMinor: 118_000,
+    });
+    expect(validateExtraction(inv).reason).toBe("UNSUPPORTED_CONTENT");
+  });
+
+  it("UNSUPPORTED_CONTENT wins over ARITHMETIC_MISMATCH", () => {
+    const inv = { ...twoLineInvoice(5_002), currency: "USD" };
+    expect(validateExtraction(inv).reason).toBe("UNSUPPORTED_CONTENT");
+  });
+});
+
+describe("document transitions", () => {
+  it("CORRECT is allowed only for ARITHMETIC_MISMATCH and DUPLICATE_CONFLICT quarantine", () => {
+    expect(canCorrect({ status: "QUARANTINED", quarantineReason: "ARITHMETIC_MISMATCH" })).toBe(
+      true,
+    );
+    expect(canCorrect({ status: "QUARANTINED", quarantineReason: "DUPLICATE_CONFLICT" })).toBe(
+      true,
+    );
+    expect(canCorrect({ status: "QUARANTINED", quarantineReason: "PARSE_FAILED" })).toBe(false);
+    expect(canCorrect({ status: "QUARANTINED", quarantineReason: "UNSUPPORTED_CONTENT" })).toBe(
+      false,
+    );
+    expect(canCorrect({ status: "EXTRACTED", quarantineReason: null })).toBe(false);
+  });
+
+  it("DISCARD is allowed from QUARANTINED, EXTRACTED and EXPIRED only", () => {
+    for (const status of ["QUARANTINED", "EXTRACTED", "EXPIRED"] as const) {
+      expect(canDiscard({ status, quarantineReason: null })).toBe(true);
+    }
+    for (const status of ["UPLOADED", "RESERVED", "POSTED", "DISCARDED", "REVERSED"] as const) {
+      expect(canDiscard({ status, quarantineReason: null })).toBe(false);
+    }
+  });
+});
+
+describe("diffFields", () => {
+  it("returns one entry per changed leaf with before/after values", () => {
+    const before = { netMinor: 1, lines: [{ vatMinor: 5_002, vatRate: 10 }] };
+    const after = { netMinor: 1, lines: [{ vatMinor: 5_000, vatRate: 10 }] };
+    expect(diffFields(before, after)).toEqual([
+      { field: "lines.0.vatMinor", before: 5_002, after: 5_000 },
+    ]);
+  });
+
+  it("reports added and removed lines as null on the missing side", () => {
+    expect(diffFields({ lines: [{ a: 1 }] }, { lines: [{ a: 1 }, { a: 2 }] })).toEqual([
+      { field: "lines.1.a", before: null, after: 2 },
+    ]);
+  });
+});
