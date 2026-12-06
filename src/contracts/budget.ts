@@ -1,0 +1,20 @@
+import { z } from "zod";
+
+export const RELEASE_REASONS = ["APPROVED", "REJECTED", "EXPIRED"] as const;
+export const LEDGER_KINDS = ["POSTING", "REVERSAL"] as const;
+export const OUTBOX_KINDS = ["APPROVAL_LINK"] as const;
+
+/** E1: a calendar month, `YYYY-MM`. */
+export const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** FINANCE sets the limit of one department's monthly envelope (E1, E5). */
+export const envelopeInputSchema = z.object({
+  departmentId: z.uuid(),
+  period: z.string().regex(PERIOD_PATTERN, "period must be YYYY-MM"),
+  limitMinor: z.int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+});
+
+/** A1: 32 random bytes, base64url without padding. */
+export const approvalTokenParamSchema = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "malformed approval token"),
+});

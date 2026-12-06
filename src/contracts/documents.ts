@@ -25,7 +25,15 @@ export const QUARANTINE_REASONS = [
 ] as const;
 export type QuarantineReason = (typeof QUARANTINE_REASONS)[number];
 
-export const AUDIT_EVENTS = ["EXTRACTED", "QUARANTINED", "FIELD_CORRECTED", "DISCARDED"] as const;
+export const AUDIT_EVENTS = [
+  "EXTRACTED",
+  "QUARANTINED",
+  "FIELD_CORRECTED",
+  "DISCARDED",
+  "SUBMITTED",
+  "APPROVED",
+  "REJECTED",
+] as const;
 
 export const SUPPORTED_VAT_RATES: readonly number[] = [0, 1, 10, 20];
 

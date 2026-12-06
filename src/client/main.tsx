@@ -3,6 +3,8 @@ import { hc } from "hono/client";
 import { type FormEvent, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { AppType } from "../server/app";
+import { ApprovalPage } from "./approval-page";
+import { EnvelopePanel } from "./budget";
 import { DocumentsPage } from "./documents";
 
 const api = hc<AppType>("/");
@@ -80,17 +82,21 @@ function App() {
       <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>
         Çıkış yap
       </button>
+      {me.data.role === "FINANCE" && <EnvelopePanel />}
       <DocumentsPage role={me.data.role} />
     </main>
   );
 }
+
+// The approval link opens without a session: the token is the APPROVER's only credential (A1).
+const approvalToken = /^\/approve\/([A-Za-z0-9_-]+)$/.exec(window.location.pathname)?.[1];
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root missing");
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
+      {approvalToken ? <ApprovalPage token={approvalToken} /> : <App />}
     </QueryClientProvider>
   </StrictMode>,
 );

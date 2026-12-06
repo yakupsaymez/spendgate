@@ -4,19 +4,13 @@ import { type FormEvent, useEffect, useState } from "react";
 import type { DocumentFields } from "../contracts/documents";
 import { canCorrect, canDiscard } from "../domain/document";
 import type { AppType } from "../server/app";
+import { SubmitPanel } from "./budget";
+import { formatMinor } from "./money";
 
 const api = hc<AppType>("/");
 const LIST_KEY = ["documents"] as const;
 const detailKey = (id: string) => ["documents", id] as const;
 type Detail = InferResponseType<(typeof api.documents)[":id"]["$get"], 200>;
-
-/** Integer kuruş → "1.234,56 TL" using string operations only (no float money math). */
-function formatMinor(minor: number | null): string {
-  if (minor === null) return "—";
-  const digits = String(Math.abs(minor)).padStart(3, "0");
-  const lira = digits.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return `${minor < 0 ? "-" : ""}${lira},${digits.slice(-2)} TL`;
-}
 
 const statusLabel = (status: string, reason: string | null) =>
   reason && status === "QUARANTINED" ? `${status} (${reason})` : status;
@@ -303,6 +297,7 @@ function DocumentDetail({ id, isOperator }: { id: string; isOperator: boolean })
       {isOperator && fields && canCorrect(doc) && (
         <CorrectionForm key={doc.audit.length} doc={{ ...doc, fields }} />
       )}
+      {isOperator && <SubmitPanel key={doc.id} id={doc.id} status={doc.status} />}
       {isOperator && canDiscard(doc) && (
         <button type="button" onClick={() => discard.mutate()} disabled={discard.isPending}>
           İptal et (DISCARD)

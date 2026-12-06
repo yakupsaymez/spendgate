@@ -7,7 +7,13 @@ const apiTarget = process.env.API_PROXY_TARGET ?? "http://localhost:3000";
 export default defineConfig({
   plugins: [react()],
   server: {
-    proxy: { "/auth": apiTarget, "/documents": apiTarget, "/departments": apiTarget },
+    proxy: {
+      "/auth": apiTarget,
+      "/documents": apiTarget,
+      "/departments": apiTarget,
+      "/envelopes": apiTarget,
+      "/approvals": apiTarget,
+    },
   },
   test: {
     include: ["tests/**/*.test.ts"],

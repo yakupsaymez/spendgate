@@ -81,5 +81,7 @@ export const DEMO_SCRIPTS: ReadonlyMap<string, FakeScript> = new Map<string, Fak
   ["fatura-usd.pdf", { kind: "output", raw: demoInvoice("DMO2026000000003", 5_000, "USD") }],
   // Same supplier and invoice as fatura-tutarli.pdf, read with different formatting (D1).
   ["fatura-mukerrer.pdf", { kind: "output", raw: demoInvoice("dmo-2026 000000001", 5_000) }],
+  // Own key so the approval flow never collides with the duplicate demos (Slice 4).
+  ["fatura-onay.pdf", { kind: "output", raw: demoInvoice("DMO2026000000010", 5_000) }],
   ["fatura-zaman-asimi.pdf", { kind: "fail", reason: "TIMEOUT" }],
 ]);

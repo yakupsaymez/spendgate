@@ -124,5 +124,45 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
   const discard = (id: string, cookie = h.operatorCookie) =>
     h.client.documents[":id"].discard.$post({ param: { id } }, { headers: { cookie } });
 
-  return { h, upload, uploadOk, detail, correct, discard };
+  const setEnvelope = (limitMinor: number, period: string, cookie = h.financeCookie) =>
+    h.client.envelopes.$put(
+      { json: { departmentId: h.departmentId, period, limitMinor } },
+      { headers: { cookie } },
+    );
+
+  const availableIn = async (period: string): Promise<number | undefined> => {
+    const res = await h.client.envelopes.$get({}, { headers: { cookie: h.financeCookie } });
+    expect(res.status).toBe(200);
+    const rows = await res.json();
+    return rows.find((r) => r.departmentId === h.departmentId && r.period === period)
+      ?.availableMinor;
+  };
+
+  const submit = (id: string, cookie = h.operatorCookie) =>
+    h.client.documents[":id"].submit.$post({ param: { id } }, { headers: { cookie } });
+
+  /** Submits an EXTRACTED document and returns the raw token from the one-time link. */
+  const submitOk = async (id: string): Promise<string> => {
+    const res = await submit(id);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { approvalLink: string };
+    return body.approvalLink.split("/").pop() as string;
+  };
+
+  // Lazy: the client only exists after beforeAll. No cookie: the token is the credential.
+  const approval = () => h.client.approvals[":token"];
+
+  return {
+    h,
+    upload,
+    uploadOk,
+    detail,
+    correct,
+    discard,
+    setEnvelope,
+    availableIn,
+    submit,
+    submitOk,
+    approval,
+  };
 }

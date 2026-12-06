@@ -8,6 +8,7 @@ export const E2E_DATABASE_URL =
 
 // Same credentials as tests/auth.test.ts so the idempotent seed is order-independent.
 export const E2E_OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };
+export const E2E_FINANCE = { email: "finance@test.local", password: "finance-pass-123" };
 
 export default defineConfig({
   testDir: "e2e",
@@ -32,8 +33,8 @@ export default defineConfig({
         NODE_ENV: "test",
         SEED_OPERATOR_EMAIL: E2E_OPERATOR.email,
         SEED_OPERATOR_PASSWORD: E2E_OPERATOR.password,
-        SEED_FINANCE_EMAIL: "finance@test.local",
-        SEED_FINANCE_PASSWORD: "finance-pass-123",
+        SEED_FINANCE_EMAIL: E2E_FINANCE.email,
+        SEED_FINANCE_PASSWORD: E2E_FINANCE.password,
         // E2E always runs on the demo FakeLLMAdapter; developer shell keys must never leak in.
         ANTHROPIC_API_KEY: "",
         ANTHROPIC_MODEL: "",
