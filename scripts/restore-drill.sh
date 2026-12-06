@@ -30,8 +30,9 @@ for name in "$SRC" "$DST"; do
     *) fail "refusing to manage non-drill database: $name" ;;
   esac
 done
-# The drill must leave the working tree exactly as it found it (0 diff; backups/ is gitignored).
-TREE_BEFORE="$(git status --porcelain)"
+# The report's commit must be exactly the code under test, and the drill must leave 0 diff
+# (backups/ is gitignored).
+[ -z "$(git status --porcelain)" ] || fail "working tree must be clean (0 diff) before the drill"
 
 ADMIN_URL="$PG_BASE/postgres"
 fresh_db() {
@@ -113,6 +114,7 @@ step "4/6 Phase A: data and invariant integrity (before any truncate)"
 
 q "$SRC_URL" "$FINGERPRINT_SQL" >"$OUT_DIR/.fp-src"
 q "$DST_URL" "$FINGERPRINT_SQL" >"$OUT_DIR/.fp-dst"
+[ -s "$OUT_DIR/.fp-src" ] || fail "empty source fingerprint"
 diff -u "$OUT_DIR/.fp-src" "$OUT_DIR/.fp-dst" >&2 || fail "fingerprint differs after restore"
 cat "$OUT_DIR/.fp-dst" >>"$REPORT"
 
@@ -144,8 +146,11 @@ USD_ID="$(q "$DST_URL" "SELECT id FROM documents WHERE status = 'QUARANTINED' AN
     "UPDATE documents SET status = 'EXTRACTED', quarantine_reason = NULL WHERE id = '$USD_ID'" \
     "documents_passed_currency_try"
 } >>"$REPORT"
-[ "$(q "$DST_URL" "$FINGERPRINT_SQL" | shasum -a 256)" = "$(q "$SRC_URL" "$FINGERPRINT_SQL" | shasum -a 256)" ] ||
-  fail "guard probes changed data"
+q "$SRC_URL" "$FINGERPRINT_SQL" >"$OUT_DIR/.fp-src"
+q "$DST_URL" "$FINGERPRINT_SQL" >"$OUT_DIR/.fp-dst"
+[ -s "$OUT_DIR/.fp-dst" ] || fail "empty fingerprint after guard probes"
+diff -u "$OUT_DIR/.fp-src" "$OUT_DIR/.fp-dst" >&2 || fail "guard probes changed data"
+rm -f "$OUT_DIR/.fp-src" "$OUT_DIR/.fp-dst"
 
 step "5/6 Phase B: npm run check, then npm run test:e2e against $DST"
 TEST_DATABASE_URL="$DST_URL" npm run check >&2 || fail "npm run check failed on the restored database"
@@ -164,7 +169,7 @@ step "6/6 sealing the manifest"
   shasum -a 256 drill-report.txt >>SHA256SUMS
   shasum -a 256 -c SHA256SUMS >&2
 )
-[ "$(git status --porcelain)" = "$TREE_BEFORE" ] || fail "drill changed the working tree"
+[ -z "$(git status --porcelain)" ] || fail "drill left a diff in the working tree"
 
 cat "$REPORT"
 step "PASS -> $OUT_DIR"
