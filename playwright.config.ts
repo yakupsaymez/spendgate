@@ -3,13 +3,15 @@ import { defineConfig, devices } from "@playwright/test";
 // Dedicated ports so E2E never collides with `dev:server` (3000) / `dev:client` (5173).
 const API_PORT = 3100;
 const WEB_PORT = 5174;
-const DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgres://localhost:5432/spendgate_test";
+export const E2E_DATABASE_URL =
+  process.env.TEST_DATABASE_URL ?? "postgres://localhost:5432/spendgate_test";
 
 // Same credentials as tests/auth.test.ts so the idempotent seed is order-independent.
 export const E2E_OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };
 
 export default defineConfig({
   testDir: "e2e",
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
@@ -25,7 +27,7 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 60_000,
       env: {
-        DATABASE_URL,
+        DATABASE_URL: E2E_DATABASE_URL,
         PORT: String(API_PORT),
         NODE_ENV: "test",
         SEED_OPERATOR_EMAIL: E2E_OPERATOR.email,

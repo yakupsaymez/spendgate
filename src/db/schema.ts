@@ -15,7 +15,12 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { ROLES } from "../contracts/auth";
-import { AUDIT_EVENTS, DOCUMENT_STATUSES, QUARANTINE_REASONS } from "../contracts/documents";
+import {
+  AUDIT_EVENTS,
+  DOCUMENT_STATUSES,
+  LIVE_STATUSES,
+  QUARANTINE_REASONS,
+} from "../contracts/documents";
 
 export const userRole = pgEnum("user_role", ROLES);
 export const documentStatus = pgEnum("document_status", DOCUMENT_STATUSES);
@@ -64,6 +69,8 @@ export const documents = pgTable(
     // Extraction fields stay NULL when extraction failed (PARSE_FAILED).
     supplierTaxId: text("supplier_tax_id"),
     invoiceNo: text("invoice_no"),
+    // D1 duplicate key part; derived from invoiceNo by `normalizeInvoiceNo`.
+    invoiceNoNormalized: text("invoice_no_normalized"),
     invoiceDate: date("invoice_date", { mode: "string" }),
     currency: text("currency"),
     netMinor: minor("net_minor"),
@@ -82,6 +89,17 @@ export const documents = pgTable(
         AND ${t.currency} IS NOT NULL AND ${t.netMinor} IS NOT NULL AND ${t.vatMinor} IS NOT NULL
         AND ${t.grossMinor} IS NOT NULL)`,
     ),
+    // D1/D2: a live document always carries a valid, non-empty duplicate key.
+    check(
+      "documents_live_key_valid",
+      sql`${t.status} NOT IN ('EXTRACTED', 'RESERVED', 'EXPIRED', 'POSTED') OR (
+        ${t.invoiceNoNormalized} IS NOT NULL AND ${t.invoiceNoNormalized} <> ''
+        AND ${t.supplierTaxId} ~ '^[0-9]{10,11}$')`,
+    ),
+    // D2: only live documents hold the key; DISCARDED/REJECTED/REVERSED/QUARANTINED free it.
+    uniqueIndex("documents_duplicate_key_idx")
+      .on(t.supplierTaxId, t.invoiceNoNormalized)
+      .where(sql`${t.status} IN (${sql.raw(LIVE_STATUSES.map((s) => `'${s}'`).join(", "))})`),
   ],
 );
 

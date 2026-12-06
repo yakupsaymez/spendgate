@@ -87,6 +87,18 @@ export function validateExtraction(input: ValidationInput): ValidationResult {
   return { reason: null, lines };
 }
 
+/**
+ * D2/§4 rows 4–5: the duplicate check is the lowest-priority gate, so it only applies when every
+ * content and arithmetic check passed. `keyTaken` is a fact the shell read under the unique index.
+ */
+export function applyDuplicateGate(
+  reason: ValidationResult["reason"],
+  keyTaken: boolean,
+): QuarantineReason | null {
+  if (reason !== null) return reason;
+  return keyTaken ? "DUPLICATE_CONFLICT" : null;
+}
+
 type DocumentState = { status: DocumentStatus; quarantineReason: QuarantineReason | null };
 
 const CORRECTABLE_REASONS: readonly (QuarantineReason | null)[] = [

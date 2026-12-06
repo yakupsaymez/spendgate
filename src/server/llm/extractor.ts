@@ -55,9 +55,9 @@ const demoLines = (lineBVat: number) => [
   },
 ];
 
-const demoInvoice = (lineBVat: number, currency = "TRY") => ({
+const demoInvoice = (invoiceNo: string, lineBVat: number, currency = "TRY") => ({
   supplierTaxId: "1234567890",
-  invoiceNo: "DMO2026000000001",
+  invoiceNo,
   invoiceDate: "2026-11-15",
   currency,
   documentDiscountMinor: 0,
@@ -69,8 +69,10 @@ const demoInvoice = (lineBVat: number, currency = "TRY") => ({
 
 /** Demo scripts for dev and E2E until the real Anthropic adapter lands (Slice 3). */
 export const DEMO_SCRIPTS: ReadonlyMap<string, FakeScript> = new Map<string, FakeScript>([
-  ["fatura-tutarli.pdf", { kind: "output", raw: demoInvoice(5_000) }],
-  ["fatura-kdv-hatali.pdf", { kind: "output", raw: demoInvoice(5_002) }],
-  ["fatura-usd.pdf", { kind: "output", raw: demoInvoice(5_000, "USD") }],
+  ["fatura-tutarli.pdf", { kind: "output", raw: demoInvoice("DMO2026000000001", 5_000) }],
+  ["fatura-kdv-hatali.pdf", { kind: "output", raw: demoInvoice("DMO2026000000002", 5_002) }],
+  ["fatura-usd.pdf", { kind: "output", raw: demoInvoice("DMO2026000000003", 5_000, "USD") }],
+  // Same supplier and invoice as fatura-tutarli.pdf, read with different formatting (D1).
+  ["fatura-mukerrer.pdf", { kind: "output", raw: demoInvoice("dmo-2026 000000001", 5_000) }],
   ["fatura-zaman-asimi.pdf", { kind: "fail", reason: "TIMEOUT" }],
 ]);
