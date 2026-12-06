@@ -12,6 +12,7 @@ const LEGACY = "0004_sla_and_reversal";
 const EXPAND = "0005_currency_expand";
 const BACKFILL = "0006_currency_backfill";
 const CONTRACT = "0007_currency_contract";
+const INVOICE_KEY = "0008_invoice_key_collate_c";
 const MONEY_TABLES = ["budget_envelopes", "reservations", "ledger_entries"] as const;
 
 type Journal = { entries: { tag: string }[] };
@@ -42,7 +43,11 @@ async function pgCode(query: Promise<unknown>): Promise<string | undefined> {
   try {
     await query;
   } catch (err) {
-    return (err as { code?: string }).code;
+    // drizzle's migrator wraps the driver error; the SQLSTATE sits on the cause chain.
+    for (let e = err; e !== null && typeof e === "object"; e = (e as { cause?: unknown }).cause) {
+      const code = (e as { code?: unknown }).code;
+      if (typeof code === "string") return code;
+    }
   }
   return undefined;
 }
@@ -135,7 +140,7 @@ describe("ADR-0003 currency expand → backfill → contract", () => {
     expect(after.ledger_entries).toEqual(before.ledger_entries);
     expect(after.budget_envelopes).toEqual({ n: 2, total: "500000" });
     for (const t of MONEY_TABLES) expect(new Set(await currencies(t))).toEqual(new Set(["TRY"]));
-    const docs = await sql`SELECT status, currency FROM documents ORDER BY invoice_no`;
+    const docs = await sql`SELECT status, currency FROM documents ORDER BY invoice_no COLLATE "C"`;
     expect(docs.map((d) => [d.status, d.currency])).toEqual([
       ["POSTED", "TRY"],
       ["QUARANTINED", "USD"],
@@ -210,5 +215,44 @@ describe("ADR-0003 currency expand → backfill → contract", () => {
           uploaded_by, file_name)
         VALUES ('QUARANTINED', 'PARSE_FAILED', ${deptId}, ${userId}, 'broken.pdf')`),
     ).toBeUndefined();
+  });
+});
+
+describe("#9 invoice key backfill (0008)", () => {
+  const keyed = async (deptId: string, userId: string, status: string, no: string, key: string) =>
+    sql`INSERT INTO documents (status, department_id, uploaded_by, file_name, supplier_tax_id,
+        invoice_no, invoice_no_normalized, invoice_date, currency, net_minor, vat_minor, gross_minor)
+      VALUES (${status}, ${deptId}, ${userId}, 'k.pdf', '1234567892', ${no}, ${key}, '2026-11-03',
+        'TRY', 100000, 20000, 120000) RETURNING id`;
+  const keys = async () =>
+    (
+      await sql`SELECT invoice_no, invoice_no_normalized AS k FROM documents ORDER BY invoice_no COLLATE "C"`
+    ).map((r) => [r.invoice_no, r.k]);
+
+  it('rewrites legacy toUpperCase keys to the COLLATE "C" key and keeps PARSE_FAILED NULL', async () => {
+    await migrateTo(CONTRACT);
+    const { userId, deptId } = await seedLegacy();
+    await keyed(deptId, userId, "EXTRACTED", "İnv-1", "İNV1");
+    await keyed(deptId, userId, "DISCARDED", "straße", "STRASSE");
+    await sql`INSERT INTO documents (status, quarantine_reason, department_id, uploaded_by, file_name)
+      VALUES ('QUARANTINED', 'PARSE_FAILED', ${deptId}, ${userId}, 'broken.pdf')`;
+    await migrateTo(INVOICE_KEY);
+    expect(await keys()).toEqual([
+      ["LEG1", "LEG1"],
+      ["LEG2", "LEG2"],
+      ["straße", "STRAßE"],
+      ["İnv-1", "INV1"],
+      [null, null],
+    ]);
+  });
+
+  it("aborts atomically (23505) when the new key collides between two live documents", async () => {
+    await migrateTo(CONTRACT);
+    const { userId, deptId } = await seedLegacy();
+    await keyed(deptId, userId, "POSTED", "INV-2", "INV2");
+    await keyed(deptId, userId, "EXTRACTED", "İnv-2", "İNV2");
+    const before = await keys();
+    expect(await pgCode(migrateTo(INVOICE_KEY))).toBe("23505");
+    expect(await keys()).toEqual(before);
   });
 });

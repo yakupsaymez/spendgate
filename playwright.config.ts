@@ -1,10 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
+import { assertTestDatabaseName } from "./tests/db-guard";
 
 // Dedicated ports so E2E never collides with `dev:server` (3000) / `dev:client` (5173).
 const API_PORT = 3100;
 const WEB_PORT = 5174;
 export const E2E_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? "postgres://localhost:5432/spendgate_test";
+// AC6.4: the webServer migrates and seeds before globalSetup runs, so the guard must fire here.
+assertTestDatabaseName(E2E_DATABASE_URL);
 
 // Same credentials as tests/auth.test.ts so the idempotent seed is order-independent.
 export const E2E_OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };

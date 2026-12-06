@@ -4,6 +4,10 @@ export const RELEASE_REASONS = ["APPROVED", "REJECTED", "EXPIRED"] as const;
 export const LEDGER_KINDS = ["POSTING", "REVERSAL"] as const;
 export const OUTBOX_KINDS = ["APPROVAL_LINK"] as const;
 
+/** M1 / ADR-0003: the only currency money tables store; pinned by their `*_currency_try` CHECKs. */
+export const CURRENCY = "TRY" as const;
+export const currencySchema = z.literal(CURRENCY);
+
 /** E1: a calendar month, `YYYY-MM`. */
 export const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -12,6 +16,7 @@ export const envelopeInputSchema = z.object({
   departmentId: z.uuid(),
   period: z.string().regex(PERIOD_PATTERN, "period must be YYYY-MM"),
   limitMinor: z.int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  currency: currencySchema.default(CURRENCY),
 });
 
 /** A1: 32 random bytes, base64url without padding. */

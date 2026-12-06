@@ -25,6 +25,8 @@ jobs:
           --health-retries 10
     env:
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/spendgate_test
+      # Canary (AC6.4): this database never exists, so any test that reads DATABASE_URL fails CI.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spendgate_dev_canary
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

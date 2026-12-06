@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { testClient } from "hono/testing";
 import { afterAll, beforeAll, expect } from "vitest";
 import type { DocumentFields } from "../src/contracts/documents";
@@ -13,6 +13,7 @@ import {
   type LLMExtractorPort,
 } from "../src/server/llm/extractor";
 import { fileNameOf, REPLAY_FILE_PREFIX, replayAdapter, scriptReply } from "./anthropic-replay";
+import { truncateTestTables } from "./db-guard";
 
 const OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };
 const FINANCE = { email: "finance@test.local", password: "finance-pass-123" };
@@ -71,7 +72,7 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
   beforeAll(async () => {
     await runMigrations();
     h.conn = createDb();
-    await h.conn.db.execute(sql`TRUNCATE sessions, users, departments, documents CASCADE`);
+    await truncateTestTables(h.conn.db, ["sessions", "users", "departments", "documents"]);
     await seed(h.conn.db, { operator: OPERATOR, finance: FINANCE });
     h.client = testClient(createApp(h.conn.db, extractor, () => pinnedNow ?? new Date()));
     h.operatorCookie = await loginCookie(OPERATOR);

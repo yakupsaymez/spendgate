@@ -16,7 +16,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { ROLES } from "../contracts/auth";
-import { LEDGER_KINDS, OUTBOX_KINDS, RELEASE_REASONS } from "../contracts/budget";
+import { CURRENCY, LEDGER_KINDS, OUTBOX_KINDS, RELEASE_REASONS } from "../contracts/budget";
 import {
   AUDIT_EVENTS,
   DOCUMENT_STATUSES,
@@ -166,7 +166,7 @@ export const budgetEnvelopes = pgTable(
       .references(() => departments.id),
     period: text("period").notNull(),
     limitMinor: minor("limit_minor").notNull(),
-    currency: text("currency").notNull().default("TRY"),
+    currency: text("currency").notNull().default(CURRENCY),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -191,7 +191,7 @@ export const reservations = pgTable(
     submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull(),
     releasedAt: timestamp("released_at", { withTimezone: true }),
     releaseReason: releaseReason("release_reason"),
-    currency: text("currency").notNull().default("TRY"),
+    currency: text("currency").notNull().default(CURRENCY),
   },
   (t) => [
     // A document holds at most one active reservation.
@@ -249,7 +249,7 @@ export const ledgerEntries = pgTable(
     // NULL for APPROVER postings: the approver has no user account.
     actorId: uuid("actor_id").references(() => users.id),
     reason: text("reason"),
-    currency: text("currency").notNull().default("TRY"),
+    currency: text("currency").notNull().default(CURRENCY),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
