@@ -1,0 +1,133 @@
+import {
+  type DocumentStatus,
+  type QuarantineReason,
+  SUPPORTED_VAT_RATES,
+} from "../contracts/documents";
+
+/** Half-up rounding of a non-negative rational `numerator / denominator`, in exact integer math. */
+export function roundHalfUp(numerator: bigint, denominator: bigint): bigint {
+  return (2n * numerator + denominator) / (2n * denominator);
+}
+
+type ValidationLine = {
+  quantityMilli: number;
+  unitPriceMinor: number;
+  discountMinor: number;
+  vatRate: number;
+  /** VAT as read by the extractor. */
+  vatMinor: number;
+  withholding?: boolean;
+};
+
+type ValidationInput = {
+  currency: string;
+  documentDiscountMinor?: number;
+  netMinor: number;
+  vatMinor: number;
+  grossMinor: number;
+  lines: readonly ValidationLine[];
+};
+
+type ComputedLine = { netMinor: number; vatMinor: number };
+
+type ValidationResult = {
+  /** `null` means every check passed and the document may become EXTRACTED. */
+  reason: Extract<QuarantineReason, "UNSUPPORTED_CONTENT" | "ARITHMETIC_MISMATCH"> | null;
+  lines: ComputedLine[];
+};
+
+const abs = (n: bigint) => (n < 0n ? -n : n);
+
+/** M2: line amounts in integer minor units. A negative net (discount > gross) yields zero VAT. */
+function computeLine(line: ValidationLine): { net: bigint; vat: bigint } {
+  const gross = roundHalfUp(BigInt(line.quantityMilli) * BigInt(line.unitPriceMinor), 1000n);
+  const net = gross - BigInt(line.discountMinor);
+  const vat = net < 0n ? 0n : roundHalfUp(net * BigInt(line.vatRate), 100n);
+  return { net, vat };
+}
+
+function isUnsupported(input: ValidationInput): boolean {
+  return (
+    input.currency !== "TRY" ||
+    (input.documentDiscountMinor ?? 0) > 0 ||
+    input.lines.some((l) => l.withholding === true || !SUPPORTED_VAT_RATES.includes(l.vatRate))
+  );
+}
+
+/** M3 tolerances; any breach is an arithmetic mismatch. */
+function hasArithmeticMismatch(
+  input: ValidationInput,
+  computed: { net: bigint; vat: bigint }[],
+): boolean {
+  const tolerance = BigInt(input.lines.length);
+  let netSum = 0n;
+  let vatSum = 0n;
+  for (const [i, c] of computed.entries()) {
+    const read = input.lines[i] as ValidationLine;
+    if (c.net < 0n) return true;
+    if (abs(BigInt(read.vatMinor) - c.vat) > 1n) return true;
+    netSum += c.net;
+    vatSum += c.vat;
+  }
+  if (abs(netSum - BigInt(input.netMinor)) > tolerance) return true;
+  if (abs(vatSum - BigInt(input.vatMinor)) > tolerance) return true;
+  return BigInt(input.netMinor) + BigInt(input.vatMinor) !== BigInt(input.grossMinor);
+}
+
+/**
+ * Validates already schema-parsed (but still untrusted) invoice data.
+ * Priority: UNSUPPORTED_CONTENT > ARITHMETIC_MISMATCH. Computed lines are returned in every case.
+ */
+export function validateExtraction(input: ValidationInput): ValidationResult {
+  const computed = input.lines.map(computeLine);
+  // Inputs are schema-bounded so each computed line value is a safe integer.
+  const lines = computed.map((c) => ({ netMinor: Number(c.net), vatMinor: Number(c.vat) }));
+  if (isUnsupported(input)) return { reason: "UNSUPPORTED_CONTENT", lines };
+  if (hasArithmeticMismatch(input, computed)) return { reason: "ARITHMETIC_MISMATCH", lines };
+  return { reason: null, lines };
+}
+
+type DocumentState = { status: DocumentStatus; quarantineReason: QuarantineReason | null };
+
+const CORRECTABLE_REASONS: readonly (QuarantineReason | null)[] = [
+  "ARITHMETIC_MISMATCH",
+  "DUPLICATE_CONFLICT",
+];
+const DISCARDABLE_STATUSES: readonly DocumentStatus[] = ["QUARANTINED", "EXTRACTED", "EXPIRED"];
+
+/** State table rows 6–7: CORRECT only from QUARANTINED with a correctable reason (Q1). */
+export function canCorrect(state: DocumentState): boolean {
+  return state.status === "QUARANTINED" && CORRECTABLE_REASONS.includes(state.quarantineReason);
+}
+
+/** State table rows 8, 11, 16. */
+export function canDiscard(state: DocumentState): boolean {
+  return DISCARDABLE_STATUSES.includes(state.status);
+}
+
+type FieldChange = { field: string; before: unknown; after: unknown };
+
+function flatten(value: unknown, prefix: string, out: Map<string, unknown>): void {
+  if (value !== null && typeof value === "object") {
+    for (const [key, child] of Object.entries(value)) {
+      flatten(child, prefix ? `${prefix}.${key}` : key, out);
+    }
+  } else {
+    out.set(prefix, value);
+  }
+}
+
+/** Leaf-level diff of two JSON-like values, keyed by dotted path ("lines.1.vatMinor"). */
+export function diffFields(before: unknown, after: unknown): FieldChange[] {
+  const a = new Map<string, unknown>();
+  const b = new Map<string, unknown>();
+  flatten(before, "", a);
+  flatten(after, "", b);
+  const changes: FieldChange[] = [];
+  for (const field of new Set([...a.keys(), ...b.keys()])) {
+    const prev = a.get(field) ?? null;
+    const next = b.get(field) ?? null;
+    if (prev !== next) changes.push({ field, before: prev, after: next });
+  }
+  return changes;
+}

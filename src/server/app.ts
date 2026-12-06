@@ -1,41 +1,24 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { zValidator } from "@hono/zod-validator";
-import { and, eq, gt } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { createMiddleware } from "hono/factory";
-import { loginInputSchema, type Role } from "../contracts/auth";
+import { deleteCookie, setCookie } from "hono/cookie";
+import { loginInputSchema } from "../contracts/auth";
 import type { Db } from "../db/client";
 import { sessions, users } from "../db/schema";
+import { documentRoutes } from "./documents";
+import type { LLMExtractorPort } from "./llm/extractor";
 import { verifyPassword } from "./password";
+import { createAuth, type Env, hashToken, SESSION_COOKIE } from "./session";
 
-const SESSION_COOKIE = "sg_session";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 // Equalizes timing between unknown-email and wrong-password paths.
 const DUMMY_HASH =
   "scrypt$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==";
 
-type SessionUser = { id: string; email: string; role: Role };
-type Env = { Variables: { user: SessionUser; sessionId: string } };
-
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
-
-export function createApp(db: Db) {
-  // Identity comes only from the server-side session row; client headers such as x-role are ignored.
-  const requireSession = createMiddleware<Env>(async (c, next) => {
-    const token = getCookie(c, SESSION_COOKIE);
-    if (!token) return c.json({ error: "UNAUTHENTICATED" }, 401);
-    const sessionId = hashToken(token);
-    const [row] = await db
-      .select({ id: users.id, email: users.email, role: users.role })
-      .from(sessions)
-      .innerJoin(users, eq(users.id, sessions.userId))
-      .where(and(eq(sessions.id, sessionId), gt(sessions.expiresAt, new Date())));
-    if (!row) return c.json({ error: "UNAUTHENTICATED" }, 401);
-    c.set("user", row);
-    c.set("sessionId", sessionId);
-    await next();
-  });
+export function createApp(db: Db, extractor: LLMExtractorPort) {
+  const auth = createAuth(db);
+  const { requireSession } = auth;
 
   const routes = new Hono<Env>()
     .post("/auth/login", zValidator("json", loginInputSchema), async (c) => {
@@ -64,7 +47,8 @@ export function createApp(db: Db) {
     .get("/auth/me", requireSession, (c) => {
       const { email, role } = c.get("user");
       return c.json({ email, role }, 200);
-    });
+    })
+    .route("/", documentRoutes(db, extractor, auth));
 
   return routes;
 }

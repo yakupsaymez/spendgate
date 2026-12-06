@@ -6,6 +6,7 @@ import { runMigrations } from "../src/db/migrate";
 import { sessions } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { createApp } from "../src/server/app";
+import { FakeLLMAdapter } from "../src/server/llm/extractor";
 
 const OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };
 const FINANCE = { email: "finance@test.local", password: "finance-pass-123" };
@@ -18,7 +19,7 @@ beforeAll(async () => {
   conn = createDb();
   await conn.db.execute(sql`TRUNCATE sessions, users, departments CASCADE`);
   await seed(conn.db, { operator: OPERATOR, finance: FINANCE });
-  client = testClient(createApp(conn.db));
+  client = testClient(createApp(conn.db, new FakeLLMAdapter(new Map())));
 });
 
 afterAll(async () => {

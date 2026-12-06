@@ -1,0 +1,104 @@
+import { z } from "zod";
+
+export const DOCUMENT_STATUSES = [
+  "UPLOADED",
+  "EXTRACTED",
+  "QUARANTINED",
+  "RESERVED",
+  "POSTED",
+  "REJECTED",
+  "EXPIRED",
+  "REVERSED",
+  "DISCARDED",
+] as const;
+export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
+
+// Listed in priority order: the first matching reason wins.
+export const QUARANTINE_REASONS = [
+  "PARSE_FAILED",
+  "UNSUPPORTED_CONTENT",
+  "ARITHMETIC_MISMATCH",
+  "DUPLICATE_CONFLICT",
+] as const;
+export type QuarantineReason = (typeof QUARANTINE_REASONS)[number];
+
+export const AUDIT_EVENTS = ["EXTRACTED", "QUARANTINED", "FIELD_CORRECTED", "DISCARDED"] as const;
+
+export const SUPPORTED_VAT_RATES: readonly number[] = [0, 1, 10, 20];
+
+// Bounds keep quantity_milli × unit_price_minor / 1000 within Number.MAX_SAFE_INTEGER.
+// Out-of-range LLM output fails the schema and lands in PARSE_FAILED.
+const minor = z.int().nonnegative();
+const unitPriceMinor = z.int().nonnegative().max(1_000_000_000);
+const quantityMilli = z.int().positive().max(1_000_000_000);
+const taxId = z.string().regex(/^\d{10,11}$/, "VKN (10) or TCKN (11) digits");
+// PostgreSQL rejects NUL bytes in text and years outside its date range; such schema-valid
+// output must fail here (PARSE_FAILED) instead of at INSERT time.
+const noNul = (s: string) => !s.includes("\u0000");
+const text = (max: number) => z.string().max(max).refine(noNul, "NUL byte");
+const invoiceNo = z.string().trim().min(1).max(64).refine(noNul, "NUL byte");
+const invoiceDate = z.iso
+  .date()
+  .refine((d) => d >= "1900-01-01" && d <= "2100-12-31", "year out of range");
+
+const baseLine = {
+  description: text(500),
+  quantityMilli,
+  unitPriceMinor,
+  discountMinor: minor,
+  /** Line net and VAT as read by the extractor (untrusted). */
+  netMinor: minor,
+  vatMinor: minor,
+};
+
+/** Raw LLM output. Deliberately permissive about content so unsupported invoices are recognised, not rejected. */
+export const extractionSchema = z.object({
+  supplierTaxId: taxId,
+  invoiceNo,
+  invoiceDate,
+  currency: text(8).trim().toUpperCase().min(1),
+  documentDiscountMinor: minor,
+  netMinor: minor,
+  vatMinor: minor,
+  grossMinor: minor,
+  lines: z
+    .array(
+      z.object({ ...baseLine, vatRate: z.int().nonnegative().max(100), withholding: z.boolean() }),
+    )
+    .min(1)
+    .max(500),
+});
+export type Extraction = z.infer<typeof extractionSchema>;
+
+/** Editable fields of a quarantined document; also the OPERATOR correction payload. */
+export const documentFieldsSchema = z.object({
+  departmentId: z.uuid(),
+  supplierTaxId: taxId,
+  invoiceNo,
+  invoiceDate,
+  netMinor: minor,
+  vatMinor: minor,
+  grossMinor: minor,
+  lines: z
+    .array(
+      z.object({
+        ...baseLine,
+        vatRate: z.int().refine((r) => SUPPORTED_VAT_RATES.includes(r), "unsupported VAT rate"),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+export type DocumentFields = z.infer<typeof documentFieldsSchema>;
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+export const uploadFormSchema = z.object({
+  departmentId: z.uuid(),
+  file: z
+    .instanceof(File)
+    .refine((f) => f.size > 0 && f.size <= MAX_UPLOAD_BYTES, "file must be 1 byte – 10 MiB")
+    .refine((f) => f.name.length <= 255 && noNul(f.name), "invalid file name"),
+});
+
+export const documentIdParamSchema = z.object({ id: z.uuid() });
