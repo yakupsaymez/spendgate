@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Locks the SPENDGATE_WIP=1 fast path to WIP commits only, so it cannot downgrade a regular commit.
+set -euo pipefail
+
+if [ "${SPENDGATE_WIP:-}" = "1" ] && ! head -n1 "$1" | grep -Eq '^wip(\([^)]*\))?: '; then
+  echo "commit-msg: SPENDGATE_WIP=1 requires a 'wip(<slice>): ...' message; unset it for regular commits." >&2
+  exit 1
+fi

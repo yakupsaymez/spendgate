@@ -24,9 +24,17 @@ const PURE_FORBIDDEN_TEXT = [
   [/\bprocess\.env\b/, "process.env is forbidden in the functional core"],
   [/\bnew\s+Date\s*\(/, "new Date( is forbidden in the functional core; pass time as input"],
 ];
+// Call-form rules run on comment-stripped code (string contents kept: fail-safe toward false positives).
 const CLIENT_FORBIDDEN_TEXT = [
   [/(^|[^.\w$])fetch\s*\(/, "raw fetch( is forbidden in the client; use hc RPC + TanStack Query"],
-  [/\b(window|globalThis|self)\.fetch\s*\(/, "raw fetch( is forbidden in the client; use hc RPC"],
+  [
+    /\b(window|globalThis|self)\s*(\.\s*fetch\b|\[\s*['"`]fetch['"`]\s*\])/,
+    "raw fetch is forbidden in the client; use hc RPC",
+  ],
+];
+// Identifier rule runs on code with string contents blanked, so "failed to fetch" text is allowed.
+const CLIENT_FORBIDDEN_IDENTIFIERS = [
+  [/(^|[^.\w$])fetch\b/, "raw fetch reference is forbidden in the client; use hc RPC"],
 ];
 
 function walk(dir, out) {
@@ -35,20 +43,20 @@ function walk(dir, out) {
     if (name === "node_modules") continue;
     const abs = join(dir, name);
     if (statSync(abs).isDirectory()) walk(abs, out);
-    else if (/\.tsx?$/.test(name)) out.push(abs);
+    else if (/\.[mc]?tsx?$/.test(name) && !name.endsWith(".d.ts")) out.push(abs);
   }
   return out;
 }
 
 /**
- * Returns [code, bare]: `code` has comments blanked; `bare` additionally blanks string contents.
- * Newlines are preserved so indices map to the original line numbers.
+ * Returns [code, bare]: `code` has comments blanked; `bare` additionally blanks string contents
+ * (template `${...}` expressions stay visible as code). Newlines are preserved for line numbers.
  */
 function strip(src) {
   let code = "";
   let bare = "";
   let i = 0;
-  const keep = (ch, inString) => {
+  const emit = (ch, inString) => {
     code += ch;
     bare += inString && ch !== "\n" ? " " : ch;
   };
@@ -56,6 +64,24 @@ function strip(src) {
     const out = ch === "\n" ? "\n" : " ";
     code += out;
     bare += out;
+  };
+  // Each entry is the brace depth of an open `${` expression inside a template literal.
+  const templateExprs = [];
+  let depth = 0;
+  const readTemplate = () => {
+    while (i < src.length && src[i] !== "`") {
+      if (src[i] === "\\" && i + 1 < src.length) {
+        emit(src[i++], true);
+        emit(src[i++], true);
+      } else if (src[i] === "$" && src[i + 1] === "{") {
+        emit(src[i++], false);
+        emit(src[i++], false);
+        templateExprs.push(depth);
+        depth += 1;
+        return;
+      } else emit(src[i++], true);
+    }
+    if (i < src.length) emit(src[i++], false);
   };
   while (i < src.length) {
     const ch = src[i];
@@ -70,15 +96,28 @@ function strip(src) {
         blank(src[i++]);
         blank(src[i++]);
       }
-    } else if (ch === '"' || ch === "'" || ch === "`") {
-      keep(src[i++], false);
-      while (i < src.length && src[i] !== ch) {
-        if (src[i] === "\\" && i + 1 < src.length) keep(src[i++], true);
-        keep(src[i++], true);
+    } else if (ch === '"' || ch === "'") {
+      emit(src[i++], false);
+      while (i < src.length && src[i] !== ch && src[i] !== "\n") {
+        if (src[i] === "\\" && i + 1 < src.length) emit(src[i++], true);
+        emit(src[i++], true);
       }
-      if (i < src.length) keep(src[i++], false);
+      if (i < src.length && src[i] === ch) emit(src[i++], false);
+    } else if (ch === "`") {
+      emit(src[i++], false);
+      readTemplate();
+    } else if (ch === "{") {
+      depth += 1;
+      emit(src[i++], false);
+    } else if (ch === "}") {
+      depth -= 1;
+      emit(src[i++], false);
+      if (templateExprs.length > 0 && templateExprs.at(-1) === depth) {
+        templateExprs.pop();
+        readTemplate();
+      }
     } else {
-      keep(src[i++], false);
+      emit(src[i++], false);
     }
   }
   return [code, bare];
@@ -91,7 +130,7 @@ function extractImports(code) {
   const patterns = [
     [/\b(?:import|export)\s+(type\s+)?[^'"`;]*?\bfrom\s*(['"])([^'"]+)\2/g, 1, 3],
     [/\bimport\s*(['"])([^'"]+)\1/g, null, 2],
-    [/\bimport\s*\(\s*(['"])([^'"]+)\1/g, null, 2],
+    [/\bimport\s*\(\s*(['"`])([^'"`]+)\1/g, null, 2],
   ];
   for (const [re, typeGroup, specGroup] of patterns) {
     for (const m of code.matchAll(re)) {
@@ -144,10 +183,22 @@ for (const abs of files) {
     if (isClient && !typeOnly && inLayer(local, ["db", "server"]))
       report(rel, line, `runtime import "${spec}" from db/server in the client; use "import type"`);
   }
-  const rules = isPure ? PURE_FORBIDDEN_TEXT : CLIENT_FORBIDDEN_TEXT;
-  for (const [re, msg] of rules) {
-    const global = new RegExp(re.source, "g");
-    for (const m of bare.matchAll(global)) report(rel, lineAt(bare, m.index), msg);
+  const checks = isPure
+    ? [[PURE_FORBIDDEN_TEXT, code]]
+    : [
+        [CLIENT_FORBIDDEN_TEXT, code],
+        [CLIENT_FORBIDDEN_IDENTIFIERS, bare],
+      ];
+  const seen = new Set();
+  for (const [rules, text] of checks) {
+    for (const [re, msg] of rules) {
+      for (const m of text.matchAll(new RegExp(re.source, "g"))) {
+        const line = lineAt(text, m.index);
+        if (seen.has(line)) continue;
+        seen.add(line);
+        report(rel, line, msg);
+      }
+    }
   }
 }
 

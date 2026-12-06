@@ -26,6 +26,9 @@ function run(root: string) {
 const lines = (n: number) =>
   Array.from({ length: n }, (_, i) => `export const v${i} = ${i};`).join("\n");
 
+// Writes template placeholders as #{...} to keep fixture source out of noTemplateCurlyInString.
+const tpl = (code: string) => code.replaceAll("#{", "${");
+
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
@@ -90,6 +93,35 @@ describe("check-boundaries", () => {
   it("rejects raw fetch in src/client", () => {
     expect(run(fixture({ "src/client/a.ts": 'fetch("/auth/me");\n' })).status).toBe(1);
     expect(run(fixture({ "src/client/a.ts": 'window.fetch("/auth/me");\n' })).status).toBe(1);
+  });
+
+  it("catches forbidden code hidden in template expressions and after regex literals", () => {
+    const domainCases = [
+      tpl("export const id = `#{new Date().toISOString()}-#{process.env.X}`;"),
+      "export const re = /^[^']+$/;\nexport const u = process.env.X;",
+      "export const m = import(`../server/app`);",
+    ];
+    for (const code of domainCases) {
+      expect(run(fixture({ "src/domain/a.ts": `${code}\n` })).status, code).toBe(1);
+    }
+    const clientCases = [
+      tpl('export const r = `#{await fetch("/x")}`;'),
+      "const f = fetch;\nf('/x');",
+      'globalThis["fetch"]("/x");',
+    ];
+    for (const code of clientCases) {
+      expect(run(fixture({ "src/client/a.ts": `${code}\n` })).status, code).toBe(1);
+    }
+  });
+
+  it("allows fetch mentioned inside plain string text and app.fetch method calls", () => {
+    const code = 'export const msg = "failed to fetch data";\nexport const h = app.fetch(req);\n';
+    expect(run(fixture({ "src/client/a.ts": code })).status).toBe(0);
+  });
+
+  it("scans .mts and .cts files too", () => {
+    expect(run(fixture({ "src/domain/a.mts": 'import { Hono } from "hono";\n' })).status).toBe(1);
+    expect(run(fixture({ "src/server/a.cts": lines(351) })).status).toBe(1);
   });
 
   it("allows type-only server imports in src/client but rejects value imports", () => {
