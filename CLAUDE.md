@@ -10,7 +10,7 @@
 - Database: PostgreSQL + Drizzle ORM (row-level locking via `SELECT ... FOR UPDATE`)
 - Validation: Zod (shared schemas across DB, API, AI parser, and UI)
 - Frontend: Vite + React + TanStack Query (zero raw `fetch`)
-- Gates: Biome (lint/format) + Knip (dead code) + Vitest (real PostgreSQL integration tests)
+- Gates: Biome (lint/format) + Knip (dead code) + Vitest (real PostgreSQL integration tests) + `scripts/check-boundaries.mjs` (layer/size) + Playwright (live Chromium E2E)
 
 ## Non-Negotiable Architecture Rules
 - **Money Invariant:** Store and compute all monetary amounts strictly as integer minor units (kurus/cents). Floating-point money math is forbidden.
@@ -21,7 +21,12 @@
 
 ## Commands
 - `npm run check:fast` — Fast TypeScript check (`tsc --noEmit`)
-- `npm run check` — Full gate (`tsc` + `biome` + `knip` + `vitest`)
+- `npm run check` — Full gate (`tsc` + boundaries + `biome` + `knip` + `vitest` + `vite build`); also runs as git `pre-commit`
+- `npm run test:e2e` — Playwright E2E on ports 3100/5174 against `spendgate_test` (required by `/slice-finish` and CI)
+
+## Advisor Rule
+- `/advisor fable` is OFF by default.
+- Turn it on only inside Plan Mode for: Slice 4 locking/race plan, Slice 5 SLA/reversal-entry plan, `ADR-0003` schema evolution, or after 2 consecutive architectural blockers.
 
 ## Working Protocol
 - Explain in direct, concise Turkish; keep all code, identifiers, tests, and commits in English.

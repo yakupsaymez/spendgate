@@ -33,3 +33,32 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Live browser E2E
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  adr-gate:
+    name: adr-gate
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Contract docs require an ADR
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: node scripts/check-adr-gate.mjs
