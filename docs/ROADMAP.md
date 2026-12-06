@@ -83,3 +83,82 @@ Kapsam: EXPIRED taraması, tıklama anında süre kontrolü, yeniden sunma, FINA
 - **AC5.5** Given POSTED belge, When FINANCE gerekçeyle REVERSE eder, Then belge REVERSED olur, ledger'a `−net` yazılır, orijinal ayın zarfı iade alır ve anahtar serbest kalır.
 - **AC5.6** Given POSTED belge, When OPERATOR REVERSE dener, Then 403 döner; gerekçe boşsa 422, ikinci ters kayıtta 409 döner.
 - **AC5.7** Given tarama iki kez üst üste çalışır, When aynı belgeyi görür, Then ikinci çalışmada değişiklik olmaz (idempotent).
+
+---
+
+# SpendGate — Dikey Dilim Yol Haritası (v2.0)
+
+Kapsam açılışı ve v2.0 değişmezleri `docs/adr/0004-v2-scope-and-ui-governance.md` belgesindedir (`ADR-0001..0003` çekirdek kuralları aynen geçerlidir). Plan 7 ek dilimdir (Dilim 6–12). 1 dilim = 1 branch = 1 PR.
+Canlı tarayıcı kontrolü `spendgate_dev` üzerinde yapılır; `npm run check` ve `npm run test:e2e` daima ardışık olarak `spendgate_test` üzerinde koşar.
+
+## Dilim 6 — Açık Borç Kapanışı + Dev Veritabanı İzolasyonu
+
+Kapsam: Issue `#3` (süresi dolmuş `sessions` temizliği), Issue `#9` (SQL `COLLATE "C"` fatura normalizasyon uyumu, 350 satır tavanı korunarak), Issue `#13` (`currency` şema/kontrat doğrulaması ve `ADR-0003`/`ADR-0004` referansıyla kapanışı) ve `spendgate_dev` + `npm run db:seed:demo` izolasyonu.
+Şema etkisi: Gerekirse `invoice_no_normalized` `COLLATE "C"` uyumu için yeni ileri yönlü migration.
+
+- **AC6.1** Given `expires_at <= now` olan süresi dolmuş ve aktif `sessions` kayıtları, When oturum temizleme işi çalışır, Then yalnız süresi dolmuş kayıtlar silinir ve aktif oturumlar korunur (idempotent).
+- **AC6.2** Given Türkçe `i`/`ı` içeren ham fatura numarası, When domain ve PostgreSQL SQL katmanında normalize edilir, Then locale ayarından bağımsız `COLLATE "C"` ile birebir aynı ASCII büyük harf anahtar üretilir.
+- **AC6.3** Given para tabloları (`budget_envelopes`, `reservations`, `ledger_entries`) ve Zod kontratları, When şema/kontrat testi çalışır, Then `currency = 'TRY'` garantisi doğrulanır ve `#3, #9, #13` kayıtları kapanır.
+- **AC6.4** Given `spendgate_dev` veritabanına `npm run db:seed:demo` ile veri yüklenmiş, When ardışık `npm run check` ve `npm run test:e2e` çalışır, Then `spendgate_dev` kayıtları sıfır kayıpla korunur.
+
+## Dilim 7 — Tam Özgürlüklü Ürün Arayüzü + TR/EN + Tasarım Kilidi
+
+Kapsam: Görsel kısıt olmadan tüm `OPERATOR`, `FINANCE` ve `APPROVER` akışlarının modüler (`<= 350 satır/dosya`, sıfır ham `fetch`) ürün arayüzüne dönüştürülmesi; `TR`/`EN` sözlük ve dil seçici altyapısı; kullanıcı canlı tarayıcı onayından sonra `src/client/tokens.css`, `src/client/ui/` ve `scripts/check-boundaries.mjs` ile tasarım dilinin kilitlenmesi.
+Şema etkisi: yok.
+
+- **AC7.1** Given yeni modüler ürün arayüzü, When `OPERATOR`, `FINANCE` ve `APPROVER` akışları kullanılır, Then tüm v1.0 durum geçişleri, `manually_corrected` işareti ve düzeltme geçmişi eksiksiz çalışır.
+- **AC7.2** Given arayüzde `TR` veya `EN` seçilmiş, When sayfa `F5` ile yenilenir veya ekranlar arası geçilir, Then seçili dil korunur ve ham çeviri anahtarı görünmez.
+- **AC7.3** Given canlı tarayıcı onayı sonrası tasarım kilidi aktif, When sayfa bileşenlerinde (`src/client/ui/` dışı) ham hex renk veya inline `style` kullanılır, Then `npm run check` (`check-boundaries.mjs`) hata verir.
+- **AC7.4** Given yeni arayüz ve güncellenmiş E2E seçicileri, When ardışık `npm run check` ve `npm run test:e2e` çalışır, Then tüm kapılar sıfır ölü kodla (`knip`) yeşil geçer.
+
+## Dilim 8 — Departman, Onaycı ve Kullanıcı Yönetimi
+
+Kapsam: Tasarım kilidine uyumlu `FINANCE` ekranından departman/onaycı ekleme-güncelleme-arşivleme, `OPERATOR`/`FINANCE` oluşturma, şifre yenileme ve fiziksel silme olmadan `disabled_at` ile pasife alma.
+Şema etkisi: `users.disabled_at` (`timestamptz`, nullable) ve `departments.archived_at` (`timestamptz`, nullable) migration'ı.
+
+- **AC8.1** Given `FINANCE` oturumu, When arayüzden yeni departman ve `OPERATOR` hesabı açılır, Then yeni kullanıcı seed gerekmeden giriş yapıp belge yükleyebilir; `OPERATOR` yönetim uçlarını çağırırsa `403` döner.
+- **AC8.2** Given aktif oturumu olan kullanıcı, When `FINANCE` hesabı pasife alır (`disabled_at`), Then mevcut oturumları düşürülür, açık cookie anında `401` döner ve yeni giriş reddedilir.
+- **AC8.3** Given sistemdeki son aktif `FINANCE` hesabı, When pasife alınmak istenir, Then `409 LAST_FINANCE_ADMIN` döner.
+- **AC8.4** Given arşivlenmiş (`archived_at` dolu) departman, When yeni belge yüklenmek istenir, Then `409 DEPARTMENT_ARCHIVED` döner; geçmiş defter ve audit kayıtları okunabilir kalır.
+- **AC8.5** Given kullanıcı şifresi yenilenir, When eski şifre veya eski oturum cookie'si kullanılır, Then `401` döner.
+
+## Dilim 9 — Gerçek PDF/Görsel Yükleme, Önizleme ve SHA-256 Erken Mükerrer
+
+Kapsam: Gerçek `PDF`/`PNG`/`JPEG` alımı, boyut ve magic-byte doğrulaması, salt-okunur içerik adresli dosya saklama, belge + ayrıştırılan kalemler yan yana önizleme, canlı durum kapsamlı `file_sha256` erken mükerrer kapısı ve Anthropic multimodal ayrıştırma.
+Şema etkisi: `documents` tablosuna `file_sha256`, `file_mime`, `file_size_bytes`, `file_storage_key` kolonları ve `status IN (EXTRACTED, RESERVED, EXPIRED, POSTED)` kapsamlı `file_sha256` partial unique index migration'ı.
+
+- **AC9.1** Given geçerli `PDF`, `PNG` veya `JPEG` fatura, When `OPERATOR` yükler, Then magic-byte doğrulanır, içerik adresli depoya kaydedilir, multimodal adaptörle ayrıştırılır ve arayüzde belge ile kalemler yan yana gösterilir.
+- **AC9.2** Given magic-byte'ı uyuşmayan sahte uzantılı veya boyut sınırını aşan dosya, When yüklenir, Then LLM çağrılmadan `415` veya `413` döner.
+- **AC9.3** Given aynı `file_sha256` özetli belge canlı durumdaysa (`EXTRACTED, RESERVED, EXPIRED, POSTED`), When tekrar yüklenir, Then LLM çağrılmadan erken mükerrer olarak engellenir.
+- **AC9.4** Given aynı `file_sha256` özeti yalnız `DISCARDED`, `REJECTED`, `REVERSED` veya `QUARANTINED (PARSE_FAILED)` belgelerdeyse, When tekrar yüklenir, Then engellenmez ve normal ayrıştırmaya girer.
+- **AC9.5** Given oturumsuz istemci veya başka belgeye ait/tüketilmiş onay token'ı, When ham belge dosyası URL'si çağrılır, Then `401` / `403` / `410` döner.
+
+## Dilim 10 — Tevkifat/İskonto Aritmetiği, Dönem Kapatma ve Muhasebe CSV Çıktısı
+
+Kapsam: `src/domain/` içinde KDV tevkifatı ve belge altı iskonto tam sayı kuruş hesabı; geçmiş dönemleri kilitleyen dönem kapatma (`CLOSED`); sunucu taraflı sayfalı/filtreli defter sorgusu ve CSV dışa aktarım.
+Şema etkisi: `documents` / `document_lines` tevkifat (`withheld_vat_minor`, oran) ve belge altı iskonto (`document_discount_minor`) kolonları; `budget_envelopes.closed_at` ve `closed_by` migration'ı.
+
+- **AC10.1** Given geçerli KDV tevkifatlı TRY fatura, When doğrulanır, Then `net_minor + vat_minor == gross_minor` ve `payable_minor == gross_minor - withheld_vat_minor` (0 kuruş tolerans) doğrulanır; bütçe blokesi ve defter kaydı başlık `net_minor` üzerinden yürür.
+- **AC10.2** Given çoklu KDV oranlı ve belge altı iskontolu fatura, When hesaplanır, Then iskonto satırlara deterministik tam sayı kuruş dağıtılır (float yok); tolerans aşımı `ARITHMETIC_MISMATCH` olur.
+- **AC10.3** Given aktif rezervasyonu (`active_reserved_minor > 0`) bulunan zarf dönemi, When `FINANCE` kapatmak ister, Then `409 OPEN_RESERVATIONS_EXIST` döner.
+- **AC10.4** Given kapatılmış (`closed_at` dolu) dönem, When yeni belge `SUBMIT` edilir veya limit değiştirilir, Then `409 PERIOD_CLOSED` döner; `POSTED` kayda `FINANCE` gerekçeli tam `REVERSE` atabilir.
+- **AC10.5** Given filtrelenmiş `ledger_entries` kayıtları, When sayfalı liste ve CSV indirilir, Then formül enjeksiyonuna (`=,+,-,@`) karşı güvenli CSV üretilir ve satır toplamı dönem `net_ledger_minor` toplamına kuruşu kuruşuna eşit olur.
+
+## Dilim 11 — Otomatik SLA/Outbox İşçisi, SMTP Teslimatı ve Güvenlik Sertleştirmesi
+
+Kapsam: `FOR UPDATE SKIP LOCKED` tabanlı idempotent SLA süre aşımı ve Outbox e-posta işçisi (`EmailSenderPort` + SMTP adaptörü + test yakalayıcısı); giriş ve token uçlarında `429` rate-limit; `APPROVER` linkini bozmayan Origin/CSRF koruması.
+Şema etkisi: `outbox_messages` teslimat izleme kolonları (`sent_at`, `attempt_count`, `last_error`, `next_attempt_at`) migration'ı.
+
+- **AC11.1** Given süresi dolmuş `RESERVED` belge, When arka plan SLA işçisi çalışır, Then belge kendiliğinden `EXPIRED` olur ve bütçe blokesi iade edilir.
+- **AC11.2** Given bekleyen `APPROVAL_LINK` outbox mesajı, When iki paralel işçi aynı anda çalışır, Then `FOR UPDATE SKIP LOCKED` ile e-posta tam 1 kez gönderilir; CI dış ağa çıkmaz.
+- **AC11.3** Given giriş veya onay uçlarına eşik üstü ardışık istek, When sınır aşılır, Then `429` + `Retry-After` döner.
+- **AC11.4** Given durum değiştiren oturumlu uçlara yabancı `Origin` ile istek atılır, When kontrol edilir, Then `403` döner; e-postadan açılan `APPROVER` onay akışı kesintisiz çalışır.
+
+## Dilim 12 — v2.0.0 Konteyner Paketleme ve Birleşik Yedek/Restore Mührü
+
+Kapsam: Çok aşamalı `Dockerfile`, kalıcı PostgreSQL 18 + dosya hacimli `docker-compose.yml`, `GET /healthz`, hem veritabanını hem PDF/görsel deposunu kapsayan yedekleme/restore tatbikatı ve `v2.0.0` etiketi.
+Şema etkisi: yok.
+
+- **AC12.1** Given temiz ortam ve `.env.example`, When `docker compose up --build -d` çalıştırılır, Then migration'lar uygulanır ve `GET /healthz` DB + dosya deposu kontrolüyle `200` döner.
+- **AC12.2** Given yüklenmiş PDF dosyaları ve `POSTED` defter kayıtları, When yedekleme betiği çalışır, Then `pg_dump`, dosya arşivi, `git bundle` ve `SHA256SUMS` eksiksiz üretilir.
+- **AC12.3** Given tamamen boş veritabanı ve boş dosya dizini, When restore tatbikatı çalışır, Then tüm veriler ve PDF önizlemeleri kayıpsız döner; ardışık `npm run check` ve `npm run test:e2e` yeşil geçer ve `v2.0.0` mühürlenir.
