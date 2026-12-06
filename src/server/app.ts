@@ -6,6 +6,7 @@ import { deleteCookie, setCookie } from "hono/cookie";
 import { loginInputSchema } from "../contracts/auth";
 import type { Db } from "../db/client";
 import { sessions, users } from "../db/schema";
+import { budgetRoutes } from "./budget";
 import { documentRoutes } from "./documents";
 import type { LLMExtractorPort } from "./llm/extractor";
 import { verifyPassword } from "./password";
@@ -48,7 +49,8 @@ export function createApp(db: Db, extractor: LLMExtractorPort) {
       const { email, role } = c.get("user");
       return c.json({ email, role }, 200);
     })
-    .route("/", documentRoutes(db, extractor, auth));
+    .route("/", documentRoutes(db, extractor, auth))
+    .route("/", budgetRoutes(db, auth));
 
   return routes;
 }

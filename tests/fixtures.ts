@@ -66,3 +66,13 @@ export function threeLineInvoice(netDelta: number): Extraction {
     grossMinor: net + 60_000,
   });
 }
+
+/** One 0%-VAT line whose net equals the header net; used to hit exact budget amounts (Slice 4). */
+export function netInvoice(netMinor: number, invoiceDate: string): Extraction {
+  return invoice([line({ unitPriceMinor: netMinor, netMinor, vatRate: 0, vatMinor: 0 })], {
+    netMinor,
+    vatMinor: 0,
+    grossMinor: netMinor,
+    invoiceDate,
+  });
+}

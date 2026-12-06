@@ -11,7 +11,7 @@ import { auditEvents, departments, documentLines, documents } from "../db/schema
 import { applyDuplicateGate, canCorrect, diffFields, validateExtraction } from "../domain/document";
 import type { ExtractionResult } from "./llm/extractor";
 
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Querier = Db | Tx;
 type DocumentRow = typeof documents.$inferSelect;
 type LineRow = typeof documentLines.$inferSelect;

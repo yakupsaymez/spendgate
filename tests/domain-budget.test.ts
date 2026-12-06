@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import {
+  approvalExpiresAt,
+  availableOf,
+  canSubmit,
+  checkLimitChange,
+  checkReserve,
+  decideApproval,
+  periodOf,
+  toSafeMinor,
+} from "../src/domain/budget";
+
+const balance = { limitMinor: 1_000_000, reservedMinor: 300_000, ledgerMinor: 100_000 };
+
+describe("periodOf", () => {
+  it("slices the calendar month without any timezone conversion", () => {
+    expect(periodOf("2026-11-30")).toBe("2026-11");
+    expect(periodOf("2026-12-01")).toBe("2026-12");
+  });
+  it("rejects malformed dates", () => {
+    expect(() => periodOf("2026-1-01")).toThrow();
+  });
+});
+
+describe("toSafeMinor", () => {
+  it("accepts driver strings and numbers that are safe integers", () => {
+    expect(toSafeMinor("700000")).toBe(700_000);
+    expect(toSafeMinor(0)).toBe(0);
+    expect(toSafeMinor("-5")).toBe(-5);
+  });
+  it("rejects unsafe or non-integer values", () => {
+    expect(() => toSafeMinor("9007199254740993")).toThrow();
+    expect(() => toSafeMinor("1.5")).toThrow();
+    expect(() => toSafeMinor(null)).toThrow();
+  });
+});
+
+describe("budget invariant (E2, E4, E5)", () => {
+  it("available = limit − reserved − ledger", () => {
+    expect(availableOf(balance)).toBe(600_000);
+  });
+  it("reserving exactly the available amount passes; one kuruş more fails", () => {
+    expect(checkReserve(balance, 600_000)).toBeNull();
+    expect(checkReserve(balance, 600_001)).toBe("INSUFFICIENT_BUDGET");
+  });
+  it("limit may drop to the committed amount but not below", () => {
+    expect(checkLimitChange(balance, 400_000)).toBeNull();
+    expect(checkLimitChange(balance, 399_999)).toBe("LIMIT_BELOW_COMMITTED");
+  });
+});
+
+describe("canSubmit (row 9)", () => {
+  it("only EXTRACTED may be submitted in this slice", () => {
+    expect(canSubmit({ status: "EXTRACTED" })).toBe(true);
+    for (const status of ["QUARANTINED", "RESERVED", "POSTED", "DISCARDED"] as const) {
+      expect(canSubmit({ status })).toBe(false);
+    }
+  });
+});
+
+describe("approval token (A1, A3)", () => {
+  const submittedAt = new Date("2026-11-20T09:00:00Z");
+  const expiresAt = new Date(approvalExpiresAt(submittedAt));
+
+  it("expires exactly 72 hours after submission", () => {
+    expect(expiresAt.toISOString()).toBe("2026-11-23T09:00:00.000Z");
+  });
+
+  const live = {
+    consumedAt: null,
+    expiresAt,
+    reservationActive: true,
+    documentStatus: "RESERVED" as const,
+  };
+
+  it("is valid strictly before expiry", () => {
+    expect(decideApproval(live, new Date(expiresAt.getTime() - 1))).toBe("OK");
+  });
+  it("is expired at now ≥ expires_at", () => {
+    expect(decideApproval(live, expiresAt)).toBe("EXPIRED");
+  });
+  it("a consumed or released token cannot decide again", () => {
+    expect(decideApproval({ ...live, consumedAt: submittedAt }, submittedAt)).toBe("CONSUMED");
+    expect(decideApproval({ ...live, reservationActive: false }, submittedAt)).toBe("CONSUMED");
+    expect(decideApproval({ ...live, documentStatus: "POSTED" }, submittedAt)).toBe("CONSUMED");
+  });
+});
