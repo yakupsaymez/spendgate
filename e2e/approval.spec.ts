@@ -38,6 +38,8 @@ test("Q2: the approver sees lines, the corrected badge and the history by role, 
   await expect(approval).toContainText(formatInstant(expiresAt, "tr"));
   await expect(approval).toContainText(tr.approval.istanbul);
   await expect(approval.getByText(tr.approval.correctedBadge(1))).toBeVisible();
+  // Q2 ink: the corrected cell itself shows ballpoint over the struck first reading.
+  await expect(approval.locator("del", { hasText: "50,02 TL" })).toBeVisible();
 
   const lines = approval.getByRole("table", { name: tr.documents.sheet.lines });
   await expect(lines.getByRole("row")).toHaveCount(3);

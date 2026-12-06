@@ -1,4 +1,5 @@
 import type { DocumentFields } from "../../contracts/documents";
+import { formatDateInput, parseDateInput } from "../format/date-input";
 import {
   formatMinorPlain,
   formatQuantityMilli,
@@ -27,7 +28,7 @@ export function toDraft(f: DocumentFields, lang: Lang): Draft {
     departmentId: f.departmentId,
     supplierTaxId: f.supplierTaxId,
     invoiceNo: f.invoiceNo,
-    invoiceDate: f.invoiceDate,
+    invoiceDate: formatDateInput(f.invoiceDate, lang),
     netMinor: money(f.netMinor),
     vatMinor: money(f.vatMinor),
     grossMinor: money(f.grossMinor),
@@ -43,7 +44,7 @@ export function toDraft(f: DocumentFields, lang: Lang): Draft {
   };
 }
 
-export type FieldErrors = Record<string, "money" | "quantity" | "taxId">;
+export type FieldErrors = Record<string, "money" | "quantity" | "taxId" | "date">;
 
 /** Text → integer contract values; every unreadable field is reported by its contract path. */
 export function fromDraft(
@@ -57,11 +58,13 @@ export function fromDraft(
     return v ?? 0;
   };
   if (!/^\d{10,11}$/.test(d.supplierTaxId.trim())) errors.supplierTaxId = "taxId";
+  const invoiceDate = parseDateInput(d.invoiceDate, lang);
+  if (invoiceDate === null) errors.invoiceDate = "date";
   const fields: DocumentFields = {
     departmentId: d.departmentId,
     supplierTaxId: d.supplierTaxId.trim(),
     invoiceNo: d.invoiceNo,
-    invoiceDate: d.invoiceDate,
+    invoiceDate: invoiceDate ?? "",
     netMinor: money("netMinor", d.netMinor),
     vatMinor: money("vatMinor", d.vatMinor),
     grossMinor: money("grossMinor", d.grossMinor),

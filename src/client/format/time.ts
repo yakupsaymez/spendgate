@@ -60,6 +60,23 @@ export function formatPeriod(period: string, lang: Lang): string {
   }).format(utcParts(m[1] ?? "", m[2] ?? "", "1"));
 }
 
+/** Month names of the active language for the E1 period picker; index 0 is January. */
+export function monthNames(lang: Lang): string[] {
+  const f = new Intl.DateTimeFormat(LOCALE[lang], { timeZone: "UTC", month: "long" });
+  return Array.from({ length: 12 }, (_, i) => f.format(new Date(Date.UTC(2000, i, 1))));
+}
+
+/** The current Istanbul month as "YYYY-MM": the default period a FINANCE user sets limits for. */
+export function currentPeriod(now: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: ISTANBUL,
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(now);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}`;
+}
+
 /** Cosmetic SLA countdown; the server alone decides expiry (A3). `null` once the deadline passed. */
 export function remainingUntil(
   deadline: string | Date,

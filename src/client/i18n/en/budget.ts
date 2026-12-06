@@ -19,7 +19,8 @@ export const budget: typeof tr = {
     limit: "Limit (TRY)",
     limitHint: "Example: 10,000.00",
     invalidLimit: { what: "The limit could not be read.", fix: "Enter the amount as 10,000.00." },
-    invalidPeriod: { what: "The period could not be read.", fix: "Pick the month as YYYY-MM." },
+    year: "Year",
+    month: "Month",
   },
   reverse: {
     title: "Reversal entry",

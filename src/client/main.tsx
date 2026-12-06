@@ -3,6 +3,7 @@ import "./base.css";
 import "./ui/ui.css";
 import "./ui/controls.css";
 import "./ui/kocan.css";
+import "./ui/cells.css";
 import "./screens/screens.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
@@ -41,7 +42,7 @@ function App() {
       <p className="identity">
         {t.common.auth.identity(me.data.email, t.common.roles[me.data.role])}
       </p>
-      <Button onClick={() => logout.mutate()} disabled={logout.isPending}>
+      <Button variant="text" onClick={() => logout.mutate()} disabled={logout.isPending}>
         {t.common.actions.logout.label}
       </Button>
     </>

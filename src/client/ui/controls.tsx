@@ -1,7 +1,7 @@
 import { type ButtonHTMLAttributes, type ReactNode, useId } from "react";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "quiet" | "danger" | "reversal";
+  variant?: "primary" | "quiet" | "danger" | "reversal" | "text";
 };
 
 export function Button({ variant = "quiet", type = "button", className, ...rest }: ButtonProps) {

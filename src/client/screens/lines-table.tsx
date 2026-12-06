@@ -1,8 +1,11 @@
+import type { ReactNode } from "react";
 import { formatQuantityMilli, formatVatRate } from "../format/money";
 import { useI18n } from "../i18n/provider";
+import { MarkGlyph } from "../ui/glyphs";
+import { Inked } from "../ui/ink";
 import { Amount } from "../ui/marks";
 
-type Line = {
+export type Line = {
   description: string;
   quantityMilli: number;
   unitPriceMinor: number;
@@ -12,57 +15,117 @@ type Line = {
   vatMinor: number;
 };
 
-/** Read-only line items; figures right-aligned and tabular, scrollable by keyboard on narrow screens. */
-export function LinesTable({ lines, caption }: { lines: readonly Line[]; caption: string }) {
-  const { t, lang } = useI18n();
+/** What a cell needs beyond its value: its original reading (Q1) and whether the gate failed it (M3). */
+export type CellMarks = {
+  original: (path: string, current: unknown) => string | null;
+  failing: ReadonlySet<string>;
+};
+export const PLAIN: CellMarks = { original: () => null, failing: new Set() };
+
+/** The gate's verdict on one cell, in words as well as shape. */
+export function FailFlag() {
+  const { t } = useI18n();
+  return (
+    <span className="cell-flag">
+      <MarkGlyph mark="problem" />
+      <span className="visually-hidden">{t.documents.correction.checks.failed}</span>
+    </span>
+  );
+}
+
+function MarkedCell({
+  path,
+  value,
+  marks,
+  children,
+  num = true,
+}: {
+  path: string;
+  value: unknown;
+  marks: CellMarks;
+  children: ReactNode;
+  num?: boolean;
+}) {
+  const fails = marks.failing.has(path);
+  const cls = [num && "num", fails && "cell--fails"].filter(Boolean).join(" ");
+  return (
+    <td className={cls || undefined}>
+      <Inked original={marks.original(path, value)}>{children}</Inked>
+      {fails && <FailFlag />}
+    </td>
+  );
+}
+
+export function LineHead() {
+  const { t } = useI18n();
   const c = t.labels.lineColumns;
+  return (
+    <thead>
+      <tr>
+        <th scope="col">{c.description}</th>
+        {(
+          [
+            "quantityMilli",
+            "unitPriceMinor",
+            "discountMinor",
+            "vatRate",
+            "netMinor",
+            "vatMinor",
+          ] as const
+        ).map((k) => (
+          <th key={k} scope="col" className="num">
+            {c[k]}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+}
+
+/** Line items as read; corrected cells in ballpoint, cells the gate rejected flagged. */
+export function LinesTable({
+  lines,
+  caption,
+  marks = PLAIN,
+}: {
+  lines: readonly Line[];
+  caption: string;
+  marks?: CellMarks;
+}) {
+  const { lang } = useI18n();
+  const money = (i: number, key: keyof Line, v: number) => (
+    <MarkedCell path={`lines.${i}.${key}`} value={v} marks={marks}>
+      <Amount minor={v} />
+    </MarkedCell>
+  );
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-reachable.
     <section className="table-scroll" aria-label={caption} tabIndex={0}>
       <table className="cetvel">
         <caption>{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{c.description}</th>
-            <th scope="col" className="num">
-              {c.quantityMilli}
-            </th>
-            <th scope="col" className="num">
-              {c.unitPriceMinor}
-            </th>
-            <th scope="col" className="num">
-              {c.discountMinor}
-            </th>
-            <th scope="col" className="num">
-              {c.vatRate}
-            </th>
-            <th scope="col" className="num">
-              {c.netMinor}
-            </th>
-            <th scope="col" className="num">
-              {c.vatMinor}
-            </th>
-          </tr>
-        </thead>
+        <LineHead />
         <tbody>
           {lines.map((l, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: invoice lines are positional and never reordered.
             <tr key={i}>
-              <td>{l.description}</td>
-              <td className="num figure">{formatQuantityMilli(l.quantityMilli, lang)}</td>
-              <td className="num">
-                <Amount minor={l.unitPriceMinor} />
-              </td>
-              <td className="num">
-                <Amount minor={l.discountMinor} />
-              </td>
-              <td className="num figure">{formatVatRate(l.vatRate, lang)}</td>
-              <td className="num">
-                <Amount minor={l.netMinor} />
-              </td>
-              <td className="num">
-                <Amount minor={l.vatMinor} />
-              </td>
+              <MarkedCell
+                path={`lines.${i}.description`}
+                value={l.description}
+                marks={marks}
+                num={false}
+              >
+                {l.description}
+              </MarkedCell>
+              <MarkedCell path={`lines.${i}.quantityMilli`} value={l.quantityMilli} marks={marks}>
+                <span className="figure">{formatQuantityMilli(l.quantityMilli, lang)}</span>
+              </MarkedCell>
+              {money(i, "unitPriceMinor", l.unitPriceMinor)}
+              {money(i, "discountMinor", l.discountMinor)}
+              <MarkedCell path={`lines.${i}.vatRate`} value={l.vatRate} marks={marks}>
+                <span className="figure">{formatVatRate(l.vatRate, lang)}</span>
+              </MarkedCell>
+              {money(i, "netMinor", l.netMinor)}
+              {money(i, "vatMinor", l.vatMinor)}
             </tr>
           ))}
         </tbody>
@@ -71,38 +134,44 @@ export function LinesTable({ lines, caption }: { lines: readonly Line[]; caption
   );
 }
 
+type SumKey = "netMinor" | "vatMinor" | "grossMinor";
+
 /** Header net / VAT / gross written as a receipt sum: net + VAT = gross (M3, 0 kuruş tolerance). */
 export function HeaderSum({
-  net,
-  vat,
-  gross,
-  labels,
+  values,
+  marks = PLAIN,
+  render,
 }: {
-  net: number | null;
-  vat: number | null;
-  gross: number | null;
-  labels: { title: string; net: string; vat: string; gross: string };
+  values: Record<SumKey, number | null>;
+  marks?: CellMarks;
+  /** Editable sums replace the printed figure with an input. */
+  render?: (key: SumKey) => ReactNode;
 }) {
+  const { t } = useI18n();
+  const s = t.documents.sheet;
+  const row = (key: SumKey, label: string, total = false) => {
+    const fails = marks.failing.has(key);
+    return (
+      <div className={total ? "pusula-row pusula-row--total" : "pusula-row"}>
+        <dt>{label}</dt>
+        <dd className={fails ? "cell--fails" : undefined}>
+          {render ? (
+            render(key)
+          ) : (
+            <Inked original={marks.original(key, values[key])}>
+              <Amount minor={values[key]} />
+            </Inked>
+          )}
+          {fails && <FailFlag />}
+        </dd>
+      </div>
+    );
+  };
   return (
-    <dl className="pusula" aria-label={labels.title}>
-      <div className="pusula-row">
-        <dt>{labels.net}</dt>
-        <dd>
-          <Amount minor={net} />
-        </dd>
-      </div>
-      <div className="pusula-row">
-        <dt>+ {labels.vat}</dt>
-        <dd>
-          <Amount minor={vat} />
-        </dd>
-      </div>
-      <div className="pusula-row pusula-row--total">
-        <dt>= {labels.gross}</dt>
-        <dd>
-          <Amount minor={gross} />
-        </dd>
-      </div>
+    <dl className="pusula" aria-label={s.header}>
+      {row("netMinor", s.net)}
+      {row("vatMinor", `+ ${s.vat}`)}
+      {row("grossMinor", `= ${s.gross}`, true)}
     </dl>
   );
 }

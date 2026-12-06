@@ -14,7 +14,7 @@ export function Shell({ identity, children }: { identity?: ReactNode; children: 
       <header className="topbar">
         <Cluster gap={4} className="topbar-row">
           <p className="brand">{t.common.appName}</p>
-          <Cluster gap={4} className="topbar-tools">
+          <Cluster gap={3} className="topbar-tools">
             {identity}
             <LangSwitch />
           </Cluster>

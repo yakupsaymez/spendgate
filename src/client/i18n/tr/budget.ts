@@ -17,7 +17,8 @@ export const budget = {
     limit: "Limit (TL)",
     limitHint: "Örnek: 10.000,00",
     invalidLimit: { what: "Limit okunamadı.", fix: "Tutarı 10.000,00 biçiminde girin." },
-    invalidPeriod: { what: "Dönem okunamadı.", fix: "Ayı YYYY-AA biçiminde seçin." },
+    year: "Yıl",
+    month: "Ay",
   },
   reverse: {
     title: "Ters kayıt",

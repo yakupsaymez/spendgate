@@ -30,8 +30,26 @@
     vertical-align: top;
   }
 
+  .cetvel--edit td {
+    padding: var(--s-1) var(--s-2);
+  }
+
   .cetvel tbody tr:nth-child(even) td {
-    background: var(--zemin);
+    background: var(--satir-zemin);
+  }
+
+  .cetvel--edit .input--cell {
+    min-inline-size: var(--tutar-alan);
+  }
+
+  .cetvel tbody th {
+    text-align: start;
+    border-block-end: 0;
+    font-weight: var(--fw-text);
+  }
+
+  .cetvel .check--failed > * {
+    background: var(--uyari-zemin);
   }
 
   .cetvel td.figure {
@@ -69,54 +87,74 @@
     font-weight: var(--fw-strong);
   }
 
-  /* Signature: perforation and the tear-off slip */
+  /* Signature: a punched line of slots between two papers; the cut runs through the holes */
   .perforation {
     display: block;
     flex-shrink: 0;
   }
 
   .perforation--vertical {
-    inline-size: var(--delik-aralik);
+    inline-size: var(--delik-serit);
     block-size: 100%;
     min-block-size: var(--s-6);
   }
 
   .perforation--horizontal {
     inline-size: 100%;
-    block-size: var(--delik-aralik);
+    block-size: var(--delik-serit);
   }
 
-  .perforation-hole {
+  .perforation-slot {
     fill: var(--delik);
-    stroke: var(--cizgi);
-    stroke-width: 1;
   }
 
-  .slip {
-    background: var(--yuzey);
-    border: var(--cizgi-ince-k) solid var(--cizgi);
-    border-block-start: 0;
-    border-radius: 0 0 var(--r-kagit) var(--r-kagit);
+  .perforation-paper--stub {
+    fill: var(--kocan-zemin);
   }
 
+  .perforation-paper--sheet {
+    fill: var(--yuzey);
+  }
+
+  /* A slip is stub paper hanging under the sheet; tearing leaves half-slots on the sheet's edge */
   .slip-body {
     display: flex;
     flex-direction: column;
     gap: var(--s-3);
     padding: var(--s-4) var(--s-5) var(--s-5);
+    background: var(--kocan-zemin);
+    border-radius: 0 0 var(--r-kagit) var(--r-kagit);
   }
 
-  .slip-stub {
-    padding: var(--s-2) var(--s-4);
-    border-block-start: var(--cizgi-kalin) dashed var(--cizgi);
+  .slip-torn {
+    position: relative;
+  }
+
+  .slip-torn-note {
+    padding-block: var(--s-2);
     color: var(--metin-ikincil);
+  }
+
+  .slip-leaving {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 100%;
+    block-size: var(--s-7);
+    background: var(--kocan-zemin);
+    opacity: 0;
+    pointer-events: none;
     animation: kopar var(--sure-kopar) var(--egri);
   }
 
   @keyframes kopar {
     from {
+      opacity: 1;
+      transform: none;
+    }
+
+    to {
       opacity: 0;
-      transform: translateY(calc(-1 * var(--s-2)));
+      transform: translateY(var(--kopma-mesafe));
     }
   }
 

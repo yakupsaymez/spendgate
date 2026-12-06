@@ -4,6 +4,7 @@ export const common = {
   skipToContent: "İçeriğe geç",
   loading: "Yükleniyor…",
   lang: { groupLabel: "Dil", tr: "Türkçe", en: "English" },
+  ink: { readAs: "AI okuması:" },
   roles: { OPERATOR: "Operatör", FINANCE: "Finans" },
   auth: {
     title: "Giriş",

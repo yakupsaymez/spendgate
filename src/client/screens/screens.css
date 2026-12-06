@@ -43,7 +43,25 @@
     padding: var(--s-5);
   }
 
-  /* Stub | seam | sheet */
+  /* Actions that start a document sit on the desk, above the book */
+  .upload {
+    padding: var(--s-4) var(--s-5);
+    background: var(--yuzey);
+    border-radius: var(--r-kagit);
+  }
+
+  .upload-title {
+    font-size: var(--fs-2);
+  }
+
+  .upload-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(var(--alan-asgari), max-content));
+    align-items: end;
+    gap: var(--s-3) var(--s-5);
+  }
+
+  /* The book: stub paper | perforated seam | sheet paper, no gap between them */
   .kocan {
     display: grid;
     grid-template-columns: minmax(0, var(--kocan-genislik)) auto minmax(0, 1fr);
@@ -51,17 +69,30 @@
   }
 
   .kocan-stub {
-    padding-inline-end: var(--s-4);
+    padding: var(--s-4);
+    background: var(--kocan-zemin);
+    border-radius: var(--r-kagit) 0 0 var(--r-kagit);
+    min-inline-size: 0;
+  }
+
+  .kocan-seam {
+    display: flex;
+  }
+
+  .kocan-seam .perforation--horizontal {
+    display: none;
   }
 
   .kocan-sheet {
     padding: var(--s-5);
     background: var(--yuzey);
-    border-radius: var(--r-kagit);
+    border-radius: 0 var(--r-kagit) var(--r-kagit) 0;
     min-inline-size: 0;
   }
 
-  .sheet-empty {
+  .sheet-empty,
+  .reason-note,
+  .empty {
     max-inline-size: var(--metin-azami);
   }
 
@@ -69,12 +100,14 @@
     overflow-wrap: anywhere;
   }
 
-  .reason-note {
-    max-inline-size: var(--metin-azami);
-  }
-
   .only-narrow {
     display: none;
+  }
+
+  /* Quarantine (Q1): the only writable state, marked by the quarantine band */
+  .sheet-edit {
+    padding-inline-start: var(--s-4);
+    border-inline-start: var(--sol-bant) solid var(--uyari-zemin);
   }
 
   .stub-list {
@@ -84,6 +117,11 @@
     padding: 0;
     margin: 0;
     list-style: none;
+  }
+
+  .stub-item--open {
+    background: var(--yuzey);
+    border-radius: var(--r-kontrol);
   }
 
   .stub-row {
@@ -104,7 +142,6 @@
   }
 
   .stub-row[aria-current="true"] {
-    background: var(--yuzey);
     box-shadow: inset var(--sol-bant) 0 0 var(--metin);
   }
 
@@ -125,48 +162,46 @@
     grid-column: 2;
   }
 
-  .facts {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--alan-asgari), 1fr));
-    gap: var(--s-3) var(--s-5);
-  }
-
-  .facts dt {
-    font-size: var(--fs-0);
-    color: var(--metin-ikincil);
-  }
-
-  .facts dd {
-    font-weight: var(--fw-strong);
-    overflow-wrap: anywhere;
-  }
-
-  /* The only writable part of a sheet: quarantine correction (Q1) */
-  .correction {
-    padding: var(--s-4);
-    background: var(--zemin);
-    border-inline-start: var(--sol-bant) solid var(--uyari-zemin);
-    border-radius: var(--r-kagit);
-  }
-
-  .line-editor {
+  /* The open stub's carbon copy (L1) */
+  .carbon {
     display: flex;
     flex-direction: column;
     gap: var(--s-2);
+    padding: var(--s-2) var(--s-3) var(--s-3);
   }
 
-  .line-editor legend {
+  .carbon-title {
+    font-size: var(--fs-0);
+  }
+
+  .carbon-list {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .carbon-entry {
+    display: flex;
+    flex-direction: column;
+    padding-block: var(--s-1);
+    border-block-start: var(--cizgi-ince-k) dashed var(--cizgi);
+    font-size: var(--fs-0);
+  }
+
+  .carbon-event {
     font-weight: var(--fw-strong);
+  }
+
+  .carbon-detail {
+    overflow-wrap: anywhere;
   }
 
   .confirm {
     padding: var(--s-3) var(--s-4);
     border: var(--cizgi-kalin) dashed var(--metin);
     border-radius: var(--r-kontrol);
-    max-inline-size: var(--metin-azami);
-  }
-
-  .empty {
     max-inline-size: var(--metin-azami);
   }
 
@@ -190,7 +225,7 @@
     font-size: var(--fs-1);
   }
 
-  /* APPROVER: one lifted sheet */
+  /* APPROVER: one sheet on the desk */
   .approval {
     max-inline-size: var(--sayfa-azami);
     margin-inline: auto;
@@ -203,20 +238,28 @@
     font-size: var(--fs-2);
   }
 
-  .login-sheet {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    max-inline-size: var(--sayfa-azami);
-    margin-inline: auto;
-    background: var(--yuzey);
-    border-radius: var(--r-kagit);
+  /* Sign-in slip: stub on top, perforation, the part that is filled in */
+  .login-slip {
+    max-inline-size: var(--fis-genislik);
+    margin: var(--s-6) auto 0;
+  }
+
+  .login-stub {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-1);
+    padding: var(--s-4) var(--s-5);
+    background: var(--kocan-zemin);
+    border-radius: var(--r-kagit) var(--r-kagit) 0 0;
   }
 
   .login-form {
-    padding: var(--s-6);
-    max-inline-size: var(--metin-azami);
+    padding: var(--s-5);
+    background: var(--yuzey);
+    border-radius: 0 0 var(--r-kagit) var(--r-kagit);
   }
 
+  /* Narrow: the open sheet first, then a horizontal perforation, then its own stub only */
   @media (max-width: 60rem) {
     .page {
       padding: var(--s-3);
@@ -226,23 +269,44 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .kocan > .perforation {
-      display: none;
-    }
-
-    .kocan-stub {
-      padding-inline-end: 0;
-    }
-
-    .kocan-sheet,
     .approval,
     .login-form {
       padding: var(--s-4);
     }
 
-    .kocan--sheet-open > .kocan-stub,
-    .kocan:not(.kocan--sheet-open) > .kocan-sheet {
+    .kocan-sheet {
+      order: 1;
+      padding: var(--s-4);
+      border-radius: var(--r-kagit) var(--r-kagit) 0 0;
+    }
+
+    .kocan-seam {
+      order: 2;
+    }
+
+    .kocan-stub {
+      order: 3;
+      border-radius: var(--r-kagit);
+    }
+
+    .kocan-seam .perforation--vertical {
       display: none;
+    }
+
+    .kocan-seam .perforation--horizontal {
+      display: block;
+    }
+
+    .kocan:not(.kocan--sheet-open) > .kocan-sheet,
+    .kocan:not(.kocan--sheet-open) > .kocan-seam,
+    .kocan--sheet-open .segment-field,
+    .kocan--sheet-open .stub-item:not(.stub-item--open),
+    .workspace--sheet-open > .upload {
+      display: none;
+    }
+
+    .kocan--sheet-open > .kocan-stub {
+      border-radius: 0 0 var(--r-kagit) var(--r-kagit);
     }
 
     .only-narrow {

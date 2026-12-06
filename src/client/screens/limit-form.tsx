@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
-import { PERIOD_PATTERN } from "../../contracts/budget";
 import { errorCodeOf } from "../api-error";
 import { parseMoney } from "../format/money";
+import { currentPeriod, monthNames } from "../format/time";
 import { useI18n } from "../i18n/provider";
 import { useSaveLimit } from "../queries/budget";
 import { useDepartments } from "../queries/documents";
@@ -15,21 +15,21 @@ export function LimitForm({ onSaved }: { onSaved: (period: string) => void }) {
   const departments = useDepartments();
   const save = useSaveLimit();
   const [departmentId, setDepartmentId] = useState("");
-  const [period, setPeriod] = useState("");
+  // E1: a period is a year and a month picked by name; no free text, no browser month widget.
+  const [period, setPeriod] = useState(() => currentPeriod(new Date()));
   const [limit, setLimit] = useState("");
-  const [invalid, setInvalid] = useState<{ period: boolean; limit: boolean }>({
-    period: false,
-    limit: false,
-  });
+  const [invalidLimit, setInvalidLimit] = useState(false);
+  const [year, month] = period.split("-") as [string, string];
+  const thisYear = Number(currentPeriod(new Date()).slice(0, 4));
+  const years = Array.from({ length: 7 }, (_, i) => String(thisYear + 1 - i));
   const f = t.budget.limitForm;
   const selected = departmentId || departments.data?.[0]?.id || "";
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     const limitMinor = parseMoney(limit, lang);
-    const next = { period: !PERIOD_PATTERN.test(period), limit: limitMinor === null };
-    setInvalid(next);
-    if (next.period || limitMinor === null) return;
+    setInvalidLimit(limitMinor === null);
+    if (limitMinor === null) return;
     save.mutate(
       { departmentId: selected, period, limitMinor },
       { onSuccess: () => onSaved(period) },
@@ -63,23 +63,50 @@ export function LimitForm({ onSaved }: { onSaved: (period: string) => void }) {
               </select>
             )}
           </Field>
-          <Field label={f.period} error={invalid.period ? f.invalidPeriod.fix : null}>
-            {(p) => (
-              <input
-                {...p}
-                className="input"
-                type="month"
-                placeholder="YYYY-MM"
-                value={period}
-                onChange={(e) => setPeriod(e.target.value)}
-                required
-              />
-            )}
-          </Field>
+          <fieldset className="period-pick">
+            <legend className="field-label">{f.period}</legend>
+            <div className="period-pick-row">
+              <Field label={f.month}>
+                {(p) => (
+                  <select
+                    {...p}
+                    className="input"
+                    value={month}
+                    onChange={(e) => setPeriod(`${year}-${e.target.value}`)}
+                  >
+                    {monthNames(lang).map((name, i) => {
+                      const value = String(i + 1).padStart(2, "0");
+                      return (
+                        <option key={value} value={value}>
+                          {name}
+                        </option>
+                      );
+                    })}
+                  </select>
+                )}
+              </Field>
+              <Field label={f.year}>
+                {(p) => (
+                  <select
+                    {...p}
+                    className="input"
+                    value={year}
+                    onChange={(e) => setPeriod(`${e.target.value}-${month}`)}
+                  >
+                    {years.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            </div>
+          </fieldset>
           <Field
             label={f.limit}
             hint={f.limitHint}
-            error={invalid.limit ? f.invalidLimit.fix : null}
+            error={invalidLimit ? f.invalidLimit.fix : null}
           >
             {(p) => (
               <input

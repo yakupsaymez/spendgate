@@ -12,6 +12,9 @@ const apiTarget = process.env.API_PROXY_TARGET ?? "http://localhost:3000";
 export default defineConfig({
   plugins: [react()],
   server: {
+    // Dev pins 5173; E2E's CLI `--port 5174 --strictPort` overrides both (playwright.config.ts).
+    port: 5173,
+    strictPort: true,
     proxy: {
       "/auth": apiTarget,
       "/documents": apiTarget,

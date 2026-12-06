@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ApprovalView } from "../api";
 import { errorCodeOf } from "../api-error";
+import { fieldValue, originalReading } from "../format/fields";
 import { formatMinor } from "../format/money";
 import { formatCalendarDate, formatInstant, remainingUntil } from "../format/time";
 import { useI18n } from "../i18n/provider";
@@ -11,7 +12,8 @@ import { Cluster, Stack } from "../ui/layout";
 import { CorrectedMark } from "../ui/marks";
 import { ErrorNotice, Loading, ProblemNotice } from "../ui/notice";
 import { CorrectionHistory } from "./correction-history";
-import { HeaderSum, LinesTable } from "./lines-table";
+import { InvoiceBody } from "./invoice-body";
+import type { CellMarks } from "./lines-table";
 
 /**
  * APPROVER: no account, no session; the single-use token in the URL is the only credential (A1).
@@ -56,6 +58,13 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
   const a = t.approval;
   const s = t.documents.sheet;
   const left = remainingUntil(doc.expiresAt, now);
+  // Q2: the approver reads corrections off the sheet itself, in ballpoint over the struck reading.
+  const original = originalReading(doc.corrections);
+  const marks: CellMarks = {
+    original: (path, current) =>
+      original(path, current, (p, v) => fieldValue(p, v, lang, () => undefined)),
+    failing: new Set(),
+  };
   const amount = formatMinor(doc.netMinor, lang);
   const decidedNote =
     decide.data === "approve" ? a.approved(amount) : decide.data === "reject" ? a.rejected : "";
@@ -79,30 +88,34 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
             </CorrectedMark>
           )}
         </Stack>
-        <dl className="facts">
-          <div>
-            <dt>{s.supplierTaxId}</dt>
-            <dd className="figure">{doc.supplierTaxId}</dd>
-          </div>
-          <div>
-            <dt>{s.invoiceNo}</dt>
-            <dd className="figure">{doc.invoiceNo}</dd>
-          </div>
-          <div>
-            <dt>{s.invoiceDate}</dt>
-            <dd>{doc.invoiceDate ? formatCalendarDate(doc.invoiceDate, lang) : "—"}</dd>
-          </div>
-          <div>
-            <dt>{t.documents.list.file}</dt>
-            <dd>{doc.fileName}</dd>
-          </div>
-        </dl>
-        <LinesTable lines={doc.lines} caption={s.lines} />
-        <HeaderSum
-          net={doc.netMinor}
-          vat={doc.vatMinor}
-          gross={doc.grossMinor}
-          labels={{ title: s.header, net: s.net, vat: s.vat, gross: s.gross }}
+        <InvoiceBody
+          marks={marks}
+          linesCaption={s.lines}
+          lines={doc.lines}
+          sums={doc}
+          cells={[
+            {
+              label: s.supplierTaxId,
+              path: "supplierTaxId",
+              raw: doc.supplierTaxId,
+              value: doc.supplierTaxId,
+              figure: true,
+            },
+            {
+              label: s.invoiceNo,
+              path: "invoiceNo",
+              raw: doc.invoiceNo,
+              value: doc.invoiceNo,
+              figure: true,
+            },
+            {
+              label: s.invoiceDate,
+              path: "invoiceDate",
+              raw: doc.invoiceDate,
+              value: doc.invoiceDate ? formatCalendarDate(doc.invoiceDate, lang) : "—",
+            },
+            { label: t.documents.list.file, value: doc.fileName },
+          ]}
         />
         {doc.corrections.length > 0 && <CorrectionHistory corrections={doc.corrections} />}
         <TearSlip title={a.slip} torn={decide.isSuccess} tornNote={decidedNote}>

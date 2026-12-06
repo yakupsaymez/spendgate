@@ -14,18 +14,14 @@ export function Workspace({ role }: { role: Role }) {
   const [openId, open] = useOpenDocument();
   const isOperator = role === "OPERATOR";
   return (
-    <Stack gap={6}>
+    <Stack gap={5} className={openId ? "workspace workspace--sheet-open" : "workspace"}>
       {!isOperator && <EnvelopePanel />}
+      {isOperator && <UploadForm onUploaded={open} />}
       <KocanSplit
         sheetOpen={openId !== null}
         stubLabel={t.documents.stubLabel}
         sheetLabel={t.documents.sheetLabel}
-        stub={
-          <Stack gap={5}>
-            {isOperator && <UploadForm onUploaded={open} />}
-            <StubList role={role} openId={openId} onOpen={open} />
-          </Stack>
-        }
+        stub={<StubList role={role} openId={openId} onOpen={open} />}
         sheet={
           openId ? (
             <DocumentSheet key={openId} id={openId} role={role} onClose={() => open(null)} />

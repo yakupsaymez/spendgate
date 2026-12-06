@@ -59,36 +59,35 @@ function detailOf(
   }
 }
 
-/** The stub's bottom: append-only history (L1), newest last, exactly as the database holds it. */
+/**
+ * The open stub's carbon copy (L1): every audited step, append-only and newest last, exactly as the
+ * database holds it. It lives in the stub column because it only ever grows.
+ */
 export function AuditTrail({ audit }: { audit: readonly AuditRow[] }) {
   const { t, lang } = useI18n();
   const departments = useDepartments();
   const departmentName = (id: string) => departments.data?.find((d) => d.id === id)?.name;
   const a = t.documents.audit;
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-reachable.
-    <section className="table-scroll stub-bottom" aria-label={a.title} tabIndex={0}>
-      <table className="cetvel cetvel--audit">
-        <caption>{a.title}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{a.event}</th>
-            <th scope="col">{a.detail}</th>
-            <th scope="col">{a.actor}</th>
-            <th scope="col">{a.at}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {audit.map((row) => (
-            <tr key={row.id}>
-              <td>{t.labels.events[row.event]}</td>
-              <td>{detailOf(row, t, lang, departmentName)}</td>
-              <td>{t.labels.actors[actorOf(row.event, row.actorId)]}</td>
-              <td className="figure">{formatInstant(row.createdAt, lang)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <section className="carbon" aria-label={a.title}>
+      <h3 className="carbon-title">{a.title}</h3>
+      <ol className="carbon-list">
+        {audit.map((row) => {
+          const detail = detailOf(row, t, lang, departmentName);
+          return (
+            <li key={row.id} className="carbon-entry">
+              <span className="carbon-event">{t.labels.events[row.event]}</span>
+              {detail && <span className="carbon-detail">{detail}</span>}
+              <span className="carbon-meta">
+                {t.labels.actors[actorOf(row.event, row.actorId)]},{" "}
+                <time className="figure" dateTime={String(row.createdAt)}>
+                  {formatInstant(row.createdAt, lang)}
+                </time>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }

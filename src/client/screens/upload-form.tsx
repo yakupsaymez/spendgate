@@ -14,6 +14,7 @@ export function UploadForm({ onUploaded }: { onUploaded: (id: string) => void })
   const [file, setFile] = useState<File | null>(null);
   const [missingFile, setMissingFile] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const u = t.documents.upload;
   const selected = departmentId || departments.data?.[0]?.id || "";
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -41,41 +42,60 @@ export function UploadForm({ onUploaded }: { onUploaded: (id: string) => void })
   return (
     <form onSubmit={onSubmit} className="upload" aria-labelledby="upload-title">
       <Stack gap={3}>
-        <h2 id="upload-title">{t.documents.upload.title}</h2>
-        <Field label={t.documents.upload.department}>
-          {(p) => (
-            <select
-              {...p}
-              className="input"
-              value={selected}
-              onChange={(e) => setDepartmentId(e.target.value)}
-            >
-              {departments.data?.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field id="upload-file" label={t.documents.upload.file} hint={t.documents.upload.hint}>
-          {(p) => (
-            <input
-              {...p}
-              ref={input}
-              className="input input--file"
-              type="file"
-              onChange={(e) => {
-                setFile(e.target.files?.[0] ?? null);
-                setMissingFile(false);
-              }}
-            />
-          )}
-        </Field>
-        <div>
-          <Button type="submit" variant="primary" disabled={upload.isPending || !selected}>
-            {t.common.actions.upload.label}
-          </Button>
+        <h2 id="upload-title" className="upload-title">
+          {u.title}
+        </h2>
+        <div className="upload-row">
+          <Field label={t.documents.upload.department}>
+            {(p) => (
+              <select
+                {...p}
+                className="input"
+                value={selected}
+                onChange={(e) => setDepartmentId(e.target.value)}
+              >
+                {departments.data?.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          {/* The native picker speaks the browser's language; this one speaks the app's. */}
+          <div className="field">
+            <span className="field-label" id="upload-file-label">
+              {u.file}
+            </span>
+            <div className="file-pick">
+              <input
+                ref={input}
+                id="upload-file"
+                className="file-input visually-hidden"
+                type="file"
+                aria-labelledby="upload-file-label"
+                aria-describedby="upload-file-name upload-file-hint"
+                onChange={(e) => {
+                  setFile(e.target.files?.[0] ?? null);
+                  setMissingFile(false);
+                }}
+              />
+              <label htmlFor="upload-file" className="btn btn--quiet file-button">
+                {u.choose}
+              </label>
+              <span id="upload-file-name" className={file ? "file-name" : "file-name muted"}>
+                {file?.name ?? u.noFile}
+              </span>
+            </div>
+            <span className="field-hint" id="upload-file-hint">
+              {u.hint}
+            </span>
+          </div>
+          <div>
+            <Button type="submit" variant="primary" disabled={upload.isPending || !selected}>
+              {t.common.actions.upload.label}
+            </Button>
+          </div>
         </div>
         {missingFile && <ProblemNotice problem={t.documents.upload.pickFile} />}
         {upload.isError && <ErrorNotice code={errorCodeOf(upload.error)} />}

@@ -46,12 +46,21 @@ const TEXT_PAIRS: [string, string][] = [
   ["kagit-sayfa", "defter-yesil"],
   ["kagit-sayfa", "defter-yesil-koyu"],
   ["kagit-sayfa", "karbon"],
+  ["karbon", "masa"],
+  ["karbon-soluk", "masa"],
+  ["karbon", "kocan-kagit"],
+  ["karbon-soluk", "kocan-kagit"],
+  ["suret-murekkep", "kocan-kagit"],
+  ["tukenmez", "kagit-sayfa"],
+  ["tukenmez", "kocan-kagit"],
+  ["tukenmez", "karantina-sari"],
 ];
 
 // Control boundaries and focus ring (WCAG 1.4.11, 3:1).
 const UI_PAIRS: [string, string][] = [
   ["karbon-cizgi", "kagit-sayfa"],
   ["karbon-cizgi", "kagit"],
+  ["karbon-cizgi", "kocan-kagit"],
   ["karbon", "kagit"],
 ];
 

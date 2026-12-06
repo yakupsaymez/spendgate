@@ -21,12 +21,18 @@ export async function logout(page: Page) {
 
 /** Uploads a demo invoice (FakeLLMAdapter picks its script by file name). */
 export async function upload(page: Page, name: string, department = "Operations") {
-  await stub(page).getByLabel(tr.documents.upload.department).selectOption({ label: department });
+  await page
+    .getByRole("form", { name: tr.documents.upload.title })
+    .getByLabel(tr.documents.upload.department)
+    .selectOption({ label: department });
   await page.getByLabel(tr.documents.upload.file).setInputFiles({ name, ...PDF });
   await page.getByRole("button", { name: tr.common.actions.upload.label, exact: true }).click();
 }
 
 const stub = (page: Page) => page.getByRole("region", { name: tr.documents.stubLabel });
+/** The open stub's carbon copy: the audit trail now lives in the stub column (L1). */
+export const carbon = (page: Page) =>
+  stub(page).getByRole("region", { name: tr.documents.audit.title });
 export const sheet = (page: Page) => page.getByRole("region", { name: tr.documents.sheetLabel });
 
 export async function expectStatus(

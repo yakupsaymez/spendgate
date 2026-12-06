@@ -63,3 +63,33 @@ export function actorOf(event: AuditEvent, actorId: string | null): Actor {
       return "FINANCE";
   }
 }
+
+export type Correction = { field: string; before: unknown; after: unknown };
+
+/** Q1: FIELD_CORRECTED audit rows carry `{field, value}` before and after. */
+export function correctionsOfAudit(
+  audit: readonly { event: AuditEvent; before: unknown; after: unknown }[],
+): Correction[] {
+  const pick = (v: unknown) => (v ?? {}) as { field?: unknown; value?: unknown };
+  return audit
+    .filter((row) => row.event === "FIELD_CORRECTED")
+    .map((row) => ({
+      field: String(pick(row.before).field ?? pick(row.after).field ?? ""),
+      before: pick(row.before).value ?? null,
+      after: pick(row.after).value ?? null,
+    }));
+}
+
+/**
+ * Q1/Q2 ink: the first reading of every corrected field. Returns the display text of that reading
+ * for `path`, or `null` when the field was never corrected or was corrected back to it.
+ */
+export function originalReading(corrections: readonly Correction[]) {
+  const first = new Map<string, unknown>();
+  for (const c of corrections) if (!first.has(c.field)) first.set(c.field, c.before);
+  return (path: string, current: unknown, show: (path: string, value: unknown) => string) => {
+    if (!first.has(path)) return null;
+    const was = first.get(path);
+    return JSON.stringify(was) === JSON.stringify(current) ? null : show(path, was);
+  };
+}

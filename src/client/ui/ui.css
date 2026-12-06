@@ -56,6 +56,15 @@
   .amount {
     font-family: var(--font-figure);
     font-variant-numeric: tabular-nums;
+    letter-spacing: var(--rakam-aralik);
+  }
+
+  /* The currency unit sits apart from the figures: text face, smaller, quieter */
+  .amount-unit {
+    font-family: var(--font-text);
+    font-size: var(--birim-boy);
+    letter-spacing: 0;
+    color: var(--metin-ikincil);
   }
 
   .amount {
@@ -64,6 +73,10 @@
 
   .amount--negative {
     color: var(--negatif);
+  }
+
+  .amount--negative .amount-unit {
+    color: inherit;
   }
 
   .amount--lead {

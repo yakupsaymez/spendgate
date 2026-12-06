@@ -1,0 +1,103 @@
+/* Form cells and ink layers: the printed invoice form and who wrote each value on it. */
+@layer primitives {
+  .form-cells {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--alan-asgari), 1fr));
+    border-block-start: var(--hucre-cizgi) solid var(--cizgi);
+    border-inline-start: var(--hucre-cizgi) solid var(--cizgi);
+  }
+
+  .form-cells--stacked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-cell {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-0);
+    min-inline-size: 0;
+    padding: var(--s-1) var(--s-2) var(--s-2);
+    border-inline-end: var(--hucre-cizgi) solid var(--cizgi);
+    border-block-end: var(--hucre-cizgi) solid var(--cizgi);
+  }
+
+  .form-cell--invalid {
+    background: var(--uyari-zemin);
+  }
+
+  .form-cell-label {
+    font-size: var(--fs-0);
+    color: var(--metin-ikincil);
+  }
+
+  .form-cell-value {
+    font-weight: var(--fw-strong);
+    overflow-wrap: anywhere;
+  }
+
+  .form-cell-hint {
+    font-size: var(--fs-0);
+    color: var(--metin-ikincil);
+  }
+
+  /* An input written into a cell: no frame of its own, only the line it is written on */
+  .input--cell {
+    min-block-size: var(--s-6);
+    padding: var(--s-1) 0;
+    border: 0;
+    border-block-end: var(--cizgi-ince-k) dashed var(--cizgi);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .input--sum {
+    max-inline-size: var(--tutar-alan);
+  }
+
+  /* Ink: printed by the system, written by a person, copied into the record */
+  .ink-print {
+    color: var(--murekkep-baski);
+  }
+
+  .ink-hand {
+    display: inline-flex;
+    flex-direction: column;
+    color: var(--murekkep-el);
+  }
+
+  .num .ink-hand,
+  .pusula-row .ink-hand {
+    align-items: flex-end;
+  }
+
+  .ink-hand-input {
+    color: var(--murekkep-el);
+  }
+
+  .ink-was {
+    font-size: var(--not-boy);
+    font-weight: var(--fw-text);
+    color: var(--metin-ikincil);
+  }
+
+  .carbon {
+    color: var(--murekkep-kopya);
+  }
+
+  /* The gate's verdict on a cell (M3) */
+  .cell--fails {
+    background: var(--uyari-zemin);
+  }
+
+  .cell-flag,
+  .check-result {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-1);
+  }
+
+  .cell-flag {
+    padding-inline-start: var(--s-1);
+    color: var(--uyari-metin);
+  }
+}

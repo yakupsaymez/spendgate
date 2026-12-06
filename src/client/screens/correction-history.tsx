@@ -11,7 +11,7 @@ export function CorrectionHistory({ corrections }: { corrections: ApprovalView["
   const noDepartment = () => undefined;
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-reachable.
-    <section className="table-scroll" aria-label={t.approval.history} tabIndex={0}>
+    <section className="table-scroll carbon" aria-label={t.approval.history} tabIndex={0}>
       <table className="cetvel">
         <caption>{t.approval.history}</caption>
         <thead>

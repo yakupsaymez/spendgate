@@ -88,6 +88,7 @@
   .input--figure {
     font-family: var(--font-figure);
     font-variant-numeric: tabular-nums;
+    letter-spacing: var(--rakam-aralik);
   }
 
   .input--amount {
@@ -112,32 +113,92 @@
     gap: var(--s-3) var(--s-4);
   }
 
-  .filter {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s-2);
-  }
-
-  .filter-option,
-  .lang-option {
-    min-block-size: var(--kontrol-yukseklik);
-    padding: var(--s-1) var(--s-3);
+  /* One-piece segmented controls: the status filter and the TR/EN switch */
+  .segment,
+  .lang-switch {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     border: var(--cizgi-ince-k) solid var(--cizgi);
     border-radius: var(--r-kontrol);
+    overflow: hidden;
+  }
+
+  .segment-option,
+  .lang-option {
+    min-block-size: var(--kontrol-yukseklik);
+    padding: var(--s-1);
+    border: 0;
     background: transparent;
+    font-size: var(--fs-0);
     cursor: pointer;
   }
 
-  .filter-option[aria-pressed="true"],
+  .segment-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: var(--lh-tight);
+  }
+
+  .segment-count {
+    font-weight: var(--fw-strong);
+  }
+
+  .lang-option {
+    min-block-size: var(--s-6);
+    padding-inline: var(--s-2);
+    font-weight: var(--fw-strong);
+  }
+
+  .segment-option + .segment-option,
+  .lang-option + .lang-option {
+    border-inline-start: var(--cizgi-ince-k) solid var(--cizgi);
+  }
+
+  .segment-option[aria-pressed="true"],
   .lang-option[aria-pressed="true"] {
     background: var(--metin);
-    border-color: var(--metin);
     color: var(--yuzey);
   }
 
-  .lang-switch {
+  /* Sign-out and other secondary actions: text weight, no frame */
+  .btn--text {
+    min-block-size: var(--s-6);
+    padding: var(--s-1);
+    border-color: transparent;
+    font-weight: var(--fw-text);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .file-pick {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-2) var(--s-3);
+  }
+
+  .file-input:focus-visible + .file-button {
+    outline: var(--odak-halka) solid var(--odak);
+    outline-offset: 2px;
+  }
+
+  .file-name {
+    font-size: var(--fs-0);
+    overflow-wrap: anywhere;
+  }
+
+  .period-pick {
+    display: flex;
+    flex-direction: column;
     gap: var(--s-1);
+  }
+
+  .period-pick-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-2);
   }
 
   /* Notices: what happened + how to fix it, with a left band and a glyph */

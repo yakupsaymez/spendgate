@@ -1,6 +1,7 @@
 import { LANGS } from "../i18n/lang";
 import { useI18n } from "../i18n/provider";
 
+/** One compact TR/EN control; each code also carries the language's own name for assistive tech. */
 export function LangSwitch() {
   const { lang, setLang, t } = useI18n();
   return (
@@ -15,7 +16,8 @@ export function LangSwitch() {
           aria-pressed={lang === l}
           onClick={() => setLang(l)}
         >
-          {t.common.lang[l]}
+          {l.toUpperCase()}
+          <span className="visually-hidden"> {t.common.lang[l]}</span>
         </button>
       ))}
     </fieldset>

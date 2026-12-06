@@ -2,14 +2,18 @@ import { useState } from "react";
 import type { Role } from "../api";
 import { errorCodeOf } from "../api-error";
 import { useI18n } from "../i18n/provider";
-import { useDocuments } from "../queries/documents";
+import { useDocument, useDocuments } from "../queries/documents";
 import { inGroup, STATUS_GROUPS, type StatusGroup } from "../status-groups";
 import { Button } from "../ui/controls";
 import { Cluster, Stack } from "../ui/layout";
 import { Amount, StatusMark } from "../ui/marks";
 import { ErrorNotice, Loading } from "../ui/notice";
+import { AuditTrail } from "./audit-trail";
 
-/** The stub: one line per document with its mark and net amount; opening shows the sheet. */
+/**
+ * The stub column (L1): one stub per document with its mark and net amount. The open document's
+ * stub unfolds into its carbon copy, the audit trail, which only ever grows.
+ */
 export function StubList({
   role,
   openId,
@@ -25,27 +29,32 @@ export function StubList({
 
   if (list.isError) return <ErrorNotice code={errorCodeOf(list.error)} />;
   if (!list.data) return <Loading />;
-  const rows = list.data.filter((d) => inGroup(d.status, group));
+  const all = list.data;
+  // The open stub stays in view even after its document moves to another group.
+  const rows = all.filter((d) => inGroup(d.status, group) || d.id === openId);
 
   return (
     <Stack gap={3}>
-      <fieldset className="filter">
+      <fieldset className="segment-field">
         <legend className="field-label">{t.documents.filters.label}</legend>
-        <Cluster gap={2}>
+        <div className="segment">
           {STATUS_GROUPS.map((g) => (
             <button
               key={g}
               type="button"
-              className="filter-option"
+              className="segment-option"
               aria-pressed={group === g}
               onClick={() => setGroup(g)}
             >
-              {t.documents.filters[g]}
+              <span>{t.documents.filters[g]}</span>{" "}
+              <span className="segment-count figure">
+                {all.filter((d) => inGroup(d.status, g)).length}
+              </span>
             </button>
           ))}
-        </Cluster>
+        </div>
       </fieldset>
-      {list.data.length === 0 ? (
+      {all.length === 0 ? (
         <EmptyInvitation role={role} />
       ) : rows.length === 0 ? (
         <Cluster gap={3} className="empty">
@@ -55,7 +64,7 @@ export function StubList({
       ) : (
         <ol className="stub-list" aria-label={t.documents.list.caption}>
           {rows.map((d) => (
-            <li key={d.id}>
+            <li key={d.id} className={d.id === openId ? "stub-item stub-item--open" : "stub-item"}>
               <button
                 type="button"
                 className="stub-row"
@@ -66,12 +75,18 @@ export function StubList({
                 <StatusMark status={d.status} reason={d.quarantineReason} />
                 <Amount minor={d.netMinor} />
               </button>
+              {d.id === openId && <OpenStubRecord id={d.id} />}
             </li>
           ))}
         </ol>
       )}
     </Stack>
   );
+}
+
+function OpenStubRecord({ id }: { id: string }) {
+  const detail = useDocument(id);
+  return detail.data ? <AuditTrail audit={detail.data.audit} /> : null;
 }
 
 /** An empty stub invites exactly one next step. */

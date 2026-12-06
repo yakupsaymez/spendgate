@@ -5,6 +5,7 @@ export const common: typeof tr = {
   skipToContent: "Skip to content",
   loading: "Loading…",
   lang: { groupLabel: "Language", tr: "Türkçe", en: "English" },
+  ink: { readAs: "AI reading:" },
   roles: { OPERATOR: "Operator", FINANCE: "Finance" },
   auth: {
     title: "Sign in",
