@@ -9,7 +9,7 @@ async function login(page: Page, creds: { email: string; password: string }): Pr
   await expect(page.getByRole("button", { name: "Çıkış yap" })).toBeVisible();
 }
 
-test("FINANCE sets the envelope, OPERATOR submits, a session-less APPROVER posts it once", async ({
+test("FINANCE sets the envelope, OPERATOR submits, APPROVER posts once, FINANCE reverses", async ({
   page,
   browser,
 }) => {
@@ -56,4 +56,18 @@ test("FINANCE sets the envelope, OPERATOR submits, a session-less APPROVER posts
 
   await page.reload();
   await expect(detail.getByText("Durum: POSTED")).toBeVisible();
+  await page.getByRole("button", { name: "Çıkış yap" }).click();
+
+  // Row 17: FINANCE reverses the posting with a mandatory reason (L4).
+  await login(page, E2E_FINANCE);
+  await page
+    .getByRole("row", { name: /fatura-onay\.pdf/ })
+    .getByRole("button", { name: "Aç" })
+    .click();
+  const reversal = detail.getByRole("form", { name: "Ters kayıt" });
+  await expect(reversal.getByRole("button", { name: "Ters kayıt (REVERSE)" })).toBeDisabled();
+  await reversal.getByLabel("Gerekçe").fill("Hatalı tedarikçi faturası");
+  await reversal.getByRole("button", { name: "Ters kayıt (REVERSE)" }).click();
+  await expect(detail.getByText("Durum: REVERSED")).toBeVisible();
+  await expect(detail.getByText(/REVERSED .*Hatalı tedarikçi faturası/)).toBeVisible();
 });

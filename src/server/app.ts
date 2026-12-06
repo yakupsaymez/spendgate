@@ -17,7 +17,8 @@ const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const DUMMY_HASH =
   "scrypt$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==";
 
-export function createApp(db: Db, extractor: LLMExtractorPort) {
+/** `now` is the request-time clock (A5: injected, so SLA tests can pin it). */
+export function createApp(db: Db, extractor: LLMExtractorPort, now = () => new Date()) {
   const auth = createAuth(db);
   const { requireSession } = auth;
 
@@ -50,7 +51,7 @@ export function createApp(db: Db, extractor: LLMExtractorPort) {
       return c.json({ email, role }, 200);
     })
     .route("/", documentRoutes(db, extractor, auth))
-    .route("/", budgetRoutes(db, auth));
+    .route("/", budgetRoutes(db, auth, now));
 
   return routes;
 }

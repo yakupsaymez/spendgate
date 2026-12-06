@@ -53,6 +53,11 @@ const defaultMode = (): ExtractorMode =>
 export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
   const scripts = new Map<string, FakeScript>();
   const h = {} as Harness;
+  // Request-time clock; `null` means the real clock. Lets SLA tests pin T in the past.
+  let pinnedNow: Date | null = null;
+  const setNow = (at: Date | null) => {
+    pinnedNow = at;
+  };
   const extractor: LLMExtractorPort =
     mode === "fake"
       ? new FakeLLMAdapter(scripts)
@@ -68,7 +73,7 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
     h.conn = createDb();
     await h.conn.db.execute(sql`TRUNCATE sessions, users, departments, documents CASCADE`);
     await seed(h.conn.db, { operator: OPERATOR, finance: FINANCE });
-    h.client = testClient(createApp(h.conn.db, extractor));
+    h.client = testClient(createApp(h.conn.db, extractor, () => pinnedNow ?? new Date()));
     h.operatorCookie = await loginCookie(OPERATOR);
     h.financeCookie = await loginCookie(FINANCE);
     const [op] = await h.conn.db.select().from(users).where(eq(users.email, OPERATOR.email));
@@ -149,6 +154,12 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
     return body.approvalLink.split("/").pop() as string;
   };
 
+  const reverse = (id: string, reason: string, cookie = h.financeCookie) =>
+    h.client.documents[":id"].reverse.$post(
+      { param: { id }, json: { reason } },
+      { headers: { cookie } },
+    );
+
   // Lazy: the client only exists after beforeAll. No cookie: the token is the credential.
   const approval = () => h.client.approvals[":token"];
 
@@ -164,5 +175,7 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
     submit,
     submitOk,
     approval,
+    reverse,
+    setNow,
   };
 }

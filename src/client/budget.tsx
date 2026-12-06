@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { hc } from "hono/client";
 import { type FormEvent, useState } from "react";
+import { canReverse, canSubmit } from "../domain/budget";
 import type { AppType } from "../server/app";
 import { formatMinor, parseTl } from "./money";
 
 const api = hc<AppType>("/");
+type DocStatus = Parameters<typeof canSubmit>[0]["status"];
 const ENVELOPES_KEY = ["envelopes"] as const;
 
 const ERROR_TEXT: Record<string, string> = {
@@ -12,6 +14,7 @@ const ERROR_TEXT: Record<string, string> = {
   ENVELOPE_NOT_FOUND: "Bu ay için zarf yok",
   LIMIT_BELOW_COMMITTED: "Limit kullanılmış tutarın altına inemez",
   INVALID_TRANSITION: "Bu durumda işlem yapılamaz",
+  REASON_REQUIRED: "Gerekçe zorunlu",
 };
 
 const errorText = async (res: Response, fallback: string) => {
@@ -125,10 +128,10 @@ export function EnvelopePanel() {
 }
 
 /**
- * OPERATOR: SUBMIT (row 9). The approval link exists only in the submit response (A2), so it is kept
+ * OPERATOR: SUBMIT (rows 9 and 15). The approval link exists only in the submit response (A2), so it is kept
  * in component state while the document moves on to RESERVED.
  */
-export function SubmitPanel({ id, status }: { id: string; status: string }) {
+export function SubmitPanel({ id, status }: { id: string; status: DocStatus }) {
   const qc = useQueryClient();
   const [link, setLink] = useState<string | null>(null);
   const submit = useMutation({
@@ -143,10 +146,11 @@ export function SubmitPanel({ id, status }: { id: string; status: string }) {
       void qc.invalidateQueries({ queryKey: ENVELOPES_KEY });
     },
   });
-  if (!link && status !== "EXTRACTED") return null;
+  const submittable = canSubmit({ status });
+  if (!link && !submittable) return null;
   return (
     <div>
-      {status === "EXTRACTED" && (
+      {submittable && (
         <button type="button" onClick={() => submit.mutate()} disabled={submit.isPending}>
           Onaya sun
         </button>
@@ -158,5 +162,40 @@ export function SubmitPanel({ id, status }: { id: string; status: string }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** FINANCE: REVERSE a POSTED document with a mandatory reason (row 17, L4). */
+export function ReversePanel({ id, status }: { id: string; status: DocStatus }) {
+  const qc = useQueryClient();
+  const [reason, setReason] = useState("");
+  const reverse = useMutation({
+    mutationFn: async () => {
+      const res = await api.documents[":id"].reverse.$post({ param: { id }, json: { reason } });
+      if (res.status !== 200) throw new Error(await errorText(res, "Ters kayıt reddedildi"));
+    },
+    onSuccess: () => {
+      setReason("");
+      // The document, the list and the refunded envelope balance all change (E2).
+      void qc.invalidateQueries({ queryKey: ["documents"] });
+      void qc.invalidateQueries({ queryKey: ENVELOPES_KEY });
+    },
+  });
+  if (!canReverse({ status })) return null;
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    reverse.mutate();
+  };
+  return (
+    <form onSubmit={onSubmit} aria-label="Ters kayıt">
+      <label>
+        Gerekçe
+        <input value={reason} onChange={(e) => setReason(e.target.value)} required />
+      </label>
+      <button type="submit" disabled={reverse.isPending || reason.trim() === ""}>
+        Ters kayıt (REVERSE)
+      </button>
+      {reverse.isError && <p role="alert">{reverse.error.message}</p>}
+    </form>
   );
 }

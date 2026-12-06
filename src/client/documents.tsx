@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import type { DocumentFields } from "../contracts/documents";
 import { canCorrect, canDiscard } from "../domain/document";
 import type { AppType } from "../server/app";
-import { SubmitPanel } from "./budget";
+import { ReversePanel, SubmitPanel } from "./budget";
 import { formatMinor } from "./money";
 
 const api = hc<AppType>("/");
@@ -298,6 +298,7 @@ function DocumentDetail({ id, isOperator }: { id: string; isOperator: boolean })
         <CorrectionForm key={doc.audit.length} doc={{ ...doc, fields }} />
       )}
       {isOperator && <SubmitPanel key={doc.id} id={doc.id} status={doc.status} />}
+      {!isOperator && <ReversePanel key={doc.id} id={doc.id} status={doc.status} />}
       {isOperator && canDiscard(doc) && (
         <button type="button" onClick={() => discard.mutate()} disabled={discard.isPending}>
           İptal et (DISCARD)

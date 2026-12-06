@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { hc, type InferResponseType } from "hono/client";
 import type { AppType } from "../server/app";
 import { formatMinor } from "./money";
+import { formatIstanbul } from "./time";
 
 const api = hc<AppType>("/");
 type View = InferResponseType<(typeof api.approvals)[":token"]["$get"], 200>;
@@ -52,6 +53,7 @@ export function ApprovalPage({ token }: { token: string }) {
       <p>
         KDV: {formatMinor(doc.vatMinor)} · Brüt: {formatMinor(doc.grossMinor)}
       </p>
+      <p>Son geçerlilik: {formatIstanbul(doc.expiresAt)} (İstanbul)</p>
       {doc.manuallyCorrected && <p>Elle düzeltildi</p>}
       {doc.corrections.length > 0 && (
         <table aria-label="Düzeltme geçmişi">

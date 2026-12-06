@@ -89,7 +89,7 @@ describe("APPROVE / REJECT via single-use link (rows 12–13)", () => {
     expect((await s.approval().approve.$post({ param: { token: "short" } })).status).toBe(400);
   });
 
-  it("expired token → 410 with no state change (sweep is Slice 5)", async () => {
+  it("AC5.2 expired token → 410 and the click expires the reservation in the same transaction", async () => {
     const { id, token } = await reserved(50_000, "2027-04");
     const reservation = await reservationOf(id);
     await h.conn.db
@@ -97,11 +97,11 @@ describe("APPROVE / REJECT via single-use link (rows 12–13)", () => {
       .set({ expiresAt: sql`now() - interval '1 second'` })
       .where(eq(approvalTokens.reservationId, reservation?.id as string));
 
-    expect((await s.approval().$get({ param: { token } })).status).toBe(410);
     expect((await s.approval().approve.$post({ param: { token } })).status).toBe(410);
-    expect((await s.detail(id)).status).toBe("RESERVED");
+    expect((await s.detail(id)).status).toBe("EXPIRED");
+    expect((await reservationOf(id))?.releaseReason).toBe("EXPIRED");
     expect(await ledgerOf(id)).toHaveLength(0);
-    expect(await s.availableIn("2027-04")).toBe(950_000);
+    expect(await s.availableIn("2027-04")).toBe(1_000_000);
   });
 });
 

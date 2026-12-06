@@ -23,6 +23,7 @@ import {
 } from "../domain/budget";
 import { departmentExists, type Tx } from "./document-store";
 import { hashToken } from "./session";
+import { expireByToken, expireLocked, lockDocument, lockTokenRows } from "./sla-store";
 
 type Envelope = typeof budgetEnvelopes.$inferSelect;
 
@@ -112,9 +113,6 @@ type SubmitError =
   | "INSUFFICIENT_BUDGET";
 type SubmitOutcome = { ok: true; approvalLink: string } | { ok: false; error: SubmitError };
 
-const lockDocument = async (tx: Tx, id: string) =>
-  (await tx.select().from(documents).where(eq(documents.id, id)).for("update"))[0];
-
 /**
  * State table rows 9–10. Lock order: envelope → document. The unlocked peek only finds the
  * envelope; EXTRACTED fields are frozen, so re-checking the status under lock is sufficient.
@@ -196,7 +194,10 @@ async function findToken(db: Db, rawToken: string) {
   return row;
 }
 
-/** Q2 view for the approver; a token that can no longer decide reveals nothing (410). */
+/**
+ * Q2 view for the approver; a token that can no longer decide reveals nothing (410). Opening a
+ * link past its deadline expires the reservation (A3), committed before the 410.
+ */
 export async function readApproval(db: Db, rawToken: string, now: Date) {
   const t = await findToken(db, rawToken);
   if (!t) return "NOT_FOUND" as const;
@@ -207,7 +208,9 @@ export async function readApproval(db: Db, rawToken: string, now: Date) {
     .where(eq(documents.id, t.documentId));
   if (!doc) return "NOT_FOUND" as const;
   const state = { ...t, reservationActive: t.releasedAt === null, documentStatus: doc.d.status };
-  if (decideApproval(state, now) !== "OK") return "GONE" as const;
+  const verdict = decideApproval(state, now);
+  if (verdict === "EXPIRED") await expireByToken(db, t, now);
+  if (verdict !== "OK") return "GONE" as const;
   const corrections = await db
     .select({
       id: auditEvents.id,
@@ -238,35 +241,19 @@ type Decision = "APPROVE" | "REJECT";
 
 /**
  * State table rows 12–13. Lock order: envelope → document → token; the guard is re-read under
- * the locks. An expired token returns GONE without changing state (EXPIRE lands in Slice 5).
+ * the locks. A token past its deadline expires the reservation in this transaction (A3, row 14)
+ * and the transaction commits before the 410.
  */
 export async function decideToken(db: Db, rawToken: string, decision: Decision, now: Date) {
   const peek = await findToken(db, rawToken);
   if (!peek) return "NOT_FOUND" as const;
   return db.transaction(async (tx) => {
-    await tx
-      .select({ id: budgetEnvelopes.id })
-      .from(budgetEnvelopes)
-      .where(eq(budgetEnvelopes.id, peek.envelopeId))
-      .for("update");
-    const doc = await lockDocument(tx, peek.documentId);
-    const [tok] = await tx
-      .select()
-      .from(approvalTokens)
-      .where(eq(approvalTokens.id, peek.tokenId))
-      .for("update");
-    const [res] = await tx
-      .select()
-      .from(reservations)
-      .where(eq(reservations.id, peek.reservationId));
-    if (!doc || !tok || !res) return "NOT_FOUND" as const;
-    const state = {
-      consumedAt: tok.consumedAt,
-      expiresAt: tok.expiresAt,
-      reservationActive: res.releasedAt === null,
-      documentStatus: doc.status,
-    };
-    if (decideApproval(state, now) !== "OK") return "GONE" as const;
+    const rows = await lockTokenRows(tx, peek);
+    if (!rows) return "NOT_FOUND" as const;
+    const { doc, tok, res } = rows;
+    const verdict = decideApproval(rows.state, now);
+    if (verdict === "EXPIRED") await expireLocked(tx, doc.id, res.id, now);
+    if (verdict !== "OK") return "GONE" as const;
 
     const approved = decision === "APPROVE";
     const status = approved ? "POSTED" : "REJECTED";

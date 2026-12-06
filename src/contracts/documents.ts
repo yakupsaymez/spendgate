@@ -33,6 +33,8 @@ export const AUDIT_EVENTS = [
   "SUBMITTED",
   "APPROVED",
   "REJECTED",
+  "EXPIRED",
+  "REVERSED",
 ] as const;
 
 export const SUPPORTED_VAT_RATES: readonly number[] = [0, 1, 10, 20];
