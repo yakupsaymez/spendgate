@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Full local gate before every commit. E2E runs only in /slice-finish and CI to keep commits fast.
+# SPENDGATE_WIP=1 (used by /slice-pause) downgrades to the type check so a half-finished,
+# red slice can be parked as a Draft PR; .githooks/commit-msg rejects it unless the message is
+# 'wip(...): ...', and CI still runs the full gate on that PR.
+set -euo pipefail
+
+if [ "${SPENDGATE_WIP:-}" = "1" ]; then
+  echo "pre-commit: SPENDGATE_WIP=1 -> running check:fast only (WIP commit)" >&2
+  exec npm run check:fast
+fi
+
+exec npm run check

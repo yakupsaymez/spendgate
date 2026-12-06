@@ -1,0 +1,45 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// Dedicated ports so E2E never collides with `dev:server` (3000) / `dev:client` (5173).
+const API_PORT = 3100;
+const WEB_PORT = 5174;
+const DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgres://localhost:5432/spendgate_test";
+
+// Same credentials as tests/auth.test.ts so the idempotent seed is order-independent.
+export const E2E_OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };
+
+export default defineConfig({
+  testDir: "e2e",
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: Boolean(process.env.CI),
+  retries: 0,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  use: { baseURL: `http://localhost:${WEB_PORT}`, trace: "retain-on-failure" },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  webServer: [
+    {
+      command: "tsx src/db/migrate.ts && tsx src/db/seed.ts && tsx src/server/index.ts",
+      // 401 from an unauthenticated /auth/me proves the API is up.
+      url: `http://localhost:${API_PORT}/auth/me`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: {
+        DATABASE_URL,
+        PORT: String(API_PORT),
+        NODE_ENV: "test",
+        SEED_OPERATOR_EMAIL: E2E_OPERATOR.email,
+        SEED_OPERATOR_PASSWORD: E2E_OPERATOR.password,
+        SEED_FINANCE_EMAIL: "finance@test.local",
+        SEED_FINANCE_PASSWORD: "finance-pass-123",
+      },
+    },
+    {
+      command: `vite --port ${WEB_PORT} --strictPort`,
+      url: `http://localhost:${WEB_PORT}`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: { API_PROXY_TARGET: `http://localhost:${API_PORT}` },
+    },
+  ],
+});

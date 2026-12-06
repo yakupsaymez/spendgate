@@ -1,0 +1,138 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+const SCRIPT = join(process.cwd(), "scripts/check-boundaries.mjs");
+const roots: string[] = [];
+
+function fixture(files: Record<string, string>): string {
+  const root = mkdtempSync(join(tmpdir(), "sg-boundaries-"));
+  roots.push(root);
+  for (const [rel, content] of Object.entries(files)) {
+    const abs = join(root, rel);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, content);
+  }
+  return root;
+}
+
+function run(root: string) {
+  const res = spawnSync(process.execPath, [SCRIPT, root], { encoding: "utf8" });
+  return { status: res.status, output: `${res.stdout}${res.stderr}` };
+}
+
+const lines = (n: number) =>
+  Array.from({ length: n }, (_, i) => `export const v${i} = ${i};`).join("\n");
+
+// Writes template placeholders as #{...} to keep fixture source out of noTemplateCurlyInString.
+const tpl = (code: string) => code.replaceAll("#{", "${");
+
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+describe("check-boundaries", () => {
+  it("passes on the real repository", () => {
+    expect(run(process.cwd()).status).toBe(0);
+  });
+
+  it("passes when domain/contracts folders do not exist", () => {
+    expect(run(fixture({ "src/server/a.ts": "export const a = 1;\n" })).status).toBe(0);
+  });
+
+  it("allows exactly 350 lines and rejects 351 in src, tests and e2e", () => {
+    expect(run(fixture({ "src/server/a.ts": lines(350) })).status).toBe(0);
+    for (const dir of ["src/server", "tests", "e2e"]) {
+      const res = run(fixture({ [`${dir}/big.ts`]: lines(351) }));
+      expect(res.status).toBe(1);
+      expect(res.output).toContain("351 lines");
+    }
+  });
+
+  it("rejects infrastructure imports in src/domain and src/contracts", () => {
+    const cases = [
+      'import { Hono } from "hono";',
+      'import { eq } from "drizzle-orm";',
+      'import postgres from "postgres";',
+      'import { useState } from "react";',
+      'import { createRoot } from "react-dom/client";',
+      'import { useQuery } from "@tanstack/react-query";',
+      'import { readFileSync } from "node:fs";',
+      'import { createServer } from "node:http";',
+      'import { users } from "../db/schema";',
+      'export { createApp } from "../server/app";',
+      'import "../client/main";',
+      'const m = await import("../server/app");',
+    ];
+    for (const dir of ["src/domain", "src/contracts"]) {
+      for (const code of cases) {
+        const res = run(fixture({ [`${dir}/x.ts`]: `${code}\n` }));
+        expect(res.status, `${dir}: ${code}`).toBe(1);
+      }
+    }
+  });
+
+  it("rejects process.env and new Date( in src/domain", () => {
+    expect(run(fixture({ "src/domain/a.ts": "export const u = process.env.X;\n" })).status).toBe(1);
+    expect(run(fixture({ "src/domain/a.ts": "export const d = new Date();\n" })).status).toBe(1);
+  });
+
+  it("ignores forbidden text inside comments", () => {
+    const code = [
+      '// import { Hono } from "hono";',
+      "/* process.env.X",
+      "   new Date( */",
+      'import { z } from "zod";',
+      "export const s = z.string(); // fetch(url)",
+    ].join("\n");
+    expect(run(fixture({ "src/domain/a.ts": code, "src/client/b.ts": code })).status).toBe(0);
+  });
+
+  it("rejects raw fetch in src/client", () => {
+    expect(run(fixture({ "src/client/a.ts": 'fetch("/auth/me");\n' })).status).toBe(1);
+    expect(run(fixture({ "src/client/a.ts": 'window.fetch("/auth/me");\n' })).status).toBe(1);
+  });
+
+  it("catches forbidden code hidden in template expressions and after regex literals", () => {
+    const domainCases = [
+      tpl("export const id = `#{new Date().toISOString()}-#{process.env.X}`;"),
+      "export const re = /^[^']+$/;\nexport const u = process.env.X;",
+      "export const m = import(`../server/app`);",
+    ];
+    for (const code of domainCases) {
+      expect(run(fixture({ "src/domain/a.ts": `${code}\n` })).status, code).toBe(1);
+    }
+    const clientCases = [
+      tpl('export const r = `#{await fetch("/x")}`;'),
+      "const f = fetch;\nf('/x');",
+      'globalThis["fetch"]("/x");',
+    ];
+    for (const code of clientCases) {
+      expect(run(fixture({ "src/client/a.ts": `${code}\n` })).status, code).toBe(1);
+    }
+  });
+
+  it("allows fetch mentioned inside plain string text and app.fetch method calls", () => {
+    const code = 'export const msg = "failed to fetch data";\nexport const h = app.fetch(req);\n';
+    expect(run(fixture({ "src/client/a.ts": code })).status).toBe(0);
+  });
+
+  it("scans .mts and .cts files too", () => {
+    expect(run(fixture({ "src/domain/a.mts": 'import { Hono } from "hono";\n' })).status).toBe(1);
+    expect(run(fixture({ "src/server/a.cts": lines(351) })).status).toBe(1);
+  });
+
+  it("allows type-only server imports in src/client but rejects value imports", () => {
+    const typeOnly = 'import type { AppType } from "../server/app";\n';
+    expect(run(fixture({ "src/client/a.ts": typeOnly })).status).toBe(0);
+    for (const code of [
+      'import { createApp } from "../server/app";',
+      'import { type AppType } from "../server/app";',
+      'import { users } from "../db/schema";',
+    ]) {
+      expect(run(fixture({ "src/client/a.ts": `${code}\n` })).status, code).toBe(1);
+    }
+  });
+});
