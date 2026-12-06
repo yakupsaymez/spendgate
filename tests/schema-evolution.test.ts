@@ -160,7 +160,8 @@ describe("ADR-0003 currency expand → backfill → contract", () => {
     await sql`INSERT INTO ledger_entries (envelope_id, document_id, amount_minor, kind, currency)
       VALUES (${envId}, ${doc?.id}, 1, 'POSTING', NULL)`;
 
-    await expect(migrateTo(BACKFILL)).rejects.toThrow();
+    const err = await migrateTo(BACKFILL).catch((e: { cause?: { code?: string } }) => e);
+    expect(err?.cause?.code ?? (err as { code?: string })?.code).toBe("23001");
     const [row] = await sql`SELECT count(*)::int AS n FROM ledger_entries WHERE currency IS NULL`;
     expect(row?.n).toBe(1);
   });
