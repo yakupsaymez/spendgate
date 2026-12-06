@@ -42,9 +42,14 @@ export function checkLimitChange(
   return newLimitMinor >= b.reservedMinor + b.ledgerMinor ? null : "LIMIT_BELOW_COMMITTED";
 }
 
-/** State table row 9. Row 15 (EXPIRED → SUBMIT) arrives with Slice 5. */
+/** State table rows 9 and 15. */
 export function canSubmit(doc: { status: DocumentStatus }): boolean {
-  return doc.status === "EXTRACTED";
+  return doc.status === "EXTRACTED" || doc.status === "EXPIRED";
+}
+
+/** State table row 17; the reason (L4) and the role are checked at the boundary. */
+export function canReverse(doc: { status: DocumentStatus }): boolean {
+  return doc.status === "POSTED";
 }
 
 /** A1: calendar-time expiry (epoch ms), 72 hours after submission. */
@@ -65,4 +70,9 @@ export function decideApproval(t: TokenState, now: Date): "OK" | "CONSUMED" | "E
     return "CONSUMED";
   }
   return now.getTime() < t.expiresAt.getTime() ? "OK" : "EXPIRED";
+}
+
+/** Row 14 guard (A3, A4): only a still-live, undecided reservation past its deadline expires. */
+export function canExpire(t: TokenState, now: Date): boolean {
+  return decideApproval(t, now) === "EXPIRED";
 }

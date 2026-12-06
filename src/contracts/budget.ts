@@ -18,3 +18,8 @@ export const envelopeInputSchema = z.object({
 export const approvalTokenParamSchema = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "malformed approval token"),
 });
+
+/** L4: FINANCE reverses a POSTED entry only with a non-blank reason. */
+export const reverseInputSchema = z.object({
+  reason: z.string().trim().min(1, "reason is required").max(500),
+});

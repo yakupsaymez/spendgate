@@ -243,6 +243,8 @@ export const ledgerEntries = pgTable(
   },
   (t) => [
     index("ledger_entries_envelope_idx").on(t.envelopeId),
+    // L3: at most one reversal per entry.
+    uniqueIndex("ledger_entries_reverses_entry_idx").on(t.reversesEntryId),
     check(
       "ledger_entries_sign_matches_kind",
       sql`(${t.kind} = 'POSTING' AND ${t.amountMinor} >= 0 AND ${t.reversesEntryId} IS NULL)

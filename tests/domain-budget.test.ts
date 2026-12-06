@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   approvalExpiresAt,
   availableOf,
+  canExpire,
+  canReverse,
   canSubmit,
   checkLimitChange,
   checkReserve,
@@ -49,11 +51,21 @@ describe("budget invariant (E2, E4, E5)", () => {
   });
 });
 
-describe("canSubmit (row 9)", () => {
-  it("only EXTRACTED may be submitted in this slice", () => {
+describe("canSubmit (rows 9, 15)", () => {
+  it("EXTRACTED and EXPIRED may be submitted", () => {
     expect(canSubmit({ status: "EXTRACTED" })).toBe(true);
-    for (const status of ["QUARANTINED", "RESERVED", "POSTED", "DISCARDED"] as const) {
+    expect(canSubmit({ status: "EXPIRED" })).toBe(true);
+    for (const status of ["QUARANTINED", "RESERVED", "POSTED", "REVERSED", "DISCARDED"] as const) {
       expect(canSubmit({ status })).toBe(false);
+    }
+  });
+});
+
+describe("canReverse (row 17)", () => {
+  it("only POSTED may be reversed", () => {
+    expect(canReverse({ status: "POSTED" })).toBe(true);
+    for (const status of ["RESERVED", "EXPIRED", "REJECTED", "REVERSED"] as const) {
+      expect(canReverse({ status })).toBe(false);
     }
   });
 });
@@ -83,5 +95,26 @@ describe("approval token (A1, A3)", () => {
     expect(decideApproval({ ...live, consumedAt: submittedAt }, submittedAt)).toBe("CONSUMED");
     expect(decideApproval({ ...live, reservationActive: false }, submittedAt)).toBe("CONSUMED");
     expect(decideApproval({ ...live, documentStatus: "POSTED" }, submittedAt)).toBe("CONSUMED");
+  });
+});
+
+describe("canExpire (row 14, A3, A4)", () => {
+  const expiresAt = new Date("2026-11-23T09:00:00Z");
+  const live = {
+    consumedAt: null,
+    expiresAt,
+    reservationActive: true,
+    documentStatus: "RESERVED" as const,
+  };
+
+  it("is false strictly before expiry and true at now ≥ expires_at", () => {
+    expect(canExpire(live, new Date(expiresAt.getTime() - 1))).toBe(false);
+    expect(canExpire(live, expiresAt)).toBe(true);
+  });
+  it("never touches a decided, released or non-RESERVED reservation", () => {
+    const later = new Date(expiresAt.getTime() + 1);
+    expect(canExpire({ ...live, consumedAt: expiresAt }, later)).toBe(false);
+    expect(canExpire({ ...live, reservationActive: false }, later)).toBe(false);
+    expect(canExpire({ ...live, documentStatus: "EXPIRED" }, later)).toBe(false);
   });
 });
