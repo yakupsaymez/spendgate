@@ -1,0 +1,127 @@
+/* Ledger tables, receipt sums and the signature: perforation and tear-off slip. */
+@layer primitives {
+  /* Ledger tables: tinted rows instead of hairlines */
+  .table-scroll {
+    overflow-x: auto;
+    max-inline-size: 100%;
+  }
+
+  .cetvel {
+    inline-size: 100%;
+    font-size: var(--fs-0);
+  }
+
+  .cetvel caption {
+    padding-block-end: var(--s-2);
+    font-size: var(--fs-1);
+    font-weight: var(--fw-strong);
+  }
+
+  .cetvel th {
+    padding: var(--s-2) var(--s-3);
+    border-block-end: var(--cizgi-kalin) solid var(--metin);
+    text-align: start;
+    font-weight: var(--fw-strong);
+    white-space: nowrap;
+  }
+
+  .cetvel td {
+    padding: var(--s-2) var(--s-3);
+    vertical-align: top;
+  }
+
+  .cetvel tbody tr:nth-child(even) td {
+    background: var(--zemin);
+  }
+
+  .cetvel td.figure {
+    white-space: nowrap;
+  }
+
+  .cetvel .num {
+    text-align: end;
+  }
+
+  /* Receipt sum: figures align right, the total sits under an accounting double rule */
+  .pusula {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-1);
+    max-inline-size: var(--metin-azami);
+  }
+
+  .pusula-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--s-4);
+  }
+
+  .pusula-row dd {
+    margin-inline-start: auto;
+    text-align: end;
+  }
+
+  .pusula-row--total {
+    padding-block-start: var(--s-2);
+    border-block-start: 3px double var(--metin);
+    font-weight: var(--fw-strong);
+  }
+
+  /* Signature: perforation and the tear-off slip */
+  .perforation {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .perforation--vertical {
+    inline-size: var(--delik-aralik);
+    block-size: 100%;
+    min-block-size: var(--s-6);
+  }
+
+  .perforation--horizontal {
+    inline-size: 100%;
+    block-size: var(--delik-aralik);
+  }
+
+  .perforation-hole {
+    fill: var(--delik);
+    stroke: var(--cizgi);
+    stroke-width: 1;
+  }
+
+  .slip {
+    background: var(--yuzey);
+    border: var(--cizgi-ince-k) solid var(--cizgi);
+    border-block-start: 0;
+    border-radius: 0 0 var(--r-kagit) var(--r-kagit);
+  }
+
+  .slip-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-3);
+    padding: var(--s-4) var(--s-5) var(--s-5);
+  }
+
+  .slip-stub {
+    padding: var(--s-2) var(--s-4);
+    border-block-start: var(--cizgi-kalin) dashed var(--cizgi);
+    color: var(--metin-ikincil);
+    animation: kopar var(--sure-kopar) var(--egri);
+  }
+
+  @keyframes kopar {
+    from {
+      opacity: 0;
+      transform: translateY(calc(-1 * var(--s-2)));
+    }
+  }
+
+  meter.usage {
+    inline-size: 100%;
+    block-size: var(--meter-yukseklik);
+  }
+}

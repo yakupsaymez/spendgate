@@ -1,102 +1,75 @@
-import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
-import { hc } from "hono/client";
-import { type FormEvent, StrictMode, useState } from "react";
+import "./tokens.css";
+import "./base.css";
+import "./ui/ui.css";
+import "./ui/controls.css";
+import "./ui/kocan.css";
+import "./screens/screens.css";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import type { AppType } from "../server/app";
-import { ApprovalPage } from "./approval-page";
-import { EnvelopePanel } from "./budget";
-import { DocumentsPage } from "./documents";
-
-const api = hc<AppType>("/");
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-const ME_KEY = ["auth", "me"] as const;
-
-function useMe() {
-  return useQuery({
-    queryKey: ME_KEY,
-    queryFn: async () => {
-      const res = await api.auth.me.$get();
-      if (res.ok) return res.json();
-      // 401 comes from requireSession middleware, which hc does not include in the route type.
-      if ((res.status as number) === 401) return null;
-      throw new Error(`GET /auth/me failed: ${res.status}`);
-    },
-  });
-}
-
-function LoginForm() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const login = useMutation({
-    mutationFn: async () => {
-      const res = await api.auth.login.$post({ json: { email, password } });
-      if (!res.ok) throw new Error("Geçersiz e-posta veya şifre");
-      return res.json();
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ME_KEY }),
-  });
-
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    login.mutate();
-  };
-
-  return (
-    <form onSubmit={onSubmit}>
-      <h1>SpendGate</h1>
-      <label>
-        E-posta
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      </label>
-      <label>
-        Şifre
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-      </label>
-      <button type="submit" disabled={login.isPending}>
-        Giriş yap
-      </button>
-      {login.isError && <p role="alert">{login.error.message}</p>}
-    </form>
-  );
-}
+import { LangProvider, useI18n } from "./i18n/provider";
+import { approvalTokenFromPath } from "./route";
+import { ApprovalScreen } from "./screens/approval-page";
+import { LoginScreen } from "./screens/login";
+import { Shell } from "./screens/shell";
+import { Workspace } from "./screens/workspace";
+import { createQueryClient, useLogout, useMe } from "./session";
+import { Button } from "./ui/controls";
+import { Loading } from "./ui/notice";
 
 function App() {
+  const { t } = useI18n();
   const me = useMe();
-  const logout = useMutation({
-    mutationFn: () => api.auth.logout.$post(),
-    onSuccess: () => queryClient.setQueryData(ME_KEY, null),
-  });
+  const logout = useLogout();
 
-  if (me.isPending) return <p>Yükleniyor…</p>;
-  if (!me.data) return <LoginForm />;
-  return (
-    <main>
-      <p>
-        {me.data.email} ({me.data.role})
+  if (me.isPending) {
+    return (
+      <Shell>
+        <Loading />
+      </Shell>
+    );
+  }
+  if (!me.data) {
+    return (
+      <Shell>
+        <LoginScreen />
+      </Shell>
+    );
+  }
+  const identity = (
+    <>
+      <p className="identity">
+        {t.common.auth.identity(me.data.email, t.common.roles[me.data.role])}
       </p>
-      <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>
-        Çıkış yap
-      </button>
-      {me.data.role === "FINANCE" && <EnvelopePanel />}
-      <DocumentsPage role={me.data.role} />
-    </main>
+      <Button onClick={() => logout.mutate()} disabled={logout.isPending}>
+        {t.common.actions.logout.label}
+      </Button>
+    </>
+  );
+  return (
+    <Shell identity={identity}>
+      <Workspace role={me.data.role} />
+    </Shell>
   );
 }
 
 // The approval link opens without a session: the token is the APPROVER's only credential (A1).
-const approvalToken = /^\/approve\/([A-Za-z0-9_-]+)$/.exec(window.location.pathname)?.[1];
+const approvalToken = approvalTokenFromPath(window.location.pathname);
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root missing");
 createRoot(root).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      {approvalToken ? <ApprovalPage token={approvalToken} /> : <App />}
+    <QueryClientProvider client={createQueryClient()}>
+      <LangProvider>
+        {approvalToken ? (
+          <Shell>
+            <ApprovalScreen token={approvalToken} />
+          </Shell>
+        ) : (
+          <App />
+        )}
+      </LangProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

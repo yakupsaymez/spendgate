@@ -1,0 +1,23 @@
+import { z } from "zod";
+
+/**
+ * Machine-readable `error` codes of every non-2xx JSON body the API returns. Server routes mark
+ * each code with `satisfies ApiErrorCode`, and the UI labels them with `Record<ApiErrorCode, …>`,
+ * so adding a code without a label breaks `tsc`.
+ */
+export const API_ERROR_CODES = [
+  "INVALID_CREDENTIALS",
+  "UNAUTHENTICATED",
+  "FORBIDDEN",
+  "NOT_FOUND",
+  "INVALID_TRANSITION",
+  "UNKNOWN_DEPARTMENT",
+  "ENVELOPE_NOT_FOUND",
+  "INSUFFICIENT_BUDGET",
+  "LIMIT_BELOW_COMMITTED",
+  "REASON_REQUIRED",
+  "TOKEN_GONE",
+] as const;
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+export const apiErrorBodySchema = z.object({ error: z.enum(API_ERROR_CODES) });

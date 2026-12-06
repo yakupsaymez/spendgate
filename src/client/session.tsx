@@ -1,0 +1,79 @@
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { api } from "./api";
+import { ApiError, call, failure } from "./api-error";
+
+const ME_KEY = ["auth", "me"] as const;
+const EXPIRED_KEY = ["auth", "expired"] as const;
+
+/**
+ * Global session drop: any UNAUTHENTICATED answer (cookie expired, logged out elsewhere) sends
+ * the user back to the login form with an explanation. A wrong password is INVALID_CREDENTIALS,
+ * and the APPROVER page has no session, so neither triggers it.
+ */
+export function createQueryClient(): QueryClient {
+  const client: QueryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+    queryCache: new QueryCache({ onError: (err) => onSessionError(err) }),
+    mutationCache: new MutationCache({ onError: (err) => onSessionError(err) }),
+  });
+  const onSessionError = (err: unknown) => {
+    if (!(err instanceof ApiError) || err.code !== "UNAUTHENTICATED") return;
+    if (client.getQueryData(ME_KEY) === null) return;
+    client.setQueryData(EXPIRED_KEY, true);
+    client.setQueryData(ME_KEY, null);
+  };
+  return client;
+}
+
+export function useMe() {
+  return useQuery({
+    queryKey: ME_KEY,
+    queryFn: async () => {
+      const res = await call(() => api.auth.me.$get());
+      if (res.ok) return res.json();
+      // 401 comes from the requireSession middleware, which hc leaves out of the route type.
+      if ((res.status as number) === 401) return null;
+      throw await failure(res);
+    },
+  });
+}
+
+export function useSessionExpired(): boolean {
+  return (
+    useQuery({ queryKey: EXPIRED_KEY, queryFn: () => false, staleTime: Infinity }).data ?? false
+  );
+}
+
+export function useLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (creds: { email: string; password: string }) => {
+      const res = await call(() => api.auth.login.$post({ json: creds }));
+      if (!res.ok) throw await failure(res);
+      return res.json();
+    },
+    onSuccess: (me) => {
+      qc.setQueryData(EXPIRED_KEY, false);
+      qc.setQueryData(ME_KEY, me);
+    },
+  });
+}
+
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => call(() => api.auth.logout.$post()),
+    onSettled: () => {
+      // Nothing of the previous user may linger in the cache (documents, envelopes).
+      qc.clear();
+      qc.setQueryData(ME_KEY, null);
+    },
+  });
+}

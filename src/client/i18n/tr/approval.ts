@@ -1,0 +1,22 @@
+export const approval = {
+  title: "Fatura onayı",
+  awaiting: (department: string) => `${department} için onayınız bekleniyor.`,
+  deadline: "Son geçerlilik",
+  istanbul: "İstanbul saati",
+  remaining: (hours: number, minutes: number) => `kalan ${hours} sa ${minutes} dk`,
+  deadlinePassed: "süre doldu",
+  correctedBadge: (count: number) => `Elle düzeltildi: ${count} alan`,
+  correctedNoHistory: "Elle düzeltildi",
+  history: "Düzeltme geçmişi",
+  historyColumns: { field: "Alan", before: "Eski", after: "Yeni", actor: "Kim", at: "Ne zaman" },
+  slip: "Karar fişi",
+  singleUse: "Bu fiş tek kullanımlıktır: ilk karar kesindir.",
+  approveConsequence: (amount: string) => `Onaylarsanız ${amount} deftere işlenir.`,
+  rejectConsequence: "Reddederseniz bütçe blokesi kaldırılır.",
+  approved: (amount: string) => `Onaylandı. ${amount} deftere işlendi.`,
+  rejected: "Reddedildi. Bütçe blokesi kaldırıldı.",
+  notFound: {
+    what: "Onay linki bulunamadı.",
+    fix: "Linki e-postadaki haliyle eksiksiz açın.",
+  },
+};

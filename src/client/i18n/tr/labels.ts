@@ -1,0 +1,114 @@
+import type { ErrorCode } from "../../api-error";
+import type { AuditEvent, DocumentStatus, QuarantineReason } from "../contract-types";
+
+type Problem = { what: string; fix: string };
+
+/** Labels keyed by contract enums: a new enum value without a label breaks `tsc`. */
+export const labels = {
+  status: {
+    UPLOADED: "Yüklendi",
+    EXTRACTED: "Okundu",
+    QUARANTINED: "Karantinada",
+    RESERVED: "Onayda",
+    POSTED: "Deftere işlendi",
+    REJECTED: "Reddedildi",
+    EXPIRED: "Süresi doldu",
+    REVERSED: "Ters kayıt atıldı",
+    DISCARDED: "İptal edildi",
+  } satisfies Record<DocumentStatus, string>,
+  reason: {
+    PARSE_FAILED: {
+      label: "Okunamadı",
+      note: "Yalnız iptal edilebilir. Belgeyi iptal edip okunaklı bir kopyasını yükleyin.",
+    },
+    UNSUPPORTED_CONTENT: {
+      label: "Desteklenmeyen içerik",
+      note: "TRY dışı para birimi, tevkifat, belge altı iskonto veya desteklenmeyen KDV oranı var. Yalnız iptal edilebilir.",
+    },
+    ARITHMETIC_MISMATCH: {
+      label: "Aritmetik tutmuyor",
+      note: "Düzeltilebilir: okunan tutarları faturayla karşılaştırıp düzeltin.",
+    },
+    DUPLICATE_CONFLICT: {
+      label: "Mükerrer",
+      note: "Aynı VKN ve fatura no başka canlı belgede. Gerçek mükerrerse iptal edin; AI yanlış okuduysa düzeltin.",
+    },
+  } satisfies Record<QuarantineReason, { label: string; note: string }>,
+  errors: {
+    INVALID_CREDENTIALS: {
+      what: "E-posta veya şifre eşleşmedi.",
+      fix: "Bilgileri kontrol edip yeniden deneyin.",
+    },
+    UNAUTHENTICATED: { what: "Oturum sona erdi.", fix: "Yeniden giriş yapın." },
+    FORBIDDEN: {
+      what: "Bu işlem rolünüze kapalı.",
+      fix: "İşlemi yetkili rolden isteyin.",
+    },
+    NOT_FOUND: { what: "Kayıt bulunamadı.", fix: "Listeyi yenileyip yeniden seçin." },
+    INVALID_TRANSITION: {
+      what: "Belge bu durumda bu işleme izin vermiyor.",
+      fix: "Sayfayı yenileyip güncel durumu kontrol edin.",
+    },
+    UNKNOWN_DEPARTMENT: {
+      what: "Departman bulunamadı.",
+      fix: "Listeden geçerli bir departman seçin.",
+    },
+    ENVELOPE_NOT_FOUND: {
+      what: "Fatura ayı için zarf yok; belge masada kaldı.",
+      fix: "Finans ekibinden bu ayın zarf limitini belirlemesini isteyin.",
+    },
+    INSUFFICIENT_BUDGET: {
+      what: "Zarfta yeterli bütçe yok; belge masada kaldı.",
+      fix: "Finans ekibinden limit artışı isteyin ya da bekleyen onayların sonuçlanmasını bekleyin.",
+    },
+    LIMIT_BELOW_COMMITTED: {
+      what: "Limit, rezerve ve deftere işlenmiş tutarın altına inemez.",
+      fix: "Kullanım toplamına eşit ya da daha yüksek bir limit girin.",
+    },
+    REASON_REQUIRED: { what: "Ters kayıt gerekçesiz atılamaz.", fix: "Gerekçe alanını doldurun." },
+    TOKEN_GONE: {
+      what: "Bu fiş artık geçerli değil: karar verilmiş ya da süresi dolmuş.",
+      fix: "Yeni onay gerekiyorsa operatörden belgeyi yeniden onaya sunmasını isteyin.",
+    },
+    VALIDATION_FAILED: {
+      what: "Gönderilen değerler kabul edilmedi.",
+      fix: "İşaretli alanları kontrol edip yeniden gönderin.",
+    },
+    NETWORK: { what: "Sunucuya ulaşılamadı.", fix: "Bağlantıyı kontrol edip yeniden deneyin." },
+    UNEXPECTED: {
+      what: "Beklenmeyen bir sunucu yanıtı alındı.",
+      fix: "Sayfayı yenileyip yeniden deneyin; sürerse sistem yöneticisine bildirin.",
+    },
+  } satisfies Record<ErrorCode, Problem>,
+  events: {
+    EXTRACTED: "Okundu",
+    QUARANTINED: "Karantinaya alındı",
+    FIELD_CORRECTED: "Alan düzeltildi",
+    DISCARDED: "İptal edildi",
+    SUBMITTED: "Onaya sunuldu",
+    APPROVED: "Onaylandı",
+    REJECTED: "Reddedildi",
+    EXPIRED: "Süresi doldu",
+    REVERSED: "Ters kayıt atıldı",
+  } satisfies Record<AuditEvent, string>,
+  actors: { SYSTEM: "Sistem", OPERATOR: "Operatör", FINANCE: "Finans", APPROVER: "Onaycı" },
+  fields: {
+    departmentId: "Departman",
+    supplierTaxId: "VKN/TCKN",
+    invoiceNo: "Fatura no",
+    invoiceDate: "Fatura tarihi",
+    netMinor: "Başlık net",
+    vatMinor: "Başlık KDV",
+    grossMinor: "Başlık brüt",
+    line: (n: number, column: string) => `Satır ${n}, ${column}`,
+  },
+  lineColumns: {
+    description: "Açıklama",
+    quantityMilli: "Miktar",
+    unitPriceMinor: "Birim fiyat",
+    discountMinor: "İskonto",
+    vatRate: "KDV oranı",
+    netMinor: "Net",
+    vatMinor: "KDV",
+  },
+};

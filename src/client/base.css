@@ -1,0 +1,92 @@
+@layer reset, base, primitives, screens;
+
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  p,
+  dl,
+  dd,
+  figure,
+  fieldset,
+  table {
+    margin: 0;
+  }
+
+  fieldset {
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+  }
+
+  legend {
+    padding: 0;
+  }
+}
+
+@layer base {
+  html {
+    background: var(--zemin);
+    color: var(--metin);
+    font-family: var(--font-text);
+    font-size: 100%;
+    line-height: var(--lh-text);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-block-size: 100vh;
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: var(--lh-tight);
+    font-weight: var(--fw-strong);
+  }
+
+  h1 {
+    font-size: var(--fs-4);
+  }
+
+  h2 {
+    font-size: var(--fs-3);
+  }
+
+  h3 {
+    font-size: var(--fs-2);
+  }
+
+  :focus-visible {
+    outline: var(--odak-halka) solid var(--odak);
+    outline-offset: 2px;
+  }
+
+  a {
+    color: inherit;
+    text-underline-offset: 0.2em;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  table {
+    border-collapse: collapse;
+  }
+
+  caption {
+    text-align: start;
+  }
+}

@@ -1,0 +1,119 @@
+/*
+ * "Koçan" design tokens: the only place visual values live. Screens and primitives use var(--…).
+ * Base palette: kağıt, karbon, suret mavisi, karantina sarısı, defter yeşili, ters kayıt kırmızısı.
+ */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("./fonts/atkinson-hyperlegible-next.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  src: url("./fonts/atkinson-hyperlegible-mono.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Base palette */
+  --kagit: #f1f4f3;
+  --kagit-sayfa: #fcfdfc;
+  --karbon: #22264a;
+  --suret-mavi: #d9e3f0;
+  --karantina-sari: #f1e09a;
+  --defter-yesil: #2c5a4e;
+  --ters-kirmizi: #9e2a20;
+
+  /* Derived inks and tones */
+  --karbon-soluk: #4d5170;
+  --karbon-cizgi: #7a7f97;
+  --karbon-iz: #dfe3e6;
+  --karantina-murekkep: #5e4a00;
+  --defter-yesil-acik: #dcebe5;
+  --ters-kirmizi-acik: #f6e3e0;
+  --suret-murekkep: #1f3f66;
+  --defter-yesil-koyu: #1f4339;
+
+  /* Roles */
+  --zemin: var(--kagit);
+  --yuzey: var(--kagit-sayfa);
+  --metin: var(--karbon);
+  --metin-ikincil: var(--karbon-soluk);
+  --cizgi: var(--karbon-cizgi);
+  --cizgi-ince: var(--karbon-iz);
+  --odak: var(--karbon);
+  --eylem: var(--defter-yesil);
+  --eylem-metin: var(--kagit-sayfa);
+  --eylem-vurgu: var(--defter-yesil-koyu);
+  --vurgu-zemin: var(--karbon-iz);
+  --negatif: var(--ters-kirmizi);
+  --uyari-zemin: var(--karantina-sari);
+  --uyari-metin: var(--karantina-murekkep);
+  --yolda-zemin: var(--suret-mavi);
+  --yolda-metin: var(--suret-murekkep);
+  --defter-zemin: var(--defter-yesil-acik);
+  --ters-zemin: var(--ters-kirmizi-acik);
+  --delik: var(--zemin);
+
+  /* Typography */
+  --font-text: "Atkinson Hyperlegible Next", sans-serif;
+  --font-figure: "Atkinson Hyperlegible Mono", monospace;
+  --fs-0: 0.8333rem;
+  --fs-1: 1rem;
+  --fs-2: 1.2rem;
+  --fs-3: 1.44rem;
+  --fs-4: 1.728rem;
+  --fs-5: 2.0736rem;
+  --lh-text: 1.5;
+  --lh-tight: 1.2;
+  --fw-text: 400;
+  --fw-strong: 650;
+
+  /* Space (4px grid) */
+  --s-0: 0.125rem;
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+
+  /* Shape */
+  --r-kagit: 2px;
+  --r-kontrol: 6px;
+  --cizgi-kalin: 2px;
+  --cizgi-ince-k: 1px;
+  --odak-halka: 3px;
+  --delik-cap: 3px;
+  --delik-aralik: 10px;
+
+  /* Layout */
+  --kocan-genislik: 22rem;
+  --sayfa-azami: 60rem;
+  --icerik-azami: 80rem;
+  --kontrol-yukseklik: 2.75rem;
+  --kirilma-alani: 16rem;
+  --alan-asgari: 12.5rem;
+  --zarf-asgari: 17rem;
+  --sol-bant: 4px;
+  --metin-azami: 62ch;
+  --glyph: 1.05em;
+  --meter-yukseklik: 0.5rem;
+
+  /* Motion */
+  --sure-kopar: 180ms;
+  --sure-degis: 150ms;
+  --egri: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sure-kopar: 0ms;
+    --sure-degis: 0ms;
+  }
+}

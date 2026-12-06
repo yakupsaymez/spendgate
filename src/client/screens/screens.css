@@ -1,0 +1,252 @@
+/* Screen layout. Spacing values here are only var(--…), 0 or auto; colours come from tokens. */
+@layer screens {
+  .skip-link {
+    position: absolute;
+    inset-inline-start: var(--s-2);
+    inset-block-start: var(--s-2);
+    padding: var(--s-2) var(--s-3);
+    background: var(--metin);
+    color: var(--yuzey);
+    transform: translateY(-200%);
+  }
+
+  .skip-link:focus {
+    transform: none;
+  }
+
+  .topbar {
+    padding: var(--s-3) var(--s-5);
+    background: var(--yuzey);
+    border-block-end: var(--cizgi-ince-k) solid var(--cizgi-ince);
+  }
+
+  .topbar-row {
+    justify-content: space-between;
+    max-inline-size: var(--icerik-azami);
+    margin-inline: auto;
+  }
+
+  .brand {
+    font-size: var(--fs-2);
+    font-weight: var(--fw-strong);
+  }
+
+  .identity {
+    font-size: var(--fs-0);
+    color: var(--metin-ikincil);
+    overflow-wrap: anywhere;
+  }
+
+  .page {
+    max-inline-size: var(--icerik-azami);
+    margin-inline: auto;
+    padding: var(--s-5);
+  }
+
+  /* Stub | seam | sheet */
+  .kocan {
+    display: grid;
+    grid-template-columns: minmax(0, var(--kocan-genislik)) auto minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .kocan-stub {
+    padding-inline-end: var(--s-4);
+  }
+
+  .kocan-sheet {
+    padding: var(--s-5);
+    background: var(--yuzey);
+    border-radius: var(--r-kagit);
+    min-inline-size: 0;
+  }
+
+  .sheet-empty {
+    max-inline-size: var(--metin-azami);
+  }
+
+  .sheet-title {
+    overflow-wrap: anywhere;
+  }
+
+  .reason-note {
+    max-inline-size: var(--metin-azami);
+  }
+
+  .only-narrow {
+    display: none;
+  }
+
+  .stub-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-1);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .stub-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s-1) var(--s-3);
+    inline-size: 100%;
+    padding: var(--s-2) var(--s-3);
+    border: 0;
+    border-radius: var(--r-kontrol);
+    background: transparent;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .stub-row:hover {
+    background: var(--vurgu-zemin);
+  }
+
+  .stub-row[aria-current="true"] {
+    background: var(--yuzey);
+    box-shadow: inset var(--sol-bant) 0 0 var(--metin);
+  }
+
+  .stub-file {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--fw-strong);
+  }
+
+  .stub-row .status {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .stub-row .amount {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--alan-asgari), 1fr));
+    gap: var(--s-3) var(--s-5);
+  }
+
+  .facts dt {
+    font-size: var(--fs-0);
+    color: var(--metin-ikincil);
+  }
+
+  .facts dd {
+    font-weight: var(--fw-strong);
+    overflow-wrap: anywhere;
+  }
+
+  /* The only writable part of a sheet: quarantine correction (Q1) */
+  .correction {
+    padding: var(--s-4);
+    background: var(--zemin);
+    border-inline-start: var(--sol-bant) solid var(--uyari-zemin);
+    border-radius: var(--r-kagit);
+  }
+
+  .line-editor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-2);
+  }
+
+  .line-editor legend {
+    font-weight: var(--fw-strong);
+  }
+
+  .confirm {
+    padding: var(--s-3) var(--s-4);
+    border: var(--cizgi-kalin) dashed var(--metin);
+    border-radius: var(--r-kontrol);
+    max-inline-size: var(--metin-azami);
+  }
+
+  .empty {
+    max-inline-size: var(--metin-azami);
+  }
+
+  /* FINANCE envelopes */
+  .envelope-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--zarf-asgari), 1fr));
+    gap: var(--s-4);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .zarf {
+    padding: var(--s-4);
+    background: var(--yuzey);
+    border-radius: var(--r-kagit);
+  }
+
+  .zarf-title {
+    font-size: var(--fs-1);
+  }
+
+  /* APPROVER: one lifted sheet */
+  .approval {
+    max-inline-size: var(--sayfa-azami);
+    margin-inline: auto;
+    padding: var(--s-6);
+    background: var(--yuzey);
+    border-radius: var(--r-kagit);
+  }
+
+  .lead {
+    font-size: var(--fs-2);
+  }
+
+  .login-sheet {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    max-inline-size: var(--sayfa-azami);
+    margin-inline: auto;
+    background: var(--yuzey);
+    border-radius: var(--r-kagit);
+  }
+
+  .login-form {
+    padding: var(--s-6);
+    max-inline-size: var(--metin-azami);
+  }
+
+  @media (max-width: 60rem) {
+    .page {
+      padding: var(--s-3);
+    }
+
+    .kocan {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .kocan > .perforation {
+      display: none;
+    }
+
+    .kocan-stub {
+      padding-inline-end: 0;
+    }
+
+    .kocan-sheet,
+    .approval,
+    .login-form {
+      padding: var(--s-4);
+    }
+
+    .kocan--sheet-open > .kocan-stub,
+    .kocan:not(.kocan--sheet-open) > .kocan-sheet {
+      display: none;
+    }
+
+    .only-narrow {
+      display: block;
+    }
+  }
+}

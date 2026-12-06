@@ -1,0 +1,86 @@
+import { type FormEvent, useRef, useState } from "react";
+import { errorCodeOf } from "../api-error";
+import { useI18n } from "../i18n/provider";
+import { useDepartments, useUpload } from "../queries/documents";
+import { Button, Field } from "../ui/controls";
+import { Stack } from "../ui/layout";
+import { DoneNotice, ErrorNotice, ProblemNotice } from "../ui/notice";
+
+export function UploadForm({ onUploaded }: { onUploaded: (id: string) => void }) {
+  const { t } = useI18n();
+  const departments = useDepartments();
+  const upload = useUpload();
+  const [departmentId, setDepartmentId] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [missingFile, setMissingFile] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const selected = departmentId || departments.data?.[0]?.id || "";
+
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!file) {
+      upload.reset();
+      setMissingFile(true);
+      return;
+    }
+    setMissingFile(false);
+    const sent = file;
+    upload.mutate(
+      { departmentId: selected, file: sent },
+      {
+        onSuccess: (doc) => {
+          // A file picked while this upload was in flight is the operator's next one: keep it.
+          if (input.current?.files?.[0] === sent) input.current.value = "";
+          setFile((current) => (current === sent ? null : current));
+          onUploaded(doc.id);
+        },
+      },
+    );
+  };
+
+  return (
+    <form onSubmit={onSubmit} className="upload" aria-labelledby="upload-title">
+      <Stack gap={3}>
+        <h2 id="upload-title">{t.documents.upload.title}</h2>
+        <Field label={t.documents.upload.department}>
+          {(p) => (
+            <select
+              {...p}
+              className="input"
+              value={selected}
+              onChange={(e) => setDepartmentId(e.target.value)}
+            >
+              {departments.data?.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field id="upload-file" label={t.documents.upload.file} hint={t.documents.upload.hint}>
+          {(p) => (
+            <input
+              {...p}
+              ref={input}
+              className="input input--file"
+              type="file"
+              onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null);
+                setMissingFile(false);
+              }}
+            />
+          )}
+        </Field>
+        <div>
+          <Button type="submit" variant="primary" disabled={upload.isPending || !selected}>
+            {t.common.actions.upload.label}
+          </Button>
+        </div>
+        {missingFile && <ProblemNotice problem={t.documents.upload.pickFile} />}
+        {upload.isError && <ErrorNotice code={errorCodeOf(upload.error)} />}
+        {upload.isSuccess && <DoneNotice>{t.common.actions.upload.done}</DoneNotice>}
+      </Stack>
+    </form>
+  );
+}

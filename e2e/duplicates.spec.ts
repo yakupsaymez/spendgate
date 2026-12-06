@@ -1,38 +1,34 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
+import { resetDocuments } from "./support/db";
+import { expectStatus, login, sheet, tr, upload } from "./support/ui";
 
-async function uploadDemo(page: Page, name: string): Promise<void> {
-  await page.getByLabel("Fatura dosyası").setInputFiles({
-    name,
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-demo"),
-  });
-  await page.getByRole("button", { name: "Yükle" }).click();
-}
+test.beforeAll(resetDocuments);
 
-test("OPERATOR sees a re-uploaded invoice quarantined as duplicate and fixes the misread number", async ({
+test("rows 5, 4, 6: a re-uploaded invoice is quarantined as duplicate and the misread number is fixed", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page.getByLabel("E-posta").fill(E2E_OPERATOR.email);
-  await page.getByLabel("Şifre").fill(E2E_OPERATOR.password);
-  await page.getByRole("button", { name: "Giriş yap" }).click();
-
-  const detail = page.getByRole("region", { name: "Belge detayı" });
-  await uploadDemo(page, "fatura-tutarli.pdf");
-  await expect(detail.getByText("Durum: EXTRACTED")).toBeVisible();
+  await login(page, E2E_OPERATOR);
+  const detail = sheet(page);
+  await upload(page, "fatura-tutarli.pdf");
+  await expectStatus(detail, "EXTRACTED");
 
   // Same VKN, "dmo-2026 000000001" normalizes to the key already held above.
-  await uploadDemo(page, "fatura-mukerrer.pdf");
-  await expect(detail.getByText("Durum: QUARANTINED (DUPLICATE_CONFLICT)")).toBeVisible();
+  await upload(page, "fatura-mukerrer.pdf");
+  await expectStatus(detail, "QUARANTINED", "DUPLICATE_CONFLICT");
+  await expect(detail.getByText(tr.labels.reason.DUPLICATE_CONFLICT.note)).toBeVisible();
 
   await page.reload();
-  await expect(detail.getByText("Durum: QUARANTINED (DUPLICATE_CONFLICT)")).toBeVisible();
+  await expectStatus(detail, "QUARANTINED", "DUPLICATE_CONFLICT");
 
-  await detail.getByLabel("Fatura no").fill("DMO2026000000009");
-  await detail.getByRole("button", { name: "Düzelt ve doğrula" }).click();
+  await detail.getByLabel(tr.labels.fields.invoiceNo).fill("DMO2026000000009");
+  await detail.getByRole("button", { name: tr.common.actions.correct.label }).click();
 
-  await expect(detail.getByText("Durum: EXTRACTED")).toBeVisible();
-  await expect(detail.getByText("Elle düzeltildi")).toBeVisible();
-  await expect(detail.getByText(/FIELD_CORRECTED.*invoiceNo/)).toBeVisible();
+  await expectStatus(detail, "EXTRACTED");
+  await expect(detail.getByText(tr.documents.sheet.manuallyCorrected)).toBeVisible();
+  await expect(
+    detail.getByRole("row", {
+      name: new RegExp(`${tr.labels.events.FIELD_CORRECTED}.*${tr.labels.fields.invoiceNo}`),
+    }),
+  ).toBeVisible();
 });

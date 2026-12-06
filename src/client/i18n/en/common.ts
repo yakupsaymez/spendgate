@@ -1,0 +1,35 @@
+import type { common as tr } from "../tr/common";
+
+export const common: typeof tr = {
+  appName: "SpendGate",
+  skipToContent: "Skip to content",
+  loading: "Loading…",
+  lang: { groupLabel: "Language", tr: "Türkçe", en: "English" },
+  roles: { OPERATOR: "Operator", FINANCE: "Finance" },
+  auth: {
+    title: "Sign in",
+    intro: "Enter the invoice gate with your operator or finance account.",
+    email: "Email",
+    password: "Password",
+    identity: (email: string, role: string) => `${email} (${role})`,
+  },
+  actions: {
+    login: { label: "Sign in", done: "Signed in" },
+    logout: { label: "Sign out", done: "Signed out" },
+    upload: { label: "Upload", done: "Uploaded" },
+    correct: { label: "Correct and revalidate", done: "Corrected and revalidated" },
+    discard: { label: "Discard", done: "Discarded" },
+    submit: { label: "Submit for approval", done: "Submitted for approval" },
+    resubmit: { label: "Resubmit for approval", done: "Resubmitted for approval" },
+    copyLink: { label: "Copy link", done: "Link copied" },
+    tear: { label: "Tear off slip", done: "Slip torn off" },
+    saveLimit: { label: "Save limit", done: "Limit saved" },
+    reverse: { label: "Post reversal entry", done: "Reversal entry posted" },
+    approve: { label: "Approve", done: "Approved" },
+    reject: { label: "Reject", done: "Rejected" },
+    cancel: { label: "Cancel", done: "Cancelled" },
+    open: { label: "Open", done: "Opened" },
+    back: { label: "Back to stub", done: "Back at stub" },
+    showAll: { label: "Show all", done: "Showing all" },
+  },
+};

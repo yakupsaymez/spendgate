@@ -1,0 +1,163 @@
+/* Layout, text and status primitives of the "Koçan" language. Values come from tokens.css. */
+@layer primitives {
+  .stack {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cluster {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .gap-1 {
+    gap: var(--s-1);
+  }
+
+  .gap-2 {
+    gap: var(--s-2);
+  }
+
+  .gap-3 {
+    gap: var(--s-3);
+  }
+
+  .gap-4 {
+    gap: var(--s-4);
+  }
+
+  .gap-5 {
+    gap: var(--s-5);
+  }
+
+  .gap-6 {
+    gap: var(--s-6);
+  }
+
+  .gap-7 {
+    gap: var(--s-7);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .muted {
+    color: var(--metin-ikincil);
+  }
+
+  .figure,
+  .amount {
+    font-family: var(--font-figure);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .amount {
+    white-space: nowrap;
+  }
+
+  .amount--negative {
+    color: var(--negatif);
+  }
+
+  .amount--lead {
+    font-size: var(--fs-3);
+    font-weight: var(--fw-strong);
+  }
+
+  /* Glyphs */
+  .glyph {
+    inline-size: var(--glyph);
+    block-size: var(--glyph);
+    flex-shrink: 0;
+  }
+
+  .g-stroke {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .g-fill {
+    fill: currentColor;
+  }
+
+  .g-dotted {
+    stroke-dasharray: 1 2.5;
+  }
+
+  .g-heavy {
+    stroke-width: 2;
+  }
+
+  /* Status marks: shape + tone + words */
+  .status,
+  .corrected {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-1) var(--s-2);
+    padding: var(--s-0) var(--s-2);
+    border-radius: var(--r-kontrol);
+    border: var(--cizgi-ince-k) solid transparent;
+    font-size: var(--fs-0);
+    font-weight: var(--fw-strong);
+  }
+
+  .status--uploaded,
+  .status--extracted {
+    border-color: var(--cizgi);
+  }
+
+  .status--quarantined {
+    background: var(--uyari-zemin);
+    color: var(--uyari-metin);
+  }
+
+  .status--reserved {
+    background: var(--yolda-zemin);
+    color: var(--yolda-metin);
+  }
+
+  .status--expired {
+    border-color: var(--yolda-metin);
+    border-style: dashed;
+    color: var(--yolda-metin);
+  }
+
+  .status--posted {
+    background: var(--defter-zemin);
+    color: var(--defter-yesil);
+  }
+
+  .status--reversed {
+    background: var(--ters-zemin);
+    color: var(--negatif);
+  }
+
+  .status--rejected,
+  .status--discarded {
+    color: var(--metin-ikincil);
+    border-color: var(--cizgi-ince);
+  }
+
+  .reason {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-1);
+    padding-inline-start: var(--s-2);
+    border-inline-start: var(--cizgi-ince-k) solid currentColor;
+  }
+
+  .corrected {
+    border-color: var(--metin);
+  }
+}
