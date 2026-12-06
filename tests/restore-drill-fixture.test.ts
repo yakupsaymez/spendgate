@@ -1,0 +1,67 @@
+import { sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { expireDueReservations } from "../src/server/sla-store";
+import { netInvoice, threeLineInvoice, twoLineInvoice } from "./fixtures";
+import { output, setupDocumentsSuite } from "./harness";
+
+// Day 18 restore drill: populates a dedicated source database with every representative state so
+// scripts/restore-drill.sh can back it up and prove the restore. Skipped in `npm run check`; the
+// data is intentionally left in place (the harness truncates only in beforeAll).
+const enabled = process.env.SPENDGATE_DRILL_FIXTURE === "1";
+
+describe.skipIf(!enabled)("restore drill source fixture", () => {
+  const s = setupDocumentsSuite("fake");
+  const { h } = s;
+
+  // T is pinned in the past so the expiry sweep only reaches the reservation meant to expire.
+  const T = new Date("2020-01-01T09:00:00Z");
+  const hoursAfterT = (hours: number) => new Date(T.getTime() + hours * 3_600_000);
+
+  const reserve = async (netMinor: number, period: string, pinned: Date | null) => {
+    await s.setEnvelope(1_000_000, period);
+    const doc = await s.uploadOk(output(netInvoice(netMinor, `${period}-15`)));
+    s.setNow(pinned);
+    const token = await s.submitOk(doc.id);
+    s.setNow(null);
+    return { id: doc.id, token };
+  };
+
+  // Single block on purpose: every state must coexist in the database when the drill dumps it.
+  it("creates POSTED, REVERSED, EXPIRED, RESERVED and both QUARANTINED kinds", async () => {
+    const posted = await reserve(250_000, "2029-01", null);
+    expect((await s.approval().approve.$post({ param: { token: posted.token } })).status).toBe(200);
+
+    const reversed = await reserve(120_000, "2029-02", null);
+    expect((await s.approval().approve.$post({ param: { token: reversed.token } })).status).toBe(
+      200,
+    );
+    expect((await s.reverse(reversed.id, "Restore drill reversal")).status).toBe(200);
+
+    const expired = await reserve(80_000, "2029-03", T);
+    expect(await expireDueReservations(h.conn.db, hoursAfterT(72))).toEqual([expired.id]);
+
+    const open = await reserve(40_000, "2029-04", null);
+
+    const mismatch = await s.uploadOk(output(threeLineInvoice(5)));
+    const usd = await s.uploadOk(output({ ...twoLineInvoice(), currency: "USD" }));
+    expect(mismatch).toMatchObject({
+      status: "QUARANTINED",
+      quarantineReason: "ARITHMETIC_MISMATCH",
+    });
+    expect(usd).toMatchObject({ status: "QUARANTINED", quarantineReason: "UNSUPPORTED_CONTENT" });
+
+    expect((await s.detail(posted.id)).status).toBe("POSTED");
+    expect((await s.detail(reversed.id)).status).toBe("REVERSED");
+    expect((await s.detail(expired.id)).status).toBe("EXPIRED");
+    expect((await s.detail(open.id)).status).toBe("RESERVED");
+
+    const [counts] = (await h.conn.db.execute(sql`
+      SELECT
+        (SELECT count(*) FROM reservations)::int AS reservations,
+        (SELECT count(*) FROM ledger_entries)::int AS ledger,
+        (SELECT count(*) FROM audit_events)::int AS audit
+    `)) as unknown as { reservations: number; ledger: number; audit: number }[];
+    expect(counts).toMatchObject({ reservations: 4, ledger: 3 });
+    expect(counts?.audit).toBeGreaterThan(0);
+  });
+});
