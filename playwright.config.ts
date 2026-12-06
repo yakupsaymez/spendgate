@@ -34,6 +34,9 @@ export default defineConfig({
         SEED_OPERATOR_PASSWORD: E2E_OPERATOR.password,
         SEED_FINANCE_EMAIL: "finance@test.local",
         SEED_FINANCE_PASSWORD: "finance-pass-123",
+        // E2E always runs on the demo FakeLLMAdapter; developer shell keys must never leak in.
+        ANTHROPIC_API_KEY: "",
+        ANTHROPIC_MODEL: "",
       },
     },
     {

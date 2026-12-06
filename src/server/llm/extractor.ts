@@ -1,15 +1,22 @@
 /** Input handed to the extractor: the uploaded file only, never user instructions. */
-type ExtractionRequest = { fileName: string; mimeType: string; bytes: Uint8Array };
+export type ExtractionRequest = { fileName: string; mimeType: string; bytes: Uint8Array };
 
-type ExtractionFailureReason = "TIMEOUT" | "REFUSAL" | "MAX_TOKENS" | "PROVIDER_ERROR";
+type ExtractionFailureReason =
+  | "TIMEOUT"
+  | "REFUSAL"
+  | "MAX_TOKENS"
+  | "MALFORMED_OUTPUT"
+  | "UNSUPPORTED_MEDIA"
+  | "PROVIDER_ERROR";
+
+/** Typed failure value; every one of them lands the document in QUARANTINED (PARSE_FAILED). */
+export type ExtractionFailed = { ok: false; reason: ExtractionFailureReason };
 
 /**
  * `raw` is untrusted: the shell parses it with `extractionSchema` and the domain validates it.
  * Adapters must return failures as values and never throw into routes.
  */
-export type ExtractionResult =
-  | { ok: true; raw: unknown }
-  | { ok: false; reason: ExtractionFailureReason };
+export type ExtractionResult = { ok: true; raw: unknown } | ExtractionFailed;
 
 export interface LLMExtractorPort {
   extract(request: ExtractionRequest): Promise<ExtractionResult>;

@@ -1,0 +1,26 @@
+{
+  "id": "msg_01RecordedFixture",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "sig_redacted"
+    },
+    {
+      "type": "text",
+      "text": "{\"supplierTaxId\":\"9876543210\",\"invoiceNo\":\"REC2026000000042\",\"invoiceDate\":\"2026-11-20\",\"currency\":\"TRY\",\"documentDiscountMinor\":0,\"netMinor\":350000,\"vatMinor\":65000,\"grossMinor\":415000,\"lines\":[{\"description\":\"Sunucu bakım hizmeti\",\"quantityMilli\":2000,\"unitPriceMinor\":150000,\"discountMinor\":0,\"vatRate\":20,\"netMinor\":300000,\"vatMinor\":60000,\"withholding\":false},{\"description\":\"Yedek parça\",\"quantityMilli\":1500,\"unitPriceMinor\":33333,\"discountMinor\":0,\"vatRate\":10,\"netMinor\":50000,\"vatMinor\":5000,\"withholding\":false}]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {
+    "input_tokens": 2481,
+    "output_tokens": 412,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  }
+}
