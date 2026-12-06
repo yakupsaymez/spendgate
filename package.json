@@ -9,7 +9,7 @@
   "scripts": {
     "check:fast": "tsc --noEmit",
     "check:boundaries": "node scripts/check-boundaries.mjs",
-    "check": "tsc --noEmit && node scripts/check-boundaries.mjs && biome check . && knip && vitest run && vite build",
+    "check": "tsc --noEmit && node scripts/check-boundaries.mjs && biome check . && knip && vitest run && npm run test:replay && vite build",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "build": "vite build",
@@ -19,7 +19,8 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
     "handoff": "bash scripts/handoff.sh",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "test:replay": "SPENDGATE_TEST_EXTRACTOR=anthropic-replay vitest run tests/documents.test.ts tests/duplicates.test.ts"
   },
   "knip": {
     "project": [
@@ -29,6 +30,7 @@
     ]
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@hono/node-server": "^2.1.11",
     "@hono/zod-validator": "^0.9.1",
     "@tanstack/react-query": "^5.108.5",

@@ -7,7 +7,12 @@ import { runMigrations } from "../src/db/migrate";
 import { departments, users } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { createApp } from "../src/server/app";
-import { FakeLLMAdapter, type FakeScript } from "../src/server/llm/extractor";
+import {
+  FakeLLMAdapter,
+  type FakeScript,
+  type LLMExtractorPort,
+} from "../src/server/llm/extractor";
+import { fileNameOf, REPLAY_FILE_PREFIX, replayAdapter, scriptReply } from "./anthropic-replay";
 
 const OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };
 const FINANCE = { email: "finance@test.local", password: "finance-pass-123" };
@@ -36,10 +41,22 @@ type Harness = {
 
 export const output = (raw: unknown): FakeScript => ({ kind: "output", raw });
 
-/** Registers setup/teardown against a truncated real PostgreSQL and returns the upload/correct helpers. */
-export function setupDocumentsSuite() {
+type ExtractorMode = "fake" | "anthropic-replay";
+
+const defaultMode = (): ExtractorMode =>
+  process.env.SPENDGATE_TEST_EXTRACTOR === "anthropic-replay" ? "anthropic-replay" : "fake";
+
+/**
+ * Registers setup/teardown against a truncated real PostgreSQL and returns the upload/correct helpers.
+ * `anthropic-replay` wires the real Anthropic adapter over a stubbed HTTP layer (AC3.4).
+ */
+export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
   const scripts = new Map<string, FakeScript>();
   const h = {} as Harness;
+  const extractor: LLMExtractorPort =
+    mode === "fake"
+      ? new FakeLLMAdapter(scripts)
+      : replayAdapter((body) => scriptReply(scripts.get(fileNameOf(body) ?? ""))).adapter;
 
   const loginCookie = async (creds: { email: string; password: string }) => {
     const res = await h.client.auth.login.$post({ json: creds });
@@ -51,7 +68,7 @@ export function setupDocumentsSuite() {
     h.conn = createDb();
     await h.conn.db.execute(sql`TRUNCATE sessions, users, departments, documents CASCADE`);
     await seed(h.conn.db, { operator: OPERATOR, finance: FINANCE });
-    h.client = testClient(createApp(h.conn.db, new FakeLLMAdapter(scripts)));
+    h.client = testClient(createApp(h.conn.db, extractor));
     h.operatorCookie = await loginCookie(OPERATOR);
     h.financeCookie = await loginCookie(FINANCE);
     const [op] = await h.conn.db.select().from(users).where(eq(users.email, OPERATOR.email));
@@ -77,7 +94,9 @@ export function setupDocumentsSuite() {
     seq += 1;
     const fileName = `invoice-${seq}.pdf`;
     scripts.set(fileName, script);
-    const file = new File(["%PDF-fake"], fileName, { type: "application/pdf" });
+    const file = new File([`${REPLAY_FILE_PREFIX}${fileName}`], fileName, {
+      type: "application/pdf",
+    });
     return h.client.documents.$post(
       { form: { departmentId: h.departmentId, file } },
       { headers: { cookie } },
