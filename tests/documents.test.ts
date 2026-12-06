@@ -65,9 +65,11 @@ describe("Slice 1 — ingestion + arithmetic gate", () => {
   });
 
   it("AC1.7 USD currency or a withholding line is QUARANTINED (UNSUPPORTED_CONTENT)", async () => {
+    // ADR-0003: the contract-phase currency CHECK must not reject a quarantined USD invoice.
     expect(await uploadOk(output({ ...twoLineInvoice(), currency: "USD" }))).toMatchObject({
       status: "QUARANTINED",
       quarantineReason: "UNSUPPORTED_CONTENT",
+      currency: "USD",
     });
     const withholding = invoice([line({ withholding: true })], {
       netMinor: 100_000,
