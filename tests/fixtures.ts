@@ -16,10 +16,14 @@ export function line(overrides: Partial<Line> = {}): Line {
   };
 }
 
+let invoiceSeq = 0;
+
+/** Each call gets a fresh invoice number so unrelated tests never share a duplicate key (D1). */
 export function invoice(lines: Line[], overrides: Partial<Extraction> = {}): Extraction {
+  invoiceSeq += 1;
   return {
     supplierTaxId: "1234567890",
-    invoiceNo: "ABC2026000000001",
+    invoiceNo: `FIX${process.pid}-${invoiceSeq}`,
     invoiceDate: "2026-11-15",
     currency: "TRY",
     documentDiscountMinor: 0,

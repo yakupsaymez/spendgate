@@ -13,6 +13,9 @@ export const DOCUMENT_STATUSES = [
 ] as const;
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 
+/** D2: statuses that hold the duplicate key. */
+export const LIVE_STATUSES = ["EXTRACTED", "RESERVED", "EXPIRED", "POSTED"] as const;
+
 // Listed in priority order: the first matching reason wins.
 export const QUARANTINE_REASONS = [
   "PARSE_FAILED",
@@ -36,7 +39,18 @@ const taxId = z.string().regex(/^\d{10,11}$/, "VKN (10) or TCKN (11) digits");
 // output must fail here (PARSE_FAILED) instead of at INSERT time.
 const noNul = (s: string) => !s.includes("\u0000");
 const text = (max: number) => z.string().max(max).refine(noNul, "NUL byte");
-const invoiceNo = z.string().trim().min(1).max(64).refine(noNul, "NUL byte");
+/** D1: duplicate-key form of an invoice number — no whitespace or hyphens, locale-independent upper case. */
+export function normalizeInvoiceNo(invoiceNo: string): string {
+  return invoiceNo.replace(/[\s-]+/g, "").toUpperCase();
+}
+
+const invoiceNo = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .refine(noNul, "NUL byte")
+  .refine((s) => normalizeInvoiceNo(s) !== "", "invoice number has no key characters");
 const invoiceDate = z.iso
   .date()
   .refine((d) => d >= "1900-01-01" && d <= "2100-12-31", "year out of range");

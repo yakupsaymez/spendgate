@@ -1,0 +1,109 @@
+import { eq, sql } from "drizzle-orm";
+import { testClient } from "hono/testing";
+import { afterAll, beforeAll, expect } from "vitest";
+import type { DocumentFields } from "../src/contracts/documents";
+import { createDb } from "../src/db/client";
+import { runMigrations } from "../src/db/migrate";
+import { departments, users } from "../src/db/schema";
+import { seed } from "../src/db/seed";
+import { createApp } from "../src/server/app";
+import { FakeLLMAdapter, type FakeScript } from "../src/server/llm/extractor";
+
+const OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };
+const FINANCE = { email: "finance@test.local", password: "finance-pass-123" };
+
+export type DocBody = {
+  id: string;
+  status: string;
+  quarantineReason: string | null;
+  manuallyCorrected: boolean;
+  fields: DocumentFields | null;
+  audit: { event: string; actorId: string | null; before: unknown; after: unknown }[];
+};
+
+type Client = ReturnType<typeof testClient<ReturnType<typeof createApp>>>;
+
+/** Shared state of a documents integration suite; populated in `beforeAll`. */
+type Harness = {
+  conn: ReturnType<typeof createDb>;
+  client: Client;
+  operatorCookie: string;
+  financeCookie: string;
+  operatorId: string;
+  departmentId: string;
+  otherDepartmentId: string;
+};
+
+export const output = (raw: unknown): FakeScript => ({ kind: "output", raw });
+
+/** Registers setup/teardown against a truncated real PostgreSQL and returns the upload/correct helpers. */
+export function setupDocumentsSuite() {
+  const scripts = new Map<string, FakeScript>();
+  const h = {} as Harness;
+
+  const loginCookie = async (creds: { email: string; password: string }) => {
+    const res = await h.client.auth.login.$post({ json: creds });
+    return (res.headers.get("set-cookie") ?? "").split(";")[0] as string;
+  };
+
+  beforeAll(async () => {
+    await runMigrations();
+    h.conn = createDb();
+    await h.conn.db.execute(sql`TRUNCATE sessions, users, departments, documents CASCADE`);
+    await seed(h.conn.db, { operator: OPERATOR, finance: FINANCE });
+    h.client = testClient(createApp(h.conn.db, new FakeLLMAdapter(scripts)));
+    h.operatorCookie = await loginCookie(OPERATOR);
+    h.financeCookie = await loginCookie(FINANCE);
+    const [op] = await h.conn.db.select().from(users).where(eq(users.email, OPERATOR.email));
+    const [dept] = await h.conn.db
+      .select()
+      .from(departments)
+      .where(eq(departments.name, "Operations"));
+    const [other] = await h.conn.db
+      .insert(departments)
+      .values({ name: "Facilities", approverEmail: "facilities-approver@test.local" })
+      .returning();
+    h.operatorId = op?.id as string;
+    h.departmentId = dept?.id as string;
+    h.otherDepartmentId = other?.id as string;
+  });
+
+  afterAll(async () => {
+    await h.conn.close();
+  });
+
+  let seq = 0;
+  const upload = (script: FakeScript, cookie = h.operatorCookie) => {
+    seq += 1;
+    const fileName = `invoice-${seq}.pdf`;
+    scripts.set(fileName, script);
+    const file = new File(["%PDF-fake"], fileName, { type: "application/pdf" });
+    return h.client.documents.$post(
+      { form: { departmentId: h.departmentId, file } },
+      { headers: { cookie } },
+    );
+  };
+
+  const uploadOk = async (script: FakeScript): Promise<DocBody> => {
+    const res = await upload(script);
+    expect(res.status).toBe(201);
+    return (await res.json()) as unknown as DocBody;
+  };
+
+  const detail = async (id: string): Promise<DocBody> => {
+    const res = await h.client.documents[":id"].$get(
+      { param: { id } },
+      { headers: { cookie: h.operatorCookie } },
+    );
+    expect(res.status).toBe(200);
+    return (await res.json()) as unknown as DocBody;
+  };
+
+  const correct = (id: string, json: DocumentFields, cookie = h.operatorCookie) =>
+    h.client.documents[":id"].correct.$post({ param: { id }, json }, { headers: { cookie } });
+
+  const discard = (id: string, cookie = h.operatorCookie) =>
+    h.client.documents[":id"].discard.$post({ param: { id } }, { headers: { cookie } });
+
+  return { h, upload, uploadOk, detail, correct, discard };
+}

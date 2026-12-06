@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { documentFieldsSchema, normalizeInvoiceNo } from "../src/contracts/documents";
 import {
+  applyDuplicateGate,
   canCorrect,
   canDiscard,
   diffFields,
@@ -158,5 +160,29 @@ describe("diffFields", () => {
     expect(diffFields({ lines: [{ a: 1 }] }, { lines: [{ a: 1 }, { a: 2 }] })).toEqual([
       { field: "lines.1.a", before: null, after: 2 },
     ]);
+  });
+});
+
+describe("normalizeInvoiceNo (D1)", () => {
+  it("removes whitespace and hyphens and upper-cases locale-independently", () => {
+    expect(normalizeInvoiceNo("abc-2026 000000001")).toBe("ABC2026000000001");
+    expect(normalizeInvoiceNo(" a-b\tc\n1 ")).toBe("ABC1");
+    // Turkish dotless/dotted i must not depend on the runtime locale.
+    expect(normalizeInvoiceNo("inv-i")).toBe("INVI");
+  });
+
+  it("an invoice number that normalizes to empty fails the shared schema", () => {
+    expect(normalizeInvoiceNo(" - -\t")).toBe("");
+    const issues = documentFieldsSchema.shape.invoiceNo.safeParse("- -");
+    expect(issues.success).toBe(false);
+  });
+});
+
+describe("applyDuplicateGate (D2 priority)", () => {
+  it("flags DUPLICATE_CONFLICT only when every other check passed", () => {
+    expect(applyDuplicateGate(null, true)).toBe("DUPLICATE_CONFLICT");
+    expect(applyDuplicateGate(null, false)).toBeNull();
+    expect(applyDuplicateGate("ARITHMETIC_MISMATCH", true)).toBe("ARITHMETIC_MISMATCH");
+    expect(applyDuplicateGate("UNSUPPORTED_CONTENT", true)).toBe("UNSUPPORTED_CONTENT");
   });
 });
