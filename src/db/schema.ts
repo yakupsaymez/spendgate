@@ -101,6 +101,12 @@ export const documents = pgTable(
         ${t.invoiceNoNormalized} IS NOT NULL AND ${t.invoiceNoNormalized} <> ''
         AND ${t.supplierTaxId} ~ '^[0-9]{10,11}$')`,
     ),
+    // M1/ADR-0003: TRY is enforced only once validation passed; quarantined USD (AC1.7) still persists.
+    check(
+      "documents_passed_currency_try",
+      sql`${t.status} NOT IN ('EXTRACTED', 'RESERVED', 'EXPIRED', 'POSTED', 'REJECTED', 'REVERSED')
+        OR ${t.currency} = 'TRY'`,
+    ),
     // D2: only live documents hold the key; DISCARDED/REJECTED/REVERSED/QUARANTINED free it.
     uniqueIndex("documents_duplicate_key_idx")
       .on(t.supplierTaxId, t.invoiceNoNormalized)
@@ -160,12 +166,14 @@ export const budgetEnvelopes = pgTable(
       .references(() => departments.id),
     period: text("period").notNull(),
     limitMinor: minor("limit_minor").notNull(),
+    currency: text("currency").notNull().default("TRY"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("budget_envelopes_department_period_idx").on(t.departmentId, t.period),
     check("budget_envelopes_period_format", sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
     check("budget_envelopes_limit_nonnegative", sql`${t.limitMinor} >= 0`),
+    check("budget_envelopes_currency_try", sql`${t.currency} = 'TRY'`),
   ],
 );
 
@@ -183,6 +191,7 @@ export const reservations = pgTable(
     submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull(),
     releasedAt: timestamp("released_at", { withTimezone: true }),
     releaseReason: releaseReason("release_reason"),
+    currency: text("currency").notNull().default("TRY"),
   },
   (t) => [
     // A document holds at most one active reservation.
@@ -191,6 +200,7 @@ export const reservations = pgTable(
       .where(sql`${t.releasedAt} IS NULL`),
     index("reservations_envelope_idx").on(t.envelopeId),
     check("reservations_amount_nonnegative", sql`${t.amountMinor} >= 0`),
+    check("reservations_currency_try", sql`${t.currency} = 'TRY'`),
     check(
       "reservations_release_consistent",
       sql`(${t.releasedAt} IS NULL) = (${t.releaseReason} IS NULL)`,
@@ -239,12 +249,14 @@ export const ledgerEntries = pgTable(
     // NULL for APPROVER postings: the approver has no user account.
     actorId: uuid("actor_id").references(() => users.id),
     reason: text("reason"),
+    currency: text("currency").notNull().default("TRY"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("ledger_entries_envelope_idx").on(t.envelopeId),
     // L3: at most one reversal per entry.
     uniqueIndex("ledger_entries_reverses_entry_idx").on(t.reversesEntryId),
+    check("ledger_entries_currency_try", sql`${t.currency} = 'TRY'`),
     check(
       "ledger_entries_sign_matches_kind",
       sql`(${t.kind} = 'POSTING' AND ${t.amountMinor} >= 0 AND ${t.reversesEntryId} IS NULL)
