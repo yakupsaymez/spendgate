@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, lte } from "drizzle-orm";
 import { getCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import type { Role } from "../contracts/auth";
@@ -41,3 +41,12 @@ export function createAuth(db: Db) {
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+/**
+ * #3: deletes every session `requireSession` already rejects (`expires_at <= now` is the exact
+ * complement of its `expires_at > now`). Idempotent; returns the number of rows deleted.
+ */
+export async function purgeExpiredSessions(db: Db, now: Date): Promise<number> {
+  const result = await db.delete(sessions).where(lte(sessions.expiresAt, now));
+  return result.count;
+}

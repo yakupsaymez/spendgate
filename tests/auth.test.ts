@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import { testClient } from "hono/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
@@ -7,6 +6,7 @@ import { sessions } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { createApp } from "../src/server/app";
 import { FakeLLMAdapter } from "../src/server/llm/extractor";
+import { truncateTestTables } from "./db-guard";
 
 const OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };
 const FINANCE = { email: "finance@test.local", password: "finance-pass-123" };
@@ -17,7 +17,7 @@ let client: ReturnType<typeof testClient<ReturnType<typeof createApp>>>;
 beforeAll(async () => {
   await runMigrations();
   conn = createDb();
-  await conn.db.execute(sql`TRUNCATE sessions, users, departments CASCADE`);
+  await truncateTestTables(conn.db, ["sessions", "users", "departments"]);
   await seed(conn.db, { operator: OPERATOR, finance: FINANCE });
   client = testClient(createApp(conn.db, new FakeLLMAdapter(new Map())));
 });

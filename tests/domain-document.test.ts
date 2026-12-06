@@ -169,6 +169,9 @@ describe("normalizeInvoiceNo (D1)", () => {
     expect(normalizeInvoiceNo(" a-b\tc\n1 ")).toBe("ABC1");
     // Turkish dotless/dotted i must not depend on the runtime locale.
     expect(normalizeInvoiceNo("inv-i")).toBe("INVI");
+    // #9: Turkish ı/İ fold to ASCII; non-ASCII letters are not case-mapped (SQL COLLATE "C" twin).
+    expect(normalizeInvoiceNo("ınv-İ")).toBe("INVI");
+    expect(normalizeInvoiceNo("é-ß")).toBe("éß");
   });
 
   it("an invoice number that normalizes to empty fails the shared schema", () => {

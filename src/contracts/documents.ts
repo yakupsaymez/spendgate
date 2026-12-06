@@ -49,9 +49,18 @@ const taxId = z.string().regex(/^\d{10,11}$/, "VKN (10) or TCKN (11) digits");
 // output must fail here (PARSE_FAILED) instead of at INSERT time.
 const noNul = (s: string) => !s.includes("\u0000");
 const text = (max: number) => z.string().max(max).refine(noNul, "NUL byte");
-/** D1: duplicate-key form of an invoice number — no whitespace or hyphens, locale-independent upper case. */
+/**
+ * D1: duplicate-key form of an invoice number — no whitespace or hyphens, locale-independent upper
+ * case. #9: byte-identical to its SQL twin in drizzle/0008, which spells out the code points of JS
+ * `\s` and wraps regexp_replace/upper in COLLATE "C". Turkish ı/İ fold to ASCII and only ASCII
+ * a–z is upper-cased, so the key never depends on a database or runtime locale.
+ */
 export function normalizeInvoiceNo(invoiceNo: string): string {
-  return invoiceNo.replace(/[\s-]+/g, "").toUpperCase();
+  return invoiceNo
+    .replace(/[\s-]+/g, "")
+    .replace(/ı/g, "i")
+    .replace(/İ/g, "I")
+    .replace(/[a-z]/g, (c) => c.toUpperCase());
 }
 
 const invoiceNo = z

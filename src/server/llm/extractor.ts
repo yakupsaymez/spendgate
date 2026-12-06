@@ -62,10 +62,16 @@ const demoLines = (lineBVat: number) => [
   },
 ];
 
-const demoInvoice = (invoiceNo: string, lineBVat: number, currency = "TRY") => ({
+/** Header 350 000 + 65 000 kuruş; line B VAT 5 000 is consistent, anything else a mismatch. */
+export const demoInvoice = (
+  invoiceNo: string,
+  lineBVat: number,
+  currency = "TRY",
+  invoiceDate = "2026-11-15",
+) => ({
   supplierTaxId: "1234567890",
   invoiceNo,
-  invoiceDate: "2026-11-15",
+  invoiceDate,
   currency,
   documentDiscountMinor: 0,
   netMinor: 350_000,

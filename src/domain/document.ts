@@ -1,3 +1,4 @@
+import { CURRENCY } from "../contracts/budget";
 import {
   type DocumentStatus,
   type QuarantineReason,
@@ -48,7 +49,7 @@ function computeLine(line: ValidationLine): { net: bigint; vat: bigint } {
 
 function isUnsupported(input: ValidationInput): boolean {
   return (
-    input.currency !== "TRY" ||
+    input.currency !== CURRENCY ||
     (input.documentDiscountMinor ?? 0) > 0 ||
     input.lines.some((l) => l.withholding === true || !SUPPORTED_VAT_RATES.includes(l.vatRate))
   );
