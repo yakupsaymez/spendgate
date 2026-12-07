@@ -1,11 +1,9 @@
 import type { FormEvent } from "react";
 import type { DocumentFields } from "../../../contracts/documents";
 import type { ArithmeticCheck } from "../../../domain/document";
-import { departmentLabel, selectableDepartments } from "../../format/department";
 import { fieldLabel } from "../../format/fields";
 import { formatMinor } from "../../format/money";
 import { useI18n } from "../../i18n/provider";
-import { useDepartments } from "../../queries/documents";
 import { Chip } from "../../ui/chip";
 import { HandMark, Stop } from "../../ui/marks";
 import { ProblemNotice } from "../../ui/notice";
@@ -17,8 +15,8 @@ import {
   withDraftText,
 } from "../correction-draft";
 import { GateChecks } from "../gate-checks";
-import { LinesEditor } from "../lines-editor";
-import { type CellMarks, HeaderSum } from "../lines-table";
+import type { CellMarks } from "../lines-table";
+import { CorrectionOther } from "./correction-header";
 import { equations, type Term } from "./equations";
 
 /** The saved value at a contract path, for the "read as" reading of a corrected field. */
@@ -60,7 +58,6 @@ export function Correction({
   onSubmit: () => void;
 }) {
   const { t, lang } = useI18n();
-  const departments = useDepartments();
   const c = t.documents.correction;
   const p = t.documents.pane;
   const computed = gate.computed ?? savedComputed;
@@ -211,83 +208,17 @@ export function Correction({
             <GateChecks checks={gate.checks} />
           </details>
         )}
-        <details className="other" open={eqs.length === 0}>
-          <summary>{c.other}</summary>
-          <div className="other-grid">
-            <label className="term">
-              <span className="t-l">{t.labels.fields.departmentId}</span>
-              <select
-                className={draft.departmentId !== saved.departmentId ? "fix fix--hand" : "fix"}
-                value={draft.departmentId}
-                onChange={(e) => onDraft({ ...draft, departmentId: e.target.value })}
-              >
-                {selectableDepartments(departments.data, saved.departmentId).map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {departmentLabel(t, d.name, d.archivedAt !== null)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {(["supplierTaxId", "invoiceNo", "invoiceDate"] as const).map((key) =>
-              claimed.has(key) ? null : (
-                <span key={key} className="term">
-                  <label className="t-l" htmlFor={`fx-${key}`}>
-                    {t.labels.fields[key]}
-                  </label>
-                  <input
-                    id={`fx-${key}`}
-                    data-fix={key}
-                    className={key === "invoiceDate" ? "fix" : "fix fix--code"}
-                    autoComplete="off"
-                    spellCheck={false}
-                    aria-invalid={gate.errors[key] ? true : undefined}
-                    aria-describedby={`fx-${key}-hint`}
-                    value={draft[key]}
-                    onChange={(e) => onDraft({ ...draft, [key]: e.target.value })}
-                  />
-                  <small id={`fx-${key}-hint`}>
-                    {gate.errors[key] ? (
-                      <span className="field-error">{hintOf[gate.errors[key]]}</span>
-                    ) : key === "invoiceDate" ? (
-                      c.dateHint
-                    ) : (
-                      provenance(key)
-                    )}
-                  </small>
-                </span>
-              ),
-            )}
-          </div>
-          <LinesEditor
-            lines={draft.lines}
-            saved={saved.lines}
-            errors={gate.errors}
-            marks={marks}
-            claimed={claimed}
-            caption={t.documents.sheet.lines}
-            onChange={(i, next) =>
-              onDraft({ ...draft, lines: draft.lines.map((l, j) => (j === i ? next : l)) })
-            }
-          />
-          <HeaderSum
-            values={{ netMinor: null, vatMinor: null, grossMinor: null }}
-            marks={marks}
-            render={(key) =>
-              claimed.has(key) ? (
-                <span className="n">{draft[key]}</span>
-              ) : (
-                <input
-                  className={draft[key] !== saved[key] ? "fix fix--hand" : "fix"}
-                  inputMode="decimal"
-                  aria-label={t.labels.fields[key]}
-                  aria-invalid={gate.errors[key] ? true : undefined}
-                  value={draft[key]}
-                  onChange={(e) => onDraft({ ...draft, [key]: e.target.value })}
-                />
-              )
-            }
-          />
-        </details>
+        <CorrectionOther
+          draft={draft}
+          saved={saved}
+          onDraft={onDraft}
+          gate={gate}
+          claimed={claimed}
+          marks={marks}
+          open={eqs.length === 0}
+          provenance={provenance}
+          hintOf={hintOf}
+        />
       </form>
     </section>
   );

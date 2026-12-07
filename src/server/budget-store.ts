@@ -17,16 +17,13 @@ import {
   canSubmit,
   checkLimitChange,
   checkReserve,
-  decideApproval,
   periodOf,
   toSafeMinor,
 } from "../domain/budget";
-import { approverOf, loadApprovalLines, loadCorrections } from "./approval-view";
 import { lockDepartment } from "./department-guard";
-import { fileOf } from "./document-read";
 import type { Tx } from "./document-store";
 import { hashToken } from "./session";
-import { expireByToken, expireLocked, lockDocument, lockTokenRows } from "./sla-store";
+import { lockDocument } from "./sla-store";
 
 type Envelope = typeof budgetEnvelopes.$inferSelect;
 
@@ -189,114 +186,5 @@ export async function submitDocument(
       after: { status: "RESERVED", period, amountMinor: doc.netMinor },
     });
     return { ok: true, approvalLink };
-  });
-}
-
-/** Unlocked token lookup: finds the rows to lock; never used for a decision on its own. */
-export async function findToken(db: Db, rawToken: string) {
-  const [row] = await db
-    .select({
-      tokenId: approvalTokens.id,
-      consumedAt: approvalTokens.consumedAt,
-      expiresAt: approvalTokens.expiresAt,
-      reservationId: reservations.id,
-      releasedAt: reservations.releasedAt,
-      envelopeId: reservations.envelopeId,
-      documentId: reservations.documentId,
-    })
-    .from(approvalTokens)
-    .innerJoin(reservations, eq(reservations.id, approvalTokens.reservationId))
-    .where(eq(approvalTokens.tokenHash, hashToken(rawToken)));
-  return row;
-}
-
-/**
- * Q2 view for the approver; a token that can no longer decide reveals nothing (410). Opening a
- * link past its deadline expires the reservation (A3), committed before the 410.
- */
-export async function readApproval(db: Db, rawToken: string, now: Date) {
-  const t = await findToken(db, rawToken);
-  if (!t) return "NOT_FOUND" as const;
-  const [doc] = await db
-    .select({
-      d: documents,
-      departmentName: departments.name,
-      departmentArchivedAt: departments.archivedAt,
-    })
-    .from(documents)
-    .innerJoin(departments, eq(departments.id, documents.departmentId))
-    .where(eq(documents.id, t.documentId));
-  if (!doc) return "NOT_FOUND" as const;
-  const state = { ...t, reservationActive: t.releasedAt === null, documentStatus: doc.d.status };
-  const verdict = decideApproval(state, now);
-  if (verdict === "EXPIRED") await expireByToken(db, t, now);
-  if (verdict !== "OK") return "GONE" as const;
-  const lines = await loadApprovalLines(db, t.documentId);
-  const corrections = await loadCorrections(db, t.documentId);
-  const { d } = doc;
-  return {
-    // Slice 9: the approver reads the file at /documents/:id/file?approval=<token> (AC9.5).
-    documentId: d.id,
-    file: fileOf(d),
-    fileName: d.fileName,
-    departmentName: doc.departmentName,
-    departmentArchived: doc.departmentArchivedAt !== null,
-    supplierTaxId: d.supplierTaxId,
-    invoiceNo: d.invoiceNo,
-    invoiceDate: d.invoiceDate,
-    netMinor: d.netMinor,
-    vatMinor: d.vatMinor,
-    grossMinor: d.grossMinor,
-    manuallyCorrected: d.manuallyCorrected,
-    expiresAt: t.expiresAt,
-    lines,
-    corrections,
-  };
-}
-
-type Decision = "APPROVE" | "REJECT";
-
-/**
- * State table rows 12–13. Lock order: envelope → document → token; the guard is re-read under
- * the locks. A token past its deadline expires the reservation in this transaction (A3, row 14)
- * and the transaction commits before the 410.
- */
-export async function decideToken(db: Db, rawToken: string, decision: Decision, now: Date) {
-  const peek = await findToken(db, rawToken);
-  if (!peek) return "NOT_FOUND" as const;
-  return db.transaction(async (tx) => {
-    const rows = await lockTokenRows(tx, peek);
-    if (!rows) return "NOT_FOUND" as const;
-    const { doc, tok, res } = rows;
-    const verdict = decideApproval(rows.state, now);
-    if (verdict === "EXPIRED") await expireLocked(tx, doc.id, res.id, now);
-    if (verdict !== "OK") return "GONE" as const;
-
-    const approved = decision === "APPROVE";
-    const status = approved ? "POSTED" : "REJECTED";
-    await tx.update(approvalTokens).set({ consumedAt: now }).where(eq(approvalTokens.id, tok.id));
-    await tx
-      .update(reservations)
-      .set({ releasedAt: now, releaseReason: approved ? "APPROVED" : "REJECTED" })
-      .where(eq(reservations.id, res.id));
-    if (approved) {
-      // L2: POSTING is +net into the reservation's envelope; the approver has no user row.
-      await tx.insert(ledgerEntries).values({
-        envelopeId: res.envelopeId,
-        documentId: doc.id,
-        amountMinor: res.amountMinor,
-        kind: "POSTING",
-      });
-    }
-    // REJECTED leaves the live statuses, so the partial unique index frees the key (D2).
-    await tx.update(documents).set({ status }).where(eq(documents.id, doc.id));
-    await tx.insert(auditEvents).values({
-      documentId: doc.id,
-      actorId: null,
-      event: approved ? "APPROVED" : "REJECTED",
-      before: { status: doc.status },
-      after: { status, approver: await approverOf(tx, doc.id, doc.departmentId) },
-    });
-    return "OK" as const;
   });
 }

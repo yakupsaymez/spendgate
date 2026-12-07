@@ -15,7 +15,6 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { ROLES } from "../contracts/auth";
 import { CURRENCY, LEDGER_KINDS, OUTBOX_KINDS, RELEASE_REASONS } from "../contracts/budget";
 import {
   AUDIT_EVENTS,
@@ -24,49 +23,16 @@ import {
   QUARANTINE_REASONS,
   UPLOAD_MIMES,
 } from "../contracts/documents";
+import { departments, minor, users } from "./schema-core";
 
-export const userRole = pgEnum("user_role", ROLES);
+export * from "./schema-core";
+
 export const documentStatus = pgEnum("document_status", DOCUMENT_STATUSES);
 export const quarantineReason = pgEnum("quarantine_reason", QUARANTINE_REASONS);
 export const auditEvent = pgEnum("audit_event", AUDIT_EVENTS);
 export const releaseReason = pgEnum("release_reason", RELEASE_REASONS);
 export const ledgerKind = pgEnum("ledger_kind", LEDGER_KINDS);
 export const outboxKind = pgEnum("outbox_kind", OUTBOX_KINDS);
-
-export const users = pgTable("users", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  email: text("email").notNull().unique(),
-  passwordHash: text("password_hash").notNull(),
-  role: userRole("role").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  // ADR-0004 §4: users are never deleted; NULL = active. Disabling drops every session.
-  disabledAt: timestamp("disabled_at", { withTimezone: true }),
-});
-
-export const sessions = pgTable("sessions", {
-  // SHA-256 hex of the random session token; the raw token only lives in the cookie.
-  id: text("id").primaryKey(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const departments = pgTable(
-  "departments",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    name: text("name").notNull().unique(),
-    approverEmail: text("approver_email").notNull(),
-    // NULL = active. Archived: no new upload, submission or envelope; history stays readable.
-    archivedAt: timestamp("archived_at", { withTimezone: true }),
-  },
-  // Case-insensitive name key; COLLATE "C" folds ASCII only, whatever the database locale (#9).
-  (t) => [uniqueIndex("departments_name_ci_idx").on(sql`lower(${t.name} COLLATE "C")`)],
-);
-
-const minor = (name: string) => bigint(name, { mode: "number" });
 
 export const documents = pgTable(
   "documents",
