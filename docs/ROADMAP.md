@@ -162,3 +162,4 @@ Kapsam: Çok aşamalı `Dockerfile`, kalıcı PostgreSQL 18 + dosya hacimli `doc
 - **AC12.1** Given temiz ortam ve `.env.example`, When `docker compose up --build -d` çalıştırılır, Then migration'lar uygulanır ve `GET /healthz` DB + dosya deposu kontrolüyle `200` döner.
 - **AC12.2** Given yüklenmiş PDF dosyaları ve `POSTED` defter kayıtları, When yedekleme betiği çalışır, Then `pg_dump`, dosya arşivi, `git bundle` ve `SHA256SUMS` eksiksiz üretilir.
 - **AC12.3** Given tamamen boş veritabanı ve boş dosya dizini, When restore tatbikatı çalışır, Then tüm veriler ve PDF önizlemeleri kayıpsız döner; ardışık `npm run check` ve `npm run test:e2e` yeşil geçer ve `v2.0.0` mühürlenir.
+- **AC12.4** Given `DATABASE_URL` hedef veritabanında uygulanmamış migration var, When API sunucusu veya işçi açılır, Then açılış eksik migration adlarını yazan net bir hatayla durur (sessizce açılmaz).
