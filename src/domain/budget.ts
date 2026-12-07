@@ -83,7 +83,7 @@ type Precheck = {
  * Informational E2/E4 preview read without a lock; SUBMIT recomputes under `FOR UPDATE` and may
  * still answer 409. `null` balance = no envelope for the document's department and month (E1).
  */
-export function precheck(b: Balance | null, amountMinor: number): Precheck {
+export function precheck(b: Balance | null, amountMinor: number, closed = false): Precheck {
   if (b === null) {
     return {
       kind: "NO_ENVELOPE",
@@ -95,9 +95,10 @@ export function precheck(b: Balance | null, amountMinor: number): Precheck {
     };
   }
   const availableMinor = availableOf(b);
-  const short = checkReserve(b, amountMinor) !== null;
+  // AC10.4: a closed period refuses SUBMIT whatever the balance; the preview says so first.
+  const short = !closed && checkReserve(b, amountMinor) !== null;
   return {
-    kind: short ? "SHORT" : "OK",
+    kind: closed ? "PERIOD_CLOSED" : short ? "SHORT" : "OK",
     limitMinor: b.limitMinor,
     reservedMinor: b.reservedMinor,
     ledgerMinor: b.ledgerMinor,

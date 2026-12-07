@@ -156,7 +156,9 @@ export async function listDesk(db: Db): Promise<DeskRow[]> {
       ...gateOf(d, lines.get(d.id) ?? []),
       duplicateOf: holders.get(d.id) ?? null,
       precheck:
-        precheckApplies(d.status) && d.netMinor !== null ? precheck(balance, d.netMinor) : null,
+        precheckApplies(d.status) && d.netMinor !== null
+          ? precheck(balance, d.netMinor, balance?.closedAt != null)
+          : null,
     });
   });
 }

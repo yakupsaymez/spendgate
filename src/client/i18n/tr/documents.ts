@@ -36,6 +36,8 @@ export const documents = {
     becomes: "olur",
     noEnvelope: (envelope: string) =>
       `${envelope} için zarf yok. Finans limit belirlemeden sunulamaz.`,
+    periodClosed: (envelope: string) =>
+      `${envelope} dönemi kapatıldı. Bu döneme sunulamaz; doğru dönemle yeniden yükleyin.`,
     short: (envelope: string, amount: string) =>
       `${envelope} zarfında ${amount} eksik. Finans limiti artırmadan sunulamaz.`,
     history: "Geçmiş",

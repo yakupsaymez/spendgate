@@ -3,7 +3,7 @@ import { ROLES } from "./auth";
 import { DOCUMENT_STATUSES, QUARANTINE_REASONS } from "./documents";
 
 /** Pre-submit budget preview outcomes; informational only, SUBMIT decides under lock. */
-const PRECHECK_KINDS = ["OK", "SHORT", "NO_ENVELOPE"] as const;
+const PRECHECK_KINDS = ["OK", "SHORT", "NO_ENVELOPE", "PERIOD_CLOSED"] as const;
 export type PrecheckKind = (typeof PRECHECK_KINDS)[number];
 
 /** M3 gate checks, in the order the domain reports them. */

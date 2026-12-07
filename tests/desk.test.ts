@@ -92,6 +92,26 @@ describe("GET /desk (Slice 7 read model)", () => {
     expect((await rowOf(dup.id)).duplicateOf).toBeNull();
   });
 
+  it("AC10.4 previews a closed period as PERIOD_CLOSED, never as covered", async () => {
+    await s.setEnvelope(1_000_000, "2034-02");
+    const doc = await s.uploadOk(output(netInvoice(10_000, "2034-02-10")));
+    expect((await rowOf(doc.id)).precheck?.kind).toBe("OK");
+    const envs = await (
+      await h.client.envelopes.$get({}, { headers: { cookie: h.financeCookie } })
+    ).json();
+    const env = envs.find((e) => e.period === "2034-02" && e.departmentId === h.departmentId);
+    const closed = await h.client.envelopes[":id"].close.$post(
+      { param: { id: env?.id as string } },
+      { headers: { cookie: h.financeCookie } },
+    );
+    expect(closed.status).toBe(200);
+    expect((await rowOf(doc.id)).precheck).toMatchObject({
+      kind: "PERIOD_CLOSED",
+      availableMinor: 1_000_000,
+      shortMinor: null,
+    });
+  });
+
   it("previews the budget for EXTRACTED documents: no envelope, short, enough", async () => {
     const none = await s.uploadOk(output(netInvoice(50_000, "2026-03-10")));
     expect((await rowOf(none.id)).precheck?.kind).toBe("NO_ENVELOPE");

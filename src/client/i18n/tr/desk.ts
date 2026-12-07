@@ -27,6 +27,7 @@ export const desk = {
     invoiceNo: "fatura no",
     short: (amount: string) => `Sunulamaz: ${amount} eksik`,
     noEnvelope: "Sunulamaz: zarf yok",
+    periodClosed: "Sunulamaz: dönem kapalı",
     after: (amount: string) => `sunulursa ${amount} kalır`,
     left: (hours: number, minutes: number) => `${hours} sa ${minutes} dk kaldı`,
     leftShort: (hours: number, minutes: number) => `${hours} sa ${minutes} dk`,

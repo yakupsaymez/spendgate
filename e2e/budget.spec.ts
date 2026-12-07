@@ -117,4 +117,16 @@ test("rows 9, 12, 17: FINANCE sets the envelope, OPERATOR submits, APPROVER post
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(zarf).toContainText(b.closedNote);
   await expect(zarf.getByLabel(b.limitEdit.label)).toHaveCount(0);
+
+  await logout(page);
+
+  // AC10.4 on the desk: the freed key re-uploads into the closed month; the pre-check says so
+  // instead of "budget covers it", and SUBMIT stays visible but disabled.
+  await login(page, E2E_OPERATOR);
+  await upload(page, "fatura-onay.pdf");
+  const again = sheet(page);
+  await expectStatus(again, "EXTRACTED");
+  await expect(again.getByText(tr.desk.reasons.periodClosed).first()).toBeVisible();
+  await expect(again.getByText(tr.labels.precheck.OK)).toHaveCount(0);
+  await expect(again.getByRole("button", { name: tr.common.actions.submit.label })).toBeDisabled();
 });

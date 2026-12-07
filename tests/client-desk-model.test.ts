@@ -9,6 +9,7 @@ import {
   reasonOf,
   settleSelection,
   sortRows,
+  stopOf,
   visibleRows,
 } from "../src/client/screens/desk/desk-model";
 import type { DeskRow } from "../src/contracts/desk";
@@ -133,6 +134,18 @@ describe("desk model (DESIGN §6.5–§6.7, §7.7)", () => {
       },
     });
     expect(reasonOf(none, now)).toEqual({ kind: "stop", stop: "NO_ENVELOPE" });
+    const closed = row({
+      precheck: {
+        kind: "PERIOD_CLOSED",
+        limitMinor: 50_000,
+        reservedMinor: 0,
+        ledgerMinor: 0,
+        availableMinor: 50_000,
+        shortMinor: null,
+      },
+    });
+    expect(reasonOf(closed, now)).toEqual({ kind: "stop", stop: "PERIOD_CLOSED" });
+    expect(stopOf(closed)).toEqual({ kind: "stop", stop: "PERIOD_CLOSED" });
     const ok = row({
       precheck: {
         kind: "OK",

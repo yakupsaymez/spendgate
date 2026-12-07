@@ -54,6 +54,7 @@ export const labels: typeof tr = {
     OK: "Budget covers it",
     SHORT: "Blocked: budget too low",
     NO_ENVELOPE: "Blocked: no envelope",
+    PERIOD_CLOSED: "Blocked: period closed",
   },
   errors: {
     INVALID_CREDENTIALS: {

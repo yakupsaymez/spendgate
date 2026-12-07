@@ -37,6 +37,8 @@ export const documents: typeof tr = {
     becomes: "becomes",
     noEnvelope: (envelope: string) =>
       `No envelope for ${envelope}. It cannot be submitted until Finance sets a limit.`,
+    periodClosed: (envelope: string) =>
+      `The ${envelope} period is closed. It takes no submission; re-upload with the right period.`,
     short: (envelope: string, amount: string) =>
       `${envelope} is ${amount} short. It cannot be submitted until Finance raises the limit.`,
     history: "History",

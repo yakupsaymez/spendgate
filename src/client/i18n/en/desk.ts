@@ -26,6 +26,7 @@ export const desk: typeof tr = {
     invoiceNo: "invoice no",
     short: (amount: string) => `Blocked: ${amount} short`,
     noEnvelope: "Blocked: no envelope",
+    periodClosed: "Blocked: period closed",
     after: (amount: string) => `${amount} left if submitted`,
     left: (hours: number, minutes: number) => `${hours} h ${minutes} min left`,
     leftShort: (hours: number, minutes: number) => `${hours} h ${minutes} min`,

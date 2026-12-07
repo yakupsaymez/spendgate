@@ -64,6 +64,7 @@ export const labels = {
     OK: "Bütçe yetiyor",
     SHORT: "Sunulamaz: bütçe yetmiyor",
     NO_ENVELOPE: "Sunulamaz: zarf yok",
+    PERIOD_CLOSED: "Sunulamaz: dönem kapalı",
   } satisfies Record<PrecheckKind, string>,
   errors: {
     INVALID_CREDENTIALS: {

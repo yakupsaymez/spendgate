@@ -80,6 +80,17 @@ describe("precheck (informational E2/E4 preview)", () => {
       shortMinor: null,
     });
   });
+  it("AC10.4 PERIOD_CLOSED wins over the balance: a closed period never reads as covered", () => {
+    expect(precheck(balance, 1, true)).toEqual({
+      kind: "PERIOD_CLOSED",
+      limitMinor: 1_000_000,
+      reservedMinor: 300_000,
+      ledgerMinor: 100_000,
+      availableMinor: 600_000,
+      shortMinor: null,
+    });
+    expect(precheck(balance, 600_001, true).kind).toBe("PERIOD_CLOSED");
+  });
   it("applies only where SUBMIT is possible (rows 9, 15)", () => {
     expect(precheckApplies("EXTRACTED")).toBe(true);
     expect(precheckApplies("EXPIRED")).toBe(true);
