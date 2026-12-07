@@ -30,3 +30,17 @@ export const approvalTokenParamSchema = z.object({
 export const reverseInputSchema = z.object({
   reason: z.string().trim().min(1, "reason is required").max(500),
 });
+
+/** AC10.5: ledger filter; the period is the envelope's month, not the entry's creation month. */
+export const ledgerFilterSchema = z.object({
+  period: z.string().regex(PERIOD_PATTERN, "period must be YYYY-MM").optional(),
+  departmentId: z.uuid().optional(),
+  kind: z.enum(LEDGER_KINDS).optional(),
+});
+export type LedgerFilter = z.infer<typeof ledgerFilterSchema>;
+
+const LEDGER_PAGE_MAX = 100;
+export const ledgerPageSchema = ledgerFilterSchema.extend({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(LEDGER_PAGE_MAX).default(25),
+});

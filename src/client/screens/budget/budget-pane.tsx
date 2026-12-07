@@ -12,6 +12,7 @@ import { ConfirmDialog } from "../../ui/dialog";
 import { Amount, Code, Stop } from "../../ui/marks";
 import { DoneNotice, ErrorNotice } from "../../ui/notice";
 import { ClosePeriod } from "./close-period";
+import { LedgerEntries } from "./ledger-entries";
 
 type Posting = EnvelopeLedger["postings"][number];
 
@@ -191,6 +192,7 @@ export function BudgetPane({ env, ledger }: { env: EnvelopeRow; ledger: Envelope
             ))}
           </ul>
         </section>
+        <LedgerEntries key={env.id} env={env} />
       </div>
       {reversing && <ReverseDialog posting={reversing} onClose={() => setReversing(null)} />}
     </article>

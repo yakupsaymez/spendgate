@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { E2E_FINANCE, E2E_OPERATOR } from "../playwright.config";
 import { resetDocuments } from "./support/db";
@@ -91,4 +92,29 @@ test("rows 9, 12, 17: FINANCE sets the envelope, OPERATOR submits, APPROVER post
   await expect(postings.getByRole("button", { name: tr.common.actions.reverse.label })).toHaveCount(
     0,
   );
+
+  // AC10.5: the envelope's ledger entries, paged on the server, and the whole filter as CSV.
+  const entries = zarf.getByRole("region", { name: new RegExp(b.entries.title) });
+  await expect(entries.getByRole("row")).toHaveCount(3);
+  await entries.getByRole("button", { name: b.entries.kinds.REVERSAL }).click();
+  await expect(entries.getByRole("row")).toHaveCount(2);
+  await expect(entries).toContainText("Hatalı tedarikçi faturası");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    entries.getByRole("link", { name: b.entries.csv }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("ledger-2026-11.csv");
+  const bytes = await readFile(await download.path());
+  expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  const lines = bytes.toString("utf8").slice(1).trim().split("\r\n");
+  expect(lines).toHaveLength(2);
+  expect(lines[1]).toContain(";-350000;");
+
+  // AC10.3: nothing is held any more, so FINANCE can close the period behind a confirmation.
+  await zarf.getByRole("button", { name: b.close.button }).click();
+  const closing = page.getByRole("dialog", { name: b.close.title });
+  await closing.getByRole("button", { name: b.close.button, exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(zarf).toContainText(b.closedNote);
+  await expect(zarf.getByLabel(b.limitEdit.label)).toHaveCount(0);
 });
