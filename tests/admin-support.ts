@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { and, eq, isNull } from "drizzle-orm";
 import { testClient } from "hono/testing";
 import { afterAll, beforeAll, expect } from "vitest";
@@ -6,6 +9,7 @@ import { runMigrations } from "../src/db/migrate";
 import { users } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { createApp } from "../src/server/app";
+import { createBlobStore } from "../src/server/blob-store";
 import { FakeLLMAdapter, type FakeScript } from "../src/server/llm/extractor";
 import { truncateTestTables } from "./db-guard";
 import { twoLineInvoice } from "./fixtures";
@@ -68,6 +72,7 @@ export async function restoreFinance() {
 }
 
 export function setupAdminSuite() {
+  const blobRoot = mkdtempSync(join(tmpdir(), "spendgate-admin-blobs-"));
   const scripts = new Map<string, FakeScript>([
     ["ac81.pdf", { kind: "output", raw: twoLineInvoice() }],
   ]);
@@ -76,7 +81,8 @@ export function setupAdminSuite() {
     ctx.conn = createDb();
     await truncateTestTables(ctx.conn.db, ["sessions", "users", "departments", "documents"]);
     await seed(ctx.conn.db, { operator: OPERATOR, finance: FINANCE });
-    ctx.client = testClient(createApp(ctx.conn.db, new FakeLLMAdapter(scripts)));
+    const blobs = createBlobStore(blobRoot);
+    ctx.client = testClient(createApp(ctx.conn.db, new FakeLLMAdapter(scripts), undefined, blobs));
     ctx.financeCookie = cookieOf(await login(FINANCE));
     ctx.operatorCookie = cookieOf(await login(OPERATOR));
     const [f] = await ctx.conn.db.select().from(users).where(eq(users.email, FINANCE.email));
@@ -86,5 +92,6 @@ export function setupAdminSuite() {
     // Other suites seed idempotently and never re-enable an account: leave every user active.
     await ctx.conn.db.update(users).set({ disabledAt: null });
     await ctx.conn.close();
+    rmSync(blobRoot, { recursive: true, force: true });
   });
 }

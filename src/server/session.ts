@@ -15,27 +15,32 @@ export type Env = { Variables: { user: SessionUser; sessionId: string } };
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
+/** The active account behind a raw session cookie, or undefined (expired, unknown or disabled). */
+export async function findSessionUser(db: Db, token: string): Promise<SessionUser | undefined> {
+  const [row] = await db
+    .select({ id: users.id, email: users.email, role: users.role })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(
+      and(
+        eq(sessions.id, hashToken(token)),
+        gt(sessions.expiresAt, new Date()),
+        // AC8.2: a disabled account is refused even if a session row survived.
+        isNull(users.disabledAt),
+      ),
+    );
+  return row;
+}
+
 export function createAuth(db: Db) {
   // Identity comes only from the server-side session row; client headers such as x-role are ignored.
   const requireSession = createMiddleware<Env>(async (c, next) => {
     const token = getCookie(c, SESSION_COOKIE);
     if (!token) return c.json({ error: "UNAUTHENTICATED" satisfies ApiErrorCode }, 401);
-    const sessionId = hashToken(token);
-    const [row] = await db
-      .select({ id: users.id, email: users.email, role: users.role })
-      .from(sessions)
-      .innerJoin(users, eq(users.id, sessions.userId))
-      .where(
-        and(
-          eq(sessions.id, sessionId),
-          gt(sessions.expiresAt, new Date()),
-          // AC8.2: a disabled account is refused even if a session row survived.
-          isNull(users.disabledAt),
-        ),
-      );
+    const row = await findSessionUser(db, token);
     if (!row) return c.json({ error: "UNAUTHENTICATED" satisfies ApiErrorCode }, 401);
     c.set("user", row);
-    c.set("sessionId", sessionId);
+    c.set("sessionId", hashToken(token));
     await next();
   });
 

@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
-import { createDb } from "../db/client";
+import { createDb, databaseUrl } from "../db/client";
 import { createApp } from "./app";
+import { createBlobStore, defaultStorageRoot } from "./blob-store";
 import { createExtractor } from "./llm/config";
 import { purgeExpiredSessions } from "./session";
 import { expireDueReservations } from "./sla-store";
@@ -10,9 +11,11 @@ const SWEEP_INTERVAL_MS = 60_000;
 // Validated before the DB pool opens so a misconfiguration fails fast.
 const extractor = createExtractor(process.env);
 const { db } = createDb();
+const storageRoot = defaultStorageRoot(process.env, databaseUrl());
+const blobs = createBlobStore(storageRoot);
 
-serve({ fetch: createApp(db, extractor).fetch, port }, (info) => {
-  console.log(`SpendGate API listening on http://localhost:${info.port}`);
+serve({ fetch: createApp(db, extractor, undefined, blobs).fetch, port }, (info) => {
+  console.log(`SpendGate API listening on http://localhost:${info.port} (files: ${storageRoot})`);
 });
 
 // A4 + #3: SYSTEM sweep. A slow round is skipped over rather than overlapped; each step fails on

@@ -7,12 +7,14 @@ import { formatMinor } from "../../format/money";
 import { formatCalendarDate, formatInstant, remainingUntil } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
 import { useApproval, useDecide } from "../../queries/budget";
+import { fileHref } from "../../queries/documents";
 import { Button } from "../../ui/controls";
 import { ConfirmDialog } from "../../ui/dialog";
 import { CheckGlyph } from "../../ui/glyphs";
 import { Amount, Code, HandMark } from "../../ui/marks";
 import { ErrorNotice, Loading, ProblemNotice } from "../../ui/notice";
 import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
+import { FileSplit } from "../preview/file-preview";
 import { useNow } from "../use-now";
 import { CorrectionHistory } from "./correction-history";
 
@@ -88,63 +90,70 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
 
   const dialog = asking === "approve" ? a.approveDialog : a.rejectDialog;
   return (
-    <section className="approval" aria-label={a.title}>
-      <header className="ap-head">
-        <p className="mute">
-          {a.awaiting(departmentLabel(t, doc.departmentName, doc.departmentArchived))}
-        </p>
-        <h1 id="ap-h">
-          <Code>{doc.invoiceNo}</Code>
-        </h1>
-        <p className="pn-amt">
-          <Amount minor={doc.netMinor} /> <span className="mute">{a.net}</span>
-        </p>
-        <p>
-          {a.deadline}:{" "}
-          <time dateTime={String(doc.expiresAt)}>{formatInstant(doc.expiresAt, lang)}</time> (
-          {a.istanbul}) · {left ? a.remaining(left.hours, left.minutes) : a.deadlinePassed}
-        </p>
-        <p className="ap-marks">
-          <span className="st">
-            <CheckGlyph />
-            {a.passed}
-          </span>
-          {doc.manuallyCorrected && (
-            <HandMark>
-              {doc.corrections.length > 0
-                ? a.correctedBadge(doc.corrections.length)
-                : a.correctedNoHistory}
-            </HandMark>
-          )}
-        </p>
-        <p>{a.blocked(amount)}</p>
-        <fieldset className="ap-acts">
-          <legend className="visually-hidden">{a.decision}</legend>
-          <Button onClick={() => setAsking("reject")}>{t.common.actions.reject.label}…</Button>
-          <Button variant="primary" onClick={() => setAsking("approve")}>
-            {t.common.actions.approve.label}…
-          </Button>
-        </fieldset>
-      </header>
-      {doc.corrections.length > 0 && <CorrectionHistory corrections={doc.corrections} />}
-      <section aria-labelledby="ap-ln">
-        <h2 id="ap-ln">{s.lines}</h2>
-        <LinesTable lines={doc.lines} caption={s.lines} marks={marks} />
-        <HeaderSum values={doc} marks={marks} />
-      </section>
-      <section aria-labelledby="ap-dc">
-        <h2 id="ap-dc">{a.info}</h2>
-        <dl className="meta">
-          <dt>{s.supplierTaxId}</dt>
-          <dd>
-            <Code>{doc.supplierTaxId}</Code>
-          </dd>
-          <dt>{s.invoiceDate}</dt>
-          <dd>{doc.invoiceDate ? formatCalendarDate(doc.invoiceDate, lang) : "—"}</dd>
-          <dt>{t.documents.pane.file}</dt>
-          <dd>{doc.fileName}</dd>
-        </dl>
-      </section>
+    <section className={doc.file ? "approval ap-wide" : "approval"} aria-label={a.title}>
+      <FileSplit
+        file={doc.file}
+        href={doc.file ? fileHref(doc.documentId, token) : null}
+        fileName={doc.fileName}
+        heading="h2"
+      >
+        <header className="ap-head">
+          <p className="mute">
+            {a.awaiting(departmentLabel(t, doc.departmentName, doc.departmentArchived))}
+          </p>
+          <h1 id="ap-h">
+            <Code>{doc.invoiceNo}</Code>
+          </h1>
+          <p className="pn-amt">
+            <Amount minor={doc.netMinor} /> <span className="mute">{a.net}</span>
+          </p>
+          <p>
+            {a.deadline}:{" "}
+            <time dateTime={String(doc.expiresAt)}>{formatInstant(doc.expiresAt, lang)}</time> (
+            {a.istanbul}) · {left ? a.remaining(left.hours, left.minutes) : a.deadlinePassed}
+          </p>
+          <p className="ap-marks">
+            <span className="st">
+              <CheckGlyph />
+              {a.passed}
+            </span>
+            {doc.manuallyCorrected && (
+              <HandMark>
+                {doc.corrections.length > 0
+                  ? a.correctedBadge(doc.corrections.length)
+                  : a.correctedNoHistory}
+              </HandMark>
+            )}
+          </p>
+          <p>{a.blocked(amount)}</p>
+          <fieldset className="ap-acts">
+            <legend className="visually-hidden">{a.decision}</legend>
+            <Button onClick={() => setAsking("reject")}>{t.common.actions.reject.label}…</Button>
+            <Button variant="primary" onClick={() => setAsking("approve")}>
+              {t.common.actions.approve.label}…
+            </Button>
+          </fieldset>
+        </header>
+        {doc.corrections.length > 0 && <CorrectionHistory corrections={doc.corrections} />}
+        <section aria-labelledby="ap-ln">
+          <h2 id="ap-ln">{s.lines}</h2>
+          <LinesTable lines={doc.lines} caption={s.lines} marks={marks} />
+          <HeaderSum values={doc} marks={marks} />
+        </section>
+        <section aria-labelledby="ap-dc">
+          <h2 id="ap-dc">{a.info}</h2>
+          <dl className="meta">
+            <dt>{s.supplierTaxId}</dt>
+            <dd>
+              <Code>{doc.supplierTaxId}</Code>
+            </dd>
+            <dt>{s.invoiceDate}</dt>
+            <dd>{doc.invoiceDate ? formatCalendarDate(doc.invoiceDate, lang) : "—"}</dd>
+            <dt>{t.documents.pane.file}</dt>
+            <dd>{doc.fileName}</dd>
+          </dl>
+        </section>
+      </FileSplit>
       {asking && (
         <ConfirmDialog
           title={dialog.title}

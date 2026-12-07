@@ -127,6 +127,30 @@ describe("Slice 3 — Anthropic adapter", () => {
     expect(instruction.text).not.toContain("toplami");
   });
 
+  it.each([
+    ["image/png", "image"],
+    ["image/jpeg", "image"],
+    ["application/pdf", "document"],
+  ] as const)("AC9.1 %s goes to the model as a base64 %s block", async (mimeType, type) => {
+    const reply = { kind: "message", text: "{}", stopReason: "end_turn" } as const;
+    const { adapter, requests } = replayAdapter(() => reply);
+    await adapter.extract({ ...pdf, mimeType });
+    const [block] = requests[0].messages[0].content;
+    expect(block).toMatchObject({ type, source: { type: "base64", media_type: mimeType } });
+    expect(requests[0].tools).toBeUndefined();
+  });
+
+  it("AC9.1 only PDF, PNG and JPEG reach the API", async () => {
+    const { adapter, requests } = replayAdapter(() => ({ kind: "status", status: 500 }));
+    for (const mimeType of ["image/gif", "image/webp"]) {
+      expect(await adapter.extract({ ...pdf, mimeType })).toEqual({
+        ok: false,
+        reason: "UNSUPPORTED_MEDIA",
+      });
+    }
+    expect(requests).toHaveLength(0);
+  });
+
   it("AC3.3 the output schema stays within Anthropic's structured-output subset", async () => {
     const reply = { kind: "message", text: "{}", stopReason: "end_turn" } as const;
     const { result, requests } = extractWith(reply);

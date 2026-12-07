@@ -13,6 +13,8 @@ const EXPAND = "0005_currency_expand";
 const BACKFILL = "0006_currency_backfill";
 const CONTRACT = "0007_currency_contract";
 const INVOICE_KEY = "0008_invoice_key_collate_c";
+const ACCOUNTS = "0009_user_disable_department_archive";
+const DOCUMENT_FILE = "0010_document_file";
 const MONEY_TABLES = ["budget_envelopes", "reservations", "ledger_entries"] as const;
 
 type Journal = { entries: { tag: string }[] };
@@ -254,5 +256,25 @@ describe("#9 invoice key backfill (0008)", () => {
     const before = await keys();
     expect(await pgCode(migrateTo(INVOICE_KEY))).toBe("23505");
     expect(await keys()).toEqual(before);
+  });
+});
+
+describe("Slice 9 document file columns (0010)", () => {
+  it("keeps every legacy document and leaves its four file columns NULL", async () => {
+    await migrateTo(ACCOUNTS);
+    await seedLegacy();
+    const before = await sql`SELECT id, status FROM documents ORDER BY id`;
+    await migrateTo(DOCUMENT_FILE);
+    const after = await sql`SELECT id, status, file_sha256, file_mime, file_size_bytes,
+      file_storage_key FROM documents ORDER BY id`;
+    expect(after.map((r) => [r.id, r.status])).toEqual(before.map((r) => [r.id, r.status]));
+    for (const r of after) {
+      expect([r.file_sha256, r.file_mime, r.file_size_bytes, r.file_storage_key]).toEqual([
+        null,
+        null,
+        null,
+        null,
+      ]);
+    }
   });
 });

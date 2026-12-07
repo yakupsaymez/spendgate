@@ -1,4 +1,6 @@
 import { randomBytes } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { eq, inArray } from "drizzle-orm";
 import { testClient } from "hono/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -7,8 +9,12 @@ import { runMigrations } from "../src/db/migrate";
 import { sessions, users } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { createApp } from "../src/server/app";
+import { createBlobStore } from "../src/server/blob-store";
 import { FakeLLMAdapter } from "../src/server/llm/extractor";
 import { hashToken, purgeExpiredSessions, SESSION_COOKIE } from "../src/server/session";
+
+// No upload happens here; the store is never written.
+const unusedBlobs = createBlobStore(join(tmpdir(), "spendgate-unused-blobs"));
 
 const OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };
 const FINANCE = { email: "finance@test.local", password: "finance-pass-123" };
@@ -23,7 +29,7 @@ beforeAll(async () => {
   await seed(conn.db, { operator: OPERATOR, finance: FINANCE });
   const [op] = await conn.db.select().from(users).where(eq(users.email, OPERATOR.email));
   userId = op?.id as string;
-  client = testClient(createApp(conn.db, new FakeLLMAdapter(new Map())));
+  client = testClient(createApp(conn.db, new FakeLLMAdapter(new Map()), undefined, unusedBlobs));
 });
 
 afterAll(async () => {

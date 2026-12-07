@@ -1,25 +1,54 @@
-import { type FormEvent, useRef, useState } from "react";
+import { type DragEvent, type FormEvent, useRef, useState } from "react";
+import { MAX_UPLOAD_BYTES, UPLOAD_MIMES } from "../../../contracts/documents";
 import type { DocumentDetail } from "../../api";
-import { errorCodeOf } from "../../api-error";
+import { ApiError, errorCodeOf } from "../../api-error";
 import { selectableDepartments } from "../../format/department";
 import { useI18n } from "../../i18n/provider";
 import { useDepartments, useUpload } from "../../queries/documents";
+import { hrefWith, navigate } from "../../route";
 import { Button, Field } from "../../ui/controls";
 import { ErrorNotice, ProblemNotice } from "../../ui/notice";
 
 /** The upload popover's form; the new document is selected as soon as the gate answered. */
-export function UploadForm({ onUploaded }: { onUploaded: (doc: DocumentDetail) => void }) {
+export function UploadForm({
+  onUploaded,
+  onLeave,
+}: {
+  onUploaded: (doc: DocumentDetail) => void;
+  /** Closes the popover, e.g. when the operator opens the document already holding the file. */
+  onLeave: () => void;
+}) {
   const { t } = useI18n();
   const departments = useDepartments();
   const upload = useUpload();
   const [departmentId, setDepartmentId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [missingFile, setMissingFile] = useState(false);
+  const [tooLarge, setTooLarge] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const u = t.documents.upload;
   // AC8.4: an archived department takes no new document.
   const open = selectableDepartments(departments.data);
   const selected = departmentId || open[0]?.id || "";
+
+  const pick = (next: File | null) => {
+    setFile(next);
+    setMissingFile(false);
+    setTooLarge(false);
+  };
+  const onDrop = (e: DragEvent<HTMLFieldSetElement>) => {
+    e.preventDefault();
+    setDragging(false);
+    const dropped = e.dataTransfer.files[0];
+    if (dropped) pick(dropped);
+  };
+  // 409: the live document holding this file; opening it selects it (its tab follows).
+  const holder =
+    upload.error instanceof ApiError && upload.error.code === "DUPLICATE_FILE"
+      ? upload.error.documentId
+      : undefined;
+  const existing = holder ? hrefWith({ doc: holder, tab: null, p: null }) : null;
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -29,6 +58,12 @@ export function UploadForm({ onUploaded }: { onUploaded: (doc: DocumentDetail) =
       return;
     }
     setMissingFile(false);
+    // The server decides (413); this only spares sending a file that can never pass.
+    if (file.size > MAX_UPLOAD_BYTES) {
+      upload.reset();
+      setTooLarge(true);
+      return;
+    }
     const sent = file;
     upload.mutate(
       { departmentId: selected, file: sent },
@@ -64,26 +99,37 @@ export function UploadForm({ onUploaded }: { onUploaded: (doc: DocumentDetail) =
         <span className="field-label" id="upload-file-label">
           {u.file}
         </span>
-        <div className="file-pick">
-          <input
-            ref={input}
-            id="upload-file"
-            className="visually-hidden"
-            type="file"
-            aria-labelledby="upload-file-label"
-            aria-describedby="upload-file-name upload-file-hint"
-            onChange={(e) => {
-              setFile(e.target.files?.[0] ?? null);
-              setMissingFile(false);
-            }}
-          />
-          <label htmlFor="upload-file" className="btn btn--sm">
-            {t.common.actions.choose.label}
-          </label>
-          <span id="upload-file-name" className={file ? "file-name" : "file-name mute"}>
-            {file?.name ?? u.noFile}
-          </span>
-        </div>
+        {/* Dropping is a pointer shortcut; the labelled picker stays the keyboard path. */}
+        <fieldset
+          className="file-drop"
+          data-drag={dragging || undefined}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+        >
+          <div className="file-pick">
+            <input
+              ref={input}
+              id="upload-file"
+              className="visually-hidden"
+              type="file"
+              accept={UPLOAD_MIMES.join(",")}
+              aria-labelledby="upload-file-label"
+              aria-describedby="upload-file-name upload-file-hint"
+              onChange={(e) => pick(e.target.files?.[0] ?? null)}
+            />
+            <label htmlFor="upload-file" className="btn btn--sm">
+              {t.common.actions.choose.label}
+            </label>
+            <span id="upload-file-name" className={file ? "file-name" : "file-name mute"}>
+              {file?.name ?? u.noFile}
+            </span>
+          </div>
+          <span className="mute">{u.drop}</span>
+        </fieldset>
         <span className="field-hint" id="upload-file-hint">
           {u.hint}
         </span>
@@ -92,7 +138,20 @@ export function UploadForm({ onUploaded }: { onUploaded: (doc: DocumentDetail) =
         {t.common.actions.upload.label}
       </Button>
       {missingFile && <ProblemNotice problem={u.pickFile} />}
+      {tooLarge && <ErrorNotice code="FILE_TOO_LARGE" />}
       {upload.isError && <ErrorNotice code={errorCodeOf(upload.error)} />}
+      {existing && (
+        <a
+          href={existing}
+          onClick={(e) => {
+            e.preventDefault();
+            onLeave();
+            navigate(existing);
+          }}
+        >
+          {u.openExisting} →
+        </a>
+      )}
     </form>
   );
 }

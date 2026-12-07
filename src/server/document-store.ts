@@ -1,92 +1,28 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   type DocumentFields,
   extractionSchema,
   normalizeInvoiceNo,
   type QuarantineReason,
+  type UploadMime,
 } from "../contracts/documents";
 import type { Db } from "../db/client";
 import { auditEvents, documentLines, documents } from "../db/schema";
 import { applyDuplicateGate, canCorrect, diffFields, validateExtraction } from "../domain/document";
 import { lockDepartment } from "./department-guard";
-import { keyTaken, withDuplicateFallback } from "./duplicate-key";
+import { linesOf, toFields } from "./document-read";
+import {
+  FILE_SHA_INDEX,
+  fileHolder,
+  isUniqueViolation,
+  KEY_AND_FILE_INDEXES,
+  keyTaken,
+  withDuplicateFallback,
+} from "./duplicate-key";
 import type { ExtractionResult } from "./llm/extractor";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-type Querier = Db | Tx;
-type DocumentRow = typeof documents.$inferSelect;
-type LineRow = typeof documentLines.$inferSelect;
 type LineInput = DocumentFields["lines"][number];
-
-/** Rebuilds the editable fields from stored rows; `null` when extraction never produced them. */
-function toFields(doc: DocumentRow, lines: LineRow[]): DocumentFields | null {
-  const { supplierTaxId, invoiceNo, invoiceDate, netMinor, vatMinor, grossMinor } = doc;
-  if (
-    supplierTaxId === null ||
-    invoiceNo === null ||
-    invoiceDate === null ||
-    netMinor === null ||
-    vatMinor === null ||
-    grossMinor === null
-  ) {
-    return null;
-  }
-  return {
-    departmentId: doc.departmentId,
-    supplierTaxId,
-    invoiceNo,
-    invoiceDate,
-    netMinor,
-    vatMinor,
-    grossMinor,
-    lines: lines.map((l) => ({
-      description: l.description,
-      quantityMilli: l.quantityMilli,
-      unitPriceMinor: l.unitPriceMinor,
-      discountMinor: l.discountMinor,
-      vatRate: l.vatRate,
-      netMinor: l.netMinorRead,
-      vatMinor: l.vatMinorRead,
-    })),
-  };
-}
-
-const linesOf = (q: Querier, id: string) =>
-  q
-    .select()
-    .from(documentLines)
-    .where(eq(documentLines.documentId, id))
-    .orderBy(asc(documentLines.position));
-
-export async function loadDetail(q: Querier, id: string) {
-  const [doc] = await q.select().from(documents).where(eq(documents.id, id));
-  if (!doc) return null;
-  const lines = await linesOf(q, id);
-  const audit = await q
-    .select({
-      id: auditEvents.id,
-      event: auditEvents.event,
-      actorId: auditEvents.actorId,
-      before: auditEvents.before,
-      after: auditEvents.after,
-      createdAt: auditEvents.createdAt,
-    })
-    .from(auditEvents)
-    .where(eq(auditEvents.documentId, id))
-    .orderBy(asc(auditEvents.id));
-  return {
-    id: doc.id,
-    fileName: doc.fileName,
-    status: doc.status,
-    quarantineReason: doc.quarantineReason,
-    currency: doc.currency,
-    manuallyCorrected: doc.manuallyCorrected,
-    createdAt: doc.createdAt,
-    fields: toFields(doc, lines),
-    computedLines: lines.map((l) => ({ netMinor: l.netMinor, vatMinor: l.vatMinor })),
-    audit,
-  };
-}
 
 /** Replaces the document's lines with the read values plus the domain-computed values. */
 async function writeLines(
@@ -128,17 +64,60 @@ function statusEvent(
   };
 }
 
-type NewDocument = { departmentId: string; uploadedBy: string; fileName: string };
+/** Slice 9: the stored upload; absent only for documents written without a file (demo seed). */
+export type StoredFile = {
+  sha256: string;
+  mime: UploadMime;
+  sizeBytes: number;
+  storageKey: string;
+};
+type NewDocument = {
+  departmentId: string;
+  uploadedBy: string;
+  fileName: string;
+  file?: StoredFile;
+};
 const UPLOADED = { status: "UPLOADED", quarantineReason: null };
 
-async function insertDocument(tx: Tx, values: typeof documents.$inferInsert): Promise<string> {
-  const [row] = await tx.insert(documents).values(values).returning({ id: documents.id });
+async function insertDocument(
+  tx: Tx,
+  { file, ...base }: NewDocument,
+  values: Omit<typeof documents.$inferInsert, keyof NewDocument>,
+): Promise<string> {
+  const [row] = await tx
+    .insert(documents)
+    .values({
+      ...base,
+      ...values,
+      fileSha256: file?.sha256 ?? null,
+      fileMime: file?.mime ?? null,
+      fileSizeBytes: file?.sizeBytes ?? null,
+      fileStorageKey: file?.storageKey ?? null,
+    })
+    .returning({ id: documents.id });
   if (!row) throw new Error("document insert returned no row");
   return row.id;
 }
 
-type Persisted = { ok: true; id: string } | { ok: false; error: "DEPARTMENT_ARCHIVED" };
+type Persisted =
+  | { ok: true; id: string }
+  | { ok: false; error: "DEPARTMENT_ARCHIVED" }
+  | { ok: false; error: "DUPLICATE_FILE"; documentId: string };
 const ARCHIVED = { ok: false, error: "DEPARTMENT_ARCHIVED" } as const;
+const duplicateFile = (documentId: string) =>
+  ({ ok: false, error: "DUPLICATE_FILE", documentId }) as const;
+
+/**
+ * AC9.3 race: persists of the same file are serialized on a namespaced advisory lock, and the live
+ * holder is re-read under it. A loser of two identical concurrent uploads waits for the winner's
+ * commit and then sees it, so the answer is a deterministic 409, never a 500 or a second row.
+ */
+async function liveFileHolder(tx: Tx, file: StoredFile | undefined): Promise<string | null> {
+  if (!file) return null;
+  const lockKey = `doc_sha:${file.sha256}`;
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+  return fileHolder(tx, file.sha256);
+}
 
 /** AC8.4: the authoritative department check, in the transaction that inserts the document. */
 const departmentOpen = async (tx: Tx, departmentId: string) =>
@@ -148,8 +127,9 @@ const departmentOpen = async (tx: Tx, departmentId: string) =>
 function insertParseFailed(db: Db, base: NewDocument, cause: string): Promise<Persisted> {
   return db.transaction(async (tx): Promise<Persisted> => {
     if (!(await departmentOpen(tx, base.departmentId))) return ARCHIVED;
-    const id = await insertDocument(tx, {
-      ...base,
+    const holder = await liveFileHolder(tx, base.file);
+    if (holder) return duplicateFile(holder);
+    const id = await insertDocument(tx, base, {
       status: "QUARANTINED",
       quarantineReason: "PARSE_FAILED",
     });
@@ -180,12 +160,13 @@ export async function persistExtraction(
     return await withDuplicateFallback((forceDuplicate) =>
       db.transaction(async (tx): Promise<Persisted> => {
         if (!(await departmentOpen(tx, base.departmentId))) return ARCHIVED;
+        const holder = await liveFileHolder(tx, base.file);
+        if (holder) return duplicateFile(holder);
         const taken =
           forceDuplicate ||
           (contentReason === null && (await keyTaken(tx, data.supplierTaxId, invoiceNoNormalized)));
         const reason = applyDuplicateGate(contentReason, taken);
-        const id = await insertDocument(tx, {
-          ...base,
+        const id = await insertDocument(tx, base, {
           status: reason ? "QUARANTINED" : "EXTRACTED",
           quarantineReason: reason,
           supplierTaxId: data.supplierTaxId,
@@ -203,6 +184,11 @@ export async function persistExtraction(
       }),
     );
   } catch (err) {
+    // Defence in depth: the file index is the real guarantee behind the lock (AC9.3).
+    if (base.file && isUniqueViolation(err, [FILE_SHA_INDEX])) {
+      const holder = await fileHolder(db, base.file.sha256);
+      if (holder) return duplicateFile(holder);
+    }
     // Schema-valid output that the database still rejects is unparseable (Q3, ADR-0002 §7).
     console.error("extraction persist rejected; quarantining as PARSE_FAILED", err);
     return insertParseFailed(db, base, "PERSIST_REJECTED");
@@ -237,59 +223,62 @@ export function correctDocument(
   input: DocumentFields,
   actorId: string,
 ): Promise<CorrectOutcome> {
-  return withDuplicateFallback((forceDuplicate) =>
-    db.transaction(async (tx): Promise<CorrectOutcome> => {
-      const department = await lockDepartment(tx, input.departmentId);
-      const [doc] = await tx.select().from(documents).where(eq(documents.id, id)).for("update");
-      if (!doc) return "NOT_FOUND";
-      if (!canCorrect(doc)) return "INVALID_TRANSITION";
-      if (department !== "OK") return department;
+  return withDuplicateFallback(
+    (forceDuplicate) =>
+      db.transaction(async (tx): Promise<CorrectOutcome> => {
+        const department = await lockDepartment(tx, input.departmentId);
+        const [doc] = await tx.select().from(documents).where(eq(documents.id, id)).for("update");
+        if (!doc) return "NOT_FOUND";
+        if (!canCorrect(doc)) return "INVALID_TRANSITION";
+        if (department !== "OK") return department;
 
-      const changes = diffFields(toFields(doc, await linesOf(tx, id)), input);
-      if (changes.length > 0) {
-        await tx.insert(auditEvents).values(
-          changes.map((ch) => ({
-            documentId: id,
-            actorId,
-            event: "FIELD_CORRECTED" as const,
-            before: { field: ch.field, value: ch.before },
-            after: { field: ch.field, value: ch.after },
-          })),
-        );
-      }
-      // Correctable documents always passed the currency check, so their stored currency is TRY.
-      const { reason: contentReason, lines: computed } = validateExtraction({
-        ...input,
-        currency: doc.currency ?? "",
-      });
-      const invoiceNoNormalized = normalizeInvoiceNo(input.invoiceNo);
-      const taken =
-        forceDuplicate ||
-        (contentReason === null &&
-          (await keyTaken(tx, input.supplierTaxId, invoiceNoNormalized, id)));
-      const reason = applyDuplicateGate(contentReason, taken);
-      // Q2: the manual flag reflects real field corrections, not a mere revalidation.
-      const corrected = changes.length > 0 || (await hasFieldCorrections(tx, id));
-      await tx
-        .update(documents)
-        .set({
-          status: reason ? "QUARANTINED" : "EXTRACTED",
-          quarantineReason: reason,
-          departmentId: input.departmentId,
-          supplierTaxId: input.supplierTaxId,
-          invoiceNo: input.invoiceNo,
-          invoiceNoNormalized,
-          invoiceDate: input.invoiceDate,
-          netMinor: input.netMinor,
-          vatMinor: input.vatMinor,
-          grossMinor: input.grossMinor,
-          manuallyCorrected: doc.manuallyCorrected || (reason === null && corrected),
-        })
-        .where(eq(documents.id, id));
-      await writeLines(tx, id, input.lines, computed);
-      const before = { status: doc.status, quarantineReason: doc.quarantineReason };
-      await tx.insert(auditEvents).values(statusEvent(id, actorId, before, reason));
-      return "OK";
-    }),
+        const changes = diffFields(toFields(doc, await linesOf(tx, id)), input);
+        if (changes.length > 0) {
+          await tx.insert(auditEvents).values(
+            changes.map((ch) => ({
+              documentId: id,
+              actorId,
+              event: "FIELD_CORRECTED" as const,
+              before: { field: ch.field, value: ch.before },
+              after: { field: ch.field, value: ch.after },
+            })),
+          );
+        }
+        // Correctable documents always passed the currency check, so their stored currency is TRY.
+        const { reason: contentReason, lines: computed } = validateExtraction({
+          ...input,
+          currency: doc.currency ?? "",
+        });
+        const invoiceNoNormalized = normalizeInvoiceNo(input.invoiceNo);
+        const taken =
+          forceDuplicate ||
+          (contentReason === null &&
+            ((await keyTaken(tx, input.supplierTaxId, invoiceNoNormalized, id)) ||
+              (doc.fileSha256 !== null && (await fileHolder(tx, doc.fileSha256, id)) !== null)));
+        const reason = applyDuplicateGate(contentReason, taken);
+        // Q2: the manual flag reflects real field corrections, not a mere revalidation.
+        const corrected = changes.length > 0 || (await hasFieldCorrections(tx, id));
+        await tx
+          .update(documents)
+          .set({
+            status: reason ? "QUARANTINED" : "EXTRACTED",
+            quarantineReason: reason,
+            departmentId: input.departmentId,
+            supplierTaxId: input.supplierTaxId,
+            invoiceNo: input.invoiceNo,
+            invoiceNoNormalized,
+            invoiceDate: input.invoiceDate,
+            netMinor: input.netMinor,
+            vatMinor: input.vatMinor,
+            grossMinor: input.grossMinor,
+            manuallyCorrected: doc.manuallyCorrected || (reason === null && corrected),
+          })
+          .where(eq(documents.id, id));
+        await writeLines(tx, id, input.lines, computed);
+        const before = { status: doc.status, quarantineReason: doc.quarantineReason };
+        await tx.insert(auditEvents).values(statusEvent(id, actorId, before, reason));
+        return "OK";
+      }),
+    KEY_AND_FILE_INDEXES,
   );
 }

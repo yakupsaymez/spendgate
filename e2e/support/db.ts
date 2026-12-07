@@ -73,3 +73,17 @@ export const pendingApprovalExpiresAt = (documentId: string) =>
     if (!value) throw new Error("no pending approval");
     return new Date(value);
   });
+
+/** A document from before file storage (Slice 9): its four file columns stay NULL. */
+export const insertFilelessDocument = (fileName: string) =>
+  withTestDb(async (db) => {
+    const rows = await db.execute<{ id: string }>(sql`INSERT INTO documents (status,
+        quarantine_reason, department_id, uploaded_by, file_name)
+      SELECT 'QUARANTINED', 'PARSE_FAILED', d.id, u.id, ${fileName}
+      FROM departments d, users u
+      WHERE d.name = 'Operations' AND u.email = ${E2E_OPERATOR.email}
+      RETURNING id`);
+    const id = rows[0]?.id;
+    if (!id) throw new Error("fileless document insert failed");
+    return id;
+  });

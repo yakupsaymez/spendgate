@@ -124,13 +124,24 @@ export const documentFieldsSchema = z.object({
 });
 export type DocumentFields = z.infer<typeof documentFieldsSchema>;
 
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+/** Slice 9: the only stored file types; decided by magic bytes, never by the client's type. */
+export const UPLOAD_MIMES = ["application/pdf", "image/png", "image/jpeg"] as const;
+export type UploadMime = (typeof UPLOAD_MIMES)[number];
 
+const MiB = 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 10 * MiB;
+/** Images stay within the model's per-image limit; a larger one could only fail as PARSE_FAILED. */
+export const MAX_BYTES_BY_MIME: Readonly<Record<UploadMime, number>> = {
+  "application/pdf": MAX_UPLOAD_BYTES,
+  "image/png": 5 * MiB,
+  "image/jpeg": 5 * MiB,
+};
+
+// Size and type are checked by the shell on the bytes (AC9.2: 413/415), not here (400).
 export const uploadFormSchema = z.object({
   departmentId: z.uuid(),
   file: z
     .instanceof(File)
-    .refine((f) => f.size > 0 && f.size <= MAX_UPLOAD_BYTES, "file must be 1 byte – 10 MiB")
     .refine((f) => f.name.length <= 255 && noNul(f.name), "invalid file name"),
 });
 

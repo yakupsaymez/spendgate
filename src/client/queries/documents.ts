@@ -4,6 +4,15 @@ import { api, type DocumentDetail } from "../api";
 import { ApiError, call, failure } from "../api-error";
 
 const DESK_KEY = ["desk"] as const;
+
+/**
+ * AC9.5: the stored file's same-origin URL, typed from the route (no request is made here).
+ * Staff rely on their session cookie; the approver's page passes its link token.
+ */
+export function fileHref(id: string, approval?: string): string {
+  const path = api.documents[":id"].file.$path({ param: { id } });
+  return approval === undefined ? path : `${path}?${new URLSearchParams({ approval })}`;
+}
 const detailKey = (id: string) => ["documents", id] as const;
 
 export function useDepartments() {

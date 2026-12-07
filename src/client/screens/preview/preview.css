@@ -1,0 +1,99 @@
+/* Slice 9 file preview and upload drop zone (DESIGN §6.12, §6.16). Tokens only; screens.css stays untouched. */
+@layer screens {
+  .fp-split {
+    display: grid;
+    gap: 0 var(--sp-32);
+  }
+
+  /* Its own container: the document's columns (.pn-cols) answer to this half, not to the pane. */
+  .fp-content {
+    container-type: inline-size;
+    min-width: 0;
+  }
+
+  .fp-view {
+    display: grid;
+    align-content: start;
+    gap: var(--sp-8);
+    min-width: 0;
+  }
+
+  .fp-view :is(h2, h3) {
+    margin-bottom: 0;
+  }
+
+  .fp-frame {
+    height: 62dvh;
+    border: var(--stroke) solid var(--line);
+    border-radius: var(--r-box);
+    background: var(--s1);
+    overflow: hidden;
+  }
+
+  .fp-frame > :is(object, img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .fp-frame > img {
+    object-fit: contain;
+  }
+
+  .fp-fallback {
+    padding: var(--sp-16);
+    color: var(--mute);
+  }
+
+  .fp-open {
+    width: fit-content;
+    font-size: var(--fs-small);
+  }
+
+  @container (min-width: 880px) {
+    .fp-split {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .fp-frame {
+      height: 80dvh;
+    }
+  }
+
+  .fp-missing {
+    margin-top: var(--sp-28);
+    padding: var(--sp-14) var(--sp-16);
+    border: var(--stroke) dashed var(--line);
+    border-radius: var(--r-box);
+  }
+
+  /* The approver's sheet widens to hold the invoice beside the decision. */
+  .approval.ap-wide {
+    container-type: inline-size;
+    max-width: calc(var(--approval-w) * 2);
+  }
+
+  .ap-wide .fp-content {
+    display: grid;
+    align-content: start;
+    gap: var(--sp-28);
+  }
+
+  .file-drop {
+    min-width: 0;
+    margin: 0;
+    display: grid;
+    gap: var(--sp-6);
+    padding: var(--sp-10);
+    border: var(--stroke) dashed var(--ctl);
+    border-radius: var(--r-box);
+  }
+
+  .file-drop[data-drag] {
+    background: var(--s1);
+  }
+
+  .file-drop .field-hint {
+    margin: 0;
+  }
+}

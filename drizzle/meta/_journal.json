@@ -71,6 +71,13 @@
       "when": 1796664442396,
       "tag": "0009_user_disable_department_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796668267605,
+      "tag": "0010_document_file",
+      "breakpoints": true
     }
   ]
 }

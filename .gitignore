@@ -14,3 +14,6 @@ blob-report/
 backups/
 design-audit/
 design-lab/
+
+# Slice 9 uploaded-file stores (one per database: var/storage/<db name>)
+var/
