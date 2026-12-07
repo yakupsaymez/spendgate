@@ -47,9 +47,7 @@ export default defineConfig({
       },
     },
     {
-      // Own port and proxy target: a developer's dev server (5175) may run alongside; Vite 8's
-      // one-dev-process lock would otherwise refuse this second, isolated instance.
-      command: `vite --port ${WEB_PORT} --strictPort --bypass-lock`,
+      command: `vite --port ${WEB_PORT} --strictPort`,
       url: `http://localhost:${WEB_PORT}`,
       reuseExistingServer: false,
       timeout: 60_000,

@@ -11,7 +11,7 @@ const DESK_KEY = ["desk"] as const;
  */
 export function fileHref(id: string, approval?: string): string {
   const path = api.documents[":id"].file.$path({ param: { id } });
-  return approval === undefined ? path : `${path}?${new URLSearchParams({ approval })}`;
+  return approval === undefined ? path : `${path}?approval=${encodeURIComponent(approval)}`;
 }
 const detailKey = (id: string) => ["documents", id] as const;
 

@@ -3,7 +3,7 @@ import { E2E_OPERATOR } from "../playwright.config";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
 import { flattenDictionary } from "../tests/i18n-flatten";
 import { openEnvelope, resetDocuments } from "./support/db";
-import { expectStatus, sheet, submitForApproval, tr, upload } from "./support/ui";
+import { expectStatus, login, sheet, submitForApproval, tr, upload } from "./support/ui";
 
 const en = DICTIONARIES.en;
 const KEYS = [...flattenDictionary(tr).keys()];
@@ -62,4 +62,35 @@ test("TR is the default; EN survives F5, applies to every screen and carries ove
   await approver.getByRole("button", { name: en.common.lang.tr }).click();
   await expect(approver.getByRole("region", { name: tr.approval.title })).toBeVisible();
   await expect(approver.locator("html")).toHaveAttribute("lang", "tr");
+});
+
+test("Slice 9: the preview and an upload error speak EN, with no raw key", async ({ page }) => {
+  await login(page, E2E_OPERATOR);
+  // An unscripted name: the fake reader fails (PARSE_FAILED), but the file is stored and shown.
+  await upload(page, "i18n-preview.pdf");
+  await page.getByRole("button", { name: tr.common.lang.en }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+  const enSheet = page.getByRole("region", { name: en.desk.paneLabel });
+  const preview = enSheet.getByRole("region", {
+    name: new RegExp(`^${en.documents.preview.title} PDF · \\d+ KB$`),
+  });
+  await expect(preview).toBeVisible();
+  await expect(preview.getByRole("link", { name: en.documents.preview.openNewTab })).toBeVisible();
+  await expect(enSheet.getByText(en.documents.pane.fileKind, { exact: true })).toBeVisible();
+
+  // 415: a text file named .pdf, refused by its bytes.
+  await page.getByRole("button", { name: en.common.actions.openUpload.label }).click();
+  const form = page.getByRole("form", { name: en.documents.upload.title });
+  await form.getByLabel(en.documents.upload.file).setInputFiles({
+    name: "fake.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("<html>not an invoice</html>"),
+  });
+  await form.getByRole("button", { name: en.common.actions.upload.label, exact: true }).click();
+  const alert = form.getByRole("alert");
+  await expect(alert).toContainText(en.labels.errors.UNSUPPORTED_FILE_TYPE.what);
+  await expect(alert).toContainText(en.labels.errors.UNSUPPORTED_FILE_TYPE.fix);
+  await expect(alert).not.toContainText(tr.labels.errors.UNSUPPORTED_FILE_TYPE.what);
+  await expectNoRawKeys(page);
 });
