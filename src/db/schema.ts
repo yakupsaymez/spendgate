@@ -243,17 +243,41 @@ export const approvalTokens = pgTable("approval_tokens", {
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
 });
 
-/** A2: messages are recorded, never sent in v1.0. */
-export const outboxMessages = pgTable("outbox_messages", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  kind: outboxKind("kind").notNull(),
-  documentId: uuid("document_id")
-    .notNull()
-    .references(() => documents.id),
-  recipient: text("recipient").notNull(),
-  body: text("body").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+/** A2 + ADR-0005: leased delivery; `next_attempt_at` NULL = no further attempt (sent or closed). */
+export const outboxMessages = pgTable(
+  "outbox_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: outboxKind("kind").notNull(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id),
+    approvalTokenId: uuid("approval_token_id").references(() => approvalTokens.id),
+    recipient: text("recipient").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    attemptCount: integer("attempt_count").notNull().default(0),
+    lastError: text("last_error"),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [
+    index("outbox_messages_due_idx")
+      .on(t.nextAttemptAt)
+      .where(sql`${t.sentAt} IS NULL AND ${t.nextAttemptAt} IS NOT NULL`),
+    check("outbox_messages_attempts_nonnegative", sql`${t.attemptCount} >= 0`),
+    check(
+      "outbox_messages_token_or_legacy",
+      sql`${t.approvalTokenId} IS NOT NULL OR ${t.lastError} IS NOT DISTINCT FROM 'LEGACY_PRE_V2'`,
+    ),
+    check("outbox_messages_sent_is_final", sql`${t.sentAt} IS NULL OR ${t.nextAttemptAt} IS NULL`),
+    // An open row is always scheduled; a closed one says why (sent, or a terminal last_error).
+    check(
+      "outbox_messages_scheduled_or_final",
+      sql`${t.nextAttemptAt} IS NOT NULL OR ${t.sentAt} IS NOT NULL OR ${t.lastError} IS NOT NULL`,
+    ),
+  ],
+);
 
 /** L1: append-only; UPDATE/DELETE are rejected by a DB trigger (see drizzle/0003). */
 export const ledgerEntries = pgTable(

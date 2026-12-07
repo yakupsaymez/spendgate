@@ -98,6 +98,14 @@ export const labels = {
       what: "Bu dönem kapatıldı; sunma ve limit değişikliği yapılamaz.",
       fix: "Faturayı doğru dönemle yeniden yükleyin; yalnız ters kayıt açıktır.",
     },
+    RATE_LIMITED: {
+      what: "Kısa sürede çok fazla deneme yapıldı.",
+      fix: "Birkaç dakika bekleyip yeniden deneyin.",
+    },
+    FORBIDDEN_ORIGIN: {
+      what: "Bu istek başka bir siteden geldiği için engellendi.",
+      fix: "SpendGate'i kendi adresinden açıp yeniden deneyin.",
+    },
     PERIOD_NOT_ENDED: {
       what: "Bu dönem henüz bitmedi; yalnız geçmiş ay kapatılabilir.",
       fix: "Ay bittikten sonra (İstanbul saatiyle) yeniden deneyin.",

@@ -1,6 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { approvalTokens, auditEvents, reservations } from "../src/db/schema";
+import { approvalTokens, auditEvents, documents, reservations } from "../src/db/schema";
 import { twoLineInvoice } from "./fixtures";
 import { output, setupDocumentsSuite } from "./harness";
 
@@ -94,5 +94,29 @@ describe("APPROVER view (Q1, Q2)", () => {
       .from(approvalTokens)
       .where(eq(approvalTokens.reservationId, res?.id as string));
     expect(tok?.consumedAt).toBeNull();
+  });
+
+  it("R7 GET and HEAD leave the token, document and reservation rows byte-for-byte unchanged", async () => {
+    const { id, token } = await correctedAndReserved();
+    const snapshot = async () => {
+      const [doc] = await h.conn.db.select().from(documents).where(eq(documents.id, id));
+      const [res] = await h.conn.db
+        .select()
+        .from(reservations)
+        .where(eq(reservations.documentId, id));
+      const [tok] = await h.conn.db
+        .select()
+        .from(approvalTokens)
+        .where(eq(approvalTokens.reservationId, res?.id as string));
+      return { doc, res, tok, audit: await auditCount(id) };
+    };
+    const before = await snapshot();
+
+    expect((await s.approval().$get({ param: { token } })).status).toBe(200);
+    const head = await h.app.request(`/approvals/${token}`, { method: "HEAD" });
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe("");
+
+    expect(await snapshot()).toEqual(before);
   });
 });

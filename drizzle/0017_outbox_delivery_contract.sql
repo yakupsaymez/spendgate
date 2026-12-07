@@ -1,0 +1,6 @@
+ALTER TABLE "outbox_messages" ALTER COLUMN "attempt_count" SET NOT NULL;--> statement-breakpoint
+CREATE INDEX "outbox_messages_due_idx" ON "outbox_messages" USING btree ("next_attempt_at") WHERE "outbox_messages"."sent_at" IS NULL AND "outbox_messages"."next_attempt_at" IS NOT NULL;--> statement-breakpoint
+ALTER TABLE "outbox_messages" ADD CONSTRAINT "outbox_messages_attempts_nonnegative" CHECK ("outbox_messages"."attempt_count" >= 0);--> statement-breakpoint
+ALTER TABLE "outbox_messages" ADD CONSTRAINT "outbox_messages_token_or_legacy" CHECK ("outbox_messages"."approval_token_id" IS NOT NULL OR "outbox_messages"."last_error" IS NOT DISTINCT FROM 'LEGACY_PRE_V2');--> statement-breakpoint
+ALTER TABLE "outbox_messages" ADD CONSTRAINT "outbox_messages_sent_is_final" CHECK ("outbox_messages"."sent_at" IS NULL OR "outbox_messages"."next_attempt_at" IS NULL);--> statement-breakpoint
+ALTER TABLE "outbox_messages" ADD CONSTRAINT "outbox_messages_scheduled_or_final" CHECK ("outbox_messages"."next_attempt_at" IS NOT NULL OR "outbox_messages"."sent_at" IS NOT NULL OR "outbox_messages"."last_error" IS NOT NULL);
