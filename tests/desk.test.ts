@@ -100,10 +100,13 @@ describe("GET /desk (Slice 7 read model)", () => {
       await h.client.envelopes.$get({}, { headers: { cookie: h.financeCookie } })
     ).json();
     const env = envs.find((e) => e.period === "2034-02" && e.departmentId === h.departmentId);
+    // A5: only an ended month closes, so the close request runs after 2034-02.
+    s.setNow(new Date("2034-03-15T09:00:00Z"));
     const closed = await h.client.envelopes[":id"].close.$post(
       { param: { id: env?.id as string } },
       { headers: { cookie: h.financeCookie } },
     );
+    s.setNow(null);
     expect(closed.status).toBe(200);
     expect((await rowOf(doc.id)).precheck).toMatchObject({
       kind: "PERIOD_CLOSED",

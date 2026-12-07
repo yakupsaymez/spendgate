@@ -55,6 +55,7 @@ export const budget = {
   closedNote: "Dönem kapalı: sunma ve limit değişikliği yapılamaz; yalnız ters kayıt açık.",
   close: {
     button: "Dönemi kapat",
+    notEnded: "Dönem henüz bitmedi; ay sonundan sonra kapatılabilir.",
     title: "Dönem kapatılsın mı?",
     intro: (envelope: string) =>
       `${envelope} kapatılır. Bu döneme belge sunulamaz ve limit değiştirilemez; ters kayıt açık kalır. Kapatma geri alınamaz.`,

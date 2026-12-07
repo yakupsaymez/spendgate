@@ -210,7 +210,7 @@ export function closePeriod(db: Db, envelopeId: string, actorId: string, now: Da
       .where(eq(budgetEnvelopes.id, envelopeId))
       .for("update");
     if (!env) return "NOT_FOUND" as const;
-    const verdict = checkClose(await balanceOf(tx, env), env.closedAt);
+    const verdict = checkClose(await balanceOf(tx, env), env.closedAt, env.period, now);
     if (verdict) return verdict;
     await tx
       .update(budgetEnvelopes)

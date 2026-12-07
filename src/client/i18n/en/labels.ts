@@ -88,6 +88,10 @@ export const labels: typeof tr = {
       what: "This period is closed; no submission or limit change.",
       fix: "Re-upload the invoice with the right period; only reversals stay open.",
     },
+    PERIOD_NOT_ENDED: {
+      what: "This period has not ended yet; only a past month can be closed.",
+      fix: "Try again once the month is over (Istanbul time).",
+    },
     LIMIT_BELOW_COMMITTED: {
       what: "The limit cannot drop below the held and posted amount.",
       fix: "Enter a limit equal to or above what is already used.",

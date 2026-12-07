@@ -98,6 +98,10 @@ export const labels = {
       what: "Bu dönem kapatıldı; sunma ve limit değişikliği yapılamaz.",
       fix: "Faturayı doğru dönemle yeniden yükleyin; yalnız ters kayıt açıktır.",
     },
+    PERIOD_NOT_ENDED: {
+      what: "Bu dönem henüz bitmedi; yalnız geçmiş ay kapatılabilir.",
+      fix: "Ay bittikten sonra (İstanbul saatiyle) yeniden deneyin.",
+    },
     LIMIT_BELOW_COMMITTED: {
       what: "Limit, bloke ve deftere işlenmiş tutarın altına inemez.",
       fix: "Kullanım toplamına eşit ya da daha yüksek bir limit girin.",

@@ -27,6 +27,7 @@ export const API_ERROR_CODES = [
   "DUPLICATE_FILE",
   "OPEN_RESERVATIONS_EXIST",
   "PERIOD_CLOSED",
+  "PERIOD_NOT_ENDED",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

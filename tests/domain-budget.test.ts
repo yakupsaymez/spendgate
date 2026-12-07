@@ -5,9 +5,11 @@ import {
   canExpire,
   canReverse,
   canSubmit,
+  checkClose,
   checkLimitChange,
   checkReserve,
   decideApproval,
+  periodEnded,
   periodOf,
   precheck,
   precheckApplies,
@@ -165,5 +167,28 @@ describe("canExpire (row 14, A3, A4)", () => {
     expect(canExpire({ ...live, consumedAt: expiresAt }, later)).toBe(false);
     expect(canExpire({ ...live, reservationActive: false }, later)).toBe(false);
     expect(canExpire({ ...live, documentStatus: "EXPIRED" }, later)).toBe(false);
+  });
+});
+
+describe("A5 period close needs an ended Istanbul month", () => {
+  const empty = { limitMinor: 1_000, reservedMinor: 0, ledgerMinor: 0 };
+  // 2032-06-30 23:30 Istanbul (UTC+3) is still June; 00:30 the next day is July.
+  const lastJuneMinute = new Date("2032-06-30T20:30:00Z");
+  const firstJulyMinute = new Date("2032-06-30T21:30:00Z");
+
+  it("the current and a future month have not ended; a past one has", () => {
+    expect(periodEnded("2032-06", lastJuneMinute)).toBe(false);
+    expect(periodEnded("2032-07", lastJuneMinute)).toBe(false);
+    expect(periodEnded("2032-06", firstJulyMinute)).toBe(true);
+    expect(periodEnded("2031-12", firstJulyMinute)).toBe(true);
+  });
+
+  it("checkClose refuses a month that has not ended, before looking at reservations", () => {
+    expect(checkClose(empty, null, "2032-06", lastJuneMinute)).toBe("PERIOD_NOT_ENDED");
+    expect(checkClose(empty, null, "2033-01", lastJuneMinute)).toBe("PERIOD_NOT_ENDED");
+    expect(checkClose(empty, null, "2032-06", firstJulyMinute)).toBeNull();
+    const held = { ...empty, reservedMinor: 1 };
+    expect(checkClose(held, null, "2032-06", firstJulyMinute)).toBe("OPEN_RESERVATIONS_EXIST");
+    expect(checkClose(empty, new Date(), "2032-06", firstJulyMinute)).toBe("PERIOD_CLOSED");
   });
 });

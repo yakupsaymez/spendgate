@@ -56,6 +56,7 @@ export const budget: typeof tr = {
   closedNote: "Period closed: no submission and no limit change; only reversals stay open.",
   close: {
     button: "Close period",
+    notEnded: "This period has not ended; it can be closed after the month is over.",
     title: "Close this period?",
     intro: (envelope: string) =>
       `${envelope} will be closed. No document can be submitted and the limit cannot change; reversals stay open. Closing cannot be undone.`,

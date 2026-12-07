@@ -130,3 +130,22 @@ test("rows 9, 12, 17: FINANCE sets the envelope, OPERATOR submits, APPROVER post
   await expect(again.getByText(tr.labels.precheck.OK)).toHaveCount(0);
   await expect(again.getByRole("button", { name: tr.common.actions.submit.label })).toBeDisabled();
 });
+
+test("A5: the current Istanbul month cannot be closed yet; the button is disabled with a reason", async ({
+  page,
+}) => {
+  // 23:30 on 31 December in Istanbul: December 2026 has not ended (the browser clock only).
+  await page.clock.setFixedTime(new Date("2026-12-31T20:30:00Z"));
+  await login(page, E2E_FINANCE);
+  await page.getByRole("button", { name: tr.common.actions.newEnvelope.label }).click();
+  const form = page.getByRole("form", { name: b.limitForm.title });
+  await form.getByLabel(b.limitForm.department).selectOption({ label: "Operations" });
+  await form.getByLabel(b.limitForm.month, { exact: true }).selectOption({ label: "Aralık" });
+  await form.getByLabel(b.limitForm.year, { exact: true }).selectOption("2026");
+  await form.getByLabel(b.limitForm.limit).fill("1.000,00");
+  await form.getByRole("button", { name: tr.common.actions.saveLimit.label }).click();
+  const zarf = page.getByRole("article", { name: b.envelopeOf("Operations", "Aralık 2026") });
+  const closeButton = zarf.getByRole("button", { name: b.close.button });
+  await expect(closeButton).toBeDisabled();
+  await expect(closeButton).toHaveAccessibleDescription(b.close.notEnded);
+});

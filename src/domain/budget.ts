@@ -43,15 +43,31 @@ export function checkLimitChange(
   return newLimitMinor >= b.reservedMinor + b.ledgerMinor ? null : "LIMIT_BELOW_COMMITTED";
 }
 
+const istanbulMonth = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Istanbul",
+  year: "numeric",
+  month: "2-digit",
+});
+
+/** A5: whether the `YYYY-MM` period lies wholly before the Europe/Istanbul month of `now`. */
+export function periodEnded(period: string, now: Date): boolean {
+  const parts = istanbulMonth.formatToParts(now);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return period < `${part("year")}-${part("month")}`;
+}
+
 /**
- * AC10.3: a period closes only when nothing is held (`reserved = 0`) and only once. Read under
- * the envelope lock, so it serializes with SUBMIT.
+ * AC10.3: a period closes only once, only after its Istanbul month has ended (A5), and only when
+ * nothing is held (`reserved = 0`). Read under the envelope lock, so it serializes with SUBMIT.
  */
 export function checkClose(
   b: Balance,
   closedAt: Date | null,
-): "PERIOD_CLOSED" | "OPEN_RESERVATIONS_EXIST" | null {
+  period: string,
+  now: Date,
+): "PERIOD_CLOSED" | "PERIOD_NOT_ENDED" | "OPEN_RESERVATIONS_EXIST" | null {
   if (closedAt !== null) return "PERIOD_CLOSED";
+  if (!periodEnded(period, now)) return "PERIOD_NOT_ENDED";
   return b.reservedMinor > 0 ? "OPEN_RESERVATIONS_EXIST" : null;
 }
 

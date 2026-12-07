@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { budgetEnvelopes, ledgerEntries } from "../src/db/schema";
 import { netInvoice } from "./fixtures";
 import { output, setupDocumentsSuite } from "./harness";
@@ -7,6 +7,10 @@ import { output, setupDocumentsSuite } from "./harness";
 const s = setupDocumentsSuite();
 const { h } = s;
 const LIMIT = 1_000_000;
+// A5: every 2032 period below has ended by this request-time clock.
+const AFTER_2032 = new Date("2033-01-15T09:00:00Z");
+beforeEach(() => s.setNow(AFTER_2032));
+afterEach(() => s.setNow(null));
 
 async function envelopeOf(period: string) {
   const res = await h.client.envelopes.$get({}, { headers: { cookie: h.financeCookie } });
@@ -133,5 +137,39 @@ describe("AC10.4 a closed period", () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "PERIOD_CLOSED" });
     expect((await s.detail(again.id)).status).toBe("EXTRACTED");
+  });
+});
+
+describe("A5 only an ended month closes (Europe/Istanbul)", () => {
+  // 2032-07-31 23:30 Istanbul (UTC+3) is still July.
+  const lastJulyMinute = new Date("2032-07-31T20:30:00Z");
+
+  async function closeAt(period: string, at: Date) {
+    await s.setEnvelope(LIMIT, period);
+    const env = await envelopeOf(period);
+    s.setNow(at);
+    return { env, res: await close(env.id) };
+  }
+
+  it("the current month is 409 PERIOD_NOT_ENDED and stays open", async () => {
+    const { res } = await closeAt("2032-07", lastJulyMinute);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "PERIOD_NOT_ENDED" });
+    expect((await envelopeOf("2032-07")).closedAt).toBeNull();
+  });
+
+  it("a future month is 409 PERIOD_NOT_ENDED", async () => {
+    const { res } = await closeAt("2032-09", lastJulyMinute);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "PERIOD_NOT_ENDED" });
+  });
+
+  it("the same month closes with 200 right after Istanbul midnight, not before", async () => {
+    const { env, res } = await closeAt("2032-10", new Date("2032-10-31T20:59:00Z"));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "PERIOD_NOT_ENDED" });
+    s.setNow(new Date("2032-10-31T21:00:00Z"));
+    expect((await close(env.id)).status).toBe(200);
+    expect((await envelopeOf("2032-10")).closedAt).not.toBeNull();
   });
 });
