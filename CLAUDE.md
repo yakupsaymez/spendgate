@@ -1,7 +1,7 @@
 # Project: SpendGate
 
 ## Source of Truth Hierarchy (Top Wins on Conflict)
-1. Executable Schema: `src/contracts/` + `src/db/schema.ts` + `drizzle/`
+1. Executable Schema: `src/contracts/` + `src/db/schema*.ts` + `drizzle/`
 2. Accepted ADRs: `docs/adr/`
 3. Product & Slice Contracts: `docs/PRODUCT.md` and `docs/ROADMAP.md`
 
@@ -42,6 +42,7 @@ UI design source of truth: `docs/DESIGN.md`.
 - **Pre-Feature Safe Refactoring:** before adding a feature to a file at `300+` lines (cap `350`), split it by responsibility first while tests are green.
 - **Frozen CSS & Full Design Lock:** `src/client/screens/screens.css` is frozen (`0 diff`). New screen/feature styles go in their own modular `.css` file and obey `scripts/boundaries/design-lock.mjs`: only `tokens.css` variables and `src/client/ui/` primitives; zero raw colours, zero `rgb/hsl/oklch/color-mix`, zero non-token spacing, zero JSX `style`.
 - **Branch Naming & Live Gate:** v2.0 feature branches use `slice/<n>-<slug>`. No `git push` or PR until live browser verification is approved.
+- **Live Check Migration Rehearsal (ADR-0006):** Şema değiştiren dilimde canlı kontrol listesini vermeden önce ajan: `pg_dump` ile `spendgate_dev_copy` oluşturur → migration'ı kopyada dener → `spendgate_dev`'e uygular → son migration kaydını raporlar → kopyayı siler. `spendgate_dev` hiçbir koşulda DROP/RESET edilmez. Migration `spendgate_dev`'e uygulandıktan sonra commit edilmemiş olsa da değiştirilmez; düzeltme yeni migration ile yapılır. `spendgate_dev_copy` üzerindeki provada yeniden üretmek serbesttir.
 
 ## Environment
 - **Local Dev vs E2E Isolation:** live dev runs at `spendgate.localhost:5175` + API `3000` (`spendgate_dev`, `var/storage/spendgate_dev`); its data is never reset. E2E uses `3100/5174` + `spendgate_test`.
