@@ -3,7 +3,7 @@ import type { DocumentFields } from "../../contracts/documents";
 import { api, type DocumentDetail } from "../api";
 import { ApiError, call, failure } from "../api-error";
 
-const LIST_KEY = ["documents"] as const;
+const DESK_KEY = ["desk"] as const;
 const detailKey = (id: string) => ["documents", id] as const;
 
 export function useDepartments() {
@@ -18,19 +18,21 @@ export function useDepartments() {
   });
 }
 
-export function useDocuments() {
+/** The desk read model (rows, gate verdict, budget pre-check); see `src/server/desk-store.ts`. */
+export function useDesk() {
   return useQuery({
-    queryKey: LIST_KEY,
+    queryKey: DESK_KEY,
     queryFn: async () => {
-      const res = await call(() => api.documents.$get());
+      const res = await call(() => api.desk.$get());
       if (!res.ok) throw await failure(res);
       return res.json();
     },
   });
 }
 
-export function useDocument(id: string) {
+export function useDocument(id: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: detailKey(id),
     queryFn: async () => {
       const res = await call(() => api.documents[":id"].$get({ param: { id } }));
@@ -40,14 +42,14 @@ export function useDocument(id: string) {
   });
 }
 
-/** Every document mutation answers with the fresh detail: write it, then refresh the stub list. */
+/** Every document mutation answers with the fresh detail: write it, then refresh the desk. */
 function useDocumentMutation<V>(request: (vars: V) => Promise<DocumentDetail>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: request,
     onSuccess: (doc) => {
       qc.setQueryData(detailKey(doc.id), doc);
-      void qc.invalidateQueries({ queryKey: LIST_KEY, exact: true });
+      void qc.invalidateQueries({ queryKey: DESK_KEY });
     },
   });
 }
@@ -95,8 +97,10 @@ export function useSubmit(id: string) {
     },
     onSuccess: ({ document }) => {
       qc.setQueryData(detailKey(id), document);
-      void qc.invalidateQueries({ queryKey: LIST_KEY, exact: true });
+      void qc.invalidateQueries({ queryKey: DESK_KEY });
       void qc.invalidateQueries({ queryKey: ["envelopes"] });
     },
+    // 409 under the lock (precheck was only a preview): the desk must show the new balance.
+    onError: () => void qc.invalidateQueries({ queryKey: DESK_KEY }),
   });
 }

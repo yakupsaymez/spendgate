@@ -3,12 +3,25 @@ import { type ApprovalView, api, type DocumentDetail } from "../api";
 import { ApiError, call, failure } from "../api-error";
 
 const ENVELOPES_KEY = ["envelopes"] as const;
+const LEDGER_KEY = ["ledger"] as const;
 
 export function useEnvelopes() {
   return useQuery({
     queryKey: ENVELOPES_KEY,
     queryFn: async () => {
       const res = await call(() => api.envelopes.$get());
+      if (!res.ok) throw await failure(res);
+      return res.json();
+    },
+  });
+}
+
+/** FINANCE: posted documents and reversals per envelope (`GET /budget/ledger`). */
+export function useLedger() {
+  return useQuery({
+    queryKey: LEDGER_KEY,
+    queryFn: async () => {
+      const res = await call(() => api.budget.ledger.$get());
       if (!res.ok) throw await failure(res);
       return res.json();
     },
@@ -40,8 +53,8 @@ export function useReverse(id: string) {
     },
     onSuccess: (doc) => {
       qc.setQueryData(["documents", id], doc);
-      void qc.invalidateQueries({ queryKey: ["documents"], exact: true });
       void qc.invalidateQueries({ queryKey: ENVELOPES_KEY });
+      void qc.invalidateQueries({ queryKey: LEDGER_KEY });
     },
   });
 }

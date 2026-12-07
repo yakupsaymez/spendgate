@@ -1,6 +1,6 @@
 import type { ErrorCode } from "../api-error";
 import { useI18n } from "../i18n/provider";
-import { MarkGlyph } from "./glyphs";
+import { CheckGlyph, StopGlyph } from "./glyphs";
 
 type Problem = { what: string; fix: string };
 
@@ -8,7 +8,7 @@ type Problem = { what: string; fix: string };
 export function ProblemNotice({ problem }: { problem: Problem }) {
   return (
     <div className="notice notice--problem" role="alert">
-      <MarkGlyph mark="problem" />
+      <StopGlyph />
       <p>
         <strong>{problem.what}</strong> {problem.fix}
       </p>
@@ -24,8 +24,8 @@ export function ErrorNotice({ code }: { code: ErrorCode }) {
 /** Outcome of the user's own action; polite live region. */
 export function DoneNotice({ children }: { children: string }) {
   return (
-    <div className="notice notice--done" role="status">
-      <MarkGlyph mark="done" />
+    <div className="notice" role="status">
+      <CheckGlyph />
       <p>{children}</p>
     </div>
   );
@@ -34,7 +34,7 @@ export function DoneNotice({ children }: { children: string }) {
 export function Loading() {
   const { t } = useI18n();
   return (
-    <p className="muted" role="status">
+    <p className="mute" role="status">
       {t.common.loading}
     </p>
   );

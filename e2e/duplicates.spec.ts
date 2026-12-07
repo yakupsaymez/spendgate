@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
 import { resetDocuments } from "./support/db";
-import { carbon, expectStatus, login, sheet, tr, upload } from "./support/ui";
+import { correctAndSave, expectStatus, history, login, sheet, tr, upload } from "./support/ui";
 
 test.beforeAll(resetDocuments);
 
@@ -21,17 +21,16 @@ test("rows 5, 4, 6: a re-uploaded invoice is quarantined as duplicate and the mi
   await page.reload();
   await expectStatus(detail, "QUARANTINED", "DUPLICATE_CONFLICT");
 
-  await detail.getByLabel(tr.labels.fields.invoiceNo).fill("DMO2026000000009");
-  await detail.getByRole("button", { name: tr.common.actions.correct.label }).click();
+  await correctAndSave(page, tr.labels.fields.invoiceNo, "DMO2026000000009");
 
   await expectStatus(detail, "EXTRACTED");
-  await expect(detail.getByText(tr.documents.sheet.manuallyCorrected)).toBeVisible();
+  await expect(detail.getByText(tr.documents.pane.corrected)).toBeVisible();
   await expect(
-    carbon(page)
+    history(page)
       .getByRole("listitem")
       .filter({ hasText: tr.labels.events.FIELD_CORRECTED })
       .filter({ hasText: tr.labels.fields.invoiceNo }),
   ).toBeVisible();
-  // Q1 ink: the corrected invoice number is written over its struck first reading.
+  // Q1: the corrected invoice number sits beside its struck first reading.
   await expect(detail.locator("del", { hasText: "dmo-2026 000000001" })).toBeVisible();
 });

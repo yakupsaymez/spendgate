@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { formatQuantityMilli, formatVatRate } from "../format/money";
 import { useI18n } from "../i18n/provider";
-import { MarkGlyph } from "../ui/glyphs";
-import { Inked } from "../ui/ink";
-import { Amount } from "../ui/marks";
+import { StopGlyph } from "../ui/glyphs";
+
+import { Amount, Inked } from "../ui/marks";
 
 export type Line = {
   description: string;
@@ -20,14 +20,14 @@ export type CellMarks = {
   original: (path: string, current: unknown) => string | null;
   failing: ReadonlySet<string>;
 };
-export const PLAIN: CellMarks = { original: () => null, failing: new Set() };
+const PLAIN: CellMarks = { original: () => null, failing: new Set() };
 
 /** The gate's verdict on one cell, in words as well as shape. */
 export function FailFlag() {
   const { t } = useI18n();
   return (
     <span className="cell-flag">
-      <MarkGlyph mark="problem" />
+      <StopGlyph />
       <span className="visually-hidden">{t.documents.correction.checks.failed}</span>
     </span>
   );
@@ -101,7 +101,7 @@ export function LinesTable({
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-reachable.
     <section className="table-scroll" aria-label={caption} tabIndex={0}>
-      <table className="cetvel">
+      <table className="tbl">
         <caption>{caption}</caption>
         <LineHead />
         <tbody>
@@ -117,12 +117,12 @@ export function LinesTable({
                 {l.description}
               </MarkedCell>
               <MarkedCell path={`lines.${i}.quantityMilli`} value={l.quantityMilli} marks={marks}>
-                <span className="figure">{formatQuantityMilli(l.quantityMilli, lang)}</span>
+                <span className="n">{formatQuantityMilli(l.quantityMilli, lang)}</span>
               </MarkedCell>
               {money(i, "unitPriceMinor", l.unitPriceMinor)}
               {money(i, "discountMinor", l.discountMinor)}
               <MarkedCell path={`lines.${i}.vatRate`} value={l.vatRate} marks={marks}>
-                <span className="figure">{formatVatRate(l.vatRate, lang)}</span>
+                <span className="n">{formatVatRate(l.vatRate, lang)}</span>
               </MarkedCell>
               {money(i, "netMinor", l.netMinor)}
               {money(i, "vatMinor", l.vatMinor)}
@@ -152,7 +152,7 @@ export function HeaderSum({
   const row = (key: SumKey, label: string, total = false) => {
     const fails = marks.failing.has(key);
     return (
-      <div className={total ? "pusula-row pusula-row--total" : "pusula-row"}>
+      <div className={total ? "sum-row sum-row--total" : "sum-row"}>
         <dt>{label}</dt>
         <dd className={fails ? "cell--fails" : undefined}>
           {render ? (
@@ -168,7 +168,7 @@ export function HeaderSum({
     );
   };
   return (
-    <dl className="pusula" aria-label={s.header}>
+    <dl className="sum" aria-label={s.header}>
       {row("netMinor", s.net)}
       {row("vatMinor", `+ ${s.vat}`)}
       {row("grossMinor", `= ${s.gross}`, true)}

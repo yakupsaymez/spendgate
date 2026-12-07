@@ -1,29 +1,35 @@
 import type { ErrorCode } from "../../api-error";
-import type { AuditEvent, DocumentStatus, QuarantineReason } from "../contract-types";
+import type {
+  AuditEvent,
+  CheckKind,
+  DocumentStatus,
+  PrecheckKind,
+  QuarantineReason,
+} from "../contract-types";
 
 type Problem = { what: string; fix: string };
 
 /** Labels keyed by contract enums: a new enum value without a label breaks `tsc`. */
 export const labels = {
   status: {
-    UPLOADED: "Yüklendi",
-    EXTRACTED: "Okundu",
+    UPLOADED: "AI okuyor",
+    EXTRACTED: "Kapıdan geçti",
     QUARANTINED: "Karantinada",
-    RESERVED: "Onayda",
+    RESERVED: "Onay bekliyor",
     POSTED: "Deftere işlendi",
     REJECTED: "Reddedildi",
-    EXPIRED: "Süresi doldu",
+    EXPIRED: "Onay süresi doldu",
     REVERSED: "Ters kayıt atıldı",
-    DISCARDED: "İptal edildi",
+    DISCARDED: "Elden çıkarıldı",
   } satisfies Record<DocumentStatus, string>,
   reason: {
     PARSE_FAILED: {
       label: "Okunamadı",
-      note: "Yalnız iptal edilebilir. Belgeyi iptal edip okunaklı bir kopyasını yükleyin.",
+      note: "AI bu belgeden alan okuyamadı. Düzeltilemez; elden çıkarıp okunaklı bir kopyasını yükleyin.",
     },
     UNSUPPORTED_CONTENT: {
       label: "Desteklenmeyen içerik",
-      note: "TRY dışı para birimi, tevkifat, belge altı iskonto veya desteklenmeyen KDV oranı var. Yalnız iptal edilebilir.",
+      note: "TRY dışı para birimi, tevkifat, belge altı iskonto veya desteklenmeyen KDV oranı var. Düzeltilemez; yalnız elden çıkarılır.",
     },
     ARITHMETIC_MISMATCH: {
       label: "Aritmetik tutmuyor",
@@ -31,19 +37,35 @@ export const labels = {
     },
     DUPLICATE_CONFLICT: {
       label: "Mükerrer",
-      note: "Aynı VKN ve fatura no başka canlı belgede. Gerçek mükerrerse iptal edin; AI yanlış okuduysa düzeltin.",
+      note: "Aynı VKN ve fatura no başka canlı belgede. Gerçek mükerrerse elden çıkarın; AI yanlış okuduysa düzeltin.",
     },
   } satisfies Record<QuarantineReason, { label: string; note: string }>,
+  checks: {
+    lineNet: "net",
+    lineVat: "KDV'si",
+    netSum: "Satır netleri toplamı = başlık net",
+    vatSum: "Satır KDV'leri toplamı = başlık KDV",
+    headerGross: "Net + KDV = brüt",
+  } satisfies Record<CheckKind, string>,
+  formulas: {
+    lineNet: "miktar × birim fiyat − iskonto ≥ 0",
+    lineVat: "satır net × KDV oranı = satır KDV",
+    netSum: "satır netleri toplamı = başlık net",
+    vatSum: "satır KDV'leri toplamı = başlık KDV",
+    headerGross: "net + KDV = brüt",
+  } satisfies Record<CheckKind, string>,
+  precheck: {
+    OK: "Bütçe yetiyor",
+    SHORT: "Sunulamaz: bütçe yetmiyor",
+    NO_ENVELOPE: "Sunulamaz: zarf yok",
+  } satisfies Record<PrecheckKind, string>,
   errors: {
     INVALID_CREDENTIALS: {
       what: "E-posta veya şifre eşleşmedi.",
       fix: "Bilgileri kontrol edip yeniden deneyin.",
     },
     UNAUTHENTICATED: { what: "Oturum sona erdi.", fix: "Yeniden giriş yapın." },
-    FORBIDDEN: {
-      what: "Bu işlem rolünüze kapalı.",
-      fix: "İşlemi yetkili rolden isteyin.",
-    },
+    FORBIDDEN: { what: "Bu işlem rolünüze kapalı.", fix: "İşlemi yetkili rolden isteyin." },
     NOT_FOUND: { what: "Kayıt bulunamadı.", fix: "Listeyi yenileyip yeniden seçin." },
     INVALID_TRANSITION: {
       what: "Belge bu durumda bu işleme izin vermiyor.",
@@ -62,12 +84,12 @@ export const labels = {
       fix: "Finans ekibinden limit artışı isteyin ya da bekleyen onayların sonuçlanmasını bekleyin.",
     },
     LIMIT_BELOW_COMMITTED: {
-      what: "Limit, rezerve ve deftere işlenmiş tutarın altına inemez.",
+      what: "Limit, bloke ve deftere işlenmiş tutarın altına inemez.",
       fix: "Kullanım toplamına eşit ya da daha yüksek bir limit girin.",
     },
     REASON_REQUIRED: { what: "Ters kayıt gerekçesiz atılamaz.", fix: "Gerekçe alanını doldurun." },
     TOKEN_GONE: {
-      what: "Bu fiş artık geçerli değil: karar verilmiş ya da süresi dolmuş.",
+      what: "Bu link artık geçerli değil: karar verilmiş ya da süresi dolmuş.",
       fix: "Yeni onay gerekiyorsa operatörden belgeyi yeniden onaya sunmasını isteyin.",
     },
     VALIDATION_FAILED: {
@@ -81,14 +103,14 @@ export const labels = {
     },
   } satisfies Record<ErrorCode, Problem>,
   events: {
-    EXTRACTED: "Okundu",
+    EXTRACTED: "Kapıdan geçti",
     QUARANTINED: "Karantinaya alındı",
     FIELD_CORRECTED: "Alan düzeltildi",
-    DISCARDED: "İptal edildi",
+    DISCARDED: "Elden çıkarıldı",
     SUBMITTED: "Onaya sunuldu",
     APPROVED: "Onaylandı",
     REJECTED: "Reddedildi",
-    EXPIRED: "Süresi doldu",
+    EXPIRED: "Onay süresi doldu",
     REVERSED: "Ters kayıt atıldı",
   } satisfies Record<AuditEvent, string>,
   actors: { SYSTEM: "Sistem", OPERATOR: "Operatör", FINANCE: "Finans", APPROVER: "Onaycı" },

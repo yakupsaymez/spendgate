@@ -2,9 +2,11 @@ import { expect, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
 import { expirePendingApproval, openEnvelope, resetDocuments } from "./support/db";
 import {
+  decide,
   discardOpen,
   expectStatus,
   login,
+  openDocument,
   openedDocumentId,
   sheet,
   submitForApproval,
@@ -14,7 +16,7 @@ import {
 
 test.beforeEach(resetDocuments);
 
-test("rows 10, 13: no envelope keeps the document on the desk; a rejection releases the block", async ({
+test("rows 10, 13: no envelope blocks submitting in red; a rejection releases the block", async ({
   page,
   browser,
 }) => {
@@ -22,24 +24,23 @@ test("rows 10, 13: no envelope keeps the document on the desk; a rejection relea
   await upload(page, "fatura-onay.pdf");
   const detail = sheet(page);
   await expectStatus(detail, "EXTRACTED");
+  const id = openedDocumentId(page);
 
-  await detail.getByRole("button", { name: tr.common.actions.submit.label }).click();
-  const alert = detail.getByRole("alert");
-  await expect(alert).toContainText(tr.labels.errors.ENVELOPE_NOT_FOUND.what);
-  await expect(alert).toContainText(tr.labels.errors.ENVELOPE_NOT_FOUND.fix);
-  await expectStatus(detail, "EXTRACTED");
+  // §8f pre-check: without an envelope the submit button is replaced by the stop line.
+  await expect(detail.getByText(tr.desk.reasons.noEnvelope).first()).toBeVisible();
+  await expect(detail.getByRole("button", { name: tr.common.actions.submit.label })).toHaveCount(0);
 
   await openEnvelope("Operations", "2026-11", 1_000_000);
+  await page.reload();
   const link = await submitForApproval(page);
   const ctx = await browser.newContext();
   const approver = await ctx.newPage();
   await approver.goto(link);
-  const approval = approver.getByRole("region", { name: tr.approval.title });
-  await approval.getByRole("button", { name: tr.common.actions.reject.label }).click();
+  const approval = await decide(approver, "reject");
   await expect(approval).toContainText(tr.approval.rejected);
   await ctx.close();
 
-  await page.reload();
+  await openDocument(page, id);
   await expectStatus(detail, "REJECTED");
 });
 
@@ -61,12 +62,12 @@ test("rows 14, 15, 16: an expired link returns the block; the document is resubm
     await approver.goto(link);
     await expect(approver.getByRole("alert")).toContainText(tr.labels.errors.TOKEN_GONE.what);
     await ctx.close();
-    await page.reload();
+    await openDocument(page, id);
     await expectStatus(detail, "EXPIRED");
   };
 
   await expireVia(await submitForApproval(page));
-  await expect(detail.getByText(tr.documents.submit.expiredIntro)).toBeVisible();
+  await expect(detail.getByText(tr.documents.sentences.EXPIRED)).toBeVisible();
   await expireVia(await submitForApproval(page, tr.common.actions.resubmit.label));
   await discardOpen(page);
 });

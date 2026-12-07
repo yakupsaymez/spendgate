@@ -7,71 +7,33 @@
     box-sizing: border-box;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body,
   h1,
   h2,
   h3,
+  h4,
   p,
+  ul,
+  ol,
   dl,
   dd,
   figure,
-  fieldset,
-  table {
+  fieldset {
     margin: 0;
+    padding: 0;
   }
 
   fieldset {
-    padding: 0;
     border: 0;
-    min-inline-size: 0;
   }
 
-  legend {
-    padding: 0;
-  }
-}
-
-@layer base {
-  html {
-    background: var(--zemin);
-    color: var(--metin);
-    font-family: var(--font-text);
-    font-size: 100%;
-    line-height: var(--lh-text);
-    -webkit-text-size-adjust: 100%;
-  }
-
-  body {
-    min-block-size: 100vh;
-  }
-
-  h1,
-  h2,
-  h3 {
-    line-height: var(--lh-tight);
-    font-weight: var(--fw-strong);
-  }
-
-  h1 {
-    font-size: var(--fs-4);
-  }
-
-  h2 {
-    font-size: var(--fs-3);
-  }
-
-  h3 {
-    font-size: var(--fs-2);
-  }
-
-  :focus-visible {
-    outline: var(--odak-halka) solid var(--odak);
-    outline-offset: 2px;
-  }
-
-  a {
-    color: inherit;
-    text-underline-offset: 0.2em;
+  ul,
+  ol {
+    list-style: none;
   }
 
   button,
@@ -85,8 +47,49 @@
   table {
     border-collapse: collapse;
   }
+}
 
-  caption {
-    text-align: start;
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--ft);
+    font-size: var(--fs-body);
+    font-weight: var(--w-regular);
+    line-height: var(--lh-body);
+    font-variant-numeric: tabular-nums;
+    font-synthesis: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: var(--w-heading);
+  }
+
+  h4,
+  b,
+  strong {
+    font-weight: var(--w-medium);
+  }
+
+  a {
+    color: inherit;
+  }
+
+  del,
+  s {
+    color: var(--mute);
+  }
+
+  :focus-visible {
+    outline: var(--stroke-strong) solid var(--acc);
+    outline-offset: var(--sp-2px);
+    border-radius: var(--r-kbd);
+  }
+
+  /* A heading that receives focus after Enter or a save is a place, not a control. */
+  [tabindex="-1"]:focus {
+    outline: none;
   }
 }

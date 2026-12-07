@@ -1,22 +1,45 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 /** A1: the APPROVER opens `/approve/<token>`; the token in the path is the only credential. */
 export function approvalTokenFromPath(pathname: string): string | null {
   return /^\/approve\/([A-Za-z0-9_-]+)$/.exec(pathname)?.[1] ?? null;
 }
 
-// The open document lives in the URL hash so it survives F5.
-const readDoc = () => new URLSearchParams(window.location.hash.slice(1)).get("doc");
+/**
+ * Screen state lives in the query string (`?doc ?tab ?p ?env`) so F5, the back button and a
+ * Cmd-click into a new tab all land on the same view. No router: history.pushState plus an event.
+ */
+type Params = Record<string, string | null>;
+const CHANGE = "sg:url";
 
-export function useOpenDocument(): [string | null, (id: string | null) => void] {
-  const [id, setId] = useState(readDoc);
-  useEffect(() => {
-    const onHash = () => setId(readDoc());
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+const subscribe = (notify: () => void) => {
+  window.addEventListener("popstate", notify);
+  window.addEventListener(CHANGE, notify);
+  return () => {
+    window.removeEventListener("popstate", notify);
+    window.removeEventListener(CHANGE, notify);
+  };
+};
+const snapshot = () => window.location.search;
+
+/** `?doc=…` for a patch of the current params; null removes a key. */
+export function hrefWith(patch: Params): string {
+  const q = new URLSearchParams(window.location.search);
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === null) q.delete(k);
+    else q.set(k, v);
+  }
+  const s = q.toString();
+  return `${window.location.pathname}${s ? `?${s}` : ""}`;
+}
+
+export function useUrlState(): [URLSearchParams, (patch: Params, replace?: boolean) => void] {
+  const search = useSyncExternalStore(subscribe, snapshot);
+  const set = useCallback((patch: Params, replace = false) => {
+    const next = hrefWith(patch);
+    if (next === `${window.location.pathname}${window.location.search}`) return;
+    window.history[replace ? "replaceState" : "pushState"](null, "", next);
+    window.dispatchEvent(new Event(CHANGE));
   }, []);
-  const open = useCallback((next: string | null) => {
-    window.location.hash = next ? `doc=${next}` : "";
-  }, []);
-  return [id, open];
+  return [new URLSearchParams(search), set];
 }

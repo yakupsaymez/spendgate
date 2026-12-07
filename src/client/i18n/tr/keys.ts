@@ -1,0 +1,37 @@
+/** Command palette and the shortcut help layer. */
+export const keys = {
+  palette: {
+    title: "Komut paleti",
+    input: "Belge ara ya da komut yaz",
+    footer: "↑ ↓ gez · ↵ seç · Esc kapat",
+    empty: "Sonuç yok.",
+    groups: {
+      documents: "Belgeler",
+      filter: "Süzgeç",
+      period: "Fatura dönemi",
+      screen: "Ekrana git",
+      command: "Komut",
+    },
+    switchLang: "Switch to English",
+  },
+  help: {
+    title: "Klavye kısayolları",
+    anywhere: "Her yerde",
+    list: "Liste",
+    doc: "Seçili belge",
+    palette: "Komut paleti: belge ara, ekrana git, eylem",
+    help: "Bu yardım",
+    escape: "Açık katmanı kapat; dar ekranda listeye dön",
+    move: "Seçimi değiştir (j / k da olur); sağ bölme yerinde güncellenir",
+    enter: "Seçili belgenin detayına geç",
+    tabs: "Süzgeç sekmesi",
+    period: "Sonraki fatura dönemi",
+    upload: "Belge yükle",
+    nextJob: "Sıradaki işi düzeltmeye aç",
+    edit: "İlk tutmayan alana git",
+    save: "Kaydet, kapıyı çalıştır",
+    submit: "Onaya sun: teyit penceresini açar",
+    discard: "Elden çıkar: teyit penceresini açar",
+    note: "Yazı alanındayken tek tuş kısayolları çalışmaz. Onaya sun ve Elden çıkar tek tuşla tamamlanmaz; teyit penceresi her zaman açılır.",
+  },
+};

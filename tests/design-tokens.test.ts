@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(join(process.cwd(), "src/client/tokens.css"), "utf8");
 const palette = new Map(
-  [...css.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6});/gi)].map((m) => [m[1], m[2]] as const),
+  [...css.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{6});/gi)].map((m) => [m[1], m[2]] as const),
 );
 
 function luminance(hex: string): number {
@@ -26,50 +26,44 @@ function token(name: string): string {
   return hex;
 }
 
-// Every text/background pair the screens actually render (WCAG 1.4.3, AA 4.5:1).
+// Every text/background pair the screens render (WCAG 1.4.3, AA 4.5:1; DESIGN §3.1).
 const TEXT_PAIRS: [string, string][] = [
-  ["karbon", "kagit"],
-  ["karbon", "kagit-sayfa"],
-  ["karbon", "karbon-iz"],
-  ["karbon", "karantina-sari"],
-  ["karbon-soluk", "kagit"],
-  ["karbon-soluk", "kagit-sayfa"],
-  ["karantina-murekkep", "karantina-sari"],
-  ["karantina-murekkep", "kagit-sayfa"],
-  ["suret-murekkep", "suret-mavi"],
-  ["suret-murekkep", "kagit-sayfa"],
-  ["defter-yesil", "defter-yesil-acik"],
-  ["defter-yesil", "kagit-sayfa"],
-  ["ters-kirmizi", "ters-kirmizi-acik"],
-  ["ters-kirmizi", "kagit-sayfa"],
-  ["ters-kirmizi", "kagit"],
-  ["kagit-sayfa", "defter-yesil"],
-  ["kagit-sayfa", "defter-yesil-koyu"],
-  ["kagit-sayfa", "karbon"],
-  ["karbon", "masa"],
-  ["karbon-soluk", "masa"],
-  ["karbon", "kocan-kagit"],
-  ["karbon-soluk", "kocan-kagit"],
-  ["suret-murekkep", "kocan-kagit"],
-  ["tukenmez", "kagit-sayfa"],
-  ["tukenmez", "kocan-kagit"],
-  ["tukenmez", "karantina-sari"],
+  ["ink", "bg"],
+  ["ink", "s1"],
+  ["ink", "s2"],
+  ["ink", "sel"],
+  ["mute", "bg"],
+  ["mute", "s1"],
+  ["mute", "s2"],
+  ["mute", "sel"],
+  ["on-acc", "acc"],
+  ["stop", "bg"],
+  ["stop", "s1"],
+  ["stop", "sel"],
+  ["bg", "ink"],
 ];
 
-// Control boundaries and focus ring (WCAG 1.4.11, 3:1).
+// Control boundaries, the selected-row bar and the focus ring (WCAG 1.4.11, 3:1).
 const UI_PAIRS: [string, string][] = [
-  ["karbon-cizgi", "kagit-sayfa"],
-  ["karbon-cizgi", "kagit"],
-  ["karbon-cizgi", "kocan-kagit"],
-  ["karbon", "kagit"],
+  ["ctl", "bg"],
+  ["ctl", "s1"],
+  ["acc", "bg"],
+  ["acc", "sel"],
+  ["stop", "bg"],
 ];
 
-describe("Koçan tokens meet WCAG AA (1.3)", () => {
+describe("Eşik tokens meet WCAG AA", () => {
   it.each(TEXT_PAIRS)("text --%s on --%s ≥ 4.5:1", (fg, bg) => {
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(UI_PAIRS)("control --%s on --%s ≥ 3:1", (fg, bg) => {
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("keeps raw colours in tokens.css only, one semantic layer", () => {
+    expect([...palette.keys()].sort()).toEqual(
+      ["acc", "bg", "ctl", "ink", "line", "mute", "on-acc", "s1", "s2", "sel", "stop"].sort(),
+    );
   });
 });

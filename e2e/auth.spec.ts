@@ -48,11 +48,8 @@ test("a session that drops mid-use returns to the login form with an explanation
 }) => {
   await login(page, E2E_OPERATOR);
   await page.context().clearCookies();
-  // Any server call now answers 401 UNAUTHENTICATED; uploading triggers one.
-  await page
-    .getByLabel(tr.documents.upload.file)
-    .setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
-  await page.getByRole("button", { name: tr.common.actions.upload.label, exact: true }).click();
+  // Any server call now answers 401 UNAUTHENTICATED; opening the upload form loads departments.
+  await page.getByRole("button", { name: tr.common.actions.openUpload.label }).click();
   await expect(page.getByRole("button", { name: tr.common.actions.login.label })).toBeVisible();
   await expect(page.getByRole("alert")).toContainText(tr.labels.errors.UNAUTHENTICATED.what);
 });

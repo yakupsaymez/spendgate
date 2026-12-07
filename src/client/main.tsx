@@ -1,57 +1,38 @@
 import "./tokens.css";
 import "./base.css";
 import "./ui/ui.css";
-import "./ui/controls.css";
-import "./ui/kocan.css";
-import "./ui/cells.css";
 import "./screens/screens.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { LangProvider, useI18n } from "./i18n/provider";
+import { LangProvider } from "./i18n/provider";
 import { approvalTokenFromPath } from "./route";
-import { ApprovalScreen } from "./screens/approval-page";
+import { ApprovalScreen } from "./screens/approver/approval-page";
+import { Budget } from "./screens/budget/budget";
+import { Desk } from "./screens/desk/desk";
+import { PlainFrame } from "./screens/frame";
 import { LoginScreen } from "./screens/login";
-import { Shell } from "./screens/shell";
-import { Workspace } from "./screens/workspace";
-import { createQueryClient, useLogout, useMe } from "./session";
-import { Button } from "./ui/controls";
+import { createQueryClient, useMe } from "./session";
 import { Loading } from "./ui/notice";
 
+/** One screen per role (DESIGN §4.1): OPERATOR → Desk, FINANCE → Budget. */
 function App() {
-  const { t } = useI18n();
   const me = useMe();
-  const logout = useLogout();
-
   if (me.isPending) {
     return (
-      <Shell>
+      <PlainFrame>
         <Loading />
-      </Shell>
+      </PlainFrame>
     );
   }
   if (!me.data) {
     return (
-      <Shell>
+      <PlainFrame>
         <LoginScreen />
-      </Shell>
+      </PlainFrame>
     );
   }
-  const identity = (
-    <>
-      <p className="identity">
-        {t.common.auth.identity(me.data.email, t.common.roles[me.data.role])}
-      </p>
-      <Button variant="text" onClick={() => logout.mutate()} disabled={logout.isPending}>
-        {t.common.actions.logout.label}
-      </Button>
-    </>
-  );
-  return (
-    <Shell identity={identity}>
-      <Workspace role={me.data.role} />
-    </Shell>
-  );
+  return me.data.role === "FINANCE" ? <Budget /> : <Desk />;
 }
 
 // The approval link opens without a session: the token is the APPROVER's only credential (A1).
@@ -64,9 +45,9 @@ createRoot(root).render(
     <QueryClientProvider client={createQueryClient()}>
       <LangProvider>
         {approvalToken ? (
-          <Shell>
+          <PlainFrame>
             <ApprovalScreen token={approvalToken} />
-          </Shell>
+          </PlainFrame>
         ) : (
           <App />
         )}

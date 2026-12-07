@@ -43,9 +43,9 @@ test("TR is the default; EN survives F5, applies to every screen and carries ove
   await expectStatus(sheet(page), "EXTRACTED");
   const link = await submitForApproval(page);
   await page.getByRole("button", { name: tr.common.lang.en }).click();
-  const enSheet = page.getByRole("region", { name: en.documents.sheetLabel });
+  const enSheet = page.getByRole("region", { name: en.desk.paneLabel });
   await expect(enSheet.getByTestId("sheet-status")).toContainText(en.labels.status.RESERVED);
-  await expect(enSheet).toContainText("TRY 3,500.00");
+  await expect(enSheet).toContainText("₺3,500.00");
   await page.reload();
   await expect(enSheet.getByTestId("sheet-status")).toContainText(en.labels.status.RESERVED);
   await expectNoRawKeys(page);

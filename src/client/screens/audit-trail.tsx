@@ -59,30 +59,26 @@ function detailOf(
   }
 }
 
-/**
- * The open stub's carbon copy (L1): every audited step, append-only and newest last, exactly as the
- * database holds it. It lives in the stub column because it only ever grows.
- */
+/** Every audited step, append-only and oldest first, exactly as the database holds it (L1). */
 export function AuditTrail({ audit }: { audit: readonly AuditRow[] }) {
   const { t, lang } = useI18n();
   const departments = useDepartments();
   const departmentName = (id: string) => departments.data?.find((d) => d.id === id)?.name;
-  const a = t.documents.audit;
+  const title = t.documents.pane.history;
   return (
-    <section className="carbon" aria-label={a.title}>
-      <h3 className="carbon-title">{a.title}</h3>
-      <ol className="carbon-list">
+    <section aria-labelledby="hs-h">
+      <h3 id="hs-h">{title}</h3>
+      <ol className="hist">
         {audit.map((row) => {
           const detail = detailOf(row, t, lang, departmentName);
           return (
-            <li key={row.id} className="carbon-entry">
-              <span className="carbon-event">{t.labels.events[row.event]}</span>
-              {detail && <span className="carbon-detail">{detail}</span>}
-              <span className="carbon-meta">
-                {t.labels.actors[actorOf(row.event, row.actorId)]},{" "}
-                <time className="figure" dateTime={String(row.createdAt)}>
-                  {formatInstant(row.createdAt, lang)}
-                </time>
+            <li key={row.id}>
+              <span>{t.labels.events[row.event]}</span>
+              {detail && <span>{detail}</span>}
+              <span className="mute">
+                <time dateTime={String(row.createdAt)}>{formatInstant(row.createdAt, lang)}</time>
+                {" · "}
+                {t.labels.actors[actorOf(row.event, row.actorId)]}
               </span>
             </li>
           );

@@ -3,30 +3,25 @@ import type { Lang } from "../i18n/lang";
 const ISTANBUL = "Europe/Istanbul";
 const LOCALE: Record<Lang, string> = { tr: "tr-TR", en: "en-GB" };
 
-const instantFormats = {
-  tr: new Intl.DateTimeFormat(LOCALE.tr, {
-    timeZone: ISTANBUL,
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }),
-  en: new Intl.DateTimeFormat(LOCALE.en, {
-    timeZone: ISTANBUL,
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }),
-};
+const parts = new Intl.DateTimeFormat("en-CA", {
+  timeZone: ISTANBUL,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Day/month/year in the language's order: TR `gg.aa.yyyy`, EN `yyyy-mm-dd` (DESIGN §6.12). */
+const ymd = (y: string, m: string, d: string, lang: Lang) =>
+  lang === "tr" ? `${d}.${m}.${y}` : `${y}-${m}-${d}`;
 
 /** A1: instants are stored in UTC and always shown in Europe/Istanbul, never the browser zone. */
 export function formatInstant(instant: string | Date, lang: Lang): string {
-  return instantFormats[lang].format(new Date(instant));
+  const p = parts.formatToParts(new Date(instant));
+  const get = (type: string) => p.find((x) => x.type === type)?.value ?? "";
+  return `${ymd(get("year"), get("month"), get("day"), lang)} ${get("hour")}:${get("minute")}`;
 }
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -37,16 +32,10 @@ function utcParts(y: string, m: string, d: string): Date {
   return new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
 }
 
-/** `invoice_date` ("2026-11-15") → "15 Kas 2026" / "15 Nov 2026". */
+/** `invoice_date` ("2026-11-15") → "15.11.2026" / "2026-11-15"; pure text, no zone involved. */
 export function formatCalendarDate(iso: string, lang: Lang): string {
   const m = DATE.exec(iso);
-  if (!m) return iso;
-  return new Intl.DateTimeFormat(LOCALE[lang], {
-    timeZone: "UTC",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(utcParts(m[1] ?? "", m[2] ?? "", m[3] ?? ""));
+  return m ? ymd(m[1] ?? "", m[2] ?? "", m[3] ?? "", lang) : iso;
 }
 
 /** E1 period ("2026-11") → "Kasım 2026" / "November 2026". */

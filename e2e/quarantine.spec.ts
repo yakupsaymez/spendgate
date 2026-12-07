@@ -17,9 +17,7 @@ for (const [row, file, reason] of [
     const detail = sheet(page);
     await expectStatus(detail, "QUARANTINED", reason);
     await expect(detail.getByText(tr.labels.reason[reason].note)).toBeVisible();
-    await expect(detail.getByRole("button", { name: tr.common.actions.correct.label })).toHaveCount(
-      0,
-    );
+    await expect(detail.getByRole("button", { name: tr.common.actions.save.label })).toHaveCount(0);
     await discardOpen(page);
     await page.reload();
     await expectStatus(detail, "DISCARDED");

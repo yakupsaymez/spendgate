@@ -1,31 +1,43 @@
 import type { budget as tr } from "../tr/budget";
 
 export const budget: typeof tr = {
-  envelopes: {
-    title: "Budget envelopes",
-    period: "Viewing period",
-    envelopeOf: (department: string) => `${department} envelope`,
+  listLabel: "Envelopes",
+  paneLabel: "Selected envelope",
+  periods: { label: "Period", all: "All periods" },
+  envelopeOf: (department: string, period: string) => `${department} · ${period}`,
+  available: "available",
+  usedOf: (percent: string) => `available · ${percent}`,
+  breakdown: {
     limit: "Limit",
-    reserved: "Reserved",
-    ledger: "Ledger (net)",
-    available: "Available",
-    usage: "Usage",
-    empty: "No envelopes yet. Set the first limit.",
+    reserved: "held",
+    ledger: "ledger",
+    available: "available",
   },
+  limitEdit: {
+    label: "New limit",
+    after: (amount: string) => `Available if saved: ${amount}`,
+    below: "This limit is below the held and posted total; it cannot be saved.",
+  },
+  postings: "Posted to ledger",
+  reversals: "Reversals",
+  noPostings: "Nothing posted in this envelope.",
+  noReversals: "No reversals in this envelope.",
+  empty: "No envelopes yet. Open the first one with Envelope limit.",
+  by: (actor: string, at: string) => `${actor} · ${at}`,
   limitForm: {
     title: "Envelope limit",
     department: "Department",
     period: "Period",
-    limit: "Limit (TRY)",
+    limit: "Limit (₺)",
     limitHint: "Example: 10,000.00",
-    invalidLimit: { what: "The limit could not be read.", fix: "Enter the amount as 10,000.00." },
+    invalidLimit: { what: "The limit could not be read.", fix: "Type the amount as 10,000.00." },
     year: "Year",
     month: "Month",
   },
   reverse: {
-    title: "Reversal entry",
+    title: "Post a reversal?",
     intro: (amount: string) =>
-      `A reversal entry of ${amount} is posted and refunded to the original month's envelope. Partial reversals do not exist.`,
+      `A reversal of ${amount} is posted and refunded to the original month's envelope. There are no partial reversals; this cannot be undone.`,
     reason: "Reason (required)",
   },
 };

@@ -1,13 +1,37 @@
 import { type ButtonHTMLAttributes, type ReactNode, useId } from "react";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "quiet" | "danger" | "reversal" | "text";
+  variant?: "primary" | "quiet";
+  small?: boolean;
+  /** Printed shortcut, e.g. "S" or "⌘ ↵"; hidden from assistive tech (aria-keyshortcuts carries it). */
+  kbd?: string;
 };
 
-export function Button({ variant = "quiet", type = "button", className, ...rest }: ButtonProps) {
-  const cls = `btn btn--${variant}${className ? ` ${className}` : ""}`;
-  return <button type={type} className={cls} {...rest} />;
+/** Hover changes the background tone and nothing else (DESIGN §6.2). */
+export function Button({
+  variant = "quiet",
+  small,
+  kbd,
+  type = "button",
+  className,
+  children,
+  ...rest
+}: ButtonProps) {
+  const cls = ["btn", variant === "primary" && "btn--pri", small && "btn--sm", className];
+  return (
+    <button type={type} className={cls.filter(Boolean).join(" ")} {...rest}>
+      {children}
+      {kbd && <Kbd>{kbd}</Kbd>}
+    </button>
+  );
 }
+
+/** A printed key; decoration only, the control's own name says what it does. */
+export const Kbd = ({ children }: { children: string }) => (
+  <span aria-hidden="true">
+    <kbd>{children}</kbd>
+  </span>
+);
 
 type ControlProps = { id: string; "aria-describedby"?: string; "aria-invalid"?: true };
 
@@ -20,7 +44,6 @@ export function Field({
   hint,
   error,
   children,
-  wide,
   id: fixedId,
 }: {
   id?: string;
@@ -28,7 +51,6 @@ export function Field({
   hint?: string;
   error?: string | null;
   children: (props: ControlProps) => ReactNode;
-  wide?: boolean;
 }) {
   const generated = useId();
   const id = fixedId ?? generated;
@@ -36,7 +58,7 @@ export function Field({
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined;
   return (
-    <div className={wide ? "field field--wide" : "field"}>
+    <div className="field">
       <label className="field-label" htmlFor={id}>
         {label}
       </label>

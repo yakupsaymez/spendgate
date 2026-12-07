@@ -3,7 +3,7 @@ import { E2E_FINANCE, E2E_OPERATOR } from "../playwright.config";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
 import type { Lang } from "../src/client/i18n/lang";
 import { openEnvelope, resetDocuments } from "./support/db";
-import { login, logout, openFromStub, sheet, submitForApproval, tr, upload } from "./support/ui";
+import { login, logout, submitForApproval, upload } from "./support/ui";
 
 // Screenshot pass for the A5 self-audit; never part of the gate.
 test.skip(process.env.SPENDGATE_DESIGN_AUDIT !== "1", "design audit runs on request only");
@@ -40,14 +40,11 @@ test("captures every screen in TR and EN at 360 and 1280 px", async ({ page, bro
   const approver = await ctx.newPage();
   await approver.goto(link);
   for (const lang of ["tr", "en"] as const) await shoot(approver, lang, "approver");
-  await approver.getByRole("button", { name: tr.common.actions.approve.label }).click();
   await approver.reload();
   for (const lang of ["tr", "en"] as const) await shoot(approver, lang, "gone");
   await ctx.close();
 
   await logout(page);
   await login(page, E2E_FINANCE);
-  await openFromStub(page, "fatura-onay.pdf");
-  await sheet(page).getByRole("form", { name: tr.budget.reverse.title }).waitFor();
   for (const lang of ["tr", "en"] as const) await shoot(page, lang, "finance");
 });

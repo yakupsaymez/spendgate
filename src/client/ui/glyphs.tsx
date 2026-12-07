@@ -2,15 +2,14 @@ import type { ReactNode } from "react";
 import type { DocumentStatus, QuarantineReason } from "../i18n/contract-types";
 
 /**
- * Hand-drawn 16×16 marks in currentColor. Status shapes answer "where is the sheet?": empty square
- * on the desk, hourglass in transit, filled square in the ledger, struck or torn when closed.
- * They are always paired with text; colour never carries meaning alone.
+ * Eşik marks: 14×14, 1.4 stroke in currentColor (DESIGN §5). Always paired with words; colour
+ * never carries meaning alone. Red belongs only to the stop octagon's context, never to a shape.
  */
-function Svg({ children, className }: { children: ReactNode; className?: string }) {
+function Svg({ children, small }: { children: ReactNode; small?: boolean }) {
   return (
     <svg
-      className={className ? `glyph ${className}` : "glyph"}
-      viewBox="0 0 16 16"
+      className={small ? "g g--small" : "g"}
+      viewBox="0 0 14 14"
       aria-hidden="true"
       focusable="false"
     >
@@ -19,100 +18,96 @@ function Svg({ children, className }: { children: ReactNode; className?: string 
   );
 }
 
-const SQUARE = "M2.75 2.75H13.25V13.25H2.75Z";
-const HOURGLASS =
-  "M4 2.75H12M4 13.25H12M5 2.75C5 6 8 7 8 8C8 9 5 10 5 13.25M11 2.75C11 6 8 7 8 8C8 9 11 10 11 13.25";
+const CLOCK = (
+  <>
+    <circle cx="7" cy="7" r="5.25" />
+    <path d="M7 4v3.2l2 1.4" />
+  </>
+);
 
-const STATUS_PATHS: Record<DocumentStatus, ReactNode> = {
-  UPLOADED: <path d={SQUARE} className="g-stroke g-dotted" />,
-  EXTRACTED: <path d={SQUARE} className="g-stroke" />,
-  QUARANTINED: (
-    <>
-      <path d={SQUARE} className="g-stroke" />
-      <path d="M2.75 8.5L8.5 2.75M2.75 13.25L13.25 2.75M8.5 13.25L13.25 8.5" className="g-stroke" />
-    </>
-  ),
+const SHAPES: Record<Exclude<DocumentStatus, "QUARANTINED"> | QuarantineReason, ReactNode> = {
+  UPLOADED: <circle cx="7" cy="7" r="5.25" strokeDasharray="2.2 2" />,
+  EXTRACTED: <path d="M2.5 7.5l3 3 6-7" />,
   RESERVED: (
     <>
-      <path d={HOURGLASS} className="g-stroke" />
-      <path d="M5.7 4.2H10.3L8 7Z" className="g-fill" />
+      <circle cx="7" cy="7" r="5.25" />
+      <path d="M7 1.75a5.25 5.25 0 010 10.5z" className="g-fill" />
     </>
   ),
+  POSTED: <rect x="2" y="2" width="10" height="10" rx="1.5" className="g-fill" />,
+  REJECTED: <path d="M3 3l8 8M11 3l-8 8" />,
   EXPIRED: (
     <>
-      <path d={HOURGLASS} className="g-stroke" />
-      <path d="M5.7 12H10.3L8 9.3Z" className="g-fill" />
+      {CLOCK}
+      <path d="M2 2l10 10" />
     </>
   ),
-  POSTED: <path d={SQUARE} className="g-fill g-stroke" />,
-  REVERSED: (
-    <>
-      <path d={SQUARE} className="g-stroke" />
-      <path d="M2.75 2.75H8V13.25H2.75Z" className="g-fill" />
-    </>
-  ),
-  REJECTED: (
-    <>
-      <path d={SQUARE} className="g-stroke" />
-      <path d="M2.75 2.75L13.25 13.25M13.25 2.75L2.75 13.25" className="g-stroke" />
-    </>
-  ),
+  REVERSED: <path d="M5.5 3L2 6.5 5.5 10M2.5 6.5h6a3 3 0 010 6H7" />,
   DISCARDED: (
-    <path
-      d="M2.75 13.25V4L4.5 2.75L6.25 4L8 2.75L9.75 4L11.5 2.75L13.25 4V13.25Z"
-      className="g-stroke"
-    />
+    <>
+      <rect x="2" y="2" width="10" height="10" rx="1.5" />
+      <path d="M4.5 7h5" />
+    </>
   ),
-};
-
-/** Dense cross-hatching for the discard-only reasons, a single sparse stroke for correctable ones. */
-const REASON_PATHS: Record<QuarantineReason, ReactNode> = {
-  ARITHMETIC_MISMATCH: <path d="M3 6.5H13M3 9.5H13M10 3.5L6 12.5" className="g-stroke" />,
+  ARITHMETIC_MISMATCH: <path d="M2.5 5h9M2.5 9h9M9.5 2l-5 10" />,
   DUPLICATE_CONFLICT: (
     <>
-      <path d="M2.75 5.5H10.5V13.25H2.75Z" className="g-stroke" />
-      <path d="M5.5 5.5V2.75H13.25V10.5H10.5" className="g-stroke" />
+      <rect x="1.75" y="1.75" width="7.5" height="7.5" rx="1" />
+      <rect x="4.75" y="4.75" width="7.5" height="7.5" rx="1" />
     </>
-  ),
-  PARSE_FAILED: (
-    <path
-      d="M2.75 4.5H6M8 4.5H13.25M2.75 8H4.5M6.5 8H13.25M2.75 11.5H9M11 11.5H13.25"
-      className="g-stroke"
-    />
   ),
   UNSUPPORTED_CONTENT: (
     <>
-      <circle cx="8" cy="8" r="5.25" className="g-stroke" />
-      <path d="M4.3 11.7L11.7 4.3" className="g-stroke" />
+      <circle cx="7" cy="7" r="5.25" />
+      <path d="M3.3 10.7l7.4-7.4" />
     </>
   ),
+  PARSE_FAILED: <path d="M1.5 7h2.5l1.5-4 3 8 1.5-4h2.5" />,
 };
 
-const MARK_PATHS = {
-  corrected: (
-    <>
-      <path d={SQUARE} className="g-stroke" />
-      <path d="M2.75 2.75H13.25L2.75 13.25Z" className="g-fill" />
-    </>
-  ),
-  problem: (
-    <>
-      <path d={SQUARE} className="g-stroke" />
-      <path d="M8 4.75V9.25" className="g-stroke g-heavy" />
-      <path d="M7.1 10.9H8.9V12.6H7.1Z" className="g-fill" />
-    </>
-  ),
-  done: <path d="M3.25 8.5L6.5 11.75L12.75 4.5" className="g-stroke g-heavy" />,
-};
+/** A quarantined document is drawn by its reason; every other status by its own shape. */
+export const StatusGlyph = ({
+  status,
+  reason = null,
+}: {
+  status: DocumentStatus;
+  reason?: QuarantineReason | null;
+}) => <Svg>{SHAPES[status === "QUARANTINED" ? (reason ?? "PARSE_FAILED") : status]}</Svg>;
 
-export const StatusGlyph = ({ status }: { status: DocumentStatus }) => (
-  <Svg className={`g-status-${status.toLowerCase()}`}>{STATUS_PATHS[status]}</Svg>
+/** "Stop": the only red mark, always beside red words. */
+export const StopGlyph = () => (
+  <Svg>
+    <path d="M4.7 1.75h4.6l2.95 2.95v4.6L9.3 12.25H4.7L1.75 9.3V4.7z" />
+    <path d="M4.5 7h5" />
+  </Svg>
 );
 
-export const ReasonGlyph = ({ reason }: { reason: QuarantineReason }) => (
-  <Svg>{REASON_PATHS[reason]}</Svg>
+export const ClockGlyph = () => <Svg>{CLOCK}</Svg>;
+
+/** A value a person typed: the "elle" (by hand) mark. */
+export const HandGlyph = () => (
+  <Svg small>
+    <path d="M2.5 11.5l.6-2.6 6-6 2 2-6 6zM8 4l2 2" />
+  </Svg>
 );
 
-export const MarkGlyph = ({ mark }: { mark: keyof typeof MARK_PATHS }) => (
-  <Svg>{MARK_PATHS[mark]}</Svg>
-);
+export const CheckGlyph = () => <Svg>{SHAPES.EXTRACTED}</Svg>;
+
+/**
+ * "→" drawn, not typed: neither text face carries the arrow (DESIGN §2.1). `label` makes it read
+ * as a word ("olur" / "becomes"); without it the arrow is decoration.
+ */
+export function ArrowGlyph({ label }: { label?: string }) {
+  return (
+    <svg
+      className="g g--arrow"
+      viewBox="0 0 14 14"
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      focusable="false"
+    >
+      <path d="M2 7h10M8.5 3.5L12 7l-3.5 3.5" />
+    </svg>
+  );
+}

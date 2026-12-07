@@ -32,23 +32,23 @@ export function formatMinorPlain(minor: number, lang: Lang): string {
 }
 
 /** Sign, figures and currency unit separately, so the unit can be set apart from the figures. */
-export function amountParts(
+function amountParts(
   minor: number,
   lang: Lang,
 ): { sign: string; figures: string; unit: string; unitFirst: boolean } {
   return {
     sign: minor < 0 ? MINUS : "",
     figures: formatMinorPlain(Math.abs(minor), lang),
-    unit: lang === "tr" ? "TL" : "TRY",
+    unit: "₺",
     unitFirst: lang === "en",
   };
 }
 
-/** "3.500,00 TL" (TR) / "TRY 3,500.00" (EN); a REVERSAL shows U+2212 in front. */
+/** "3.500,00 ₺" (TR) / "₺3,500.00" (EN); a REVERSAL shows U+2212 in front. */
 export function formatMinor(minor: number | null, lang: Lang): string {
   if (minor === null) return "—";
   const { sign, figures, unit, unitFirst } = amountParts(minor, lang);
-  return unitFirst ? `${sign}${unit} ${figures}` : `${sign}${figures} ${unit}`;
+  return unitFirst ? `${sign}${unit}${figures}` : `${sign}${figures} ${unit}`;
 }
 
 const escapeDot = (s: string) => s.replace(/[.]/g, "\\.");

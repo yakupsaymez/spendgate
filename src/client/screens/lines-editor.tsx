@@ -17,14 +17,15 @@ const AFTER_RATE: [TextKey, string][] = [
 ];
 
 /**
- * Q1: the line items table itself becomes writable while the document is quarantined. Every input
- * is named by its cell ("Satır 2, KDV"); a value that differs from the reading turns to ballpoint.
+ * Q1: the line items become writable while the document is quarantined. Every input is named by
+ * its cell ("Satır 2, KDV"); a value that differs from the saved one carries the "by hand" mark.
  */
 export function LinesEditor({
   lines,
   saved,
   errors,
   marks,
+  claimed,
   caption,
   onChange,
 }: {
@@ -32,6 +33,8 @@ export function LinesEditor({
   saved: readonly LineDraft[];
   errors: FieldErrors;
   marks: CellMarks;
+  /** Paths already editable in an equation above: shown as live text here, never twice. */
+  claimed: ReadonlySet<string>;
   caption: string;
   onChange: (index: number, next: LineDraft) => void;
 }) {
@@ -43,10 +46,17 @@ export function LinesEditor({
     const kind = errors[path];
     const line = lines[i] as LineDraft;
     const errorId = kind ? `${path}-error` : undefined;
+    if (claimed.has(path)) {
+      return (
+        <td key={key} className="num">
+          {line[key]}
+        </td>
+      );
+    }
     return (
       <td key={key} className={marks.failing.has(path) ? "num cell--fails" : "num"}>
         <input
-          className={`input input--figure input--amount input--cell${line[key] !== saved[i]?.[key] ? " ink-hand-input" : ""}`}
+          className={line[key] !== saved[i]?.[key] ? "fix fix--hand" : "fix"}
           inputMode="decimal"
           aria-label={fieldLabel(path, t)}
           aria-invalid={kind ? true : undefined}
@@ -67,7 +77,7 @@ export function LinesEditor({
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-reachable.
     <section className="table-scroll" aria-label={caption} tabIndex={0}>
-      <table className="cetvel cetvel--edit">
+      <table className="tbl tbl--edit">
         <caption>{caption}</caption>
         <LineHead />
         <tbody>
@@ -78,7 +88,7 @@ export function LinesEditor({
               {COLUMNS.map(([key, column]) => textCell(i, key, column))}
               <td className="num">
                 <select
-                  className={`input input--cell${line.vatRate !== saved[i]?.vatRate ? " ink-hand-input" : ""}`}
+                  className={line.vatRate !== saved[i]?.vatRate ? "fix fix--hand" : "fix"}
                   aria-label={fieldLabel(`lines.${i}.vatRate`, t)}
                   value={line.vatRate}
                   onChange={(e) => onChange(i, { ...line, vatRate: Number(e.target.value) })}

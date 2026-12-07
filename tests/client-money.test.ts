@@ -10,21 +10,21 @@ import {
 
 describe("formatMinor (integer kuruş → text, no float)", () => {
   it.each([
-    [0, "0,00 TL", "TRY 0.00"],
-    [1, "0,01 TL", "TRY 0.01"],
-    [99, "0,99 TL", "TRY 0.99"],
-    [100, "1,00 TL", "TRY 1.00"],
-    [350_000, "3.500,00 TL", "TRY 3,500.00"],
-    [100_000_050, "1.000.000,50 TL", "TRY 1,000,000.50"],
-    [Number.MAX_SAFE_INTEGER, "90.071.992.547.409,91 TL", "TRY 90,071,992,547,409.91"],
+    [0, "0,00 ₺", "₺0.00"],
+    [1, "0,01 ₺", "₺0.01"],
+    [99, "0,99 ₺", "₺0.99"],
+    [100, "1,00 ₺", "₺1.00"],
+    [350_000, "3.500,00 ₺", "₺3,500.00"],
+    [100_000_050, "1.000.000,50 ₺", "₺1,000,000.50"],
+    [Number.MAX_SAFE_INTEGER, "90.071.992.547.409,91 ₺", "₺90,071,992,547,409.91"],
   ])("%i", (minor, tr, en) => {
     expect(formatMinor(minor, "tr")).toBe(tr);
     expect(formatMinor(minor, "en")).toBe(en);
   });
 
   it("marks a REVERSAL amount with a true minus sign", () => {
-    expect(formatMinor(-350_000, "tr")).toBe("−3.500,00 TL");
-    expect(formatMinor(-1, "en")).toBe("−TRY 0.01");
+    expect(formatMinor(-350_000, "tr")).toBe("−3.500,00 ₺");
+    expect(formatMinor(-1, "en")).toBe("−₺0.01");
   });
 
   it("renders null as a dash and rejects non-integers", () => {

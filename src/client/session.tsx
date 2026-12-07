@@ -71,9 +71,10 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => call(() => api.auth.logout.$post()),
     onSettled: () => {
-      // Nothing of the previous user may linger in the cache (documents, envelopes).
-      qc.clear();
+      // Update the live ME query first so every observer (App, Frame) sees the sign-out, then
+      // drop everything of the previous user (desk, documents, envelopes).
       qc.setQueryData(ME_KEY, null);
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "auth" });
     },
   });
 }
