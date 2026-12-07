@@ -1,0 +1,4 @@
+# ADR-0007: drizzle hashes each migration's raw bytes and the AC12.4 gate compares those hashes.
+# A CRLF checkout would make every applied migration look "modified after apply".
+drizzle/**/*.sql text eol=lf
+drizzle/meta/*.json text eol=lf

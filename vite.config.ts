@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vitest/config";
+import { API_PREFIXES } from "./src/contracts/api-prefixes";
 import { assertTestDatabaseName } from "./tests/db-guard";
 
 // AC6.4: tests never read DATABASE_URL; they run only against a `_test` database (fail-fast).
@@ -18,17 +19,9 @@ export default defineConfig({
     port: 5175,
     strictPort: true,
     allowedHosts: ["spendgate.localhost"],
-    proxy: {
-      "/auth": apiTarget,
-      "/documents": apiTarget,
-      "/departments": apiTarget,
-      "/envelopes": apiTarget,
-      "/approvals": apiTarget,
-      "/desk": apiTarget,
-      "/budget": apiTarget,
-      // Slice 8 API; the Admin screen itself is the SPA root under `?view=admin`.
-      "/admin": apiTarget,
-    },
+    // ADR-0007: one list for the dev proxy and the production SPA fallback. Keys starting with `^`
+    // are regexes, so `/auth` proxies `/auth` and `/auth/...` but never a UI route like `/authors`.
+    proxy: Object.fromEntries(API_PREFIXES.map((p) => [`^${p}(?:[/?]|$)`, apiTarget])),
   },
   test: {
     include: ["tests/**/*.test.ts"],

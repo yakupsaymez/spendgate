@@ -2,8 +2,9 @@ import { z } from "zod";
 
 /**
  * R1 / ADR-0005: the one place the API reads its delivery and security settings. In production
- * SMTP_HOST and APP_ORIGIN are required, so a misconfigured server never starts; development
- * falls back to the local dev host and Mailpit; tests capture email and never use SMTP.
+ * SMTP_HOST, APP_ORIGIN, DATABASE_URL and FILE_STORAGE_DIR are required (AC12.1, ADR-0007), so a
+ * misconfigured server never starts on a localhost default; development falls back to the local
+ * dev host and Mailpit; tests capture email and never use SMTP.
  */
 export type SmtpConfig = {
   host: string;
@@ -21,6 +22,10 @@ export type AppEnv = {
   trustProxy: boolean;
   /** NULL under NODE_ENV=test: tests and CI capture emails and never reach the network. */
   smtp: SmtpConfig | null;
+  /** The in-process SLA/outbox worker (ADR-0005); `WORKER_ENABLED=false` for restore drills. */
+  workerEnabled: boolean;
+  /** Production only: the built UI the API serves (ADR-0007); null = API only. */
+  uiDistDir: string | null;
 };
 
 const TEST_ORIGIN = "http://localhost:5174";
@@ -31,6 +36,7 @@ const DEV_DEFAULTS = {
   SMTP_PORT: 1025,
 };
 const PRODUCTION_SMTP_PORT = 587;
+const PRODUCTION_UI_DIST_DIR = "dist";
 
 const blankToUndefined = (v: unknown) => (v === "" ? undefined : v);
 const optional = z.preprocess(blankToUndefined, z.string().optional());
@@ -54,6 +60,9 @@ const schema = z.object({
     blankToUndefined,
     z.string().default("SpendGate <no-reply@spendgate.local>"),
   ),
+  DATABASE_URL: optional,
+  FILE_STORAGE_DIR: optional,
+  WORKER_ENABLED: z.preprocess(blankToUndefined, z.enum(["true", "false"]).default("true")),
 });
 
 export function loadEnv(raw: Record<string, string | undefined>): AppEnv {
@@ -63,14 +72,25 @@ export function loadEnv(raw: Record<string, string | undefined>): AppEnv {
     throw new Error(`invalid environment: ${fields}`);
   }
   const e = parsed.data;
-  const base = { nodeEnv: e.NODE_ENV, trustProxy: e.TRUST_PROXY === "true" };
+  const production = e.NODE_ENV === "production";
+  const base = {
+    nodeEnv: e.NODE_ENV,
+    trustProxy: e.TRUST_PROXY === "true",
+    workerEnabled: e.WORKER_ENABLED === "true",
+    // An explicit empty UI_DIST_DIR means API only; unset means the image's dist/.
+    uiDistDir: production ? (raw.UI_DIST_DIR ?? PRODUCTION_UI_DIST_DIR) || null : null,
+  };
   if (e.NODE_ENV === "test") return { ...base, appOrigin: e.APP_ORIGIN ?? TEST_ORIGIN, smtp: null };
 
-  const dev = e.NODE_ENV === "development";
-  const appOrigin = e.APP_ORIGIN ?? (dev ? DEV_DEFAULTS.APP_ORIGIN : undefined);
-  const host = e.SMTP_HOST ?? (dev ? DEV_DEFAULTS.SMTP_HOST : undefined);
-  if (!host || !appOrigin) {
-    const missing = [!host && "SMTP_HOST", !appOrigin && "APP_ORIGIN"].filter(Boolean);
+  const appOrigin = e.APP_ORIGIN ?? (production ? undefined : DEV_DEFAULTS.APP_ORIGIN);
+  const host = e.SMTP_HOST ?? (production ? undefined : DEV_DEFAULTS.SMTP_HOST);
+  const missing = [
+    !host && "SMTP_HOST",
+    !appOrigin && "APP_ORIGIN",
+    production && !e.DATABASE_URL && "DATABASE_URL",
+    production && !e.FILE_STORAGE_DIR && "FILE_STORAGE_DIR",
+  ].filter(Boolean);
+  if (!host || !appOrigin || missing.length > 0) {
     throw new Error(`invalid environment: ${missing.join(", ")} required in production`);
   }
   return {
@@ -78,7 +98,7 @@ export function loadEnv(raw: Record<string, string | undefined>): AppEnv {
     appOrigin,
     smtp: {
       host,
-      port: e.SMTP_PORT ?? (dev ? DEV_DEFAULTS.SMTP_PORT : PRODUCTION_SMTP_PORT),
+      port: e.SMTP_PORT ?? (production ? PRODUCTION_SMTP_PORT : DEV_DEFAULTS.SMTP_PORT),
       user: e.SMTP_USER,
       pass: e.SMTP_PASS,
       from: e.SMTP_FROM,

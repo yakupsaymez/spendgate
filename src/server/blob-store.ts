@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, open, readFile, rename, stat, unlink } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, mkdir, open, readFile, rename, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 /** Slice 9: content-addressed, read-only store of uploaded files. */
@@ -8,6 +9,8 @@ export type BlobStore = {
   put(sha256: string, bytes: Uint8Array): Promise<string>;
   /** The stored bytes, or null when the file is gone. */
   read(storageKey: string): Promise<Uint8Array | null>;
+  /** AC12.1 health: the root is a directory this process can list, read and write. */
+  probe(): Promise<boolean>;
 };
 
 const SHA = /^[0-9a-f]{64}$/;
@@ -56,6 +59,15 @@ export function createBlobStore(root: string): BlobStore {
       } catch (err) {
         if ((err as { code?: string }).code === "ENOENT") return null;
         throw err;
+      }
+    },
+    async probe() {
+      try {
+        if (!(await stat(root)).isDirectory()) return false;
+        await access(root, constants.R_OK | constants.W_OK | constants.X_OK);
+        return true;
+      } catch {
+        return false;
       }
     },
   };

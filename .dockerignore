@@ -1,0 +1,24 @@
+# ADR-0007: secrets, local data and build outputs never enter the image build context.
+.env
+.env.*
+!.env.example
+var/
+backups/
+node_modules/
+dist/
+dist-server/
+.git/
+.github/
+.claude/
+.githooks/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+design-audit/
+design-lab/
+e2e/
+tests/
+docs/
+*.log
+.DS_Store

@@ -1,6 +1,6 @@
 {
   "name": "spendgate",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,10 +13,13 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "build": "vite build",
+    "build:server": "vite build --config vite.server.config.ts",
+    "start": "node dist-server/server.mjs",
     "dev:server": "tsx watch src/server/index.ts",
     "dev:client": "vite",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
+    "db:check": "tsx src/db/check-migrations.ts",
     "db:seed": "tsx src/db/seed.ts",
     "db:seed:demo": "tsx src/db/seed-demo.ts",
     "dev:expiring-approval": "tsx src/db/dev-expiring-approval.ts",
