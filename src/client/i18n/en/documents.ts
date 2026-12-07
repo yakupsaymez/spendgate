@@ -37,6 +37,8 @@ export const documents: typeof tr = {
     becomes: "becomes",
     noEnvelope: (envelope: string) =>
       `No envelope for ${envelope}. It cannot be submitted until Finance sets a limit.`,
+    periodClosed: (envelope: string) =>
+      `The ${envelope} period is closed. It takes no submission; re-upload with the right period.`,
     short: (envelope: string, amount: string) =>
       `${envelope} is ${amount} short. It cannot be submitted until Finance raises the limit.`,
     history: "History",
@@ -93,6 +95,7 @@ export const documents: typeof tr = {
     lineVat: (n: number) => `line ${n} VAT`,
     sumNets: "line nets",
     sumVats: "line VATs",
+    sumWithheld: "line withholdings",
     onFile: "document on file",
     duplicate: "The same tax id and invoice no are on file. Saving runs the gate again.",
     saveHint: "Correct a field to save.",
@@ -126,6 +129,9 @@ export const documents: typeof tr = {
     net: "Net",
     vat: "VAT",
     gross: "Gross",
+    discount: "Document discount",
+    withheld: "Withholding",
+    payable: "Payable",
     supplierTaxId: "Tax id",
     invoiceNo: "Invoice no",
     invoiceDate: "Invoice date",

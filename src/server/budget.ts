@@ -2,13 +2,15 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import {
   approvalTokenParamSchema,
+  envelopeIdParamSchema,
   envelopeInputSchema,
   reverseInputSchema,
 } from "../contracts/budget";
 import { documentIdParamSchema } from "../contracts/documents";
 import type { ApiErrorCode } from "../contracts/errors";
 import type { Db } from "../db/client";
-import { decideToken, listEnvelopes, readApproval, setLimit, submitDocument } from "./budget-store";
+import { decideToken, readApproval } from "./approval-store";
+import { closePeriod, listEnvelopes, setLimit, submitDocument } from "./budget-store";
 import { loadDetail } from "./document-read";
 import type { Auth, Env } from "./session";
 import { reverseDocument } from "./sla-store";
@@ -42,8 +44,25 @@ export function budgetRoutes(db: Db, auth: Auth, now: () => Date) {
         const outcome = await setLimit(db, c.req.valid("json"));
         if (outcome === "UNKNOWN_DEPARTMENT")
           return c.json({ error: outcome satisfies ApiErrorCode }, 422);
-        if (outcome === "LIMIT_BELOW_COMMITTED" || outcome === "DEPARTMENT_ARCHIVED")
+        if (
+          outcome === "LIMIT_BELOW_COMMITTED" ||
+          outcome === "DEPARTMENT_ARCHIVED" ||
+          outcome === "PERIOD_CLOSED"
+        )
           return c.json({ error: outcome satisfies ApiErrorCode }, 409);
+        return c.json(await listEnvelopes(db), 200);
+      },
+    )
+    .post(
+      "/envelopes/:id/close",
+      requireSession,
+      requireRole("FINANCE"),
+      zValidator("param", envelopeIdParamSchema),
+      async (c) => {
+        const id = c.req.valid("param").id;
+        const outcome = await closePeriod(db, id, c.get("user").id, now());
+        if (outcome === "NOT_FOUND") return c.json({ error: outcome satisfies ApiErrorCode }, 404);
+        if (outcome !== "OK") return c.json({ error: outcome satisfies ApiErrorCode }, 409);
         return c.json(await listEnvelopes(db), 200);
       },
     )

@@ -10,13 +10,20 @@ import {
 } from "../format/money";
 import type { Lang } from "../i18n/lang";
 
-type MoneyKey = "netMinor" | "vatMinor" | "grossMinor";
+type MoneyKey =
+  | "documentDiscountMinor"
+  | "netMinor"
+  | "vatMinor"
+  | "grossMinor"
+  | "withheldVatMinor"
+  | "payableMinor";
 export type LineDraft = {
   description: string;
   quantity: string;
   unitPrice: string;
   discount: string;
   vatRate: number;
+  withholdingTenths: number;
   net: string;
   vat: string;
 };
@@ -34,12 +41,16 @@ export function toDraft(f: DocumentFields, lang: Lang): Draft {
     netMinor: money(f.netMinor),
     vatMinor: money(f.vatMinor),
     grossMinor: money(f.grossMinor),
+    documentDiscountMinor: money(f.documentDiscountMinor),
+    withheldVatMinor: money(f.withheldVatMinor),
+    payableMinor: money(f.payableMinor),
     lines: f.lines.map((l) => ({
       description: l.description,
       quantity: formatQuantityMilli(l.quantityMilli, lang),
       unitPrice: money(l.unitPriceMinor),
       discount: money(l.discountMinor),
       vatRate: l.vatRate,
+      withholdingTenths: l.withholdingTenths,
       net: money(l.netMinor),
       vat: money(l.vatMinor),
     })),
@@ -70,6 +81,9 @@ export function fromDraft(
     netMinor: money("netMinor", d.netMinor),
     vatMinor: money("vatMinor", d.vatMinor),
     grossMinor: money("grossMinor", d.grossMinor),
+    documentDiscountMinor: money("documentDiscountMinor", d.documentDiscountMinor),
+    withheldVatMinor: money("withheldVatMinor", d.withheldVatMinor),
+    payableMinor: money("payableMinor", d.payableMinor),
     lines: d.lines.map((l, i) => {
       const quantityMilli = parseQuantityMilli(l.quantity, lang);
       if (quantityMilli === null) errors[`lines.${i}.quantityMilli`] = "quantity";
@@ -79,6 +93,7 @@ export function fromDraft(
         unitPriceMinor: money(`lines.${i}.unitPriceMinor`, l.unitPrice),
         discountMinor: money(`lines.${i}.discountMinor`, l.discount),
         vatRate: l.vatRate,
+        withholdingTenths: l.withholdingTenths,
         netMinor: money(`lines.${i}.netMinor`, l.net),
         vatMinor: money(`lines.${i}.vatMinor`, l.vat),
       };
@@ -87,7 +102,10 @@ export function fromDraft(
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, fields };
 }
 
-const LINE_KEY: Record<string, Exclude<keyof LineDraft, "description" | "vatRate">> = {
+const LINE_KEY: Record<
+  string,
+  Exclude<keyof LineDraft, "description" | "vatRate" | "withholdingTenths">
+> = {
   quantityMilli: "quantity",
   unitPriceMinor: "unitPrice",
   discountMinor: "discount",

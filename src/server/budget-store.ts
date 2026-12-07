@@ -15,18 +15,17 @@ import {
   approvalExpiresAt,
   availableOf,
   canSubmit,
+  checkClose,
   checkLimitChange,
+  checkOpen,
   checkReserve,
-  decideApproval,
   periodOf,
   toSafeMinor,
 } from "../domain/budget";
-import { approverOf, loadApprovalLines, loadCorrections } from "./approval-view";
 import { lockDepartment } from "./department-guard";
-import { fileOf } from "./document-read";
 import type { Tx } from "./document-store";
 import { hashToken } from "./session";
-import { expireByToken, expireLocked, lockDocument, lockTokenRows } from "./sla-store";
+import { lockDocument } from "./sla-store";
 
 type Envelope = typeof budgetEnvelopes.$inferSelect;
 
@@ -70,6 +69,7 @@ export async function listEnvelopes(db: Db) {
       departmentArchivedAt: departments.archivedAt,
       period: budgetEnvelopes.period,
       limitMinor: budgetEnvelopes.limitMinor,
+      closedAt: budgetEnvelopes.closedAt,
       reserved: sql<string>`(SELECT coalesce(sum(r.amount_minor), 0)::bigint FROM reservations r
         WHERE r.envelope_id = ${budgetEnvelopes.id} AND r.released_at IS NULL)`,
       ledger: sql<string>`(SELECT coalesce(sum(l.amount_minor), 0)::bigint FROM ledger_entries l
@@ -106,6 +106,8 @@ export function setLimit(db: Db, input: LimitInput) {
       .onConflictDoNothing({ target: [budgetEnvelopes.departmentId, budgetEnvelopes.period] });
     const env = await lockEnvelope(tx, input.departmentId, input.period);
     if (!env) throw new Error("envelope vanished after upsert");
+    const closed = checkOpen(env);
+    if (closed) return closed;
     const verdict = checkLimitChange(await balanceOf(tx, env), input.limitMinor);
     if (verdict) return verdict;
     await tx
@@ -121,6 +123,7 @@ type SubmitError =
   | "INVALID_TRANSITION"
   | "DEPARTMENT_ARCHIVED"
   | "ENVELOPE_NOT_FOUND"
+  | "PERIOD_CLOSED"
   | "INSUFFICIENT_BUDGET";
 type SubmitOutcome = { ok: true; approvalLink: string } | { ok: false; error: SubmitError };
 
@@ -147,6 +150,9 @@ export async function submitDocument(
     if (department === "DEPARTMENT_ARCHIVED") return { ok: false, error: department };
     const env = await lockEnvelope(tx, peek.departmentId, period);
     if (!env) return { ok: false, error: "ENVELOPE_NOT_FOUND" };
+    // AC10.4: checked under the envelope lock, so it serializes with closePeriod.
+    const closed = checkOpen(env);
+    if (closed) return { ok: false, error: closed };
     const doc = await lockDocument(tx, id);
     const sameDepartment = doc?.departmentId === peek.departmentId;
     if (!doc || !sameDepartment || !canSubmit(doc) || doc.netMinor === null) {
@@ -192,111 +198,24 @@ export async function submitDocument(
   });
 }
 
-/** Unlocked token lookup: finds the rows to lock; never used for a decision on its own. */
-export async function findToken(db: Db, rawToken: string) {
-  const [row] = await db
-    .select({
-      tokenId: approvalTokens.id,
-      consumedAt: approvalTokens.consumedAt,
-      expiresAt: approvalTokens.expiresAt,
-      reservationId: reservations.id,
-      releasedAt: reservations.releasedAt,
-      envelopeId: reservations.envelopeId,
-      documentId: reservations.documentId,
-    })
-    .from(approvalTokens)
-    .innerJoin(reservations, eq(reservations.id, approvalTokens.reservationId))
-    .where(eq(approvalTokens.tokenHash, hashToken(rawToken)));
-  return row;
-}
-
 /**
- * Q2 view for the approver; a token that can no longer decide reveals nothing (410). Opening a
- * link past its deadline expires the reservation (A3), committed before the 410.
+ * AC10.3: FINANCE closes one envelope's period. Under the envelope lock, so a concurrent SUBMIT
+ * either commits its reservation first (→ OPEN_RESERVATIONS_EXIST) or sees the period closed.
  */
-export async function readApproval(db: Db, rawToken: string, now: Date) {
-  const t = await findToken(db, rawToken);
-  if (!t) return "NOT_FOUND" as const;
-  const [doc] = await db
-    .select({
-      d: documents,
-      departmentName: departments.name,
-      departmentArchivedAt: departments.archivedAt,
-    })
-    .from(documents)
-    .innerJoin(departments, eq(departments.id, documents.departmentId))
-    .where(eq(documents.id, t.documentId));
-  if (!doc) return "NOT_FOUND" as const;
-  const state = { ...t, reservationActive: t.releasedAt === null, documentStatus: doc.d.status };
-  const verdict = decideApproval(state, now);
-  if (verdict === "EXPIRED") await expireByToken(db, t, now);
-  if (verdict !== "OK") return "GONE" as const;
-  const lines = await loadApprovalLines(db, t.documentId);
-  const corrections = await loadCorrections(db, t.documentId);
-  const { d } = doc;
-  return {
-    // Slice 9: the approver reads the file at /documents/:id/file?approval=<token> (AC9.5).
-    documentId: d.id,
-    file: fileOf(d),
-    fileName: d.fileName,
-    departmentName: doc.departmentName,
-    departmentArchived: doc.departmentArchivedAt !== null,
-    supplierTaxId: d.supplierTaxId,
-    invoiceNo: d.invoiceNo,
-    invoiceDate: d.invoiceDate,
-    netMinor: d.netMinor,
-    vatMinor: d.vatMinor,
-    grossMinor: d.grossMinor,
-    manuallyCorrected: d.manuallyCorrected,
-    expiresAt: t.expiresAt,
-    lines,
-    corrections,
-  };
-}
-
-type Decision = "APPROVE" | "REJECT";
-
-/**
- * State table rows 12–13. Lock order: envelope → document → token; the guard is re-read under
- * the locks. A token past its deadline expires the reservation in this transaction (A3, row 14)
- * and the transaction commits before the 410.
- */
-export async function decideToken(db: Db, rawToken: string, decision: Decision, now: Date) {
-  const peek = await findToken(db, rawToken);
-  if (!peek) return "NOT_FOUND" as const;
+export function closePeriod(db: Db, envelopeId: string, actorId: string, now: Date) {
   return db.transaction(async (tx) => {
-    const rows = await lockTokenRows(tx, peek);
-    if (!rows) return "NOT_FOUND" as const;
-    const { doc, tok, res } = rows;
-    const verdict = decideApproval(rows.state, now);
-    if (verdict === "EXPIRED") await expireLocked(tx, doc.id, res.id, now);
-    if (verdict !== "OK") return "GONE" as const;
-
-    const approved = decision === "APPROVE";
-    const status = approved ? "POSTED" : "REJECTED";
-    await tx.update(approvalTokens).set({ consumedAt: now }).where(eq(approvalTokens.id, tok.id));
+    const [env] = await tx
+      .select()
+      .from(budgetEnvelopes)
+      .where(eq(budgetEnvelopes.id, envelopeId))
+      .for("update");
+    if (!env) return "NOT_FOUND" as const;
+    const verdict = checkClose(await balanceOf(tx, env), env.closedAt, env.period, now);
+    if (verdict) return verdict;
     await tx
-      .update(reservations)
-      .set({ releasedAt: now, releaseReason: approved ? "APPROVED" : "REJECTED" })
-      .where(eq(reservations.id, res.id));
-    if (approved) {
-      // L2: POSTING is +net into the reservation's envelope; the approver has no user row.
-      await tx.insert(ledgerEntries).values({
-        envelopeId: res.envelopeId,
-        documentId: doc.id,
-        amountMinor: res.amountMinor,
-        kind: "POSTING",
-      });
-    }
-    // REJECTED leaves the live statuses, so the partial unique index frees the key (D2).
-    await tx.update(documents).set({ status }).where(eq(documents.id, doc.id));
-    await tx.insert(auditEvents).values({
-      documentId: doc.id,
-      actorId: null,
-      event: approved ? "APPROVED" : "REJECTED",
-      before: { status: doc.status },
-      after: { status, approver: await approverOf(tx, doc.id, doc.departmentId) },
-    });
+      .update(budgetEnvelopes)
+      .set({ closedAt: now, closedBy: actorId })
+      .where(eq(budgetEnvelopes.id, env.id));
     return "OK" as const;
   });
 }

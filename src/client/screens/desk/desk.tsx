@@ -27,6 +27,7 @@ import {
   nextPeriod,
   periodsOf,
   settleSelection,
+  stopOf,
   TAB_KEYS,
   type TabKey,
   tabCount,
@@ -115,11 +116,7 @@ export function Desk() {
     else say(t.desk.nextJobNone);
   };
   const submittable =
-    row !== null &&
-    canSubmit(row) &&
-    row.netMinor !== null &&
-    row.precheck?.kind !== "SHORT" &&
-    row.precheck?.kind !== "NO_ENVELOPE";
+    row !== null && canSubmit(row) && row.netMinor !== null && stopOf(row) === null;
 
   // Focus moves only on purpose (Enter, next job, save): to the heading or the first fix field.
   useEffect(() => {

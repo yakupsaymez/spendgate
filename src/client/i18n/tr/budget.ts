@@ -33,6 +33,33 @@ export const budget = {
     year: "Yıl",
     month: "Ay",
   },
+  entries: {
+    title: "Defter kayıtları",
+    filter: "Kayıt türü",
+    kinds: { all: "Tümü", POSTING: "Kayıt", REVERSAL: "Ters kayıt" },
+    csv: "CSV indir",
+    columns: {
+      at: "Tarih",
+      invoiceNo: "Fatura no",
+      kind: "Tür",
+      amount: "Tutar",
+      reason: "Gerekçe",
+    },
+    prev: "Önceki",
+    next: "Sonraki",
+    pageOf: (page: number, pages: number) => `${page}/${pages}`,
+    total: "Toplam",
+    empty: "Bu filtrede defter kaydı yok.",
+  },
+  closed: "Kapalı",
+  closedNote: "Dönem kapalı: sunma ve limit değişikliği yapılamaz; yalnız ters kayıt açık.",
+  close: {
+    button: "Dönemi kapat",
+    notEnded: "Dönem henüz bitmedi; ay sonundan sonra kapatılabilir.",
+    title: "Dönem kapatılsın mı?",
+    intro: (envelope: string) =>
+      `${envelope} kapatılır. Bu döneme belge sunulamaz ve limit değiştirilemez; ters kayıt açık kalır. Kapatma geri alınamaz.`,
+  },
   reverse: {
     title: "Ters kayıt atılsın mı?",
     intro: (amount: string) =>

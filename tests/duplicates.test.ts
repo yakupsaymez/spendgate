@@ -73,6 +73,9 @@ async function raceAgainstUncommittedHolder<T>(
       netMinor: 350_001,
       vatMinor: 65_000,
       grossMinor: 415_001,
+      documentDiscountMinor: 0,
+      withheldVatMinor: 0,
+      payableMinor: 415_001,
     });
     pending = racer();
     await waitForLockWait();

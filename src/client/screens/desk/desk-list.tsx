@@ -8,9 +8,10 @@ import type { Lang } from "../../i18n/lang";
 import { useI18n } from "../../i18n/provider";
 import { hrefWith } from "../../route";
 import { ClockGlyph, StatusGlyph } from "../../ui/glyphs";
-import { Amount, Code, StatusMark, Stop } from "../../ui/marks";
+import { Amount, Code, StatusMark } from "../../ui/marks";
 import { checkName } from "../gate-checks";
 import { type Group, type GroupKey, type Reason, reasonOf } from "./desk-model";
+import { StopText } from "./precheck";
 
 /** Group heading words: a quarantine reason or a status (DESIGN §6.5). */
 function groupLabel(key: GroupKey, t: Dictionary): string {
@@ -24,11 +25,7 @@ function ReasonText({ reason, t, lang }: { reason: Reason; t: Dictionary; lang: 
   const g = t.documents.correction.checks;
   switch (reason.kind) {
     case "stop":
-      return (
-        <Stop>
-          {reason.stop === "SHORT" ? r.short(formatMinor(reason.shortMinor, lang)) : r.noEnvelope}
-        </Stop>
-      );
+      return <StopText reason={reason} />;
     case "check":
       return (
         <span className="why">

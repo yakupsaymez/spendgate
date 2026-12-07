@@ -33,18 +33,34 @@ export function toFields(doc: DocumentRow, lines: LineRow[]): DocumentFields | n
     supplierTaxId,
     invoiceNo,
     invoiceDate,
+    ...amountsOf(doc, grossMinor),
     netMinor,
     vatMinor,
     grossMinor,
-    lines: lines.map((l) => ({
-      description: l.description,
-      quantityMilli: l.quantityMilli,
-      unitPriceMinor: l.unitPriceMinor,
-      discountMinor: l.discountMinor,
-      vatRate: l.vatRate,
-      netMinor: l.netMinorRead,
-      vatMinor: l.vatMinorRead,
-    })),
+    lines: lines.map(lineFieldsOf),
+  };
+}
+
+/** AC10.1/AC10.2 header amounts; rows from before Slice 10 were backfilled (drizzle/0012). */
+export function amountsOf(doc: DocumentRow, grossMinor: number) {
+  return {
+    documentDiscountMinor: doc.documentDiscountMinor ?? 0,
+    withheldVatMinor: doc.withheldVatMinor ?? 0,
+    payableMinor: doc.payableMinor ?? grossMinor,
+  };
+}
+
+/** A stored line as read by the extractor (the domain recomputes the rest). */
+export function lineFieldsOf(l: LineRow) {
+  return {
+    description: l.description,
+    quantityMilli: l.quantityMilli,
+    unitPriceMinor: l.unitPriceMinor,
+    discountMinor: l.discountMinor,
+    vatRate: l.vatRate,
+    withholdingTenths: l.withholdingTenths,
+    netMinor: l.netMinorRead,
+    vatMinor: l.vatMinorRead,
   };
 }
 

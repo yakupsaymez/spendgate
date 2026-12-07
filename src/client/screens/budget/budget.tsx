@@ -177,7 +177,10 @@ export function Budget() {
                       <span className="r-amt">
                         <Amount minor={e.availableMinor} />
                       </span>
-                      <span className="r-sub">{b.usedOf(percent(e, lang))}</span>
+                      <span className="r-sub">
+                        {b.usedOf(percent(e, lang))}
+                        {e.closedAt && ` · ${b.closed}`}
+                      </span>
                     </a>
                   </li>
                 );

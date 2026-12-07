@@ -11,7 +11,7 @@ import { formatCalendarDate, formatInstant, formatPeriod } from "../../format/ti
 import { useI18n } from "../../i18n/provider";
 import { fileHref, useCorrect, useDepartments } from "../../queries/documents";
 import { Button } from "../../ui/controls";
-import { Amount, Code, HandMark, StatusMark, Stop } from "../../ui/marks";
+import { Amount, Code, HandMark, StatusMark } from "../../ui/marks";
 import { ErrorNotice } from "../../ui/notice";
 import { AuditTrail } from "../audit-trail";
 import { fromDraft, liveGate, sameDraft, toDraft } from "../correction-draft";
@@ -20,7 +20,8 @@ import { GateChecks, gateChecks } from "../gate-checks";
 import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
 import { FileSplit, fileSummary } from "../preview/file-preview";
 import { Correction } from "./correction";
-import { Precheck } from "./precheck";
+import { stopOf } from "./desk-model";
+import { Precheck, StopText } from "./precheck";
 
 export type PaneNav = { index: number; total: number; prev: () => void; next: () => void };
 
@@ -76,7 +77,7 @@ export function DocPane({
     departmentLabel(t, row.departmentName, row.departmentArchived),
     row.period ? formatPeriod(row.period, lang) : "—",
   );
-  const stop = row.precheck?.kind === "SHORT" || row.precheck?.kind === "NO_ENVELOPE";
+  const stop = stopOf(row);
   const submittable = canSubmit(doc) && row.netMinor !== null && !stop;
   const sentence = {
     EXPIRED: t.documents.sentences.EXPIRED,
@@ -158,15 +159,9 @@ export function DocPane({
               {t.common.actions.save.label}
             </Button>
           )}
-          {canSubmit(doc) && stop && (
-            <Stop>
-              {row.precheck?.kind === "SHORT"
-                ? t.desk.reasons.short(formatMinor(row.precheck.shortMinor, lang))
-                : t.desk.reasons.noEnvelope}
-            </Stop>
-          )}
-          {submittable && (
-            <Button variant="primary" kbd="S" onClick={onSubmit}>
+          {canSubmit(doc) && stop && <StopText reason={stop} />}
+          {(submittable || (canSubmit(doc) && stop?.stop === "PERIOD_CLOSED")) && (
+            <Button variant="primary" kbd="S" onClick={onSubmit} disabled={!submittable}>
               {doc.status === "EXPIRED"
                 ? t.common.actions.resubmit.label
                 : t.common.actions.submit.label}

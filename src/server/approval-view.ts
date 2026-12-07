@@ -22,6 +22,7 @@ export async function loadApprovalLines(db: Db, documentId: string) {
       unitPriceMinor: documentLines.unitPriceMinor,
       discountMinor: documentLines.discountMinor,
       vatRate: documentLines.vatRate,
+      withholdingTenths: documentLines.withholdingTenths,
       netMinor: documentLines.netMinor,
       vatMinor: documentLines.vatMinor,
     })

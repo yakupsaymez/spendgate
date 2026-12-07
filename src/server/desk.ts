@@ -1,7 +1,10 @@
+import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
+import { ledgerFilterSchema, ledgerPageSchema } from "../contracts/budget";
 import type { Db } from "../db/client";
 import { listEnvelopeLedgers } from "./budget-read";
 import { listDesk } from "./desk-store";
+import { ledgerCsv, listLedgerPage } from "./ledger-query";
 import type { Auth, Env } from "./session";
 
 /** Read models of the product UI; they decide nothing and write nothing. */
@@ -11,5 +14,27 @@ export function readModelRoutes(db: Db, auth: Auth) {
     .get("/desk", requireSession, async (c) => c.json(await listDesk(db), 200))
     .get("/budget/ledger", requireSession, requireRole("FINANCE"), async (c) =>
       c.json(await listEnvelopeLedgers(db), 200),
+    )
+    .get(
+      "/budget/entries",
+      requireSession,
+      requireRole("FINANCE"),
+      zValidator("query", ledgerPageSchema),
+      async (c) => c.json(await listLedgerPage(db, c.req.valid("query")), 200),
+    )
+    .get(
+      "/budget/entries.csv",
+      requireSession,
+      requireRole("FINANCE"),
+      zValidator("query", ledgerFilterSchema),
+      async (c) => {
+        const filter = c.req.valid("query");
+        const name = `ledger-${filter.period ?? "all"}.csv`;
+        return c.body(await ledgerCsv(db, filter), 200, {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": `attachment; filename="${name}"`,
+          "cache-control": "no-store",
+        });
+      },
     );
 }

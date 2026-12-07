@@ -48,7 +48,7 @@ const demoLines = (lineBVat: number) => [
     vatRate: 20,
     netMinor: 300_000,
     vatMinor: 60_000,
-    withholding: false,
+    withholdingTenths: 0,
   },
   {
     description: "Yedek parça",
@@ -58,7 +58,7 @@ const demoLines = (lineBVat: number) => [
     vatRate: 10,
     netMinor: 50_000,
     vatMinor: lineBVat,
-    withholding: false,
+    withholdingTenths: 0,
   },
 ];
 
@@ -77,6 +77,8 @@ export const demoInvoice = (
   netMinor: 350_000,
   vatMinor: 65_000,
   grossMinor: 415_000,
+  withheldVatMinor: 0,
+  payableMinor: 415_000,
   lines: demoLines(lineBVat),
 });
 

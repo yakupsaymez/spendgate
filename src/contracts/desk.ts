@@ -3,11 +3,20 @@ import { ROLES } from "./auth";
 import { DOCUMENT_STATUSES, QUARANTINE_REASONS } from "./documents";
 
 /** Pre-submit budget preview outcomes; informational only, SUBMIT decides under lock. */
-const PRECHECK_KINDS = ["OK", "SHORT", "NO_ENVELOPE"] as const;
+const PRECHECK_KINDS = ["OK", "SHORT", "NO_ENVELOPE", "PERIOD_CLOSED"] as const;
 export type PrecheckKind = (typeof PRECHECK_KINDS)[number];
 
 /** M3 gate checks, in the order the domain reports them. */
-const CHECK_KINDS = ["lineNet", "lineVat", "netSum", "vatSum", "headerGross"] as const;
+const CHECK_KINDS = [
+  "lineNet",
+  "lineVat",
+  "discountCap",
+  "netSum",
+  "vatSum",
+  "withheldSum",
+  "headerGross",
+  "headerPayable",
+] as const;
 export type CheckKind = (typeof CHECK_KINDS)[number];
 
 const minor = z.int();

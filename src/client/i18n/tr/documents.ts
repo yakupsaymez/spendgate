@@ -36,6 +36,8 @@ export const documents = {
     becomes: "olur",
     noEnvelope: (envelope: string) =>
       `${envelope} için zarf yok. Finans limit belirlemeden sunulamaz.`,
+    periodClosed: (envelope: string) =>
+      `${envelope} dönemi kapatıldı. Bu döneme sunulamaz; doğru dönemle yeniden yükleyin.`,
     short: (envelope: string, amount: string) =>
       `${envelope} zarfında ${amount} eksik. Finans limiti artırmadan sunulamaz.`,
     history: "Geçmiş",
@@ -92,6 +94,7 @@ export const documents = {
     lineVat: (n: number) => `satır ${n} KDV`,
     sumNets: "satır netleri",
     sumVats: "satır KDV'leri",
+    sumWithheld: "satır tevkifatları",
     onFile: "kayıtlı belge",
     duplicate: "Aynı VKN ve fatura no kayıtlı. Kaydedince kapı yeniden sınar.",
     saveHint: "Kaydetmek için bir alanı düzeltin.",
@@ -125,6 +128,9 @@ export const documents = {
     net: "Net",
     vat: "KDV",
     gross: "Brüt",
+    discount: "Belge iskontosu",
+    withheld: "Tevkifat",
+    payable: "Ödenecek",
     supplierTaxId: "VKN/TCKN",
     invoiceNo: "Fatura no",
     invoiceDate: "Fatura tarihi",

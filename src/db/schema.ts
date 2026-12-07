@@ -15,7 +15,6 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { ROLES } from "../contracts/auth";
 import { CURRENCY, LEDGER_KINDS, OUTBOX_KINDS, RELEASE_REASONS } from "../contracts/budget";
 import {
   AUDIT_EVENTS,
@@ -24,49 +23,16 @@ import {
   QUARANTINE_REASONS,
   UPLOAD_MIMES,
 } from "../contracts/documents";
+import { departments, minor, users } from "./schema-core";
 
-export const userRole = pgEnum("user_role", ROLES);
+export * from "./schema-core";
+
 export const documentStatus = pgEnum("document_status", DOCUMENT_STATUSES);
 export const quarantineReason = pgEnum("quarantine_reason", QUARANTINE_REASONS);
 export const auditEvent = pgEnum("audit_event", AUDIT_EVENTS);
 export const releaseReason = pgEnum("release_reason", RELEASE_REASONS);
 export const ledgerKind = pgEnum("ledger_kind", LEDGER_KINDS);
 export const outboxKind = pgEnum("outbox_kind", OUTBOX_KINDS);
-
-export const users = pgTable("users", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  email: text("email").notNull().unique(),
-  passwordHash: text("password_hash").notNull(),
-  role: userRole("role").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  // ADR-0004 §4: users are never deleted; NULL = active. Disabling drops every session.
-  disabledAt: timestamp("disabled_at", { withTimezone: true }),
-});
-
-export const sessions = pgTable("sessions", {
-  // SHA-256 hex of the random session token; the raw token only lives in the cookie.
-  id: text("id").primaryKey(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const departments = pgTable(
-  "departments",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    name: text("name").notNull().unique(),
-    approverEmail: text("approver_email").notNull(),
-    // NULL = active. Archived: no new upload, submission or envelope; history stays readable.
-    archivedAt: timestamp("archived_at", { withTimezone: true }),
-  },
-  // Case-insensitive name key; COLLATE "C" folds ASCII only, whatever the database locale (#9).
-  (t) => [uniqueIndex("departments_name_ci_idx").on(sql`lower(${t.name} COLLATE "C")`)],
-);
-
-const minor = (name: string) => bigint(name, { mode: "number" });
 
 export const documents = pgTable(
   "documents",
@@ -91,6 +57,10 @@ export const documents = pgTable(
     netMinor: minor("net_minor"),
     vatMinor: minor("vat_minor"),
     grossMinor: minor("gross_minor"),
+    // AC10.1/AC10.2 (ADR-0004 §5): header discount, withheld VAT and payable; NULL like net when unparsed.
+    documentDiscountMinor: minor("document_discount_minor"),
+    withheldVatMinor: minor("withheld_vat_minor"),
+    payableMinor: minor("payable_minor"),
     manuallyCorrected: boolean("manually_corrected").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     // Slice 9: the stored upload. All four NULL for documents from before file storage.
@@ -123,6 +93,14 @@ export const documents = pgTable(
         ${t.supplierTaxId} IS NOT NULL AND ${t.invoiceNo} IS NOT NULL AND ${t.invoiceDate} IS NOT NULL
         AND ${t.currency} IS NOT NULL AND ${t.netMinor} IS NOT NULL AND ${t.vatMinor} IS NOT NULL
         AND ${t.grossMinor} IS NOT NULL)`,
+    ),
+    // AC10.1/AC10.2: a document that passed validation carries its discount and withholding, and
+    // the payable amount is exactly gross − withheld (defence in depth for the 0-tolerance check).
+    check(
+      "documents_passed_payable_consistent",
+      sql`${t.status} NOT IN ('EXTRACTED', 'RESERVED', 'EXPIRED', 'POSTED', 'REJECTED', 'REVERSED') OR (
+        ${t.documentDiscountMinor} IS NOT NULL AND ${t.withheldVatMinor} IS NOT NULL
+        AND ${t.payableMinor} = ${t.grossMinor} - ${t.withheldVatMinor})`,
     ),
     // D1/D2: a live document always carries a valid, non-empty duplicate key.
     check(
@@ -163,6 +141,8 @@ export const documentLines = pgTable(
     unitPriceMinor: minor("unit_price_minor").notNull(),
     discountMinor: minor("discount_minor").notNull(),
     vatRate: integer("vat_rate").notNull(),
+    // AC10.1: VAT withholding ratio in tenths (0 = none).
+    withholdingTenths: integer("withholding_tenths").notNull().default(0),
     // Values read by the extractor (untrusted).
     netMinorRead: minor("net_minor_read").notNull(),
     vatMinorRead: minor("vat_minor_read").notNull(),
@@ -170,7 +150,10 @@ export const documentLines = pgTable(
     netMinor: minor("net_minor").notNull(),
     vatMinor: minor("vat_minor").notNull(),
   },
-  (t) => [uniqueIndex("document_lines_document_position_idx").on(t.documentId, t.position)],
+  (t) => [
+    uniqueIndex("document_lines_document_position_idx").on(t.documentId, t.position),
+    check("document_lines_withholding_tenths_range", sql`${t.withholdingTenths} BETWEEN 0 AND 10`),
+  ],
 );
 
 /** Append-only: UPDATE/DELETE are rejected by a DB trigger (see drizzle/0001). */
@@ -204,8 +187,12 @@ export const budgetEnvelopes = pgTable(
     limitMinor: minor("limit_minor").notNull(),
     currency: text("currency").notNull().default(CURRENCY),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // AC10.3/AC10.4: NULL = open. A closed period takes no SUBMIT and no limit change; REVERSE stays.
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    closedBy: uuid("closed_by").references(() => users.id),
   },
   (t) => [
+    check("budget_envelopes_closed_paired", sql`(${t.closedAt} IS NULL) = (${t.closedBy} IS NULL)`),
     uniqueIndex("budget_envelopes_department_period_idx").on(t.departmentId, t.period),
     check("budget_envelopes_period_format", sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
     check("budget_envelopes_limit_nonnegative", sql`${t.limitMinor} >= 0`),

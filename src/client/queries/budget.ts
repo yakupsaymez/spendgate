@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { LedgerFilter } from "../../contracts/budget";
 import { type ApprovalView, api, type DocumentDetail } from "../api";
 import { ApiError, call, failure } from "../api-error";
 
@@ -28,11 +29,49 @@ export function useLedger() {
   });
 }
 
+type LedgerQuery = LedgerFilter & { page: string; pageSize: string };
+
+/** AC10.5: one page of the filtered ledger with the filter's count and kuruş total. */
+export function useLedgerPage(query: LedgerQuery) {
+  return useQuery({
+    queryKey: [...LEDGER_KEY, "entries", query],
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const res = await call(() => api.budget.entries.$get({ query }));
+      if (res.status !== 200) throw await failure(res);
+      const body = await res.json();
+      if (!("rows" in body)) throw await failure(res);
+      return body;
+    },
+  });
+}
+
+/** AC10.5: the CSV is a same-origin link for the whole filter (no request is made here). */
+export function ledgerCsvHref(filter: LedgerFilter): string {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(filter)) if (v) params.set(k, v);
+  const path = api.budget["entries.csv"].$path();
+  return params.size > 0 ? `${path}?${params}` : path;
+}
+
 export function useSaveLimit() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (json: { departmentId: string; period: string; limitMinor: number }) => {
       const res = await call(() => api.envelopes.$put({ json }));
+      if (res.status !== 200) throw await failure(res);
+      return res.json();
+    },
+    onSuccess: (rows) => qc.setQueryData(ENVELOPES_KEY, rows),
+  });
+}
+
+/** AC10.3: closing a period returns the refreshed envelope list. */
+export function useClosePeriod(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await call(() => api.envelopes[":id"].close.$post({ param: { id } }));
       if (res.status !== 200) throw await failure(res);
       return res.json();
     },

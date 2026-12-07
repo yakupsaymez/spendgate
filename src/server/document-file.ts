@@ -7,8 +7,8 @@ import type { ApiErrorCode } from "../contracts/errors";
 import type { Db } from "../db/client";
 import { documents } from "../db/schema";
 import { decideApproval } from "../domain/budget";
+import { findToken } from "./approval-store";
 import type { BlobStore } from "./blob-store";
-import { findToken } from "./budget-store";
 import { findSessionUser, SESSION_COOKIE } from "./session";
 
 export type FileDeps = { db: Db; blobs: BlobStore; now: () => Date };

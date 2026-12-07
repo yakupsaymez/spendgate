@@ -8,7 +8,16 @@ import { formatCalendarDate } from "./time";
 type LineColumn = keyof Dictionary["labels"]["lineColumns"];
 type TopField = Exclude<keyof Dictionary["labels"]["fields"], "line">;
 
-const MONEY = new Set(["netMinor", "vatMinor", "grossMinor", "unitPriceMinor", "discountMinor"]);
+const MONEY = new Set([
+  "netMinor",
+  "vatMinor",
+  "grossMinor",
+  "unitPriceMinor",
+  "discountMinor",
+  "documentDiscountMinor",
+  "withheldVatMinor",
+  "payableMinor",
+]);
 
 /** "lines.1.vatMinor" → "Satır 2, KDV"; a top-level field gets its own label. */
 export function fieldLabel(path: string, t: Dictionary): string {

@@ -4,29 +4,31 @@ import {
   type DocumentStatus,
   type QuarantineReason,
   SUPPORTED_VAT_RATES,
+  SUPPORTED_WITHHOLDING_TENTHS,
 } from "../contracts/documents";
+import { allocateDiscount, roundHalfUp, withheldOf } from "./invoice-math";
 
-/** Half-up rounding of a non-negative rational `numerator / denominator`, in exact integer math. */
-export function roundHalfUp(numerator: bigint, denominator: bigint): bigint {
-  return (2n * numerator + denominator) / (2n * denominator);
-}
+export { roundHalfUp } from "./invoice-math";
 
 type ValidationLine = {
   quantityMilli: number;
   unitPriceMinor: number;
   discountMinor: number;
   vatRate: number;
-  /** VAT as read by the extractor. */
+  /** VAT as read by the extractor, as printed on the line (before any document discount). */
   vatMinor: number;
-  withholding?: boolean;
+  /** AC10.1: VAT withholding ratio in tenths; 0 = none. */
+  withholdingTenths: number;
 };
 
 type ValidationInput = {
   currency: string;
-  documentDiscountMinor?: number;
+  documentDiscountMinor: number;
   netMinor: number;
   vatMinor: number;
   grossMinor: number;
+  withheldVatMinor: number;
+  payableMinor: number;
   lines: readonly ValidationLine[];
 };
 
@@ -35,24 +37,32 @@ type ComputedLine = { netMinor: number; vatMinor: number };
 type ValidationResult = {
   /** `null` means every check passed and the document may become EXTRACTED. */
   reason: Extract<QuarantineReason, "UNSUPPORTED_CONTENT" | "ARITHMETIC_MISMATCH"> | null;
+  /** M2 line values, before any document discount (what `document_lines` stores). */
   lines: ComputedLine[];
 };
 
 const abs = (n: bigint) => (n < 0n ? -n : n);
+const sum = (xs: readonly bigint[]) => xs.reduce((a, b) => a + b, 0n);
 
-/** M2: line amounts in integer minor units. A negative net (discount > gross) yields zero VAT. */
+/** M2: VAT of a line net; a negative net yields zero VAT. */
+const vatOf = (net: bigint, rate: number) =>
+  net < 0n ? 0n : roundHalfUp(net * BigInt(rate), 100n);
+
+/** M2: line amounts in integer minor units. */
 function computeLine(line: ValidationLine): { net: bigint; vat: bigint } {
   const gross = roundHalfUp(BigInt(line.quantityMilli) * BigInt(line.unitPriceMinor), 1000n);
   const net = gross - BigInt(line.discountMinor);
-  const vat = net < 0n ? 0n : roundHalfUp(net * BigInt(line.vatRate), 100n);
-  return { net, vat };
+  return { net, vat: vatOf(net, line.vatRate) };
 }
 
 function isUnsupported(input: ValidationInput): boolean {
   return (
     input.currency !== CURRENCY ||
-    (input.documentDiscountMinor ?? 0) > 0 ||
-    input.lines.some((l) => l.withholding === true || !SUPPORTED_VAT_RATES.includes(l.vatRate))
+    input.lines.some(
+      (l) =>
+        !SUPPORTED_VAT_RATES.includes(l.vatRate) ||
+        !SUPPORTED_WITHHOLDING_TENTHS.includes(l.withholdingTenths),
+    )
   );
 }
 
@@ -60,7 +70,10 @@ function isUnsupported(input: ValidationInput): boolean {
 const LINE_VAT_TOLERANCE = 1n;
 
 export type ArithmeticCheck = {
-  /** lineVat/lineNet per line; netSum/vatSum against the header (±line count); headerGross exact. */
+  /**
+   * lineVat/lineNet per line; netSum/vatSum/withheldSum against the header (±line count);
+   * discountCap, headerGross and headerPayable exact.
+   */
   kind: CheckKind;
   /** Zero-based line index, `null` for header checks. */
   line: number | null;
@@ -93,6 +106,11 @@ function check(
 /**
  * M3 as a report: every tolerance check the gate applies, with the read value, the computed value
  * and the allowed difference. The gate fails exactly when one of these is not `ok`.
+ *
+ * AC10.2: the document discount is allocated across the M2 line nets (`allocateDiscount`); header
+ * VAT and withholding are checked against the allocated lines. A discount that cannot be
+ * allocated fails `discountCap` and the sums fall back to an empty allocation.
+ * AC10.1: withholding checks appear only when the invoice carries any.
  */
 export function arithmeticChecks(
   input: ValidationInput,
@@ -100,21 +118,44 @@ export function arithmeticChecks(
 ): ArithmeticCheck[] {
   const tolerance = BigInt(input.lines.length);
   const checks: ArithmeticCheck[] = [];
-  let netSum = 0n;
-  let vatSum = 0n;
+  const nets = computed.map((c) => BigInt(c.netMinor));
   for (const [i, c] of computed.entries()) {
     const read = input.lines[i] as ValidationLine;
-    const net = BigInt(c.netMinor);
+    const net = nets[i] as bigint;
     checks.push({ ...check("lineNet", i, net, net, 0n), ok: net >= 0n });
     checks.push(check("lineVat", i, BigInt(read.vatMinor), BigInt(c.vatMinor), LINE_VAT_TOLERANCE));
-    netSum += net;
-    vatSum += BigInt(c.vatMinor);
   }
+  const discount = BigInt(input.documentDiscountMinor);
+  const lineNetSum = sum(nets);
+  const alloc = allocateDiscount(
+    nets.map((netMinor, position) => ({ position, netMinor })),
+    discount,
+  );
+  if (discount > 0n) {
+    checks.push({ ...check("discountCap", null, discount, lineNetSum, 0n), ok: alloc !== null });
+  }
+  const shares = alloc ?? nets.map(() => 0n);
+  const vats = nets.map((net, i) =>
+    vatOf(net - (shares[i] ?? 0n), (input.lines[i] as ValidationLine).vatRate),
+  );
+  const withheld = vats.map((vat, i) =>
+    withheldOf(vat, (input.lines[i] as ValidationLine).withholdingTenths),
+  );
   const net = BigInt(input.netMinor);
   const vat = BigInt(input.vatMinor);
-  checks.push(check("netSum", null, net, netSum, tolerance));
-  checks.push(check("vatSum", null, vat, vatSum, tolerance));
-  checks.push(check("headerGross", null, BigInt(input.grossMinor), net + vat, 0n));
+  const gross = BigInt(input.grossMinor);
+  const withheldRead = BigInt(input.withheldVatMinor);
+  checks.push(check("netSum", null, net, lineNetSum - discount, tolerance));
+  checks.push(check("vatSum", null, vat, sum(vats), tolerance));
+  const withholds =
+    withheldRead > 0n ||
+    BigInt(input.payableMinor) !== gross ||
+    input.lines.some((l) => l.withholdingTenths > 0);
+  if (withholds) checks.push(check("withheldSum", null, withheldRead, sum(withheld), tolerance));
+  checks.push(check("headerGross", null, gross, net + vat, 0n));
+  if (withholds) {
+    checks.push(check("headerPayable", null, BigInt(input.payableMinor), gross - withheldRead, 0n));
+  }
   return checks;
 }
 

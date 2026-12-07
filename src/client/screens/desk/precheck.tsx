@@ -3,6 +3,16 @@ import { formatMinor } from "../../format/money";
 import { useI18n } from "../../i18n/provider";
 import { Chip } from "../../ui/chip";
 import { ArrowGlyph } from "../../ui/glyphs";
+import { Stop } from "../../ui/marks";
+import type { Reason } from "./desk-model";
+
+/** The one red stop line of §8f, in the list row and in the pane head alike. */
+export function StopText({ reason }: { reason: Extract<Reason, { kind: "stop" }> }) {
+  const { t, lang } = useI18n();
+  const r = t.desk.reasons;
+  if (reason.stop === "SHORT") return <Stop>{r.short(formatMinor(reason.shortMinor, lang))}</Stop>;
+  return <Stop>{reason.stop === "PERIOD_CLOSED" ? r.periodClosed : r.noEnvelope}</Stop>;
+}
 
 /**
  * Budget pre-check (EXTRACTED, EXPIRED): net ≤ limit − held − ledger. Information only; SUBMIT
@@ -20,8 +30,8 @@ export function Precheck({ row, envelope }: { row: DeskRow; envelope: string }) 
       <h3 id="pc-h">
         {p.budget}: {envelope}
       </h3>
-      {pc.kind === "NO_ENVELOPE" ? (
-        <p>{p.noEnvelope(envelope)}</p>
+      {pc.kind === "NO_ENVELOPE" || pc.kind === "PERIOD_CLOSED" ? (
+        <p>{pc.kind === "NO_ENVELOPE" ? p.noEnvelope(envelope) : p.periodClosed(envelope)}</p>
       ) : (
         <>
           <p>

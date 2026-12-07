@@ -29,7 +29,7 @@ export const labels = {
     },
     UNSUPPORTED_CONTENT: {
       label: "Desteklenmeyen içerik",
-      note: "TRY dışı para birimi, tevkifat, belge altı iskonto veya desteklenmeyen KDV oranı var. Düzeltilemez; yalnız elden çıkarılır.",
+      note: "TRY dışı para birimi, desteklenmeyen KDV oranı veya desteklenmeyen tevkifat oranı var. Düzeltilemez; yalnız elden çıkarılır.",
     },
     ARITHMETIC_MISMATCH: {
       label: "Aritmetik tutmuyor",
@@ -43,21 +43,28 @@ export const labels = {
   checks: {
     lineNet: "net",
     lineVat: "KDV'si",
-    netSum: "Satır netleri toplamı = başlık net",
+    discountCap: "Belge iskontosu ≤ satır netleri",
+    netSum: "Satır netleri − belge iskontosu = başlık net",
     vatSum: "Satır KDV'leri toplamı = başlık KDV",
+    withheldSum: "Satır tevkifatları toplamı = başlık tevkifat",
     headerGross: "Net + KDV = brüt",
+    headerPayable: "Brüt − tevkifat = ödenecek",
   } satisfies Record<CheckKind, string>,
   formulas: {
     lineNet: "miktar × birim fiyat − iskonto ≥ 0",
     lineVat: "satır net × KDV oranı = satır KDV",
-    netSum: "satır netleri toplamı = başlık net",
-    vatSum: "satır KDV'leri toplamı = başlık KDV",
+    discountCap: "belge iskontosu ≤ satır netleri toplamı",
+    netSum: "satır netleri − belge iskontosu = başlık net",
+    vatSum: "iskonto payı düşülmüş satır KDV'leri = başlık KDV",
+    withheldSum: "satır KDV × tevkifat oranı toplamı = başlık tevkifat",
     headerGross: "net + KDV = brüt",
+    headerPayable: "brüt − tevkifat = ödenecek",
   } satisfies Record<CheckKind, string>,
   precheck: {
     OK: "Bütçe yetiyor",
     SHORT: "Sunulamaz: bütçe yetmiyor",
     NO_ENVELOPE: "Sunulamaz: zarf yok",
+    PERIOD_CLOSED: "Sunulamaz: dönem kapalı",
   } satisfies Record<PrecheckKind, string>,
   errors: {
     INVALID_CREDENTIALS: {
@@ -82,6 +89,18 @@ export const labels = {
     INSUFFICIENT_BUDGET: {
       what: "Zarfta yeterli bütçe yok; belge masada kaldı.",
       fix: "Finans ekibinden limit artışı isteyin ya da bekleyen onayların sonuçlanmasını bekleyin.",
+    },
+    OPEN_RESERVATIONS_EXIST: {
+      what: "Bu dönemde onay bekleyen bloke var.",
+      fix: "Bekleyen belgeler onaylanana, reddedilene ya da süresi dolana kadar bekleyin.",
+    },
+    PERIOD_CLOSED: {
+      what: "Bu dönem kapatıldı; sunma ve limit değişikliği yapılamaz.",
+      fix: "Faturayı doğru dönemle yeniden yükleyin; yalnız ters kayıt açıktır.",
+    },
+    PERIOD_NOT_ENDED: {
+      what: "Bu dönem henüz bitmedi; yalnız geçmiş ay kapatılabilir.",
+      fix: "Ay bittikten sonra (İstanbul saatiyle) yeniden deneyin.",
     },
     LIMIT_BELOW_COMMITTED: {
       what: "Limit, bloke ve deftere işlenmiş tutarın altına inemez.",
@@ -151,6 +170,9 @@ export const labels = {
     netMinor: "Başlık net",
     vatMinor: "Başlık KDV",
     grossMinor: "Başlık brüt",
+    documentDiscountMinor: "Belge iskontosu",
+    withheldVatMinor: "Tevkif edilen KDV",
+    payableMinor: "Ödenecek tutar",
     line: (n: number, column: string) => `Satır ${n}, ${column}`,
   },
   lineColumns: {
@@ -159,6 +181,7 @@ export const labels = {
     unitPriceMinor: "Birim fiyat",
     discountMinor: "İskonto",
     vatRate: "KDV oranı",
+    withholdingTenths: "Tevkifat",
     netMinor: "Net",
     vatMinor: "KDV",
   },

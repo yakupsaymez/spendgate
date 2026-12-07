@@ -34,6 +34,33 @@ export const budget: typeof tr = {
     year: "Year",
     month: "Month",
   },
+  entries: {
+    title: "Ledger entries",
+    filter: "Entry kind",
+    kinds: { all: "All", POSTING: "Posting", REVERSAL: "Reversal" },
+    csv: "Download CSV",
+    columns: {
+      at: "Date",
+      invoiceNo: "Invoice no",
+      kind: "Kind",
+      amount: "Amount",
+      reason: "Reason",
+    },
+    prev: "Previous",
+    next: "Next",
+    pageOf: (page: number, pages: number) => `${page}/${pages}`,
+    total: "Total",
+    empty: "No ledger entries match this filter.",
+  },
+  closed: "Closed",
+  closedNote: "Period closed: no submission and no limit change; only reversals stay open.",
+  close: {
+    button: "Close period",
+    notEnded: "This period has not ended; it can be closed after the month is over.",
+    title: "Close this period?",
+    intro: (envelope: string) =>
+      `${envelope} will be closed. No document can be submitted and the limit cannot change; reversals stay open. Closing cannot be undone.`,
+  },
   reverse: {
     title: "Post a reversal?",
     intro: (amount: string) =>

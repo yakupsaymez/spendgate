@@ -101,7 +101,7 @@ export const nextJob = (all: readonly DeskRow[]): DeskRow | undefined =>
   sortRows(all).find((r) => canCorrect(r));
 
 export type Reason =
-  | { kind: "stop"; stop: "NO_ENVELOPE" }
+  | { kind: "stop"; stop: "NO_ENVELOPE" | "PERIOD_CLOSED" }
   | { kind: "stop"; stop: "SHORT"; shortMinor: number }
   | { kind: "check"; check: NonNullable<DeskRow["failingCheck"]> }
   | { kind: "duplicate"; invoiceNo: string | null; holderDate: string | null }
@@ -115,6 +115,17 @@ export type Reason =
   | { kind: "released" }
   | { kind: "noEffect" };
 
+type StopReason = Extract<Reason, { kind: "stop" }>;
+
+/** §8f: the pre-check outcomes that block SUBMIT (no envelope, short budget, closed period). */
+export function stopOf(row: Pick<DeskRow, "precheck">): StopReason | null {
+  const p = row.precheck;
+  if (p?.kind === "NO_ENVELOPE" || p?.kind === "PERIOD_CLOSED")
+    return { kind: "stop", stop: p.kind };
+  if (p?.kind === "SHORT") return { kind: "stop", stop: "SHORT", shortMinor: p.shortMinor ?? 0 };
+  return null;
+}
+
 const URGENT_MS = 6 * 60 * 60 * 1000;
 
 /**
@@ -122,9 +133,9 @@ const URGENT_MS = 6 * 60 * 60 * 1000;
  * → a status phrase. `now` is passed in; the server alone decides expiry (A3).
  */
 export function reasonOf(row: DeskRow, now: Date): Reason {
+  const stop = stopOf(row);
+  if (stop) return stop;
   const p = row.precheck;
-  if (p?.kind === "NO_ENVELOPE") return { kind: "stop", stop: "NO_ENVELOPE" };
-  if (p?.kind === "SHORT") return { kind: "stop", stop: "SHORT", shortMinor: p.shortMinor ?? 0 };
   if (row.status === "QUARANTINED") {
     if (row.quarantineReason === "PARSE_FAILED") return { kind: "parse" };
     if (row.quarantineReason === "UNSUPPORTED_CONTENT") return { kind: "unsupported" };

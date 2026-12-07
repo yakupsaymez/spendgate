@@ -10,9 +10,12 @@ import { Amount } from "../ui/marks";
 const PATH: Record<ArithmeticCheck["kind"], (line: number) => string> = {
   lineVat: (i) => `lines.${i}.vatMinor`,
   lineNet: (i) => `lines.${i}.netMinor`,
+  discountCap: () => "documentDiscountMinor",
   netSum: () => "netMinor",
   vatSum: () => "vatMinor",
+  withheldSum: () => "withheldVatMinor",
   headerGross: () => "grossMinor",
+  headerPayable: () => "payableMinor",
 };
 
 /**

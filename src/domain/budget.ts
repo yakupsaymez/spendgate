@@ -43,6 +43,39 @@ export function checkLimitChange(
   return newLimitMinor >= b.reservedMinor + b.ledgerMinor ? null : "LIMIT_BELOW_COMMITTED";
 }
 
+const istanbulMonth = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Istanbul",
+  year: "numeric",
+  month: "2-digit",
+});
+
+/** A5: whether the `YYYY-MM` period lies wholly before the Europe/Istanbul month of `now`. */
+export function periodEnded(period: string, now: Date): boolean {
+  const parts = istanbulMonth.formatToParts(now);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return period < `${part("year")}-${part("month")}`;
+}
+
+/**
+ * AC10.3: a period closes only once, only after its Istanbul month has ended (A5), and only when
+ * nothing is held (`reserved = 0`). Read under the envelope lock, so it serializes with SUBMIT.
+ */
+export function checkClose(
+  b: Balance,
+  closedAt: Date | null,
+  period: string,
+  now: Date,
+): "PERIOD_CLOSED" | "PERIOD_NOT_ENDED" | "OPEN_RESERVATIONS_EXIST" | null {
+  if (closedAt !== null) return "PERIOD_CLOSED";
+  if (!periodEnded(period, now)) return "PERIOD_NOT_ENDED";
+  return b.reservedMinor > 0 ? "OPEN_RESERVATIONS_EXIST" : null;
+}
+
+/** AC10.4: a closed period takes no SUBMIT and no limit change; REVERSE is not guarded here. */
+export function checkOpen(env: { closedAt: Date | null }): "PERIOD_CLOSED" | null {
+  return env.closedAt === null ? null : "PERIOD_CLOSED";
+}
+
 /** State table rows 9 and 15. */
 export function canSubmit(doc: { status: DocumentStatus }): boolean {
   return doc.status === "EXTRACTED" || doc.status === "EXPIRED";
@@ -66,7 +99,7 @@ type Precheck = {
  * Informational E2/E4 preview read without a lock; SUBMIT recomputes under `FOR UPDATE` and may
  * still answer 409. `null` balance = no envelope for the document's department and month (E1).
  */
-export function precheck(b: Balance | null, amountMinor: number): Precheck {
+export function precheck(b: Balance | null, amountMinor: number, closed = false): Precheck {
   if (b === null) {
     return {
       kind: "NO_ENVELOPE",
@@ -78,9 +111,10 @@ export function precheck(b: Balance | null, amountMinor: number): Precheck {
     };
   }
   const availableMinor = availableOf(b);
-  const short = checkReserve(b, amountMinor) !== null;
+  // AC10.4: a closed period refuses SUBMIT whatever the balance; the preview says so first.
+  const short = !closed && checkReserve(b, amountMinor) !== null;
   return {
-    kind: short ? "SHORT" : "OK",
+    kind: closed ? "PERIOD_CLOSED" : short ? "SHORT" : "OK",
     limitMinor: b.limitMinor,
     reservedMinor: b.reservedMinor,
     ledgerMinor: b.ledgerMinor,
