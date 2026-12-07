@@ -1,0 +1,170 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import {
+  AUDIT_EVENTS,
+  DOCUMENT_STATUSES,
+  LIVE_STATUSES,
+  QUARANTINE_REASONS,
+  UPLOAD_MIMES,
+} from "../contracts/documents";
+import { departments, minor, users } from "./schema-core";
+
+/** Document intake tables (documents, lines, audit trail); re-exported by `schema.ts`. */
+export const documentStatus = pgEnum("document_status", DOCUMENT_STATUSES);
+export const quarantineReason = pgEnum("quarantine_reason", QUARANTINE_REASONS);
+export const auditEvent = pgEnum("audit_event", AUDIT_EVENTS);
+
+export const documents = pgTable(
+  "documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    status: documentStatus("status").notNull().default("UPLOADED"),
+    quarantineReason: quarantineReason("quarantine_reason"),
+    departmentId: uuid("department_id")
+      .notNull()
+      .references(() => departments.id),
+    uploadedBy: uuid("uploaded_by")
+      .notNull()
+      .references(() => users.id),
+    fileName: text("file_name").notNull(),
+    // Extraction fields stay NULL when extraction failed (PARSE_FAILED).
+    supplierTaxId: text("supplier_tax_id"),
+    invoiceNo: text("invoice_no"),
+    // D1 duplicate key part; derived from invoiceNo by `normalizeInvoiceNo`.
+    invoiceNoNormalized: text("invoice_no_normalized"),
+    invoiceDate: date("invoice_date", { mode: "string" }),
+    currency: text("currency"),
+    netMinor: minor("net_minor"),
+    vatMinor: minor("vat_minor"),
+    grossMinor: minor("gross_minor"),
+    // AC10.1/AC10.2 (ADR-0004 §5): header discount, withheld VAT and payable; NULL like net when unparsed.
+    documentDiscountMinor: minor("document_discount_minor"),
+    withheldVatMinor: minor("withheld_vat_minor"),
+    payableMinor: minor("payable_minor"),
+    manuallyCorrected: boolean("manually_corrected").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Slice 9: the stored upload. All four NULL for documents from before file storage.
+    fileSha256: text("file_sha256"),
+    fileMime: text("file_mime"),
+    fileSizeBytes: integer("file_size_bytes"),
+    fileStorageKey: text("file_storage_key"),
+  },
+  (t) => [
+    index("documents_created_at_idx").on(t.createdAt),
+    check(
+      "documents_file_all_or_none",
+      sql`num_nonnulls(${t.fileSha256}, ${t.fileMime}, ${t.fileSizeBytes}, ${t.fileStorageKey}) IN (0, 4)`,
+    ),
+    check("documents_file_sha256_hex", sql`${t.fileSha256} ~ '^[0-9a-f]{64}$'`),
+    check(
+      "documents_file_mime_known",
+      sql`${t.fileMime} IN (${sql.raw(UPLOAD_MIMES.map((m) => `'${m}'`).join(", "))})`,
+    ),
+    check("documents_file_size_range", sql`${t.fileSizeBytes} BETWEEN 1 AND 10485760`),
+    // Content-addressed: the key is derived from the hash, so no path can come from elsewhere.
+    check(
+      "documents_file_key_derived",
+      sql`${t.fileStorageKey} = substr(${t.fileSha256}, 1, 2) || '/' || ${t.fileSha256}`,
+    ),
+    // Any status that passed extraction must carry a complete header (defence in depth for M4).
+    check(
+      "documents_extracted_fields_present",
+      sql`${t.status} NOT IN ('EXTRACTED', 'RESERVED', 'EXPIRED', 'POSTED') OR (
+        ${t.supplierTaxId} IS NOT NULL AND ${t.invoiceNo} IS NOT NULL AND ${t.invoiceDate} IS NOT NULL
+        AND ${t.currency} IS NOT NULL AND ${t.netMinor} IS NOT NULL AND ${t.vatMinor} IS NOT NULL
+        AND ${t.grossMinor} IS NOT NULL)`,
+    ),
+    // AC10.1/AC10.2: a document that passed validation carries its discount and withholding, and
+    // the payable amount is exactly gross − withheld (defence in depth for the 0-tolerance check).
+    check(
+      "documents_passed_payable_consistent",
+      sql`${t.status} NOT IN ('EXTRACTED', 'RESERVED', 'EXPIRED', 'POSTED', 'REJECTED', 'REVERSED') OR (
+        ${t.documentDiscountMinor} IS NOT NULL AND ${t.withheldVatMinor} IS NOT NULL
+        AND ${t.payableMinor} = ${t.grossMinor} - ${t.withheldVatMinor})`,
+    ),
+    // D1/D2: a live document always carries a valid, non-empty duplicate key.
+    check(
+      "documents_live_key_valid",
+      sql`${t.status} NOT IN ('EXTRACTED', 'RESERVED', 'EXPIRED', 'POSTED') OR (
+        ${t.invoiceNoNormalized} IS NOT NULL AND ${t.invoiceNoNormalized} <> ''
+        AND ${t.supplierTaxId} ~ '^[0-9]{10,11}$')`,
+    ),
+    // M1/ADR-0003: TRY is enforced only once validation passed; quarantined USD (AC1.7) still persists.
+    check(
+      "documents_passed_currency_try",
+      sql`${t.status} NOT IN ('EXTRACTED', 'RESERVED', 'EXPIRED', 'POSTED', 'REJECTED', 'REVERSED')
+        OR ${t.currency} = 'TRY'`,
+    ),
+    // D2: only live documents hold the key; DISCARDED/REJECTED/REVERSED/QUARANTINED free it.
+    uniqueIndex("documents_duplicate_key_idx")
+      .on(t.supplierTaxId, t.invoiceNoNormalized)
+      .where(sql`${t.status} IN (${sql.raw(LIVE_STATUSES.map((s) => `'${s}'`).join(", "))})`),
+    // ADR-0004 §4: a file is held only by a live document; closed or unparsed ones free it.
+    uniqueIndex("documents_file_sha256_live_idx")
+      .on(t.fileSha256)
+      .where(
+        sql`${t.fileSha256} IS NOT NULL AND ${t.status} IN (${sql.raw(LIVE_STATUSES.map((s) => `'${s}'`).join(", "))})`,
+      ),
+  ],
+);
+
+export const documentLines = pgTable(
+  "document_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    description: text("description").notNull(),
+    quantityMilli: minor("quantity_milli").notNull(),
+    unitPriceMinor: minor("unit_price_minor").notNull(),
+    discountMinor: minor("discount_minor").notNull(),
+    vatRate: integer("vat_rate").notNull(),
+    // AC10.1: VAT withholding ratio in tenths (0 = none).
+    withholdingTenths: integer("withholding_tenths").notNull().default(0),
+    // Values read by the extractor (untrusted).
+    netMinorRead: minor("net_minor_read").notNull(),
+    vatMinorRead: minor("vat_minor_read").notNull(),
+    // Values computed by the domain (M2).
+    netMinor: minor("net_minor").notNull(),
+    vatMinor: minor("vat_minor").notNull(),
+  },
+  (t) => [
+    uniqueIndex("document_lines_document_position_idx").on(t.documentId, t.position),
+    check("document_lines_withholding_tenths_range", sql`${t.withholdingTenths} BETWEEN 0 AND 10`),
+  ],
+);
+
+/** Append-only: UPDATE/DELETE are rejected by a DB trigger (see drizzle/0001). */
+export const auditEvents = pgTable(
+  "audit_events",
+  {
+    // Monotonic identity gives a stable order for events written in the same transaction.
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id),
+    // NULL actor = SYSTEM.
+    actorId: uuid("actor_id").references(() => users.id),
+    event: auditEvent("event").notNull(),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("audit_events_document_idx").on(t.documentId, t.id)],
+);
