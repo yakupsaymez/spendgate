@@ -92,6 +92,23 @@ export const labels = {
       what: "Bu link artık geçerli değil: karar verilmiş ya da süresi dolmuş.",
       fix: "Yeni onay gerekiyorsa operatörden belgeyi yeniden onaya sunmasını isteyin.",
     },
+    EMAIL_ALREADY_EXISTS: {
+      what: "Bu e-posta zaten kayıtlı.",
+      fix: "Başka bir e-posta girin.",
+    },
+    DEPARTMENT_ALREADY_EXISTS: {
+      what: "Bu adda bir departman var.",
+      fix: "Başka bir ad girin.",
+    },
+    DEPARTMENT_ARCHIVED: {
+      what: "Departman arşivli.",
+      fix: "Aktif bir departman seçin; donmuş belgede elden çıkarıp yeniden yükleyin.",
+    },
+    LAST_FINANCE_ADMIN: {
+      what: "Son aktif Finans hesabı pasife alınamaz.",
+      fix: "Önce başka bir Finans hesabı açın.",
+    },
+    USER_DISABLED: { what: "Hesap pasif.", fix: "Listeyi yenileyin." },
     VALIDATION_FAILED: {
       what: "Gönderilen değerler kabul edilmedi.",
       fix: "İşaretli alanları kontrol edip yeniden gönderin.",

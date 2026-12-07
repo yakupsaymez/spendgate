@@ -8,9 +8,31 @@ import {
 } from "@tanstack/react-query";
 import { api } from "./api";
 import { ApiError, call, failure } from "./api-error";
+import { navigate } from "./route";
 
 const ME_KEY = ["auth", "me"] as const;
 const EXPIRED_KEY = ["auth", "expired"] as const;
+const PASSWORD_CHANGED_KEY = ["auth", "passwordChanged"] as const;
+
+/**
+ * Ends the session in the browser: the live ME query first, so every observer (App, Frame) sees
+ * the sign-out, then everything of the previous user; the URL drops back to the root screen.
+ * Used by logout and when an admin action ended the caller's own session (AC8.2, AC8.5).
+ */
+export function signOutLocally(qc: QueryClient, passwordChanged = false): void {
+  qc.setQueryData(PASSWORD_CHANGED_KEY, passwordChanged);
+  qc.setQueryData(ME_KEY, null);
+  qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "auth" });
+  navigate("/", true);
+}
+
+/** The caller's own password was just changed: the login form says why the session ended. */
+export function usePasswordChanged(): boolean {
+  return (
+    useQuery({ queryKey: PASSWORD_CHANGED_KEY, queryFn: () => false, staleTime: Infinity }).data ??
+    false
+  );
+}
 
 /**
  * Global session drop: any UNAUTHENTICATED answer (cookie expired, logged out elsewhere) sends
@@ -61,6 +83,7 @@ export function useLogin() {
     },
     onSuccess: (me) => {
       qc.setQueryData(EXPIRED_KEY, false);
+      qc.setQueryData(PASSWORD_CHANGED_KEY, false);
       qc.setQueryData(ME_KEY, me);
     },
   });
@@ -70,11 +93,6 @@ export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => call(() => api.auth.logout.$post()),
-    onSettled: () => {
-      // Update the live ME query first so every observer (App, Frame) sees the sign-out, then
-      // drop everything of the previous user (desk, documents, envelopes).
-      qc.setQueryData(ME_KEY, null);
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "auth" });
-    },
+    onSettled: () => signOutLocally(qc),
   });
 }

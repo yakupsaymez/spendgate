@@ -3,21 +3,30 @@ import "./base.css";
 import "./ui/ui.css";
 import "./screens/screens.css";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { StrictMode } from "react";
+import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { LangProvider } from "./i18n/provider";
-import { approvalTokenFromPath } from "./route";
+import { approvalTokenFromPath, navigate, useUrlState } from "./route";
+import { Admin } from "./screens/admin/admin";
 import { ApprovalScreen } from "./screens/approver/approval-page";
 import { Budget } from "./screens/budget/budget";
 import { Desk } from "./screens/desk/desk";
-import { PlainFrame } from "./screens/frame";
+import { currentScreen, PlainFrame } from "./screens/frame";
 import { LoginScreen } from "./screens/login";
 import { createQueryClient, useMe } from "./session";
 import { Loading } from "./ui/notice";
 
-/** One screen per role (DESIGN §4.1): OPERATOR → Desk, FINANCE → Budget. */
+/** DESIGN §6.1: OPERATOR → Desk; FINANCE → Budget, or Admin under `?view=admin` (§8.8). */
 function App() {
   const me = useMe();
+  const [url] = useUrlState();
+  const view = url.get("view");
+  const role = me.data?.role ?? null;
+  // A view the role does not have (OPERATOR on ?view=admin) is dropped from the URL.
+  useEffect(() => {
+    if (role !== null && view !== null && currentScreen(role, view) !== "admin")
+      navigate("/", true);
+  }, [role, view]);
   if (me.isPending) {
     return (
       <PlainFrame>
@@ -32,7 +41,8 @@ function App() {
       </PlainFrame>
     );
   }
-  return me.data.role === "FINANCE" ? <Budget /> : <Desk />;
+  const screen = currentScreen(me.data.role, view);
+  return screen === "admin" ? <Admin /> : screen === "budget" ? <Budget /> : <Desk />;
 }
 
 // The approval link opens without a session: the token is the APPROVER's only credential (A1).

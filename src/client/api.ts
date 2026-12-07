@@ -8,3 +8,5 @@ export type DocumentDetail = InferResponseType<(typeof api.documents)[":id"]["$g
 export type EnvelopeRow = InferResponseType<typeof api.envelopes.$get, 200>[number];
 export type ApprovalView = InferResponseType<(typeof api.approvals)[":token"]["$get"], 200>;
 export type Role = InferResponseType<typeof api.auth.me.$get, 200>["role"];
+export type AdminUser = InferResponseType<typeof api.admin.users.$get, 200>[number];
+export type AdminDepartment = InferResponseType<typeof api.admin.departments.$get, 200>[number];

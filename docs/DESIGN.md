@@ -2,7 +2,7 @@
 
 Bu dosya UI tasarımının tek doğruluk kaynağıdır (Dilim 7, Faz A.3'te `design-lab/SPEC.md`'den kalıcılaştırıldı). Kod ile bu dosya çelişirse bu dosya düzeltilir ya da kod buna uydurulur; kaynak sıralamasında şema, kontratlar ve ADR'ler bu dosyanın üstündedir.
 
-Uygulama yerleri: token'lar `src/client/tokens.css`, ilkel bileşenler `src/client/ui/`, ekranlar `src/client/screens/` (Masa `desk/`, Bütçe `budget/`, Onaycı `approver/`, klavye ve palet `keys/`).
+Uygulama yerleri: token'lar `src/client/tokens.css`, ilkel bileşenler `src/client/ui/`, ekranlar `src/client/screens/` (Masa `desk/`, Bütçe `budget/`, Yönetim `admin/`, Onaycı `approver/`, klavye ve palet `keys/`). `screens/screens.css` donmuştur; yeni ekranın stili kendi klasöründeki `.css` dosyasındadır (ör. `admin/admin.css`).
 
 ---
 
@@ -150,7 +150,7 @@ Ortak: köşe yarıçapı düğme 6 px, alan/çip/operatör 5 px, `kbd` ve "elle
 
 ### 6.1 Üst çubuk
 - Yükseklik en az 50 px, yatay iç boşluk 20 px, alt çizgi `--line`.
-- İçerik: logo · ekran gezinmesi (etkin olan `--ink` + 2 px alt çizgi) · arama düğmesi (250 px, `--s1` zemin, sağında `⌘ K`) · kullanıcı · dil seçici · `?` (kısayol yardımı).
+- İçerik: logo · ekran gezinmesi (etkin olan `--ink` + 2 px alt çizgi; OPERATOR: Masa; FINANCE: Bütçe · Yönetim, §8.8) · arama düğmesi (250 px, `--s1` zemin, sağında `⌘ K`) · kullanıcı · dil seçici · `?` (kısayol yardımı).
 - <1280 px: kullanıcı adı gizlenir. ≤900 px: sarar, gezinme ikinci satıra iner ve yatay kayar.
 
 ### 6.2 Link bandı (tek gösterimlik onay linki)
@@ -359,7 +359,7 @@ Kurallar:
 - Renk yalnız `var(--…)`; boşluk yalnız `var(--…)`, `0`, `auto`; `calc()` içinde yalnız `var()`. TSX'te `style` niteliği yok (Faz B'de `check-boundaries` ile kilitlenir).
 
 ### 8.5 Teyit ve hover
-- Teyit penceresi yalnız SUBMIT, DISCARD, APPROVE, REJECT, REVERSE için; ilk odak Vazgeç; tek tuşla tamamlanmaz. Limit kaydetme modalsızdır (yeni "kullanılabilir" satır içinde görünür).
+- Teyit penceresi yalnız SUBMIT, DISCARD, APPROVE, REJECT, REVERSE ve yönetimde ARCHIVE, DISABLE için; ilk odak Vazgeç; tek tuşla tamamlanmaz. Limit kaydetme modalsızdır (yeni "kullanılabilir" satır içinde görünür). Yönetim formları (yeni departman, düzenle, yeni kullanıcı, şifre yenile) aynı pencere iskeletini kullanır (§8.8).
 - Hover yalnız zemin tonunu değiştirir; hover'la açılan içerik ve `title` niteliği yoktur.
 
 ### 8.6 Bütçe (FINANCE)
@@ -380,6 +380,27 @@ Kurallar:
 ### 8.7 Onaycı
 - Yalnız linkle açılır; klavye kısayolu yok. Kalan süre düz metindir. Onayla/Reddet teyit penceresiyle.
 - Karar sonrası makbuz; süresi dolmuş/kullanılmış link (410) ve geçersiz link (404) ayrı ekranlar. Kimlik yerine yalnız rol gösterilir.
+
+### 8.8 Yönetim (FINANCE, Dilim 8)
+- Adres `/?view=admin`; üst çubukta "Bütçe · Yönetim" sekmeleri. Düz sol tık sayfayı yenilemeden geçer (`pushState`), değiştirici tuşlu tık tarayıcıya bırakılır; F5 görünümü korur. OPERATOR bu adresi açarsa URL köke döner.
+- Tek kaydırmalı sütun (24 px üst, 32 px yan, 72 px alt; ≤900 px'te 16 px), iki bölüm arası 40 px. Bölüm başlığı 16 px / 600 + gri "· N" sayısı; sağında tek ikincil küçük düğme.
+```
+┌ Spend|Gate   Bütçe   Yönetim             [ Ara…  ⌘K ]  finance@… (Finans)  TR|EN  ? ┐
+│ Departmanlar · 3                                           [Yeni departman…]       │
+│  Ad          Onaycı e-postası          Durum     Eylemler                          │
+│  Operations  approver@…                Aktif     [Düzenle…] [Arşivle…]             │
+│  Facilities  facilities-approver@…     Arşivli                                     │
+│ Kullanıcılar · 3                                            [Yeni kullanıcı…]       │
+│  E-posta              Rol       Durum   Açılış             Eylemler                │
+│  finance@… (siz)      Finans    Aktif   07.12.2026 10:00   [Şifre yenile…] [Pasife al…] │
+│  eski@…               Operatör  Pasif   01.12.2026 09:00                           │
+└────────────────────────────────────────────────────────────────────────────────────┘
+```
+- Tablolar `.tbl` ilkelidir. Rol ve durum düz metindir; "Arşivli" ve "Pasif" gri (`.mute`), rozet ya da renk yoktur. Arşivli/pasif satırda eylem düğmesi yoktur (işlemler tek yönlüdür).
+- Bütün formlar `ConfirmDialog` + `Field` ile açılır; değerler göndermeden önce `src/contracts/admin.ts` şemasıyla doğrulanır. Şifre alanları `type="password"`, `autocomplete="new-password"`; pencere her açılışta boş başlar. Form penceresinde ilk odak ilk alandadır; yalnız teyit olan ARCHIVE ve DISABLE pencerelerinde Vazgeç'tedir.
+- Hatalar pencere içinde `ErrorNotice` ile (kırmızı yalnız engelleyen bilgi, §5): `LAST_FINANCE_ADMIN`, `EMAIL_ALREADY_EXISTS`, `DEPARTMENT_ALREADY_EXISTS`, `DEPARTMENT_ARCHIVED`, `USER_DISABLED`. Başarı, sayfa başında `DoneNotice` canlı bölgesinde duyurulur.
+- Kendi hesabını pasife alma ya da kendi şifresini yenileme oturumu bitirir: önbellek temizlenir, URL köke döner, giriş formu görünür (şifre yenilemede "Şifreniz değişti" notu).
+- Arşivli departman her yerde adıyla okunur, yanına gri "(arşivli)" yazılır (liste, detay, bütçe, onay sayfası). Yükleme ve zarf seçicileri yalnız aktif departmanları listeler; karantina düzeltmesindeki seçici, belgenin mevcut arşivli departmanını "(arşivli)" etiketiyle tutar.
 
 ---
 

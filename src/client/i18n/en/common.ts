@@ -6,7 +6,7 @@ export const common: typeof tr = {
   loading: "Loading…",
   lang: { groupLabel: "Language", tr: "Türkçe", en: "English" },
   roles: { OPERATOR: "Operator", FINANCE: "Finance" },
-  screens: { label: "Screens", desk: "Desk", budget: "Budget" },
+  screens: { label: "Screens", desk: "Desk", budget: "Budget", admin: "Admin" },
   find: "Search or run a command",
   shortcuts: "Keyboard shortcuts",
   auth: {

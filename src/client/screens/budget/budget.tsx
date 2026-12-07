@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { EnvelopeRow } from "../../api";
 import { errorCodeOf } from "../../api-error";
+import { departmentLabel } from "../../format/department";
 import { formatPeriod } from "../../format/time";
 import type { Lang } from "../../i18n/lang";
 import { useI18n } from "../../i18n/provider";
@@ -170,7 +171,9 @@ export function Budget() {
                         select(e.id);
                       }}
                     >
-                      <span className="r-name">{e.departmentName}</span>
+                      <span className="r-name">
+                        {departmentLabel(t, e.departmentName, e.departmentArchived)}
+                      </span>
                       <span className="r-amt">
                         <Amount minor={e.availableMinor} />
                       </span>

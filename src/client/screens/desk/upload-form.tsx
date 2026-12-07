@@ -1,6 +1,7 @@
 import { type FormEvent, useRef, useState } from "react";
 import type { DocumentDetail } from "../../api";
 import { errorCodeOf } from "../../api-error";
+import { selectableDepartments } from "../../format/department";
 import { useI18n } from "../../i18n/provider";
 import { useDepartments, useUpload } from "../../queries/documents";
 import { Button, Field } from "../../ui/controls";
@@ -16,7 +17,9 @@ export function UploadForm({ onUploaded }: { onUploaded: (doc: DocumentDetail) =
   const [missingFile, setMissingFile] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const u = t.documents.upload;
-  const selected = departmentId || departments.data?.[0]?.id || "";
+  // AC8.4: an archived department takes no new document.
+  const open = selectableDepartments(departments.data);
+  const selected = departmentId || open[0]?.id || "";
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -48,7 +51,7 @@ export function UploadForm({ onUploaded }: { onUploaded: (doc: DocumentDetail) =
       <Field label={u.department}>
         {(p) => (
           <select {...p} value={selected} onChange={(e) => setDepartmentId(e.target.value)}>
-            {departments.data?.map((d) => (
+            {open.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
               </option>

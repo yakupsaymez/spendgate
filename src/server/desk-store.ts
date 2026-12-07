@@ -13,7 +13,11 @@ type LineRow = typeof documentLines.$inferSelect;
 
 const recentDocuments = (db: Db) =>
   db
-    .select({ d: documents, departmentName: departments.name })
+    .select({
+      d: documents,
+      departmentName: departments.name,
+      departmentArchivedAt: departments.archivedAt,
+    })
     .from(documents)
     .innerJoin(departments, eq(departments.id, documents.departmentId))
     .orderBy(desc(documents.createdAt), desc(documents.id))
@@ -133,7 +137,7 @@ export async function listDesk(db: Db): Promise<DeskRow[]> {
   ]);
   const balances = new Map(envelopes.map((e) => [`${e.departmentId}|${e.period}`, e]));
 
-  return docs.map(({ d, departmentName }) => {
+  return docs.map(({ d, departmentName, departmentArchivedAt }) => {
     const period = d.invoiceDate === null ? null : periodOf(d.invoiceDate);
     const balance = period === null ? null : (balances.get(`${d.departmentId}|${period}`) ?? null);
     return deskRowSchema.parse({
@@ -149,6 +153,7 @@ export async function listDesk(db: Db): Promise<DeskRow[]> {
       period,
       departmentId: d.departmentId,
       departmentName,
+      departmentArchived: departmentArchivedAt !== null,
       netMinor: d.netMinor,
       grossMinor: d.grossMinor,
       expiresAt: due.get(d.id) ?? null,

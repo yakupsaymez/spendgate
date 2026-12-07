@@ -1,14 +1,15 @@
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import {
   type DocumentFields,
   extractionSchema,
-  LIVE_STATUSES,
   normalizeInvoiceNo,
   type QuarantineReason,
 } from "../contracts/documents";
 import type { Db } from "../db/client";
-import { auditEvents, departments, documentLines, documents } from "../db/schema";
+import { auditEvents, documentLines, documents } from "../db/schema";
 import { applyDuplicateGate, canCorrect, diffFields, validateExtraction } from "../domain/document";
+import { lockDepartment } from "./department-guard";
+import { keyTaken, withDuplicateFallback } from "./duplicate-key";
 import type { ExtractionResult } from "./llm/extractor";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -16,59 +17,6 @@ type Querier = Db | Tx;
 type DocumentRow = typeof documents.$inferSelect;
 type LineRow = typeof documentLines.$inferSelect;
 type LineInput = DocumentFields["lines"][number];
-
-const DUPLICATE_KEY_INDEX = "documents_duplicate_key_idx";
-
-export async function departmentExists(q: Querier, id: string): Promise<boolean> {
-  const [row] = await q
-    .select({ id: departments.id })
-    .from(departments)
-    .where(eq(departments.id, id));
-  return row !== undefined;
-}
-
-/** D2: is the key held by another live document? `excludeId` skips the document being revalidated. */
-async function keyTaken(
-  q: Querier,
-  supplierTaxId: string,
-  invoiceNoNormalized: string,
-  excludeId?: string,
-): Promise<boolean> {
-  const [row] = await q
-    .select({ id: documents.id })
-    .from(documents)
-    .where(
-      and(
-        eq(documents.supplierTaxId, supplierTaxId),
-        eq(documents.invoiceNoNormalized, invoiceNoNormalized),
-        inArray(documents.status, LIVE_STATUSES),
-        excludeId ? ne(documents.id, excludeId) : undefined,
-      ),
-    )
-    .limit(1);
-  return row !== undefined;
-}
-
-function isDuplicateKeyViolation(err: unknown): boolean {
-  for (let e = err; e !== null && typeof e === "object"; e = (e as { cause?: unknown }).cause) {
-    const pg = e as { code?: unknown; constraint_name?: unknown };
-    if (pg.code === "23505" && pg.constraint_name === DUPLICATE_KEY_INDEX) return true;
-  }
-  return false;
-}
-
-/**
- * The pre-check misses keys held by still-uncommitted transactions; the partial unique index is the
- * real guarantee (AC2.5). A loser of that race reruns its whole transaction as DUPLICATE_CONFLICT.
- */
-async function withDuplicateFallback<T>(attempt: (forceDuplicate: boolean) => Promise<T>) {
-  try {
-    return await attempt(false);
-  } catch (err) {
-    if (!isDuplicateKeyViolation(err)) throw err;
-    return attempt(true);
-  }
-}
 
 /** Rebuilds the editable fields from stored rows; `null` when extraction never produced them. */
 function toFields(doc: DocumentRow, lines: LineRow[]): DocumentFields | null {
@@ -189,9 +137,17 @@ async function insertDocument(tx: Tx, values: typeof documents.$inferInsert): Pr
   return row.id;
 }
 
+type Persisted = { ok: true; id: string } | { ok: false; error: "DEPARTMENT_ARCHIVED" };
+const ARCHIVED = { ok: false, error: "DEPARTMENT_ARCHIVED" } as const;
+
+/** AC8.4: the authoritative department check, in the transaction that inserts the document. */
+const departmentOpen = async (tx: Tx, departmentId: string) =>
+  (await lockDepartment(tx, departmentId)) === "OK";
+
 /** State table row 1: header and lines stay NULL. */
-function insertParseFailed(db: Db, base: NewDocument, cause: string): Promise<string> {
-  return db.transaction(async (tx) => {
+function insertParseFailed(db: Db, base: NewDocument, cause: string): Promise<Persisted> {
+  return db.transaction(async (tx): Promise<Persisted> => {
+    if (!(await departmentOpen(tx, base.departmentId))) return ARCHIVED;
     const id = await insertDocument(tx, {
       ...base,
       status: "QUARANTINED",
@@ -199,19 +155,20 @@ function insertParseFailed(db: Db, base: NewDocument, cause: string): Promise<st
     });
     const event = statusEvent(id, null, UPLOADED, "PARSE_FAILED");
     await tx.insert(auditEvents).values({ ...event, after: { ...event.after, cause } });
-    return id;
+    return { ok: true, id };
   });
 }
 
 /**
  * SYSTEM step: untrusted extractor output → Zod → domain gate → duplicate gate → EXTRACTED | QUARANTINED.
  * The document and its outcome are written in one transaction, so UPLOADED is never committed.
+ * A department archived while the extractor ran refuses the insert (AC8.4).
  */
 export async function persistExtraction(
   db: Db,
   base: NewDocument,
   result: ExtractionResult,
-): Promise<string> {
+): Promise<Persisted> {
   const parsed = result.ok ? extractionSchema.safeParse(result.raw) : null;
   if (!parsed?.success) {
     return insertParseFailed(db, base, result.ok ? "SCHEMA_INVALID" : result.reason);
@@ -221,7 +178,8 @@ export async function persistExtraction(
   const invoiceNoNormalized = normalizeInvoiceNo(data.invoiceNo);
   try {
     return await withDuplicateFallback((forceDuplicate) =>
-      db.transaction(async (tx) => {
+      db.transaction(async (tx): Promise<Persisted> => {
+        if (!(await departmentOpen(tx, base.departmentId))) return ARCHIVED;
         const taken =
           forceDuplicate ||
           (contentReason === null && (await keyTaken(tx, data.supplierTaxId, invoiceNoNormalized)));
@@ -241,7 +199,7 @@ export async function persistExtraction(
         });
         await writeLines(tx, id, data.lines, lines);
         await tx.insert(auditEvents).values(statusEvent(id, null, UPLOADED, reason));
-        return id;
+        return { ok: true, id };
       }),
     );
   } catch (err) {
@@ -260,9 +218,19 @@ async function hasFieldCorrections(tx: Tx, documentId: string): Promise<boolean>
   return row !== undefined;
 }
 
-type CorrectOutcome = "OK" | "NOT_FOUND" | "INVALID_TRANSITION" | "UNKNOWN_DEPARTMENT";
+type CorrectOutcome =
+  | "OK"
+  | "NOT_FOUND"
+  | "INVALID_TRANSITION"
+  | "UNKNOWN_DEPARTMENT"
+  | "DEPARTMENT_ARCHIVED";
 
-/** State table rows 6–7: field-level audit, then the full gate runs again (Q1, D3). */
+/**
+ * State table rows 6–7: field-level audit, then the full gate runs again (Q1, D3). The target
+ * department is always checked (AC8.4): a quarantined document of an archived department is
+ * rescued only by moving it, since an EXTRACTED document's department is frozen.
+ * Lock order: department → document.
+ */
 export function correctDocument(
   db: Db,
   id: string,
@@ -271,10 +239,11 @@ export function correctDocument(
 ): Promise<CorrectOutcome> {
   return withDuplicateFallback((forceDuplicate) =>
     db.transaction(async (tx): Promise<CorrectOutcome> => {
+      const department = await lockDepartment(tx, input.departmentId);
       const [doc] = await tx.select().from(documents).where(eq(documents.id, id)).for("update");
       if (!doc) return "NOT_FOUND";
       if (!canCorrect(doc)) return "INVALID_TRANSITION";
-      if (!(await departmentExists(tx, input.departmentId))) return "UNKNOWN_DEPARTMENT";
+      if (department !== "OK") return department;
 
       const changes = diffFields(toFields(doc, await linesOf(tx, id)), input);
       if (changes.length > 0) {

@@ -21,8 +21,9 @@ import {
   periodOf,
   toSafeMinor,
 } from "../domain/budget";
-import { loadApprovalLines, loadCorrections } from "./approval-view";
-import { departmentExists, type Tx } from "./document-store";
+import { approverOf, loadApprovalLines, loadCorrections } from "./approval-view";
+import { lockDepartment } from "./department-guard";
+import type { Tx } from "./document-store";
 import { hashToken } from "./session";
 import { expireByToken, expireLocked, lockDocument, lockTokenRows } from "./sla-store";
 
@@ -65,6 +66,7 @@ export async function listEnvelopes(db: Db) {
       id: budgetEnvelopes.id,
       departmentId: budgetEnvelopes.departmentId,
       departmentName: departments.name,
+      departmentArchivedAt: departments.archivedAt,
       period: budgetEnvelopes.period,
       limitMinor: budgetEnvelopes.limitMinor,
       reserved: sql<string>`(SELECT coalesce(sum(r.amount_minor), 0)::bigint FROM reservations r
@@ -75,22 +77,28 @@ export async function listEnvelopes(db: Db) {
     .from(budgetEnvelopes)
     .innerJoin(departments, eq(departments.id, budgetEnvelopes.departmentId))
     .orderBy(desc(budgetEnvelopes.period), asc(departments.name));
-  return rows.map(({ reserved, ledger, ...env }) => {
+  return rows.map(({ reserved, ledger, departmentArchivedAt, ...env }) => {
     const balance = {
       limitMinor: env.limitMinor,
       reservedMinor: toSafeMinor(reserved),
       ledgerMinor: toSafeMinor(ledger),
     };
-    return { ...env, ...balance, availableMinor: availableOf(balance) };
+    return {
+      ...env,
+      departmentArchived: departmentArchivedAt !== null,
+      ...balance,
+      availableMinor: availableOf(balance),
+    };
   });
 }
 
 type LimitInput = { departmentId: string; period: string; limitMinor: number };
 
-/** E5: creates the envelope or changes its limit, never below what is committed. */
+/** E5: creates the envelope or changes its limit, never below what is committed; never archived (AC8.4). */
 export function setLimit(db: Db, input: LimitInput) {
   return db.transaction(async (tx) => {
-    if (!(await departmentExists(tx, input.departmentId))) return "UNKNOWN_DEPARTMENT" as const;
+    const department = await lockDepartment(tx, input.departmentId);
+    if (department !== "OK") return department;
     await tx
       .insert(budgetEnvelopes)
       .values(input)
@@ -110,13 +118,16 @@ export function setLimit(db: Db, input: LimitInput) {
 type SubmitError =
   | "NOT_FOUND"
   | "INVALID_TRANSITION"
+  | "DEPARTMENT_ARCHIVED"
   | "ENVELOPE_NOT_FOUND"
   | "INSUFFICIENT_BUDGET";
 type SubmitOutcome = { ok: true; approvalLink: string } | { ok: false; error: SubmitError };
 
 /**
- * State table rows 9–10. Lock order: envelope → document. The unlocked peek only finds the
- * envelope; EXTRACTED fields are frozen, so re-checking the status under lock is sufficient.
+ * State table rows 9–10. Canonical lock order: department (share) → envelope → document. The
+ * unlocked peek only finds the department and the envelope; EXTRACTED fields are frozen, so
+ * re-checking the status and the department under lock is sufficient. An archived department is
+ * refused before the envelope is even looked up (AC8.4).
  */
 export async function submitDocument(
   db: Db,
@@ -131,10 +142,13 @@ export async function submitDocument(
   }
   const period = periodOf(peek.invoiceDate);
   return db.transaction(async (tx): Promise<SubmitOutcome> => {
+    const department = await lockDepartment(tx, peek.departmentId);
+    if (department === "DEPARTMENT_ARCHIVED") return { ok: false, error: department };
     const env = await lockEnvelope(tx, peek.departmentId, period);
     if (!env) return { ok: false, error: "ENVELOPE_NOT_FOUND" };
     const doc = await lockDocument(tx, id);
-    if (!doc || !canSubmit(doc) || doc.netMinor === null) {
+    const sameDepartment = doc?.departmentId === peek.departmentId;
+    if (!doc || !sameDepartment || !canSubmit(doc) || doc.netMinor === null) {
       return { ok: false, error: "INVALID_TRANSITION" };
     }
     // M4/M5: the validated header net is the only amount that touches the budget.
@@ -203,7 +217,11 @@ export async function readApproval(db: Db, rawToken: string, now: Date) {
   const t = await findToken(db, rawToken);
   if (!t) return "NOT_FOUND" as const;
   const [doc] = await db
-    .select({ d: documents, departmentName: departments.name })
+    .select({
+      d: documents,
+      departmentName: departments.name,
+      departmentArchivedAt: departments.archivedAt,
+    })
     .from(documents)
     .innerJoin(departments, eq(departments.id, documents.departmentId))
     .where(eq(documents.id, t.documentId));
@@ -218,6 +236,7 @@ export async function readApproval(db: Db, rawToken: string, now: Date) {
   return {
     fileName: d.fileName,
     departmentName: doc.departmentName,
+    departmentArchived: doc.departmentArchivedAt !== null,
     supplierTaxId: d.supplierTaxId,
     invoiceNo: d.invoiceNo,
     invoiceDate: d.invoiceDate,
@@ -267,16 +286,12 @@ export async function decideToken(db: Db, rawToken: string, decision: Decision, 
     }
     // REJECTED leaves the live statuses, so the partial unique index frees the key (D2).
     await tx.update(documents).set({ status }).where(eq(documents.id, doc.id));
-    const [dept] = await tx
-      .select({ approverEmail: departments.approverEmail })
-      .from(departments)
-      .where(eq(departments.id, doc.departmentId));
     await tx.insert(auditEvents).values({
       documentId: doc.id,
       actorId: null,
       event: approved ? "APPROVED" : "REJECTED",
       before: { status: doc.status },
-      after: { status, approver: dept?.approverEmail ?? null },
+      after: { status, approver: await approverOf(tx, doc.id, doc.departmentId) },
     });
     return "OK" as const;
   });

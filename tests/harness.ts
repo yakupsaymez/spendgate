@@ -59,10 +59,18 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
   const setNow = (at: Date | null) => {
     pinnedNow = at;
   };
-  const extractor: LLMExtractorPort =
+  const inner: LLMExtractorPort =
     mode === "fake"
       ? new FakeLLMAdapter(scripts)
       : replayAdapter((body) => scriptReply(scripts.get(fileNameOf(body) ?? ""))).adapter;
+  // Counts extractor calls so a suite can prove a refusal happened before any AI work (AC8.4).
+  let calls = 0;
+  const extractor: LLMExtractorPort = {
+    extract: (request) => {
+      calls += 1;
+      return inner.extract(request);
+    },
+  };
 
   const loginCookie = async (creds: { email: string; password: string }) => {
     const res = await h.client.auth.login.$post({ json: creds });
@@ -178,5 +186,6 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
     approval,
     reverse,
     setNow,
+    extractCalls: () => calls,
   };
 }

@@ -4,6 +4,7 @@ import { canSubmit } from "../../../domain/budget";
 import { canCorrect, canDiscard } from "../../../domain/document";
 import type { DocumentDetail } from "../../api";
 import { errorCodeOf } from "../../api-error";
+import { departmentLabel } from "../../format/department";
 import { correctionsOfAudit, fieldLabel, fieldValue, originalReading } from "../../format/fields";
 import { formatMinor } from "../../format/money";
 import { formatCalendarDate, formatInstant, formatPeriod } from "../../format/time";
@@ -71,7 +72,7 @@ export function DocPane({
   };
 
   const envelope = t.desk.envelopeOf(
-    row.departmentName,
+    departmentLabel(t, row.departmentName, row.departmentArchived),
     row.period ? formatPeriod(row.period, lang) : "—",
   );
   const stop = row.precheck?.kind === "SHORT" || row.precheck?.kind === "NO_ENVELOPE";
@@ -251,7 +252,7 @@ export function DocPane({
                 <dt>{p.file}</dt>
                 <dd>{doc.fileName}</dd>
                 <dt>{p.department}</dt>
-                <dd>{row.departmentName}</dd>
+                <dd>{departmentLabel(t, row.departmentName, row.departmentArchived)}</dd>
                 {row.period && (
                   <>
                     <dt>{p.period}</dt>

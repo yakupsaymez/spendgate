@@ -1,5 +1,6 @@
 import type { MouseEvent } from "react";
 import type { DeskRow } from "../../../contracts/desk";
+import { departmentLabel } from "../../format/department";
 import { formatMinor } from "../../format/money";
 import { formatCalendarDate, formatPeriod } from "../../format/time";
 import type { Dictionary } from "../../i18n/dictionary";
@@ -89,7 +90,7 @@ function Row({
   const { t, lang } = useI18n();
   const title = row.invoiceNo;
   const sub = [
-    row.departmentName,
+    departmentLabel(t, row.departmentName, row.departmentArchived),
     row.period && formatPeriod(row.period, lang),
     title && row.fileName,
   ].filter(Boolean);

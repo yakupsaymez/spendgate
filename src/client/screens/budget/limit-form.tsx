@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { errorCodeOf } from "../../api-error";
+import { selectableDepartments } from "../../format/department";
 import { parseMoney } from "../../format/money";
 import { currentPeriod, monthNames } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
@@ -22,7 +23,9 @@ export function LimitForm({ onSaved }: { onSaved: (period: string) => void }) {
   const thisYear = Number(currentPeriod(new Date()).slice(0, 4));
   const years = Array.from({ length: 7 }, (_, i) => String(thisYear + 1 - i));
   const f = t.budget.limitForm;
-  const selected = departmentId || departments.data?.[0]?.id || "";
+  // AC8.4: an archived department gets no new envelope.
+  const open = selectableDepartments(departments.data);
+  const selected = departmentId || open[0]?.id || "";
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -43,7 +46,7 @@ export function LimitForm({ onSaved }: { onSaved: (period: string) => void }) {
       <Field label={f.department}>
         {(p) => (
           <select {...p} value={selected} onChange={(e) => setDepartmentId(e.target.value)}>
-            {departments.data?.map((d) => (
+            {open.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
               </option>

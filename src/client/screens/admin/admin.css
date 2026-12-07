@@ -1,0 +1,52 @@
+/* Admin screen (docs/DESIGN.md §8.8). Tokens only; screens.css stays untouched. */
+@layer screens {
+  .admin {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--sp-24) var(--sp-32) var(--sp-72);
+  }
+
+  .admin > .notice {
+    margin-bottom: var(--sp-16);
+  }
+
+  .admin-sec + .admin-sec {
+    margin-top: var(--sp-40);
+  }
+
+  .admin-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-12);
+    margin-bottom: var(--sp-12);
+  }
+
+  .admin-h h2 {
+    font-size: var(--fs-lead);
+    font-weight: var(--w-heading);
+    line-height: var(--lh-title);
+  }
+
+  .admin-h .btn {
+    margin-left: auto;
+  }
+
+  .admin-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-6);
+  }
+
+  .admin .tbl td,
+  .admin .tbl th {
+    vertical-align: middle;
+  }
+
+  @media (max-width: 900px) {
+    .admin {
+      padding: var(--sp-16);
+    }
+  }
+}

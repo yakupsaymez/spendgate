@@ -26,6 +26,8 @@ export default defineConfig({
       "/approvals": apiTarget,
       "/desk": apiTarget,
       "/budget": apiTarget,
+      // Slice 8 API; the Admin screen itself is the SPA root under `?view=admin`.
+      "/admin": apiTarget,
     },
   },
   test: {

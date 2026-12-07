@@ -42,7 +42,7 @@ export function budgetRoutes(db: Db, auth: Auth, now: () => Date) {
         const outcome = await setLimit(db, c.req.valid("json"));
         if (outcome === "UNKNOWN_DEPARTMENT")
           return c.json({ error: outcome satisfies ApiErrorCode }, 422);
-        if (outcome === "LIMIT_BELOW_COMMITTED")
+        if (outcome === "LIMIT_BELOW_COMMITTED" || outcome === "DEPARTMENT_ARCHIVED")
           return c.json({ error: outcome satisfies ApiErrorCode }, 409);
         return c.json(await listEnvelopes(db), 200);
       },

@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { Role } from "../api";
 import { useI18n } from "../i18n/provider";
+import { navigate, useUrlState } from "../route";
 import { useLogout, useMe } from "../session";
 import { Brand } from "../ui/brand";
 import { Button, Kbd } from "../ui/controls";
@@ -9,8 +10,26 @@ import { LangSwitch } from "../ui/lang-switch";
 const MOD = typeof navigator !== "undefined" && /Mac/.test(navigator.platform) ? "⌘" : "Ctrl";
 export const modKey = (k: string) => `${MOD} ${k}`;
 
-/** One screen per role: OPERATOR works the Desk, FINANCE the Budget (DESIGN §4.1). */
-const SCREEN: Record<Role, "desk" | "budget"> = { OPERATOR: "desk", FINANCE: "budget" };
+type Screen = { key: "desk" | "budget" | "admin"; href: string };
+/** OPERATOR works the Desk; FINANCE the Budget and the Admin screen (DESIGN §6.1, §8.8). */
+const SCREENS: Record<Role, Screen[]> = {
+  OPERATOR: [{ key: "desk", href: "/" }],
+  FINANCE: [
+    { key: "budget", href: "/" },
+    { key: "admin", href: "/?view=admin" },
+  ],
+};
+
+/** The screen the URL shows: `?view=admin` for FINANCE, the role's first screen otherwise. */
+export const currentScreen = (role: Role, view: string | null): Screen["key"] =>
+  role === "FINANCE" && view === "admin" ? "admin" : (SCREENS[role][0]?.key ?? "desk");
+
+/** A plain left click switches screens without a reload; modified clicks stay with the browser. */
+function onScreenClick(e: MouseEvent<HTMLAnchorElement>, href: string) {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  navigate(href);
+}
 
 /** Top bar for signed-in screens: brand, the role's screen, search, who, language, help. */
 export function Frame({
@@ -25,7 +44,9 @@ export function Frame({
   const { t } = useI18n();
   const me = useMe().data;
   const logout = useLogout();
-  const screen = me ? SCREEN[me.role] : "desk";
+  const [url] = useUrlState();
+  const role = me?.role ?? "OPERATOR";
+  const screen = currentScreen(role, url.get("view"));
   return (
     <>
       <a className="skip" href="#main">
@@ -34,9 +55,16 @@ export function Frame({
       <header id="top">
         <Brand />
         <nav aria-label={t.common.screens.label}>
-          <a href="/" aria-current="page">
-            {t.common.screens[screen]}
-          </a>
+          {SCREENS[role].map((s) => (
+            <a
+              key={s.key}
+              href={s.href}
+              aria-current={s.key === screen ? "page" : undefined}
+              onClick={(e) => onScreenClick(e, s.href)}
+            >
+              {t.common.screens[s.key]}
+            </a>
+          ))}
         </nav>
         <button type="button" className="find" onClick={onFind}>
           <span>{t.common.find}</span>
