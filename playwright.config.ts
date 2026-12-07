@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { assertTestDatabaseName } from "./tests/db-guard";
 
-// Dedicated ports so E2E never collides with `dev:server` (3000) / `dev:client` (5173).
+// Dedicated ports so E2E never collides with `dev:server` (3000) / `dev:client` (5175).
 const API_PORT = 3100;
 const WEB_PORT = 5174;
 export const E2E_DATABASE_URL =
