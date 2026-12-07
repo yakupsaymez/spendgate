@@ -360,6 +360,7 @@ Kurallar:
 
 ### 8.5 Teyit ve hover
 - Teyit penceresi yalnız SUBMIT, DISCARD, APPROVE, REJECT, REVERSE ve yönetimde ARCHIVE, DISABLE için; ilk odak Vazgeç; tek tuşla tamamlanmaz. Limit kaydetme modalsızdır (yeni "kullanılabilir" satır içinde görünür). Yönetim formları (yeni departman, düzenle, yeni kullanıcı, şifre yenile) aynı pencere iskeletini kullanır (§8.8).
+- Dönem kapatma (Dilim 10, AC10.3) geri alınamaz; bu yüzden ConfirmDialog ister: ilk odak Vazgeç, onay düğmesi "Dönemi kapat".
 - Hover yalnız zemin tonunu değiştirir; hover'la açılan içerik ve `title` niteliği yoktur.
 
 ### 8.6 Bütçe (FINANCE)
