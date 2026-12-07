@@ -136,3 +136,85 @@ describe("check-boundaries", () => {
     }
   });
 });
+
+describe("design lock (AC7.3)", () => {
+  const page = (rel: string, content: string) => run(fixture({ [rel]: `${content}\n` }));
+
+  it("rejects raw colours in page CSS", () => {
+    for (const decl of [
+      "color: #c2202b;",
+      "background: #FFF;",
+      "border-color: rgb(0 0 0);",
+      "color: rgba(0, 0, 0, 0.5);",
+      "fill: hsl(0 50% 50%);",
+      "color: hsla(0, 50%, 50%, 1);",
+      "color: oklch(0.6 0.2 30);",
+      "color: color-mix(in srgb, var(--ink), white);",
+    ]) {
+      const res = page("src/client/screens/a.css", `.a { ${decl} }`);
+      expect(res.status, decl).toBe(1);
+      expect(res.output, decl).toContain("design lock");
+    }
+  });
+
+  it("rejects spacing outside var(--…), 0 and auto in page CSS", () => {
+    for (const decl of [
+      "padding: 8px;",
+      "margin: 0 1rem;",
+      "gap: 4px;",
+      "padding-inline: var(--sp-4) 2px;",
+      "margin-top: calc(var(--sp-4) + 2px);",
+      "inset: 10%;",
+    ]) {
+      expect(page("src/client/screens/a.css", `.a { ${decl} }`).status, decl).toBe(1);
+    }
+  });
+
+  it("accepts token-only page CSS, ID selectors and media queries", () => {
+    const css = [
+      "/* #c2202b in a comment is fine */",
+      "#top, #link-band:hover { color: var(--ink); background: var(--s1); }",
+      ".a { padding: var(--sp-4) 0; margin: 0 auto; gap: var(--sp-2);",
+      "  margin-left: calc(var(--sp-4) * -1); width: 440px; border: var(--stroke) solid var(--line); }",
+      "@media (min-width: 1280px) { .a { padding-block: var(--sp-8); } }",
+    ].join("\n");
+    const res = page("src/client/screens/a.css", css);
+    expect(res.status, res.output).toBe(0);
+  });
+
+  it("lets tokens.css and src/client/ui/** hold raw values", () => {
+    expect(page("src/client/tokens.css", ":root { --acc: #1c2f5e; --sp-2: 2px; }").status).toBe(0);
+    expect(page("src/client/ui/ui.css", ".x { padding: 2px; color: rgb(0 0 0); }").status).toBe(0);
+    expect(
+      page("src/client/ui/x.tsx", "export const X = () => <i style={{ color: '#fff' }} />;").status,
+    ).toBe(0);
+  });
+
+  it("rejects an inline style attribute in page TSX, found by AST", () => {
+    for (const code of [
+      "export const A = () => <div style={{ padding: 4 }} />;",
+      "const s = {};\nexport const A = () => <div className='a' style={s} />;",
+      "export const A = () => (\n  <p\n    style={undefined}\n  />\n);",
+    ]) {
+      const res = page("src/client/screens/a.tsx", code);
+      expect(res.status, code).toBe(1);
+      expect(res.output, code).toContain("inline style");
+    }
+  });
+
+  it("rejects raw colour literals in page TSX/TS but not look-alikes", () => {
+    for (const code of [
+      'export const c = "#1c2f5e";',
+      "export const c = 'rgba(0,0,0,.4)';",
+      'export const A = () => <svg><path fill="#000" /></svg>;',
+    ]) {
+      expect(page("src/client/screens/a.tsx", code).status, code).toBe(1);
+    }
+    const ok = [
+      'export const A = () => <a href="#main" data-style="x">skip</a>;',
+      "// style={{ color: '#fff' }} in a comment\nexport const s = 'style';",
+      'export const p = "stroke: currentColor";',
+    ].join("\n");
+    expect(page("src/client/screens/a.tsx", ok).status).toBe(0);
+  });
+});

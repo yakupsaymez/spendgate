@@ -8,11 +8,13 @@ import { Button } from "../../ui/controls";
  */
 export function LinkBand({ link, onClose }: { link: string; onClose: () => void }) {
   const { t } = useI18n();
+  // The server returns a path; the approver needs a link that opens on its own.
+  const url = link.startsWith("/") ? `${window.location.origin}${link}` : link;
   const b = t.desk.band;
   const [copied, setCopied] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const copy = () =>
-    navigator.clipboard.writeText(link).then(
+    navigator.clipboard.writeText(url).then(
       () => {
         setCopied(true);
         setNote(b.copied);
@@ -27,7 +29,7 @@ export function LinkBand({ link, onClose }: { link: string; onClose: () => void 
       <input
         className="code lb-link"
         readOnly
-        value={link}
+        value={url}
         aria-label={b.linkLabel}
         onFocus={(e) => e.currentTarget.select()}
         onCopy={() => {

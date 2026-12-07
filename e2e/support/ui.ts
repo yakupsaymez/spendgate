@@ -83,7 +83,9 @@ export async function submitForApproval(page: Page, label = tr.common.actions.su
   const field = page.getByRole("textbox", { name: tr.desk.band.linkLabel });
   await expect(field).toBeVisible();
   const link = await field.inputValue();
-  expect(link).toMatch(/\/approve\/[A-Za-z0-9_-]{43}$/);
+  // The band shows an absolute URL on the app's own origin, never a bare path.
+  expect(new URL(link).origin).toBe(new URL(page.url()).origin);
+  expect(new URL(link).pathname).toMatch(/^\/approve\/[A-Za-z0-9_-]{43}$/);
   await openDocument(page, id);
   await expectStatus(sheet(page), "RESERVED");
   return link;

@@ -564,7 +564,7 @@
   /* palette and help */
   .palette {
     width: min(var(--palette-w), 94vw);
-    margin-top: 12vh;
+    margin-top: var(--palette-top);
   }
 
   .pl-q {
