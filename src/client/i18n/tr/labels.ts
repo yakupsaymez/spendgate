@@ -89,6 +89,14 @@ export const labels = {
       what: "Zarfta yeterli bütçe yok; belge masada kaldı.",
       fix: "Finans ekibinden limit artışı isteyin ya da bekleyen onayların sonuçlanmasını bekleyin.",
     },
+    OPEN_RESERVATIONS_EXIST: {
+      what: "Bu dönemde onay bekleyen bloke var.",
+      fix: "Bekleyen belgeler onaylanana, reddedilene ya da süresi dolana kadar bekleyin.",
+    },
+    PERIOD_CLOSED: {
+      what: "Bu dönem kapatıldı; sunma ve limit değişikliği yapılamaz.",
+      fix: "Faturayı doğru dönemle yeniden yükleyin; yalnız ters kayıt açıktır.",
+    },
     LIMIT_BELOW_COMMITTED: {
       what: "Limit, bloke ve deftere işlenmiş tutarın altına inemez.",
       fix: "Kullanım toplamına eşit ya da daha yüksek bir limit girin.",

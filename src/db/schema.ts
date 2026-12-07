@@ -187,8 +187,12 @@ export const budgetEnvelopes = pgTable(
     limitMinor: minor("limit_minor").notNull(),
     currency: text("currency").notNull().default(CURRENCY),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // AC10.3/AC10.4: NULL = open. A closed period takes no SUBMIT and no limit change; REVERSE stays.
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    closedBy: uuid("closed_by").references(() => users.id),
   },
   (t) => [
+    check("budget_envelopes_closed_paired", sql`(${t.closedAt} IS NULL) = (${t.closedBy} IS NULL)`),
     uniqueIndex("budget_envelopes_department_period_idx").on(t.departmentId, t.period),
     check("budget_envelopes_period_format", sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
     check("budget_envelopes_limit_nonnegative", sql`${t.limitMinor} >= 0`),

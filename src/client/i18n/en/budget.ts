@@ -34,6 +34,14 @@ export const budget: typeof tr = {
     year: "Year",
     month: "Month",
   },
+  closed: "Closed",
+  closedNote: "Period closed: no submission and no limit change; only reversals stay open.",
+  close: {
+    button: "Close period",
+    title: "Close this period?",
+    intro: (envelope: string) =>
+      `${envelope} will be closed. No document can be submitted and the limit cannot change; reversals stay open. Closing cannot be undone.`,
+  },
   reverse: {
     title: "Post a reversal?",
     intro: (amount: string) =>

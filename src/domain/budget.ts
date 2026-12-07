@@ -43,6 +43,23 @@ export function checkLimitChange(
   return newLimitMinor >= b.reservedMinor + b.ledgerMinor ? null : "LIMIT_BELOW_COMMITTED";
 }
 
+/**
+ * AC10.3: a period closes only when nothing is held (`reserved = 0`) and only once. Read under
+ * the envelope lock, so it serializes with SUBMIT.
+ */
+export function checkClose(
+  b: Balance,
+  closedAt: Date | null,
+): "PERIOD_CLOSED" | "OPEN_RESERVATIONS_EXIST" | null {
+  if (closedAt !== null) return "PERIOD_CLOSED";
+  return b.reservedMinor > 0 ? "OPEN_RESERVATIONS_EXIST" : null;
+}
+
+/** AC10.4: a closed period takes no SUBMIT and no limit change; REVERSE is not guarded here. */
+export function checkOpen(env: { closedAt: Date | null }): "PERIOD_CLOSED" | null {
+  return env.closedAt === null ? null : "PERIOD_CLOSED";
+}
+
 /** State table rows 9 and 15. */
 export function canSubmit(doc: { status: DocumentStatus }): boolean {
   return doc.status === "EXTRACTED" || doc.status === "EXPIRED";

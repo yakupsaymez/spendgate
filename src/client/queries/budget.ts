@@ -40,6 +40,19 @@ export function useSaveLimit() {
   });
 }
 
+/** AC10.3: closing a period returns the refreshed envelope list. */
+export function useClosePeriod(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await call(() => api.envelopes[":id"].close.$post({ param: { id } }));
+      if (res.status !== 200) throw await failure(res);
+      return res.json();
+    },
+    onSuccess: (rows) => qc.setQueryData(ENVELOPES_KEY, rows),
+  });
+}
+
 /** Row 17: the document, the list and the refunded envelope (E2) all change. */
 export function useReverse(id: string) {
   const qc = useQueryClient();

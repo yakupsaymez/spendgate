@@ -25,6 +25,8 @@ export const API_ERROR_CODES = [
   "FILE_TOO_LARGE",
   "UNSUPPORTED_FILE_TYPE",
   "DUPLICATE_FILE",
+  "OPEN_RESERVATIONS_EXIST",
+  "PERIOD_CLOSED",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

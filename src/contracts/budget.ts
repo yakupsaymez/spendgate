@@ -19,6 +19,8 @@ export const envelopeInputSchema = z.object({
   currency: currencySchema.default(CURRENCY),
 });
 
+export const envelopeIdParamSchema = z.object({ id: z.uuid() });
+
 /** A1: 32 random bytes, base64url without padding. */
 export const approvalTokenParamSchema = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "malformed approval token"),

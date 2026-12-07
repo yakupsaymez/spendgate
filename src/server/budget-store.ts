@@ -15,7 +15,9 @@ import {
   approvalExpiresAt,
   availableOf,
   canSubmit,
+  checkClose,
   checkLimitChange,
+  checkOpen,
   checkReserve,
   periodOf,
   toSafeMinor,
@@ -67,6 +69,7 @@ export async function listEnvelopes(db: Db) {
       departmentArchivedAt: departments.archivedAt,
       period: budgetEnvelopes.period,
       limitMinor: budgetEnvelopes.limitMinor,
+      closedAt: budgetEnvelopes.closedAt,
       reserved: sql<string>`(SELECT coalesce(sum(r.amount_minor), 0)::bigint FROM reservations r
         WHERE r.envelope_id = ${budgetEnvelopes.id} AND r.released_at IS NULL)`,
       ledger: sql<string>`(SELECT coalesce(sum(l.amount_minor), 0)::bigint FROM ledger_entries l
@@ -103,6 +106,8 @@ export function setLimit(db: Db, input: LimitInput) {
       .onConflictDoNothing({ target: [budgetEnvelopes.departmentId, budgetEnvelopes.period] });
     const env = await lockEnvelope(tx, input.departmentId, input.period);
     if (!env) throw new Error("envelope vanished after upsert");
+    const closed = checkOpen(env);
+    if (closed) return closed;
     const verdict = checkLimitChange(await balanceOf(tx, env), input.limitMinor);
     if (verdict) return verdict;
     await tx
@@ -118,6 +123,7 @@ type SubmitError =
   | "INVALID_TRANSITION"
   | "DEPARTMENT_ARCHIVED"
   | "ENVELOPE_NOT_FOUND"
+  | "PERIOD_CLOSED"
   | "INSUFFICIENT_BUDGET";
 type SubmitOutcome = { ok: true; approvalLink: string } | { ok: false; error: SubmitError };
 
@@ -144,6 +150,9 @@ export async function submitDocument(
     if (department === "DEPARTMENT_ARCHIVED") return { ok: false, error: department };
     const env = await lockEnvelope(tx, peek.departmentId, period);
     if (!env) return { ok: false, error: "ENVELOPE_NOT_FOUND" };
+    // AC10.4: checked under the envelope lock, so it serializes with closePeriod.
+    const closed = checkOpen(env);
+    if (closed) return { ok: false, error: closed };
     const doc = await lockDocument(tx, id);
     const sameDepartment = doc?.departmentId === peek.departmentId;
     if (!doc || !sameDepartment || !canSubmit(doc) || doc.netMinor === null) {
@@ -186,5 +195,27 @@ export async function submitDocument(
       after: { status: "RESERVED", period, amountMinor: doc.netMinor },
     });
     return { ok: true, approvalLink };
+  });
+}
+
+/**
+ * AC10.3: FINANCE closes one envelope's period. Under the envelope lock, so a concurrent SUBMIT
+ * either commits its reservation first (→ OPEN_RESERVATIONS_EXIST) or sees the period closed.
+ */
+export function closePeriod(db: Db, envelopeId: string, actorId: string, now: Date) {
+  return db.transaction(async (tx) => {
+    const [env] = await tx
+      .select()
+      .from(budgetEnvelopes)
+      .where(eq(budgetEnvelopes.id, envelopeId))
+      .for("update");
+    if (!env) return "NOT_FOUND" as const;
+    const verdict = checkClose(await balanceOf(tx, env), env.closedAt);
+    if (verdict) return verdict;
+    await tx
+      .update(budgetEnvelopes)
+      .set({ closedAt: now, closedBy: actorId })
+      .where(eq(budgetEnvelopes.id, env.id));
+    return "OK" as const;
   });
 }

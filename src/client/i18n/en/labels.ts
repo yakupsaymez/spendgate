@@ -79,6 +79,14 @@ export const labels: typeof tr = {
       what: "The envelope does not have enough budget; the document stays on the desk.",
       fix: "Ask Finance for a higher limit or wait for pending approvals to settle.",
     },
+    OPEN_RESERVATIONS_EXIST: {
+      what: "This period still has holds awaiting approval.",
+      fix: "Wait until the pending documents are approved, rejected or expired.",
+    },
+    PERIOD_CLOSED: {
+      what: "This period is closed; no submission or limit change.",
+      fix: "Re-upload the invoice with the right period; only reversals stay open.",
+    },
     LIMIT_BELOW_COMMITTED: {
       what: "The limit cannot drop below the held and posted amount.",
       fix: "Enter a limit equal to or above what is already used.",
