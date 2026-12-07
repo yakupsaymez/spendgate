@@ -9,7 +9,7 @@ import { correctionsOfAudit, fieldLabel, fieldValue, originalReading } from "../
 import { formatMinor } from "../../format/money";
 import { formatCalendarDate, formatInstant, formatPeriod } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
-import { useCorrect, useDepartments } from "../../queries/documents";
+import { fileHref, useCorrect, useDepartments } from "../../queries/documents";
 import { Button } from "../../ui/controls";
 import { Amount, Code, HandMark, StatusMark, Stop } from "../../ui/marks";
 import { ErrorNotice } from "../../ui/notice";
@@ -18,6 +18,7 @@ import { fromDraft, liveGate, sameDraft, toDraft } from "../correction-draft";
 import { modKey } from "../frame";
 import { GateChecks, gateChecks } from "../gate-checks";
 import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
+import { FileSplit, fileSummary } from "../preview/file-preview";
 import { Correction } from "./correction";
 import { Precheck } from "./precheck";
 
@@ -180,105 +181,126 @@ export function DocPane({
         {editing && !dirty && <p className="pn-hint mute">{t.documents.correction.saveHint}</p>}
       </header>
       <div className="pn-body">
-        <div className="pn-cols">
-          <div className="pn-main">
-            {correct.isError && <ErrorNotice code={errorCodeOf(correct.error)} />}
-            <section aria-labelledby="gt-h">
-              <h3 id="gt-h">{p.gate}</h3>
-              {doc.status === "QUARANTINED" && doc.quarantineReason && (
-                <p>{t.labels.reason[doc.quarantineReason].note}</p>
-              )}
-              {sentence && <p>{sentence}</p>}
-              {!fields && doc.status === "QUARANTINED" && <p className="mute">{p.noFields}</p>}
-              {fields && !editing && savedGate && (
-                <details className="passed">
-                  <summary>
-                    {p.passedCount(
-                      savedGate.checks.filter((k) => k.ok).length,
-                      savedGate.checks.length,
-                    )}
-                  </summary>
-                  <GateChecks checks={savedGate.checks} />
-                </details>
-              )}
-            </section>
-            {(doc.status === "EXTRACTED" || doc.status === "EXPIRED") && (
-              <Precheck row={row} envelope={envelope} />
-            )}
-            {editing && fields && saved && draft && gate && savedGate && (
-              <Correction
-                fields={fields}
-                saved={saved}
-                draft={draft}
-                onDraft={setDraft}
-                gate={gate}
-                failing={savedGate.checks.filter((k) => !k.ok)}
-                duplicate={doc.quarantineReason === "DUPLICATE_CONFLICT"}
-                savedComputed={doc.computedLines}
-                marks={marks}
-                onSubmit={save}
-              />
-            )}
-            {fields && !editing && (
-              <section aria-labelledby="ln-h">
-                <h3 id="ln-h">{t.documents.sheet.lines}</h3>
-                <LinesTable lines={fields.lines} caption={t.documents.sheet.lines} marks={marks} />
-                <HeaderSum values={fields} marks={marks} />
-              </section>
-            )}
-            {corrections.length > 0 && (
-              <section aria-labelledby="pf-h">
-                <h3 id="pf-h">{t.documents.fixes.title}</h3>
-                <ul className="fixes">
-                  {corrections.map((c, i) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: audit order is append-only.
-                    <li key={i}>
-                      <span>{fieldLabel(c.field, t)}</span>
-                      <span>
-                        <del>{fieldValue(c.field, c.before, lang, deptName)}</del>{" "}
-                        <HandMark>{fieldValue(c.field, c.after, lang, deptName)}</HandMark>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
-          <div className="pn-side">
-            <AuditTrail audit={doc.audit} />
-            <section aria-labelledby="dc-h">
-              <h3 id="dc-h">{p.info}</h3>
-              <dl className="meta">
-                <dt>{p.file}</dt>
-                <dd>{doc.fileName}</dd>
-                <dt>{p.department}</dt>
-                <dd>{departmentLabel(t, row.departmentName, row.departmentArchived)}</dd>
-                {row.period && (
-                  <>
-                    <dt>{p.period}</dt>
-                    <dd>{formatPeriod(row.period, lang)}</dd>
-                  </>
+        <FileSplit
+          file={doc.file}
+          href={doc.file ? fileHref(doc.id) : null}
+          fileName={doc.fileName}
+          heading="h3"
+        >
+          <div className="pn-cols">
+            <div className="pn-main">
+              {correct.isError && <ErrorNotice code={errorCodeOf(correct.error)} />}
+              <section aria-labelledby="gt-h">
+                <h3 id="gt-h">{p.gate}</h3>
+                {doc.status === "QUARANTINED" && doc.quarantineReason && (
+                  <p>{t.labels.reason[doc.quarantineReason].note}</p>
                 )}
-                {fields && (
-                  <>
-                    <dt>{t.documents.sheet.supplierTaxId}</dt>
-                    <dd>
-                      <Code>{fields.supplierTaxId}</Code>
-                    </dd>
-                    <dt>{t.documents.sheet.invoiceNo}</dt>
-                    <dd>
-                      <Code>{fields.invoiceNo}</Code>
-                    </dd>
-                    <dt>{t.documents.sheet.invoiceDate}</dt>
-                    <dd>{formatCalendarDate(fields.invoiceDate, lang)}</dd>
-                  </>
+                {sentence && <p>{sentence}</p>}
+                {!fields && doc.status === "QUARANTINED" && <p className="mute">{p.noFields}</p>}
+                {fields && !editing && savedGate && (
+                  <details className="passed">
+                    <summary>
+                      {p.passedCount(
+                        savedGate.checks.filter((k) => k.ok).length,
+                        savedGate.checks.length,
+                      )}
+                    </summary>
+                    <GateChecks checks={savedGate.checks} />
+                  </details>
                 )}
-                <dt>{p.uploaded}</dt>
-                <dd>{formatInstant(row.createdAt, lang)}</dd>
-              </dl>
-            </section>
+              </section>
+              {(doc.status === "EXTRACTED" || doc.status === "EXPIRED") && (
+                <Precheck row={row} envelope={envelope} />
+              )}
+              {editing && fields && saved && draft && gate && savedGate && (
+                <Correction
+                  fields={fields}
+                  saved={saved}
+                  draft={draft}
+                  onDraft={setDraft}
+                  gate={gate}
+                  failing={savedGate.checks.filter((k) => !k.ok)}
+                  duplicate={doc.quarantineReason === "DUPLICATE_CONFLICT"}
+                  savedComputed={doc.computedLines}
+                  marks={marks}
+                  onSubmit={save}
+                />
+              )}
+              {fields && !editing && (
+                <section aria-labelledby="ln-h">
+                  <h3 id="ln-h">{t.documents.sheet.lines}</h3>
+                  <LinesTable
+                    lines={fields.lines}
+                    caption={t.documents.sheet.lines}
+                    marks={marks}
+                  />
+                  <HeaderSum values={fields} marks={marks} />
+                </section>
+              )}
+              {corrections.length > 0 && (
+                <section aria-labelledby="pf-h">
+                  <h3 id="pf-h">{t.documents.fixes.title}</h3>
+                  <ul className="fixes">
+                    {corrections.map((c, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: audit order is append-only.
+                      <li key={i}>
+                        <span>{fieldLabel(c.field, t)}</span>
+                        <span>
+                          <del>{fieldValue(c.field, c.before, lang, deptName)}</del>{" "}
+                          <HandMark>{fieldValue(c.field, c.after, lang, deptName)}</HandMark>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+            <div className="pn-side">
+              <AuditTrail audit={doc.audit} />
+              <section aria-labelledby="dc-h">
+                <h3 id="dc-h">{p.info}</h3>
+                <dl className="meta">
+                  <dt>{p.file}</dt>
+                  <dd>{doc.fileName}</dd>
+                  {doc.file && (
+                    <>
+                      <dt>{p.fileKind}</dt>
+                      <dd>{fileSummary(doc.file, lang)}</dd>
+                      <dt>{p.sha256}</dt>
+                      <dd>
+                        <Code>{`${doc.file.sha256.slice(0, 12)}…`}</Code>
+                      </dd>
+                    </>
+                  )}
+                  <dt>{p.department}</dt>
+                  <dd>{departmentLabel(t, row.departmentName, row.departmentArchived)}</dd>
+                  {row.period && (
+                    <>
+                      <dt>{p.period}</dt>
+                      <dd>{formatPeriod(row.period, lang)}</dd>
+                    </>
+                  )}
+                  {fields && (
+                    <>
+                      <dt>{t.documents.sheet.supplierTaxId}</dt>
+                      <dd>
+                        <Code>{fields.supplierTaxId}</Code>
+                      </dd>
+                      <dt>{t.documents.sheet.invoiceNo}</dt>
+                      <dd>
+                        <Code>{fields.invoiceNo}</Code>
+                      </dd>
+                      <dt>{t.documents.sheet.invoiceDate}</dt>
+                      <dd>{formatCalendarDate(fields.invoiceDate, lang)}</dd>
+                    </>
+                  )}
+                  <dt>{p.uploaded}</dt>
+                  <dd>{formatInstant(row.createdAt, lang)}</dd>
+                </dl>
+              </section>
+            </div>
           </div>
-        </div>
+        </FileSplit>
       </div>
     </>
   );

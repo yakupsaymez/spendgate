@@ -1,9 +1,11 @@
 import { inArray, like } from "drizzle-orm";
 import type { DocumentFields } from "../contracts/documents";
 import { createApp } from "../server/app";
+import type { BlobStore } from "../server/blob-store";
 import { FakeLLMAdapter, type FakeScript } from "../server/llm/extractor";
 import { expireDueReservations } from "../server/sla-store";
 import type { Db } from "./client";
+import { demoPdf } from "./demo-files";
 import { departments, documents } from "./schema";
 import type { SeedCredentials } from "./seed";
 
@@ -139,7 +141,12 @@ type Raw = ReturnType<typeof invoice>;
  * fake extractor and an injected clock, so each one passed the same gate and stores as in use.
  * Idempotent: once any demo-set document exists, the run adds nothing.
  */
-export async function runDemoSeed(db: Db, creds: SeedCredentials, now: Date): Promise<void> {
+export async function runDemoSeed(
+  db: Db,
+  creds: SeedCredentials,
+  now: Date,
+  blobs: BlobStore,
+): Promise<void> {
   const [already] = await db
     .select({ id: documents.id })
     .from(documents)
@@ -193,7 +200,7 @@ export async function runDemoSeed(db: Db, creds: SeedCredentials, now: Date): Pr
   }
 
   let clock = now;
-  const app = createApp(db, new FakeLLMAdapter(scripts), () => clock);
+  const app = createApp(db, new FakeLLMAdapter(scripts), () => clock, blobs);
   const request = async (path: string, init: RequestInit & { cookie?: string }) => {
     const headers = new Headers(init.headers);
     if (init.cookie) headers.set("cookie", init.cookie);
@@ -240,9 +247,8 @@ export async function runDemoSeed(db: Db, creds: SeedCredentials, now: Date): Pr
     form.set("departmentId", depts.get(SET[i]?.[0] as Dept) as string);
     form.set(
       "file",
-      new File([new TextEncoder().encode("%PDF-demo")], files[i] as string, {
-        type: "application/pdf",
-      }),
+      // Slice 9: each demo invoice is its own real PDF, so no two share a stored file.
+      new File([demoPdf(files[i] as string)], files[i] as string, { type: "application/pdf" }),
     );
     const doc = (await (
       await request("/documents", { method: "POST", body: form, cookie: operator })

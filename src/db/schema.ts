@@ -22,6 +22,7 @@ import {
   DOCUMENT_STATUSES,
   LIVE_STATUSES,
   QUARANTINE_REASONS,
+  UPLOAD_MIMES,
 } from "../contracts/documents";
 
 export const userRole = pgEnum("user_role", ROLES);
@@ -92,9 +93,29 @@ export const documents = pgTable(
     grossMinor: minor("gross_minor"),
     manuallyCorrected: boolean("manually_corrected").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Slice 9: the stored upload. All four NULL for documents from before file storage.
+    fileSha256: text("file_sha256"),
+    fileMime: text("file_mime"),
+    fileSizeBytes: integer("file_size_bytes"),
+    fileStorageKey: text("file_storage_key"),
   },
   (t) => [
     index("documents_created_at_idx").on(t.createdAt),
+    check(
+      "documents_file_all_or_none",
+      sql`num_nonnulls(${t.fileSha256}, ${t.fileMime}, ${t.fileSizeBytes}, ${t.fileStorageKey}) IN (0, 4)`,
+    ),
+    check("documents_file_sha256_hex", sql`${t.fileSha256} ~ '^[0-9a-f]{64}$'`),
+    check(
+      "documents_file_mime_known",
+      sql`${t.fileMime} IN (${sql.raw(UPLOAD_MIMES.map((m) => `'${m}'`).join(", "))})`,
+    ),
+    check("documents_file_size_range", sql`${t.fileSizeBytes} BETWEEN 1 AND 10485760`),
+    // Content-addressed: the key is derived from the hash, so no path can come from elsewhere.
+    check(
+      "documents_file_key_derived",
+      sql`${t.fileStorageKey} = substr(${t.fileSha256}, 1, 2) || '/' || ${t.fileSha256}`,
+    ),
     // Any status that passed extraction must carry a complete header (defence in depth for M4).
     check(
       "documents_extracted_fields_present",
@@ -120,6 +141,12 @@ export const documents = pgTable(
     uniqueIndex("documents_duplicate_key_idx")
       .on(t.supplierTaxId, t.invoiceNoNormalized)
       .where(sql`${t.status} IN (${sql.raw(LIVE_STATUSES.map((s) => `'${s}'`).join(", "))})`),
+    // ADR-0004 §4: a file is held only by a live document; closed or unparsed ones free it.
+    uniqueIndex("documents_file_sha256_live_idx")
+      .on(t.fileSha256)
+      .where(
+        sql`${t.fileSha256} IS NOT NULL AND ${t.status} IN (${sql.raw(LIVE_STATUSES.map((s) => `'${s}'`).join(", "))})`,
+      ),
   ],
 );
 

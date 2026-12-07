@@ -109,6 +109,18 @@ export const labels = {
       fix: "Önce başka bir Finans hesabı açın.",
     },
     USER_DISABLED: { what: "Hesap pasif.", fix: "Listeyi yenileyin." },
+    FILE_TOO_LARGE: {
+      what: "Dosya çok büyük.",
+      fix: "PDF en çok 10 MB, PNG/JPEG en çok 5 MB olabilir.",
+    },
+    UNSUPPORTED_FILE_TYPE: {
+      what: "Dosya PDF, PNG ya da JPEG değil.",
+      fix: "Uzantı değil içerik denetlenir; faturanın asıl dosyasını seçin.",
+    },
+    DUPLICATE_FILE: {
+      what: "Bu dosya zaten sistemde, işlemdeki bir belgede.",
+      fix: "Aynı faturayı yeniden yüklemeyin; mevcut belgeyi açın.",
+    },
     VALIDATION_FAILED: {
       what: "Gönderilen değerler kabul edilmedi.",
       fix: "İşaretli alanları kontrol edip yeniden gönderin.",

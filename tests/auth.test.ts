@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { testClient } from "hono/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
@@ -5,8 +7,12 @@ import { runMigrations } from "../src/db/migrate";
 import { sessions } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { createApp } from "../src/server/app";
+import { createBlobStore } from "../src/server/blob-store";
 import { FakeLLMAdapter } from "../src/server/llm/extractor";
 import { truncateTestTables } from "./db-guard";
+
+// No upload happens here; the store is never written.
+const unusedBlobs = createBlobStore(join(tmpdir(), "spendgate-unused-blobs"));
 
 const OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };
 const FINANCE = { email: "finance@test.local", password: "finance-pass-123" };
@@ -19,7 +25,7 @@ beforeAll(async () => {
   conn = createDb();
   await truncateTestTables(conn.db, ["sessions", "users", "departments"]);
   await seed(conn.db, { operator: OPERATOR, finance: FINANCE });
-  client = testClient(createApp(conn.db, new FakeLLMAdapter(new Map())));
+  client = testClient(createApp(conn.db, new FakeLLMAdapter(new Map()), undefined, unusedBlobs));
 });
 
 afterAll(async () => {

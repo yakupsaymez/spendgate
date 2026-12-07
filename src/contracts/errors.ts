@@ -22,7 +22,14 @@ export const API_ERROR_CODES = [
   "DEPARTMENT_ARCHIVED",
   "LAST_FINANCE_ADMIN",
   "USER_DISABLED",
+  "FILE_TOO_LARGE",
+  "UNSUPPORTED_FILE_TYPE",
+  "DUPLICATE_FILE",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
-export const apiErrorBodySchema = z.object({ error: z.enum(API_ERROR_CODES) });
+/** `documentId` names the live holder of a DUPLICATE_FILE (409), so the UI can open it. */
+export const apiErrorBodySchema = z.object({
+  error: z.enum(API_ERROR_CODES),
+  documentId: z.uuid().optional(),
+});

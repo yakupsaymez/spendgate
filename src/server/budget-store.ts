@@ -23,6 +23,7 @@ import {
 } from "../domain/budget";
 import { approverOf, loadApprovalLines, loadCorrections } from "./approval-view";
 import { lockDepartment } from "./department-guard";
+import { fileOf } from "./document-read";
 import type { Tx } from "./document-store";
 import { hashToken } from "./session";
 import { expireByToken, expireLocked, lockDocument, lockTokenRows } from "./sla-store";
@@ -192,7 +193,7 @@ export async function submitDocument(
 }
 
 /** Unlocked token lookup: finds the rows to lock; never used for a decision on its own. */
-async function findToken(db: Db, rawToken: string) {
+export async function findToken(db: Db, rawToken: string) {
   const [row] = await db
     .select({
       tokenId: approvalTokens.id,
@@ -234,6 +235,9 @@ export async function readApproval(db: Db, rawToken: string, now: Date) {
   const corrections = await loadCorrections(db, t.documentId);
   const { d } = doc;
   return {
+    // Slice 9: the approver reads the file at /documents/:id/file?approval=<token> (AC9.5).
+    documentId: d.id,
+    file: fileOf(d),
     fileName: d.fileName,
     departmentName: doc.departmentName,
     departmentArchived: doc.departmentArchivedAt !== null,

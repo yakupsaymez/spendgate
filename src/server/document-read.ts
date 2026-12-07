@@ -1,0 +1,87 @@
+import { asc, eq } from "drizzle-orm";
+import type { DocumentFields, UploadMime } from "../contracts/documents";
+import type { Db } from "../db/client";
+import { auditEvents, documentLines, documents } from "../db/schema";
+import type { Tx } from "./document-store";
+
+type Querier = Db | Tx;
+type DocumentRow = typeof documents.$inferSelect;
+type LineRow = typeof documentLines.$inferSelect;
+
+/** Slice 9: what the UI may know about the stored file; `null` for documents from before storage. */
+export function fileOf(doc: DocumentRow) {
+  const { fileSha256, fileMime, fileSizeBytes } = doc;
+  if (fileSha256 === null || fileMime === null || fileSizeBytes === null) return null;
+  return { mime: fileMime as UploadMime, sizeBytes: fileSizeBytes, sha256: fileSha256 };
+}
+
+/** Rebuilds the editable fields from stored rows; `null` when extraction never produced them. */
+export function toFields(doc: DocumentRow, lines: LineRow[]): DocumentFields | null {
+  const { supplierTaxId, invoiceNo, invoiceDate, netMinor, vatMinor, grossMinor } = doc;
+  if (
+    supplierTaxId === null ||
+    invoiceNo === null ||
+    invoiceDate === null ||
+    netMinor === null ||
+    vatMinor === null ||
+    grossMinor === null
+  ) {
+    return null;
+  }
+  return {
+    departmentId: doc.departmentId,
+    supplierTaxId,
+    invoiceNo,
+    invoiceDate,
+    netMinor,
+    vatMinor,
+    grossMinor,
+    lines: lines.map((l) => ({
+      description: l.description,
+      quantityMilli: l.quantityMilli,
+      unitPriceMinor: l.unitPriceMinor,
+      discountMinor: l.discountMinor,
+      vatRate: l.vatRate,
+      netMinor: l.netMinorRead,
+      vatMinor: l.vatMinorRead,
+    })),
+  };
+}
+
+export const linesOf = (q: Querier, id: string) =>
+  q
+    .select()
+    .from(documentLines)
+    .where(eq(documentLines.documentId, id))
+    .orderBy(asc(documentLines.position));
+
+export async function loadDetail(q: Querier, id: string) {
+  const [doc] = await q.select().from(documents).where(eq(documents.id, id));
+  if (!doc) return null;
+  const lines = await linesOf(q, id);
+  const audit = await q
+    .select({
+      id: auditEvents.id,
+      event: auditEvents.event,
+      actorId: auditEvents.actorId,
+      before: auditEvents.before,
+      after: auditEvents.after,
+      createdAt: auditEvents.createdAt,
+    })
+    .from(auditEvents)
+    .where(eq(auditEvents.documentId, id))
+    .orderBy(asc(auditEvents.id));
+  return {
+    id: doc.id,
+    fileName: doc.fileName,
+    status: doc.status,
+    quarantineReason: doc.quarantineReason,
+    currency: doc.currency,
+    manuallyCorrected: doc.manuallyCorrected,
+    createdAt: doc.createdAt,
+    file: fileOf(doc),
+    fields: toFields(doc, lines),
+    computedLines: lines.map((l) => ({ netMinor: l.netMinor, vatMinor: l.vatMinor })),
+    audit,
+  };
+}

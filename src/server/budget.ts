@@ -9,7 +9,7 @@ import { documentIdParamSchema } from "../contracts/documents";
 import type { ApiErrorCode } from "../contracts/errors";
 import type { Db } from "../db/client";
 import { decideToken, listEnvelopes, readApproval, setLimit, submitDocument } from "./budget-store";
-import { loadDetail } from "./document-store";
+import { loadDetail } from "./document-read";
 import type { Auth, Env } from "./session";
 import { reverseDocument } from "./sla-store";
 

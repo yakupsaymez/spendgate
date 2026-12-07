@@ -7,6 +7,7 @@ import type { ApiErrorCode } from "../contracts/errors";
 import type { Db } from "../db/client";
 import { sessions, users } from "../db/schema";
 import { adminRoutes } from "./admin";
+import type { BlobStore } from "./blob-store";
 import { budgetRoutes } from "./budget";
 import { readModelRoutes } from "./desk";
 import { documentRoutes } from "./documents";
@@ -18,8 +19,16 @@ import { createAuth, type Env, SESSION_COOKIE, startSession } from "./session";
 const DUMMY_HASH =
   "scrypt$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==";
 
-/** `now` is the request-time clock (A5: injected, so SLA tests can pin it). */
-export function createApp(db: Db, extractor: LLMExtractorPort, now = () => new Date()) {
+/**
+ * `now` is the request-time clock (A5: injected, so SLA tests can pin it); `blobs` is the uploaded
+ * file store (Slice 9), whose root follows the database so dev and test never share files.
+ */
+export function createApp(
+  db: Db,
+  extractor: LLMExtractorPort,
+  now: () => Date = () => new Date(),
+  blobs: BlobStore,
+) {
   const auth = createAuth(db);
   const { requireSession } = auth;
 
@@ -52,7 +61,7 @@ export function createApp(db: Db, extractor: LLMExtractorPort, now = () => new D
       const { email, role } = c.get("user");
       return c.json({ email, role }, 200);
     })
-    .route("/", documentRoutes(db, extractor, auth))
+    .route("/", documentRoutes(db, extractor, auth, { blobs, now }))
     .route("/", budgetRoutes(db, auth, now))
     .route("/", readModelRoutes(db, auth))
     .route("/admin", adminRoutes(db, auth));

@@ -8,6 +8,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: ErrorCode,
+    /** DUPLICATE_FILE (409): the live document already holding the file. */
+    readonly documentId?: string,
   ) {
     super(`${status} ${code}`);
   }
@@ -20,7 +22,7 @@ export async function failure(res: {
 }): Promise<ApiError> {
   const body: unknown = await res.json().catch(() => null);
   const parsed = apiErrorBodySchema.safeParse(body);
-  if (parsed.success) return new ApiError(res.status, parsed.data.error);
+  if (parsed.success) return new ApiError(res.status, parsed.data.error, parsed.data.documentId);
   return new ApiError(res.status, res.status === 400 ? "VALIDATION_FAILED" : "UNEXPECTED");
 }
 

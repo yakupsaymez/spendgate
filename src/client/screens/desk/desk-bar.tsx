@@ -90,7 +90,7 @@ export function DeskBar({
         >
           {t.common.actions.openUpload.label}
         </Button>
-        {uploadOpen && <UploadForm onUploaded={onUploaded} />}
+        {uploadOpen && <UploadForm onUploaded={onUploaded} onLeave={() => onUploadToggle(false)} />}
       </div>
     </div>
   );

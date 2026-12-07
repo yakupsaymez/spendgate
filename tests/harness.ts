@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { testClient } from "hono/testing";
 import { afterAll, beforeAll, expect } from "vitest";
@@ -7,7 +10,9 @@ import { runMigrations } from "../src/db/migrate";
 import { departments, users } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { createApp } from "../src/server/app";
+import { createBlobStore } from "../src/server/blob-store";
 import {
+  type ExtractionRequest,
   FakeLLMAdapter,
   type FakeScript,
   type LLMExtractorPort,
@@ -32,7 +37,10 @@ type Client = ReturnType<typeof testClient<ReturnType<typeof createApp>>>;
 /** Shared state of a documents integration suite; populated in `beforeAll`. */
 type Harness = {
   conn: ReturnType<typeof createDb>;
+  app: ReturnType<typeof createApp>;
   client: Client;
+  /** Slice 9: a per-suite temporary file store; never the dev or E2E store. */
+  blobRoot: string;
   operatorCookie: string;
   financeCookie: string;
   operatorId: string;
@@ -63,11 +71,15 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
     mode === "fake"
       ? new FakeLLMAdapter(scripts)
       : replayAdapter((body) => scriptReply(scripts.get(fileNameOf(body) ?? ""))).adapter;
-  // Counts extractor calls so a suite can prove a refusal happened before any AI work (AC8.4).
+  // Counts extractor calls so a suite can prove a refusal happened before any AI work (AC8.4, AC9.2).
   let calls = 0;
+  let delayMs = 0;
+  const requests: ExtractionRequest[] = [];
   const extractor: LLMExtractorPort = {
-    extract: (request) => {
+    extract: async (request) => {
       calls += 1;
+      requests.push(request);
+      if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
       return inner.extract(request);
     },
   };
@@ -82,7 +94,10 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
     h.conn = createDb();
     await truncateTestTables(h.conn.db, ["sessions", "users", "departments", "documents"]);
     await seed(h.conn.db, { operator: OPERATOR, finance: FINANCE });
-    h.client = testClient(createApp(h.conn.db, extractor, () => pinnedNow ?? new Date()));
+    h.blobRoot = mkdtempSync(join(tmpdir(), "spendgate-blobs-"));
+    const blobs = createBlobStore(h.blobRoot);
+    h.app = createApp(h.conn.db, extractor, () => pinnedNow ?? new Date(), blobs);
+    h.client = testClient(h.app);
     h.operatorCookie = await loginCookie(OPERATOR);
     h.financeCookie = await loginCookie(FINANCE);
     const [op] = await h.conn.db.select().from(users).where(eq(users.email, OPERATOR.email));
@@ -101,6 +116,7 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
 
   afterAll(async () => {
     await h.conn.close();
+    rmSync(h.blobRoot, { recursive: true, force: true });
   });
 
   let seq = 0;
@@ -111,6 +127,15 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
     const file = new File([`${REPLAY_FILE_PREFIX}${fileName}`], fileName, {
       type: "application/pdf",
     });
+    return h.client.documents.$post(
+      { form: { departmentId: h.departmentId, file } },
+      { headers: { cookie } },
+    );
+  };
+
+  /** Uploads exact bytes; the fake extractor still answers by file name. */
+  const uploadFile = (file: File, script?: FakeScript, cookie = h.operatorCookie) => {
+    if (script) scripts.set(file.name, script);
     return h.client.documents.$post(
       { form: { departmentId: h.departmentId, file } },
       { headers: { cookie } },
@@ -175,6 +200,7 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
   return {
     h,
     upload,
+    uploadFile,
     uploadOk,
     detail,
     correct,
@@ -187,5 +213,9 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
     reverse,
     setNow,
     extractCalls: () => calls,
+    extractRequests: () => requests,
+    setExtractDelay: (ms: number) => {
+      delayMs = ms;
+    },
   };
 }

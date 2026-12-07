@@ -6,6 +6,7 @@ const API_PORT = 3100;
 const WEB_PORT = 5174;
 export const E2E_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? "postgres://localhost:5432/spendgate_test";
+export const E2E_STORAGE_DIR = "var/storage/spendgate_test";
 // AC6.4: the webServer migrates and seeds before globalSetup runs, so the guard must fire here.
 assertTestDatabaseName(E2E_DATABASE_URL);
 
@@ -34,6 +35,8 @@ export default defineConfig({
         DATABASE_URL: E2E_DATABASE_URL,
         PORT: String(API_PORT),
         NODE_ENV: "test",
+        // Slice 9: uploaded files of spendgate_test only; global-setup empties it (name-guarded).
+        FILE_STORAGE_DIR: E2E_STORAGE_DIR,
         SEED_OPERATOR_EMAIL: E2E_OPERATOR.email,
         SEED_OPERATOR_PASSWORD: E2E_OPERATOR.password,
         SEED_FINANCE_EMAIL: E2E_FINANCE.email,

@@ -1,5 +1,6 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { periodOf } from "../domain/budget";
+import { createBlobStore, defaultStorageRoot } from "../server/blob-store";
 import { persistExtraction } from "../server/document-store";
 import { demoInvoice } from "../server/llm/extractor";
 import { createDb, type Db, databaseUrl } from "./client";
@@ -120,7 +121,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     };
     const now = new Date();
     await seedDemo(db, creds, now);
-    await runDemoSeed(db, creds, now);
+    await runDemoSeed(
+      db,
+      creds,
+      now,
+      createBlobStore(defaultStorageRoot(process.env, databaseUrl())),
+    );
     console.log(`demo seed applied to ${new URL(databaseUrl()).pathname.slice(1)}`);
   } finally {
     await close();

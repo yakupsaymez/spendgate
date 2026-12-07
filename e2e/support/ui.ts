@@ -1,10 +1,18 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { DocumentStatus, QuarantineReason } from "../../src/client/i18n/contract-types";
 import { tr } from "../../src/client/i18n/dictionary";
+import { demoPdf } from "../../src/db/demo-files";
 
 export { tr };
 
-const PDF = { mimeType: "application/pdf", buffer: Buffer.from("%PDF-demo") };
+let seq = 0;
+/** A real, renderable PDF; each call is a distinct file, so the SHA-256 gate (AC9.3) never trips by accident. */
+export const freshPdf = (name: string) => ({
+  name,
+  mimeType: "application/pdf",
+  buffer: Buffer.from(demoPdf(`${name} #${process.pid}-${++seq}`)),
+});
+export type UploadFile = ReturnType<typeof freshPdf>;
 
 export async function login(page: Page, creds: { email: string; password: string }) {
   await page.goto("/");
@@ -36,12 +44,17 @@ export const announced = (page: Page, text: string) =>
  * Uploads a demo invoice through the popover (FakeLLMAdapter picks its script by file name) and
  * waits until the new document is the selected one.
  */
-export async function upload(page: Page, name: string, department = "Operations") {
+export async function upload(
+  page: Page,
+  name: string,
+  department = "Operations",
+  file: UploadFile = freshPdf(name),
+) {
   const before = openedDocumentId(page);
   await page.getByRole("button", { name: tr.common.actions.openUpload.label }).click();
   const form = page.getByRole("form", { name: tr.documents.upload.title });
   await form.getByLabel(tr.documents.upload.department).selectOption({ label: department });
-  await form.getByLabel(tr.documents.upload.file).setInputFiles({ name, ...PDF });
+  await form.getByLabel(tr.documents.upload.file).setInputFiles(file);
   await form.getByRole("button", { name: tr.common.actions.upload.label, exact: true }).click();
   await expect(form).toHaveCount(0);
   await expect.poll(() => openedDocumentId(page)).not.toBe(before);

@@ -24,7 +24,8 @@ type AnthropicExtractorConfig = {
 const { type, schema } = zodOutputFormat(extractionSchema);
 const OUTPUT_FORMAT = { type, schema };
 
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
+// Slice 9: only the types the upload gate accepts (magic-byte sniffed) ever reach the model.
+const IMAGE_TYPES = ["image/jpeg", "image/png"] as const;
 type ImageType = (typeof IMAGE_TYPES)[number];
 const isImageType = (t: string): t is ImageType => (IMAGE_TYPES as readonly string[]).includes(t);
 
