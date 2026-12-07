@@ -1,4 +1,6 @@
-import { cpSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { expireDueReservations } from "../src/server/sla-store";
@@ -74,10 +76,19 @@ describe.skipIf(!enabled)("restore drill source fixture", () => {
     expect(counts).toMatchObject({ reservations: 4, ledger: 3 });
     expect(counts?.audit).toBeGreaterThan(0);
 
-    const [stored] = (await h.conn.db.execute(sql`
-      SELECT count(*)::int AS n FROM documents WHERE file_storage_key IS NOT NULL
-    `)) as unknown as { n: number }[];
-    expect(stored?.n).toBe(1);
+    // Every upload with a PDF signature is stored since Slice 9 (src/server/documents.ts), the
+    // harness's `%PDF-replay` uploads included. What the backup needs: at least one stored file,
+    // and each referenced file present in the store with the bytes its file_sha256 records.
+    const stored = (await h.conn.db.execute(sql`
+      SELECT file_storage_key AS key, file_sha256 AS sha256
+      FROM documents WHERE file_storage_key IS NOT NULL
+    `)) as unknown as { key: string; sha256: string }[];
+    expect(stored.length).toBeGreaterThanOrEqual(1);
+    for (const { key, sha256 } of stored) {
+      const path = join(h.blobRoot, key);
+      expect(existsSync(path), key).toBe(true);
+      expect(createHash("sha256").update(readFileSync(path)).digest("hex"), key).toBe(sha256);
+    }
     if (drillStorage) cpSync(h.blobRoot, drillStorage, { recursive: true });
   });
 });

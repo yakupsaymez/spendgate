@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vitest/config";
-import { API_PREFIXES } from "./src/contracts/api-prefixes";
-import { assertTestDatabaseName } from "./tests/db-guard";
+import { API_PREFIXES } from "./src/contracts/api-prefixes.ts";
+import { assertTestDatabaseName } from "./tests/db-guard.ts";
 
 // AC6.4: tests never read DATABASE_URL; they run only against a `_test` database (fail-fast).
 const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? "postgres://localhost:5432/spendgate_test";
