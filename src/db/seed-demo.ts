@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { periodOf } from "../domain/budget";
 import { persistExtraction } from "../server/document-store";
 import { demoInvoice } from "../server/llm/extractor";
@@ -6,6 +6,7 @@ import { createDb, type Db, databaseUrl } from "./client";
 import { runMigrations } from "./migrate";
 import { budgetEnvelopes, departments, documents, users } from "./schema";
 import { type SeedCredentials, seed } from "./seed";
+import { assertDemoDatabase, runDemoSeed } from "./seed-demo-set";
 
 const DEMO_DEPARTMENTS = [
   { name: "Operations", approverEmail: "approver@spendgate.local" },
@@ -101,20 +102,22 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   await runMigrations();
   const { db, close } = createDb();
   try {
-    await seedDemo(
-      db,
-      {
-        operator: {
-          email: credential("SEED_OPERATOR_EMAIL", "operator@spendgate.local"),
-          password: credential("SEED_OPERATOR_PASSWORD", "change-me-operator"),
-        },
-        finance: {
-          email: credential("SEED_FINANCE_EMAIL", "finance@spendgate.local"),
-          password: credential("SEED_FINANCE_PASSWORD", "change-me-finance"),
-        },
+    // AC6.4: the database the connection really is on, not the URL text.
+    const [row] = await db.execute<{ name: string }>(sql`SELECT current_database() AS name`);
+    assertDemoDatabase(row?.name ?? "");
+    const creds = {
+      operator: {
+        email: credential("SEED_OPERATOR_EMAIL", "operator@spendgate.local"),
+        password: credential("SEED_OPERATOR_PASSWORD", "change-me-operator"),
       },
-      new Date(),
-    );
+      finance: {
+        email: credential("SEED_FINANCE_EMAIL", "finance@spendgate.local"),
+        password: credential("SEED_FINANCE_PASSWORD", "change-me-finance"),
+      },
+    };
+    const now = new Date();
+    await seedDemo(db, creds, now);
+    await runDemoSeed(db, creds, now);
     console.log(`demo seed applied to ${new URL(databaseUrl()).pathname.slice(1)}`);
   } finally {
     await close();

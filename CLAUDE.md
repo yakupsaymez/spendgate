@@ -5,6 +5,8 @@
 2. Accepted ADRs: `docs/adr/`
 3. Product & Slice Contracts: `docs/PRODUCT.md` and `docs/ROADMAP.md`
 
+UI design source of truth: `docs/DESIGN.md`.
+
 ## Locked Tech Stack
 - Runtime & API: Node.js + TypeScript (`strict: true`) + Hono (`hc` typed RPC)
 - Database: PostgreSQL + Drizzle ORM (row-level locking via `SELECT ... FOR UPDATE`)
