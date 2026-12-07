@@ -99,6 +99,8 @@ function credential(name: string, localDefault: string): string {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  // AC6.4: refuse by name before migrations may create or alter any database.
+  assertDemoDatabase(decodeURIComponent(new URL(databaseUrl()).pathname.slice(1)));
   await runMigrations();
   const { db, close } = createDb();
   try {

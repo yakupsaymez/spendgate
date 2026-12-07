@@ -202,6 +202,26 @@ describe("design lock (AC7.3)", () => {
     }
   });
 
+  it("rejects raw colours hidden in custom properties of page CSS", () => {
+    const res = page("src/client/screens/a.css", ".row { --c: #ff0000; color: var(--c); }");
+    expect(res.status).toBe(1);
+    expect(res.output).toContain("design lock");
+  });
+
+  it("rejects inline style through spread, createElement, setAttribute and .style", () => {
+    for (const code of [
+      'export const A = () => <div {...{ style: { color: "red" } }} />;',
+      'import { createElement } from "react";\nexport const a = createElement("div", { style: { margin: 4 } });',
+      'export const f = (el: HTMLElement) => el.setAttribute("style", "margin:4px");',
+      'export const f = (el: HTMLElement) => { el.style.margin = "4px"; };',
+      'export const p = { "style": { margin: 4 } };',
+    ]) {
+      const res = page("src/client/screens/a.tsx", code);
+      expect(res.status, code).toBe(1);
+      expect(res.output, code).toContain("inline style");
+    }
+  });
+
   it("rejects raw colour literals in page TSX/TS but not look-alikes", () => {
     for (const code of [
       'export const c = "#1c2f5e";',

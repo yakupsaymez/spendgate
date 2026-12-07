@@ -42,7 +42,7 @@ function checkCss(src, report) {
   for (const m of css.matchAll(/([a-z-]+)\s*:\s*([^;{}]+)(?=[;}])/gi)) {
     const [, prop, value] = m;
     const line = lineAt(css, m.index);
-    if (prop.startsWith("--")) continue;
+    // Custom properties are checked too: tokens are only defined in the exempt tokens.css.
     if (RAW_COLOUR.test(value)) report(line, `${MSG}: raw colour "${value.trim()}"; use a token`);
     if (SPACING_PROP.test(prop.toLowerCase())) {
       const bad = words(value).find((w) => !SPACING_WORD.test(w) && !SPACING_CALC.test(w));
@@ -63,11 +63,37 @@ function visit(node, fn) {
   }
 }
 
+const named = (key) =>
+  (key?.type === "Identifier" || key?.type === "JSXIdentifier"
+    ? key.name
+    : key?.type === "Literal"
+      ? key.value
+      : null) === "style";
+
+/**
+ * Every way a page sets an inline style: the JSX attribute, a `style` key in any object (spread
+ * props, createElement), `.style` on an element, and setAttribute("style", …).
+ */
+function isStyle(n) {
+  if (n.type === "JSXAttribute" || (n.type === "Property" && !n.computed))
+    return named(n.key ?? n.name);
+  if (n.type === "MemberExpression" && !n.computed) return named(n.property);
+  if (n.type === "CallExpression" && n.callee?.type === "MemberExpression") {
+    const [first] = n.arguments ?? [];
+    return (
+      n.callee.property?.name === "setAttribute" &&
+      first?.type === "Literal" &&
+      first.value === "style"
+    );
+  }
+  return false;
+}
+
 function checkScript(src, rel, report) {
   const lang = rel.endsWith(".tsx") ? "tsx" : "ts";
   const ast = parseAst(src, { lang }, rel);
   visit(ast, (n) => {
-    if (n.type === "JSXAttribute" && n.name?.type === "JSXIdentifier" && n.name.name === "style") {
+    if (isStyle(n)) {
       report(lineAt(src, n.start), `${MSG}: inline style attribute; use a class and tokens`);
     }
     const text =
