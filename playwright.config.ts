@@ -45,6 +45,7 @@ export default defineConfig({
         SEED_FINANCE_EMAIL: E2E_FINANCE.email,
         SEED_FINANCE_PASSWORD: E2E_FINANCE.password,
         // E2E always runs on the demo FakeLLMAdapter; developer shell keys must never leak in.
+        LLM_ADAPTER: "fake",
         ANTHROPIC_API_KEY: "",
         ANTHROPIC_MODEL: "",
         // Slice 11: the browser's Origin through the Vite proxy; NODE_ENV=test captures email.

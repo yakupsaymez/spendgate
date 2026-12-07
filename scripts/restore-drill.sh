@@ -12,7 +12,8 @@
 # Backup mode:  bash scripts/restore-drill.sh --from <backup dir> [--source-url <db url>]
 #   Restores an existing backup (e.g. of the compose database) into spendgate_restore_drill +
 #   var/storage/restore_drill and runs the same verification. --source-url additionally compares
-#   the live source (read only) with the manifest.
+#   the live source (read only) with the manifest. An INCOMPLETE backup is refused.
+#   Passwords: never in a URL. PGPASSWORD, else POSTGRES_PASSWORD from .env (scripts/pg-env.sh).
 #
 # Restore targets are always dedicated drill names; spendgate_dev can never be a target.
 # Bash 3.2 compatible (macOS /bin/bash): no associative arrays, mapfile or ${var,,}.
@@ -22,6 +23,10 @@ PG_BASE="${PG_BASE_URL:-postgres://localhost:5432}"
 API_PORT="${DRILL_API_PORT:-3300}"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
+# shellcheck source=scripts/pg-env.sh
+. scripts/pg-env.sh
+reject_password_url "$PG_BASE"
+load_pgpassword "$REPO_ROOT"
 
 fail() {
   echo "restore-drill: FAIL: $*" >&2
@@ -59,12 +64,15 @@ q() { psql "$1" -X -v ON_ERROR_STOP=1 -At -c "$2"; }
 
 # The built production server (NODE_ENV=production, worker OFF so restored data never sends mail
 # or expires) must pass its own AC12.4 gate and answer /healthz 200 on the restored data.
+# Production refuses the fake LLM adapter; this run never extracts, so its placeholder key is
+# never sent anywhere.
 healthz_on() {
   local url="$1" storage="$2" pid status=0 i
   npm run --silent build:server >&2 || fail "server bundle build failed"
   NODE_ENV=production DATABASE_URL="$url" FILE_STORAGE_DIR="$storage" PORT="$API_PORT" \
     APP_ORIGIN="http://localhost:$API_PORT" SMTP_HOST=smtp.invalid WORKER_ENABLED=false \
-    UI_DIST_DIR="" ANTHROPIC_API_KEY="" ANTHROPIC_MODEL="" \
+    UI_DIST_DIR="" LLM_ADAPTER="" ANTHROPIC_MODEL=claude-opus-5-5 \
+    ANTHROPIC_API_KEY=restore-drill-never-extracts \
     node dist-server/server.mjs >&2 &
   pid=$!
   for i in $(seq 1 50); do
@@ -84,6 +92,10 @@ healthz_on() {
 restore_and_verify() {
   local backup="$1" db="$2" storage="$3" source_url="${4:-}" url="$PG_BASE/$2" journal applied
   (cd "$backup" && shasum -a 256 -c SHA256SUMS >&2) || fail "backup checksums do not verify"
+  if [ -f "$backup/INCOMPLETE" ]; then
+    cat "$backup/INCOMPLETE" >&2
+    fail "backup is INCOMPLETE: recorded files were missing or corrupt when it was taken"
+  fi
   for f in db.dump manifest.json files.tar.gz; do
     [ -f "$backup/$f" ] || fail "backup has no $f"
   done
@@ -139,6 +151,7 @@ if [ "${1:-}" = "--from" ]; then
   BACKUP="${2:?usage: restore-drill.sh --from <backup dir> [--source-url <db url>]}"
   SOURCE_URL=""
   if [ "${3:-}" = "--source-url" ]; then SOURCE_URL="${4:?--source-url needs a value}"; fi
+  if [ -n "$SOURCE_URL" ]; then reject_password_url "$SOURCE_URL"; fi
   BACKUP="$(cd "$BACKUP" && pwd)"
   REPORT="$BACKUP/restore-report.txt"
   report_header "backup ($BACKUP)"

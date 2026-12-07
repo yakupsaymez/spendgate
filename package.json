@@ -35,6 +35,10 @@
       "tests/**/*.ts",
       "e2e/**/*.ts",
       "scripts/**/*.mjs"
+    ],
+    "ignoreBinaries": [
+      "pg_dump",
+      "shasum"
     ]
   },
   "dependencies": {

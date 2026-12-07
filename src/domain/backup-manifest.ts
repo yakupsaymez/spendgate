@@ -1,5 +1,8 @@
 import type { BackupManifest } from "../contracts/backup-manifest";
 
+/** backup-manifest `write`: the manifest is written, but the backup is INCOMPLETE. */
+export const INCOMPLETE_EXIT_CODE = 3;
+
 export type RestoreProblem = {
   kind: "ROW_COUNT" | "LEDGER" | "BLOB_RECORD" | "MISSING_BLOB" | "HASH_MISMATCH";
   detail: string;

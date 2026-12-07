@@ -23,7 +23,7 @@ try {
   console.error((err as Error).message);
   process.exit(1);
 }
-const extractor = createExtractor(process.env);
+const extractor = createExtractor(env.llm);
 const sender = createEmailSender(env);
 const { db } = createDb();
 const storageRoot = defaultStorageRoot(process.env, databaseUrl());

@@ -53,6 +53,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-SpendGate <no-reply@spendgate.local>}
       TRUST_PROXY: "false"
       WORKER_ENABLED: "true"
+      # ADR-0002 §8: production always uses the real adapter; the API refuses to start without these.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
       ANTHROPIC_TIMEOUT_MS: ${ANTHROPIC_TIMEOUT_MS:-60000}
@@ -77,6 +78,22 @@ services:
       start_period: 15s
       retries: 5
     restart: unless-stopped
+
+  # One-off, never started by `up`: `docker compose run --rm seed`. The admin e-mail and password
+  # are interpolated from .env, so the password is never typed on a command line. Refused when
+  # any user exists (ADR-0007).
+  seed:
+    image: spendgate:2.0.0
+    profiles: ["seed"]
+    command: ["node", "dist-server/seed.mjs"]
+    environment:
+      <<: *app-env
+      SPENDGATE_ADMIN_EMAIL: ${SPENDGATE_ADMIN_EMAIL:-}
+      SPENDGATE_ADMIN_PASSWORD: ${SPENDGATE_ADMIN_PASSWORD:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
 
   mailpit:
     image: axllent/mailpit:latest

@@ -45,16 +45,22 @@ ADR-0001..0006 aynen geçerlidir.
    - Portlar dev ve E2E ile çakışmaz: HTTP 3200, PG `127.0.0.1:5433`, Mailpit `127.0.0.1:8125`. `APP_ORIGIN` yayınlanan HTTP portundan üretilir.
    - Healthcheck `node` ile yazılır; slim imajda curl yoktur.
    - Dosya deposu `./var/compose/storage` bind mount'udur, böylece yedek makineden arşivlenebilir.
-7. **Production seed:** `dist-server/seed.mjs` (`src/db/seed-production.ts`) yalnız boş `users` tablosuna tek bir FINANCE hesabı açar. E-posta ve şifre `SPENDGATE_ADMIN_EMAIL` / `SPENDGATE_ADMIN_PASSWORD`'den gelir (en az 12 karakter). Kullanıcı varsa reddeder. Bilinen şifreli demo hesap production'da yoktur.
-8. **Yedek (Gün 18 betiği genişletildi):** `scripts/backup.sh` şu sırayla çalışır:
+7. **LLM adaptörü (ADR-0002 §8):** Seçim yalnız `env.ts`'te yapılır.
+   - Production'da `ANTHROPIC_API_KEY` ve `ANTHROPIC_MODEL` zorunludur; `LLM_ADAPTER=fake` reddedilir. Production'da `FakeLLMAdapter` hiçbir yoldan açılamaz.
+   - Fake adaptör test'te (anahtar ve model boşken) ya da dev'de yalnız açık `LLM_ADAPTER=fake` seçimiyle çalışır.
+   - Restore tatbikatının production paketi hiçbir şey çıkarmaz; ona kullanılmayan bir yer tutucu anahtar verilir.
+8. **Production seed:** `dist-server/seed.mjs` (`src/db/seed-production.ts`) yalnız boş `users` tablosuna tek bir FINANCE hesabı açar. E-posta ve şifre `SPENDGATE_ADMIN_EMAIL` / `SPENDGATE_ADMIN_PASSWORD`'den gelir (en az 12 karakter). Kullanıcı varsa reddeder. Bilinen şifreli demo hesap production'da yoktur.
+9. **Yedek (Gün 18 betiği genişletildi):** `scripts/backup.sh` şu sırayla çalışır:
    1. `pg_dump -Fc` (drizzle şeması dahil; compose için `PG_DUMP_CMD` ile imajın PostgreSQL 18 istemcisi)
-   2. `manifest.json`: tek bir REPEATABLE READ anlık görüntüde, `sessions` hariç tablo başına satır sayısı, zarf başına `SUM(ledger_entries.amount_minor)`, her `file_storage_key` + `file_sha256`. Kaynak depoda eksik ya da bozuk dosya varsa yedek reddedilir.
+   2. `manifest.json`: tek bir REPEATABLE READ anlık görüntüde, `sessions` hariç tablo başına satır sayısı, zarf başına `SUM(ledger_entries.amount_minor)`, her `file_storage_key` + `file_sha256`. Kaynak depodaki eksik ya da bozuk dosyalar aşağıdaki INCOMPLETE kuralıyla kaydedilir.
    3. `files.tar.gz` (`.tmp` hariç, dosya sayısı doğrulanır)
    4. `git bundle`
    5. gh dışa aktarımları
    6. `SHA256SUMS` (manifest dahil)
    - Yedek, uygulama sessizken alınmalıdır. Dump ile manifest arasındaki bir yazma tatbikatı geçirmez, düşürür.
-9. **Restore:** Hedef her zaman ayrıdır: `spendgate_restore_drill` + `var/storage/restore_drill` ya da fixture modunda `spendgate_*drill*_test`. `spendgate_dev` hiçbir koşulda hedef olamaz; betikteki isim korumaları bunu reddeder.
+   - Kaynak depoda kayıtlı bir dosya eksik ya da bozuksa yedek reddedilmez: `db.dump`, manifest ve arşiv yine yazılır. Bozuk anahtarlar `manifest.json` içindeki `incomplete` alanına ve `INCOMPLETE` dosyasına işlenir; bu dosya da `SHA256SUMS`'a dahildir. Betik 3 koduyla çıkar. Restore tatbikatı INCOMPLETE bir yedeği reddeder.
+   - Şifreler komut satırından geçmez. Betikler şifreli URL'yi reddeder; şifreyi `PGPASSWORD`'dan, yoksa `.env`'deki `POSTGRES_PASSWORD`'dan alır (`scripts/pg-env.sh`). Seed şifresi compose `seed` servisine `.env`'den interpolasyonla gelir.
+10. **Restore:** Hedef her zaman ayrıdır: `spendgate_restore_drill` + `var/storage/restore_drill` ya da fixture modunda `spendgate_*drill*_test`. `spendgate_dev` hiçbir koşulda hedef olamaz; betikteki isim korumaları bunu reddeder.
    - Adımlar:
      1. `shasum -c`
      2. `pg_restore --no-owner --no-acl`
@@ -63,7 +69,7 @@ ADR-0001..0006 aynen geçerlidir.
      5. AC12.4 kapısı
      6. derlenmiş paketin `NODE_ENV=production` ve `WORKER_ENABLED=false` ile açılıp `/healthz` 200 vermesi
    - Canlı kaynakla karşılaştırma yalnız ek bir seçenektir (`--source-url`).
-10. **Satır sonu:** `.gitattributes` `drizzle/**/*.sql` ve `drizzle/meta/*.json` için `eol=lf` zorlar. Hash ham bayttan hesaplanır; bir CRLF checkout kapıda tüm migration'ları `MODIFIED` gösterirdi.
+11. **Satır sonu:** `.gitattributes` `drizzle/**/*.sql` ve `drizzle/meta/*.json` için `eol=lf` zorlar. Hash ham bayttan hesaplanır; bir CRLF checkout kapıda tüm migration'ları `MODIFIED` gösterirdi.
 
 ## Reddedilenler
 

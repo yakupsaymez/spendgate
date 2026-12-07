@@ -3,7 +3,11 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import postgres from "postgres";
 import { type BackupManifest, backupManifestSchema } from "../contracts/backup-manifest";
-import { compareManifests, type RestoreProblem } from "../domain/backup-manifest";
+import {
+  compareManifests,
+  INCOMPLETE_EXIT_CODE,
+  type RestoreProblem,
+} from "../domain/backup-manifest";
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const KEY = /^[0-9a-f]{2}\/[0-9a-f]{64}$/;
@@ -45,6 +49,7 @@ export async function collectManifest(url: string): Promise<BackupManifest> {
         tables,
         envelopes: Object.fromEntries(sums.map((s) => [s.id, s.net])),
         blobs: blobs.map((b) => ({ key: b.key, sha256: b.sha256 })),
+        incomplete: [],
       });
     });
   } finally {
@@ -90,12 +95,16 @@ async function cli(args: string[]): Promise<number> {
   if (command === "write" && rest.length === 2) {
     const [url, storage] = rest as [string, string];
     const manifest = await collectManifest(url);
-    // A backup of a store that is already broken is refused, not archived.
+    // A source store that is already broken still gets its manifest, with the broken keys in it;
+    // the distinct exit code marks the backup INCOMPLETE (backup.sh, ADR-0007).
     const broken = await checkBlobs(manifest, storage);
-    for (const p of broken) console.error(`${p.kind} ${p.detail}`);
-    if (broken.length > 0) return 1;
+    manifest.incomplete = broken.map((p) => ({
+      kind: p.kind as "MISSING_BLOB" | "HASH_MISMATCH",
+      detail: p.detail,
+    }));
     process.stdout.write(`${JSON.stringify(manifest, null, 2)}\n`);
-    return 0;
+    for (const p of broken) console.error(`${p.kind} ${p.detail}`);
+    return broken.length > 0 ? INCOMPLETE_EXIT_CODE : 0;
   }
   if (command === "verify" && (rest.length === 3 || rest.length === 5)) {
     const [file, url, storage, flag, sourceUrl] = rest as [
