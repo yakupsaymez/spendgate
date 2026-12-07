@@ -28,6 +28,8 @@ export const API_ERROR_CODES = [
   "OPEN_RESERVATIONS_EXIST",
   "PERIOD_CLOSED",
   "PERIOD_NOT_ENDED",
+  "RATE_LIMITED",
+  "FORBIDDEN_ORIGIN",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

@@ -88,6 +88,14 @@ export const labels: typeof tr = {
       what: "This period is closed; no submission or limit change.",
       fix: "Re-upload the invoice with the right period; only reversals stay open.",
     },
+    RATE_LIMITED: {
+      what: "Too many attempts in a short time.",
+      fix: "Wait a few minutes, then try again.",
+    },
+    FORBIDDEN_ORIGIN: {
+      what: "This request came from another site and was blocked.",
+      fix: "Open SpendGate from its own address and try again.",
+    },
     PERIOD_NOT_ENDED: {
       what: "This period has not ended yet; only a past month can be closed.",
       fix: "Try again once the month is over (Istanbul time).",

@@ -44,6 +44,10 @@ export default defineConfig({
         // E2E always runs on the demo FakeLLMAdapter; developer shell keys must never leak in.
         ANTHROPIC_API_KEY: "",
         ANTHROPIC_MODEL: "",
+        // Slice 11: the browser's Origin through the Vite proxy; NODE_ENV=test captures email.
+        APP_ORIGIN: `http://localhost:${WEB_PORT}`,
+        TRUST_PROXY: "false",
+        SMTP_HOST: "",
       },
     },
     {

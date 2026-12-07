@@ -20,8 +20,10 @@ import {
 import { fileNameOf, REPLAY_FILE_PREFIX, replayAdapter, scriptReply } from "./anthropic-replay";
 import { truncateTestTables } from "./db-guard";
 
-const OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };
+export const OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };
 const FINANCE = { email: "finance@test.local", password: "finance-pass-123" };
+/** R1/AC11.4: the only origin the suite's app trusts for state-changing requests. */
+export const TEST_ORIGIN = "http://spendgate.test";
 
 export type DocBody = {
   id: string;
@@ -96,7 +98,11 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
     await seed(h.conn.db, { operator: OPERATOR, finance: FINANCE });
     h.blobRoot = mkdtempSync(join(tmpdir(), "spendgate-blobs-"));
     const blobs = createBlobStore(h.blobRoot);
-    h.app = createApp(h.conn.db, extractor, () => pinnedNow ?? new Date(), blobs);
+    // trustProxy: suites pick their client IP with X-Forwarded-For (AC11.3).
+    h.app = createApp(h.conn.db, extractor, () => pinnedNow ?? new Date(), blobs, {
+      appOrigin: TEST_ORIGIN,
+      trustProxy: true,
+    });
     h.client = testClient(h.app);
     h.operatorCookie = await loginCookie(OPERATOR);
     h.financeCookie = await loginCookie(FINANCE);

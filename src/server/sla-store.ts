@@ -11,15 +11,18 @@ import {
 import { canExpire, canReverse } from "../domain/budget";
 import type { Tx } from "./document-store";
 
-export const lockDocument = async (tx: Tx, id: string) =>
-  (await tx.select().from(documents).where(eq(documents.id, id)).for("update"))[0];
+/** R6: the background worker never waits on a row someone else holds; it retries next tick. */
+type LockMode = { skipLocked: true } | Record<never, never>;
 
-const lockEnvelopeById = (tx: Tx, envelopeId: string) =>
+export const lockDocument = async (tx: Tx, id: string, mode: LockMode = {}) =>
+  (await tx.select().from(documents).where(eq(documents.id, id)).for("update", mode))[0];
+
+const lockEnvelopeById = (tx: Tx, envelopeId: string, mode: LockMode = {}) =>
   tx
     .select({ id: budgetEnvelopes.id })
     .from(budgetEnvelopes)
     .where(eq(budgetEnvelopes.id, envelopeId))
-    .for("update");
+    .for("update", mode);
 
 /** Unlocked pointers to the rows of one approval token; never a decision on their own. */
 export type TokenPeek = {
@@ -33,16 +36,17 @@ export type TokenPeek = {
  * E3 lock order shared by APPROVE/REJECT/EXPIRE: envelope → document → token. Returns the rows
  * and the guard state re-read under the locks.
  */
-export async function lockTokenRows(tx: Tx, peek: TokenPeek) {
-  await lockEnvelopeById(tx, peek.envelopeId);
-  const doc = await lockDocument(tx, peek.documentId);
+export async function lockTokenRows(tx: Tx, peek: TokenPeek, mode: LockMode = {}) {
+  // With skipLocked, a row held elsewhere comes back missing and the caller skips this peek.
+  const [env] = await lockEnvelopeById(tx, peek.envelopeId, mode);
+  const doc = await lockDocument(tx, peek.documentId, mode);
   const [tok] = await tx
     .select()
     .from(approvalTokens)
     .where(eq(approvalTokens.id, peek.tokenId))
-    .for("update");
+    .for("update", mode);
   const [res] = await tx.select().from(reservations).where(eq(reservations.id, peek.reservationId));
-  if (!doc || !tok || !res) return null;
+  if (!env || !doc || !tok || !res) return null;
   const state = {
     consumedAt: tok.consumedAt,
     expiresAt: tok.expiresAt,
@@ -72,17 +76,29 @@ export async function expireLocked(tx: Tx, documentId: string, reservationId: st
 }
 
 /** A3 lazy expiry (e.g. the approver opens a stale link); idempotent via the locked re-check. */
-export function expireByToken(db: Db, peek: TokenPeek, now: Date): Promise<boolean> {
+export function expireByToken(
+  db: Db,
+  peek: TokenPeek,
+  now: Date,
+  mode: LockMode = {},
+): Promise<boolean> {
   return db.transaction(async (tx) => {
-    const rows = await lockTokenRows(tx, peek);
+    const rows = await lockTokenRows(tx, peek, mode);
     if (!rows || !canExpire(rows.state, now)) return false;
     await expireLocked(tx, rows.doc.id, rows.res.id, now);
     return true;
   });
 }
 
-/** A4 sweep: one transaction per candidate, so one slow row never blocks the rest. */
-export async function expireDueReservations(db: Db, now: Date): Promise<string[]> {
+/**
+ * A4 sweep: one transaction per candidate, so one slow row never blocks the rest. The worker
+ * passes `skipLocked` (AC11.1, R6): a locked candidate is left for the next tick.
+ */
+export async function expireDueReservations(
+  db: Db,
+  now: Date,
+  mode: LockMode = {},
+): Promise<string[]> {
   const candidates = await db
     .select({
       tokenId: approvalTokens.id,
@@ -101,7 +117,7 @@ export async function expireDueReservations(db: Db, now: Date): Promise<string[]
     );
   const expired: string[] = [];
   for (const peek of candidates) {
-    if (await expireByToken(db, peek, now)) expired.push(peek.documentId);
+    if (await expireByToken(db, peek, now, mode)) expired.push(peek.documentId);
   }
   return expired;
 }

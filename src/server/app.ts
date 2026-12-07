@@ -6,6 +6,7 @@ import { loginInputSchema } from "../contracts/auth";
 import type { ApiErrorCode } from "../contracts/errors";
 import type { Db } from "../db/client";
 import { sessions, users } from "../db/schema";
+import { APPROVAL_RULE, LOGIN_RULE } from "../domain/rate-limit";
 import { adminRoutes } from "./admin";
 import type { BlobStore } from "./blob-store";
 import { budgetRoutes } from "./budget";
@@ -13,6 +14,14 @@ import { readModelRoutes } from "./desk";
 import { documentRoutes } from "./documents";
 import type { LLMExtractorPort } from "./llm/extractor";
 import { verifyPassword } from "./password";
+import {
+  clientIp,
+  createRateLimiter,
+  ipRateLimit,
+  originGuard,
+  rateLimited,
+  type SecurityOptions,
+} from "./security";
 import { createAuth, type Env, SESSION_COOKIE, startSession } from "./session";
 
 // Equalizes timing between unknown-email and wrong-password paths.
@@ -22,26 +31,37 @@ const DUMMY_HASH =
 /**
  * `now` is the request-time clock (A5: injected, so SLA tests can pin it); `blobs` is the uploaded
  * file store (Slice 9), whose root follows the database so dev and test never share files.
+ * `security` (Slice 11): the trusted origin, proxy trust and the rate-limit store the worker prunes.
  */
 export function createApp(
   db: Db,
   extractor: LLMExtractorPort,
   now: () => Date = () => new Date(),
   blobs: BlobStore,
+  security: SecurityOptions = {},
 ) {
   const auth = createAuth(db);
   const { requireSession } = auth;
+  const { appOrigin = null, trustProxy = false, limiter = createRateLimiter() } = security;
 
   const routes = new Hono<Env>()
+    .use("*", originGuard(appOrigin))
+    .use("/approvals/*", ipRateLimit(limiter, APPROVAL_RULE, now, trustProxy))
     .post("/auth/login", zValidator("json", loginInputSchema), async (c) => {
       const { email, password } = c.req.valid("json");
+      // AC11.3 / R2: failures count per email + IP, so one attacker cannot lock others out.
+      const limitKey = `login:${email}|${clientIp(c, trustProxy)}`;
+      const wait = limiter.check(limitKey, LOGIN_RULE, now().getTime());
+      if (wait > 0) return rateLimited(c, wait);
       const [user] = await db.select().from(users).where(eq(users.email, email));
       // A disabled account is verified too, so its answer takes as long and says the same (AC8.2).
       const ok = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
       const started = user && ok ? await startSession(db, user) : null;
       if (!user || !started) {
+        limiter.record(limitKey, LOGIN_RULE, now().getTime());
         return c.json({ error: "INVALID_CREDENTIALS" satisfies ApiErrorCode }, 401);
       }
+      limiter.clear(limitKey);
       const { token, expiresAt } = started;
       setCookie(c, SESSION_COOKIE, token, {
         httpOnly: true,

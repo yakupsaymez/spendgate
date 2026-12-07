@@ -93,7 +93,7 @@ export async function seedDemo(db: Db, creds: SeedCredentials, now: Date): Promi
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** Demo passwords are only acceptable on a local database; anywhere else SEED_* must be set. */
-function credential(name: string, localDefault: string): string {
+export function credential(name: string, localDefault: string): string {
   const value = process.env[name];
   if (value) return value;
   if (!LOCAL_HOSTS.has(new URL(databaseUrl()).hostname)) throw new Error(`Missing env: ${name}`);

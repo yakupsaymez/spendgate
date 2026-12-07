@@ -169,20 +169,26 @@ export async function submitDocument(
     if (!reservation) throw new Error("reservation insert returned no row");
     // A1: 32 random bytes; only the SHA-256 hash is stored.
     const token = randomBytes(32).toString("base64url");
-    await tx.insert(approvalTokens).values({
-      tokenHash: hashToken(token),
-      reservationId: reservation.id,
-      expiresAt: new Date(approvalExpiresAt(now)),
-    });
+    const [approvalToken] = await tx
+      .insert(approvalTokens)
+      .values({
+        tokenHash: hashToken(token),
+        reservationId: reservation.id,
+        expiresAt: new Date(approvalExpiresAt(now)),
+      })
+      .returning({ id: approvalTokens.id });
+    if (!approvalToken) throw new Error("approval token insert returned no row");
     const [dept] = await tx
       .select({ approverEmail: departments.approverEmail })
       .from(departments)
       .where(eq(departments.id, doc.departmentId));
     const approvalLink = `/approve/${token}`;
-    // A2: recorded in the outbox (never sent) and returned to the operator exactly once.
+    // A2 + ADR-0005: returned to the operator once and emailed by the worker, which only sends
+    // while this token is live and then removes the raw link from the row.
     await tx.insert(outboxMessages).values({
       kind: "APPROVAL_LINK",
       documentId: id,
+      approvalTokenId: approvalToken.id,
       recipient: dept?.approverEmail ?? "",
       body: `Onay bekleyen fatura ${doc.invoiceNo}: ${approvalLink}`,
     });

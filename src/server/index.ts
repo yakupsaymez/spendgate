@@ -2,43 +2,44 @@ import { serve } from "@hono/node-server";
 import { createDb, databaseUrl } from "../db/client";
 import { createApp } from "./app";
 import { createBlobStore, defaultStorageRoot } from "./blob-store";
+import { createEmailSender } from "./email";
+import { loadEnv } from "./env";
 import { createExtractor } from "./llm/config";
-import { purgeExpiredSessions } from "./session";
-import { expireDueReservations } from "./sla-store";
+import { createRateLimiter } from "./security";
+import { createWorker } from "./worker";
 
 const port = Number(process.env.PORT ?? 3000);
-const SWEEP_INTERVAL_MS = 60_000;
-// Validated before the DB pool opens so a misconfiguration fails fast.
+const WORKER_INTERVAL_MS = 60_000;
+// Validated before the DB pool opens so a misconfiguration fails fast (R1).
+const env = loadEnv(process.env);
 const extractor = createExtractor(process.env);
+const sender = createEmailSender(env);
 const { db } = createDb();
 const storageRoot = defaultStorageRoot(process.env, databaseUrl());
 const blobs = createBlobStore(storageRoot);
+const limiter = createRateLimiter();
 
-serve({ fetch: createApp(db, extractor, undefined, blobs).fetch, port }, (info) => {
-  console.log(`SpendGate API listening on http://localhost:${info.port} (files: ${storageRoot})`);
+const app = createApp(db, extractor, undefined, blobs, {
+  appOrigin: env.appOrigin,
+  trustProxy: env.trustProxy,
+  limiter,
+});
+serve({ fetch: app.fetch, port }, (info) => {
+  console.log(
+    `SpendGate API listening on http://localhost:${info.port} (origin: ${env.appOrigin}, files: ${storageRoot})`,
+  );
 });
 
-// A4 + #3: SYSTEM sweep. A slow round is skipped over rather than overlapped; each step fails on
-// its own, so a session purge error never blocks SLA expiry (or vice versa). The timer never keeps
-// the process alive on shutdown.
-let sweeping = false;
-const sweep = setInterval(async () => {
-  if (sweeping) return;
-  sweeping = true;
-  try {
-    try {
-      const expired = await expireDueReservations(db, new Date());
-      if (expired.length > 0) console.log(`SLA sweep expired ${expired.length} reservation(s)`);
-    } catch (err) {
-      console.error("SLA sweep failed", err);
-    }
-    try {
-      await purgeExpiredSessions(db, new Date());
-    } catch (err) {
-      console.error("session purge failed", err);
-    }
-  } finally {
-    sweeping = false;
+// SYSTEM worker: SLA expiry, outbox email and session purge. The timer never keeps the process
+// alive on shutdown; `tick` itself never throws and never overlaps a running round.
+const worker = createWorker({ db, sender, appOrigin: env.appOrigin, limiter });
+const timer = setInterval(async () => {
+  const report = await worker.tick();
+  if (report && report.expired.length > 0) {
+    console.log(`SLA sweep expired ${report.expired.length} reservation(s)`);
   }
-}, SWEEP_INTERVAL_MS);
-sweep.unref();
+  if (report?.delivery && report.delivery.sent + report.delivery.failed > 0) {
+    console.log(`outbox: ${report.delivery.sent} sent, ${report.delivery.failed} failed`);
+  }
+}, WORKER_INTERVAL_MS);
+timer.unref();
