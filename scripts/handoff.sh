@@ -16,7 +16,7 @@ PAYLOAD=$(
   GH_PAGER=cat perl -e 'alarm 3; exec @ARGV' gh pr list --state open 2>/dev/null || echo "Açık PR okunamadı/yok."
   GH_PAGER=cat perl -e 'alarm 3; exec @ARGV' gh issue list --state open 2>/dev/null || echo "Açık Issue okunamadı/yok."
   echo ""
-  echo "## 18 Günlük Ana Plan ve Tatbikat Kapıları (docs/MILESTONES.md)"
+  echo "## v1.0 + v2.0 Ana Plan ve Tatbikat Kapıları (Gün 1–38 — docs/MILESTONES.md)"
   cat docs/MILESTONES.md
   echo ""
   echo "## Dikey Dilim Kabul Kriterleri (docs/ROADMAP.md)"
@@ -27,6 +27,11 @@ PAYLOAD=$(
   echo ""
   echo "## Mimari Karar Kayıtları (docs/adr/)"
   for f in docs/adr/*.md; do echo "### $f"; cat "$f"; echo ""; done
+  echo "## Tasarım Kilidi (docs/DESIGN.md — Eşik v4 özeti)"
+  grep -m1 -F 'screens/screens.css' docs/DESIGN.md
+  grep -m1 -F 'Renk yalnız' docs/DESIGN.md
+  echo "- Otomatik kapı: scripts/boundaries/design-lock.mjs (npm run check içinde). Tam spesifikasyon: docs/DESIGN.md"
+  echo ""
   echo "## Kök Kurallar (CLAUDE.md)"
   cat CLAUDE.md
 )

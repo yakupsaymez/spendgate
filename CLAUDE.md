@@ -27,8 +27,10 @@ UI design source of truth: `docs/DESIGN.md`.
 - `npm run test:e2e` — Playwright E2E on ports 3100/5174 against `spendgate_test` (required by `/slice-finish` and CI)
 
 ## Advisor Rule
-- `/advisor fable` is OFF by default.
-- Turn it on only inside Plan Mode for: Slice 4 locking/race plan, Slice 5 SLA/reversal-entry plan, `ADR-0003` schema evolution, or after 2 consecutive architectural blockers.
+- `/advisor fable` is OFF by default (keep it OFF while an external Principal Critic review is active).
+- Turn it on only inside single-agent Plan Mode for these v2.0 high-risk points, or after 2 consecutive architectural blockers:
+  - **Slice 10:** deterministic integer-kurus allocation of a document-level discount across lines of a multi-VAT-rate invoice + the `FINANCE` full-`REVERSE` invariant in a `PERIOD_CLOSED` period.
+  - **Slice 11:** separating the DB transaction boundary from the external SMTP call in the `FOR UPDATE SKIP LOCKED` background worker + Origin/CSRF protection that does not break the emailed `APPROVER` link.
 
 ## Working Protocol
 - Explain in direct, concise Turkish; keep all code, identifiers, tests, and commits in English.
@@ -36,6 +38,15 @@ UI design source of truth: `docs/DESIGN.md`.
 - Convert slice acceptance criteria into failing tests before implementation.
 - Never implement out-of-scope ideas mid-slice; park them via `gh issue create --label idea` (or `docs/ICEBOX.md` before remote setup).
 - After 2 failed fix attempts on the same issue, stop patching and propose resetting to clean state.
+- **Dual-Filter Slice Flow:** no branch, migration, or red test until the `0 diff` read-only Plan Mode discovery (`file:line` facts), architectural seam decisions, and (if UI changes) the Eşik v4 ASCII mockup are approved.
+- **Pre-Feature Safe Refactoring:** before adding a feature to a file at `300+` lines (cap `350`), split it by responsibility first while tests are green.
+- **Frozen CSS & Full Design Lock:** `src/client/screens/screens.css` is frozen (`0 diff`). New screen/feature styles go in their own modular `.css` file and obey `scripts/boundaries/design-lock.mjs`: only `tokens.css` variables and `src/client/ui/` primitives; zero raw colours, zero `rgb/hsl/oklch/color-mix`, zero non-token spacing, zero JSX `style`.
+- **Branch Naming & Live Gate:** v2.0 feature branches use `slice/<n>-<slug>`. No `git push` or PR until live browser verification is approved.
+
+## Environment
+- **Local Dev vs E2E Isolation:** live dev runs at `spendgate.localhost:5175` + API `3000` (`spendgate_dev`, `var/storage/spendgate_dev`); its data is never reset. E2E uses `3100/5174` + `spendgate_test`.
+- **Vite 8 Lock:** never run `npm run check` and `npm run test:e2e` in parallel. Port `5175` must be closed before `test:e2e` (single-server lock; `--bypass-lock` is forbidden).
+- New API route prefixes must be added to the `vite.config.ts` dev proxy list.
 
 ## Autonomous Execution Rule
 - Do NOT ask confirmation for routine technical details, file edits, or test runs.
