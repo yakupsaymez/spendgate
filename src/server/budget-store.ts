@@ -21,6 +21,7 @@ import {
   periodOf,
   toSafeMinor,
 } from "../domain/budget";
+import { loadApprovalLines, loadCorrections } from "./approval-view";
 import { departmentExists, type Tx } from "./document-store";
 import { hashToken } from "./session";
 import { expireByToken, expireLocked, lockDocument, lockTokenRows } from "./sla-store";
@@ -211,16 +212,8 @@ export async function readApproval(db: Db, rawToken: string, now: Date) {
   const verdict = decideApproval(state, now);
   if (verdict === "EXPIRED") await expireByToken(db, t, now);
   if (verdict !== "OK") return "GONE" as const;
-  const corrections = await db
-    .select({
-      id: auditEvents.id,
-      before: auditEvents.before,
-      after: auditEvents.after,
-      at: auditEvents.createdAt,
-    })
-    .from(auditEvents)
-    .where(and(eq(auditEvents.documentId, t.documentId), eq(auditEvents.event, "FIELD_CORRECTED")))
-    .orderBy(asc(auditEvents.id));
+  const lines = await loadApprovalLines(db, t.documentId);
+  const corrections = await loadCorrections(db, t.documentId);
   const { d } = doc;
   return {
     fileName: d.fileName,
@@ -233,6 +226,7 @@ export async function readApproval(db: Db, rawToken: string, now: Date) {
     grossMinor: d.grossMinor,
     manuallyCorrected: d.manuallyCorrected,
     expiresAt: t.expiresAt,
+    lines,
     corrections,
   };
 }

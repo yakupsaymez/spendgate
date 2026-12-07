@@ -1,0 +1,139 @@
+/*
+ * Eşik v4 design tokens (docs/DESIGN.md §2–§3). The only file with raw colour values.
+ * One layer of semantic roles: components use these names and nothing else, so a later dark
+ * theme only re-declares the same names under its own selector. Light is the single theme today.
+ */
+@font-face {
+  font-family: "Nunito Sans";
+  src: url("./fonts/nunito-sans.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Code Pro";
+  src: url("./fonts/source-code-pro.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  /* colour roles (§3) */
+  --bg: #ffffff;
+  --s1: #f6f6f7;
+  --s2: #ededf0;
+  --line: #e2e2e6;
+  --ctl: #84848c;
+  --ink: #131315;
+  --mute: #5c5c64;
+  --acc: #1c2f5e;
+  --on-acc: #ffffff;
+  --sel: #e6eaf3;
+  --stop: #c2202b;
+  --scrim: rgb(20 20 24 / 0.35);
+  --acc-hover: color-mix(in srgb, var(--acc) 86%, var(--bg));
+
+  /* type (§2) */
+  --ft: "Nunito Sans", sans-serif;
+  --fc: "Source Code Pro", monospace;
+  --fs-kbd: 11px;
+  --fs-label: 12px;
+  --fs-count: 12.5px;
+  --fs-small: 13px;
+  --fs-chip: 13.5px;
+  --fs-ui: 14px;
+  --fs-body: 15px;
+  --fs-lead: 16px;
+  --fs-brand: 17px;
+  --fs-dialog: 18px;
+  --fs-title-narrow: 19px;
+  --fs-title: 22px;
+  --lh-body: 1.5;
+  --lh-title: 1.3;
+  --lh-kbd: 16px;
+  --tracking-tight: -0.01em;
+  --code-scale: 0.92em;
+  --w-regular: 400;
+  --w-medium: 500;
+  --w-heading: 600;
+
+  /* space */
+  --sp-px: 1px;
+  --sp-2px: 2px;
+  --sp-3: 3px;
+  --sp-4: 4px;
+  --sp-5: 5px;
+  --sp-6: 6px;
+  --sp-7: 7px;
+  --sp-8: 8px;
+  --sp-9: 9px;
+  --sp-10: 10px;
+  --sp-11: 11px;
+  --sp-12: 12px;
+  --sp-14: 14px;
+  --sp-16: 16px;
+  --sp-18: 18px;
+  --sp-20: 20px;
+  --sp-22: 22px;
+  --sp-24: 24px;
+  --sp-28: 28px;
+  --sp-32: 32px;
+  --sp-40: 40px;
+  --sp-56: 56px;
+  --sp-64: 64px;
+  --sp-72: 72px;
+
+  /* shape (§6) */
+  --r-mark: 1.5px;
+  --r-kbd: 4px;
+  --r-field: 5px;
+  --r-btn: 6px;
+  --r-band: 7px;
+  --r-box: 8px;
+  --r-pill: 9px;
+  --r-dialog: 10px;
+  --stroke: 1px;
+  --stroke-strong: 2px;
+  --bar-left: 3px;
+  /* a 2px mark drawn inward (tab underline, row focus ring inside the row) */
+  --mark-in: -2px;
+
+  /* sizes */
+  --glyph: 14px;
+  --glyph-small: 11px;
+  --btn-h: 32px;
+  --btn-h-small: 28px;
+  --btn-h-touch: 40px;
+  --btn-h-touch-small: 36px;
+  --chip-h: 28px;
+  --chip-h-big: 36px;
+  --chip-h-narrow: 30px;
+  --chip-op: 26px;
+  --chip-op-big: 32px;
+  --eq-op-w: 28px;
+  --eq-op-h: 36px;
+  --field-w: 128px;
+  --field-w-code: 190px;
+  --top-h: 50px;
+  --band-h: 40px;
+  --row-h-wide: 42px;
+  --pane-left: 440px;
+  --pane-side: 300px;
+  --find-w: 250px;
+  --pop-w: 280px;
+  --dialog-w: 500px;
+  --palette-w: 640px;
+  --palette-top: 12vh;
+  --help-w: 820px;
+  --help-col: 220px;
+  --login-w: 380px;
+  --approval-w: 760px;
+  --brand-bar-w: 0.18em;
+  --brand-bar-h: 1.12em;
+  --kbd-min: 18px;
+
+  /* motion */
+  --t-flip: 160ms;
+}

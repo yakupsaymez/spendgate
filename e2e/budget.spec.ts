@@ -1,73 +1,94 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { E2E_FINANCE, E2E_OPERATOR } from "../playwright.config";
+import { resetDocuments } from "./support/db";
+import {
+  decide,
+  expectStatus,
+  login,
+  logout,
+  openDocument,
+  openedDocumentId,
+  sheet,
+  submitForApproval,
+  tr,
+  upload,
+} from "./support/ui";
 
-async function login(page: Page, creds: { email: string; password: string }): Promise<void> {
-  await page.goto("/");
-  await page.getByLabel("E-posta").fill(creds.email);
-  await page.getByLabel("Şifre").fill(creds.password);
-  await page.getByRole("button", { name: "Giriş yap" }).click();
-  await expect(page.getByRole("button", { name: "Çıkış yap" })).toBeVisible();
-}
+test.beforeAll(resetDocuments);
 
-test("FINANCE sets the envelope, OPERATOR submits, APPROVER posts once, FINANCE reverses", async ({
+const b = tr.budget;
+
+test("rows 9, 12, 17: FINANCE sets the envelope, OPERATOR submits, APPROVER posts once, FINANCE reverses", async ({
   page,
   browser,
 }) => {
   await login(page, E2E_FINANCE);
-  const envelopes = page.getByRole("region", { name: "Bütçe zarfları" });
-  await envelopes.getByLabel("Departman").selectOption({ label: "Operations" });
-  await envelopes.getByLabel("Dönem").fill("2026-11");
-  await envelopes.getByLabel("Limit (TL)").fill("10.000,00");
-  await envelopes.getByRole("button", { name: "Limiti kaydet" }).click();
-  await expect(
-    envelopes.getByRole("row", { name: /Operations 2026-11 10\.000,00 TL/ }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Çıkış yap" }).click();
+  await expect(page.getByText(b.empty)).toBeVisible();
+  await page.getByRole("button", { name: tr.common.actions.newEnvelope.label }).click();
+  const form = page.getByRole("form", { name: b.limitForm.title });
+  await form.getByLabel(b.limitForm.department).selectOption({ label: "Operations" });
+  // E1: the period is picked by month name and year, in the app's language.
+  await form.getByLabel(b.limitForm.month, { exact: true }).selectOption({ label: "Kasım" });
+  await form.getByLabel(b.limitForm.year, { exact: true }).selectOption("2026");
+  await form.getByLabel(b.limitForm.limit).fill("10.000,00");
+  await form.getByRole("button", { name: tr.common.actions.saveLimit.label }).click();
+  const zarf = page.getByRole("article", { name: b.envelopeOf("Operations", "Kasım 2026") });
+  await expect(zarf).toContainText("10.000,00 ₺");
+
+  // E5 is modeless: the new "available" shows before saving; below the committed total is refused.
+  const limit = zarf.getByLabel(b.limitEdit.label);
+  await limit.fill("12.000,00");
+  await expect(zarf).toContainText(b.limitEdit.after("12.000,00 ₺"));
+  await zarf.getByRole("button", { name: tr.common.actions.saveLimit.label }).click();
+  await expect(zarf.getByRole("status")).toContainText(tr.common.actions.saveLimit.done);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await logout(page);
 
   await login(page, E2E_OPERATOR);
-  await page.getByLabel("Departman").selectOption({ label: "Operations" });
-  await page.getByLabel("Fatura dosyası").setInputFiles({
-    name: "fatura-onay.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-demo"),
-  });
-  await page.getByRole("button", { name: "Yükle" }).click();
-  const detail = page.getByRole("region", { name: "Belge detayı" });
-  await expect(detail.getByText("Durum: EXTRACTED")).toBeVisible();
-
-  await detail.getByRole("button", { name: "Onaya sun" }).click();
-  await expect(detail.getByText("Durum: RESERVED")).toBeVisible();
-  const link = (await detail.getByLabel("Onay linki").textContent()) ?? "";
-  expect(link).toMatch(/\/approve\/[A-Za-z0-9_-]{43}$/);
+  await upload(page, "fatura-onay.pdf");
+  await expectStatus(sheet(page), "EXTRACTED");
+  const id = openedDocumentId(page);
+  const link = await submitForApproval(page);
 
   // S2: the approver has no account; a fresh context carries no session cookie.
   const approverContext = await browser.newContext();
   expect(await approverContext.cookies()).toHaveLength(0);
   const approver = await approverContext.newPage();
   await approver.goto(link);
-  const approval = approver.getByRole("main", { name: "Fatura onayı" });
-  await expect(approval.getByText("Net tutar: 3.500,00 TL")).toBeVisible();
-  await approval.getByRole("button", { name: "Onayla" }).click();
-  await expect(approval.getByText("Karar kaydedildi: POSTED")).toBeVisible();
-
+  const approval = approver.getByRole("region", { name: tr.approval.title });
+  await expect(approval).toContainText("3.500,00 ₺");
+  await decide(approver, "approve");
+  await expect(approval).toContainText(tr.approval.approved("3.500,00 ₺"));
   await approver.reload();
-  await expect(approver.getByRole("alert")).toHaveText(/artık geçerli değil/);
+  await expect(approver.getByRole("alert")).toContainText(tr.labels.errors.TOKEN_GONE.what);
   await approverContext.close();
 
-  await page.reload();
-  await expect(detail.getByText("Durum: POSTED")).toBeVisible();
-  await page.getByRole("button", { name: "Çıkış yap" }).click();
+  await openDocument(page, id);
+  await expectStatus(sheet(page), "POSTED");
+  await logout(page);
 
-  // Row 17: FINANCE reverses the posting with a mandatory reason (L4).
+  // Row 17: FINANCE reverses the posting with a mandatory reason (L4), from the envelope.
   await login(page, E2E_FINANCE);
-  await page
-    .getByRole("row", { name: /fatura-onay\.pdf/ })
-    .getByRole("button", { name: "Aç" })
-    .click();
-  const reversal = detail.getByRole("form", { name: "Ters kayıt" });
-  await expect(reversal.getByRole("button", { name: "Ters kayıt (REVERSE)" })).toBeDisabled();
-  await reversal.getByLabel("Gerekçe").fill("Hatalı tedarikçi faturası");
-  await reversal.getByRole("button", { name: "Ters kayıt (REVERSE)" }).click();
-  await expect(detail.getByText("Durum: REVERSED")).toBeVisible();
-  await expect(detail.getByText(/REVERSED .*Hatalı tedarikçi faturası/)).toBeVisible();
+  await expect(zarf).toContainText("8.500,00 ₺");
+  const postings = zarf.getByRole("region", { name: new RegExp(b.postings) });
+  await expect(postings).toContainText("DMO2026000000010");
+  await postings.getByRole("button", { name: tr.common.actions.reverse.label }).click();
+  const dialog = page.getByRole("dialog", { name: b.reverse.title });
+  const confirm = dialog.getByRole("button", {
+    name: tr.common.actions.reverse.label,
+    exact: true,
+  });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(b.reverse.reason).fill("Hatalı tedarikçi faturası");
+  await confirm.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const reversals = zarf.getByRole("region", { name: new RegExp(b.reversals) });
+  await expect(reversals).toContainText("Hatalı tedarikçi faturası");
+  await expect(reversals).toContainText(tr.labels.actors.FINANCE);
+  // §3.2: the negative reversal amount is the one red figure on this screen.
+  await expect(reversals.locator(".stop-ink")).toHaveText("−3.500,00 ₺");
+  await expect(zarf).toContainText("12.000,00 ₺");
+  await expect(postings.getByRole("button", { name: tr.common.actions.reverse.label })).toHaveCount(
+    0,
+  );
 });

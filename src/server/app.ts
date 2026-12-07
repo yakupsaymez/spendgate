@@ -4,9 +4,11 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
 import { loginInputSchema } from "../contracts/auth";
+import type { ApiErrorCode } from "../contracts/errors";
 import type { Db } from "../db/client";
 import { sessions, users } from "../db/schema";
 import { budgetRoutes } from "./budget";
+import { readModelRoutes } from "./desk";
 import { documentRoutes } from "./documents";
 import type { LLMExtractorPort } from "./llm/extractor";
 import { verifyPassword } from "./password";
@@ -27,7 +29,7 @@ export function createApp(db: Db, extractor: LLMExtractorPort, now = () => new D
       const { email, password } = c.req.valid("json");
       const [user] = await db.select().from(users).where(eq(users.email, email));
       const ok = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
-      if (!user || !ok) return c.json({ error: "INVALID_CREDENTIALS" }, 401);
+      if (!user || !ok) return c.json({ error: "INVALID_CREDENTIALS" satisfies ApiErrorCode }, 401);
 
       const token = randomBytes(32).toString("base64url");
       const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
@@ -51,7 +53,8 @@ export function createApp(db: Db, extractor: LLMExtractorPort, now = () => new D
       return c.json({ email, role }, 200);
     })
     .route("/", documentRoutes(db, extractor, auth))
-    .route("/", budgetRoutes(db, auth, now));
+    .route("/", budgetRoutes(db, auth, now))
+    .route("/", readModelRoutes(db, auth));
 
   return routes;
 }

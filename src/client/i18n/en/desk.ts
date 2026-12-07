@@ -1,0 +1,66 @@
+import type { desk as tr } from "../tr/desk";
+
+export const desk: typeof tr = {
+  listLabel: "Document list",
+  paneLabel: "Selected document",
+  tabsLabel: "Filter",
+  tabs: {
+    mine: "Waiting on you",
+    approval: "In approval",
+    reading: "Being read",
+    closed: "Closed",
+    all: "All",
+  },
+  periods: { label: "Invoice period", all: "All periods" },
+  listOf: (tab: string, n: number) => `${tab}, ${n} documents`,
+  periodOf: (period: string, n: number) => `Period: ${period}, ${n} documents`,
+  empty: "No documents in this filter.",
+  reasons: {
+    reading: "Reading in progress",
+    parse: "Could not be read · upload again",
+    unsupported: "Unsupported · discard only",
+    check: (name: string, off: string, tolerance: string) =>
+      `${name}: off by ${off} · tolerance ${tolerance}`,
+    duplicate: (date: string) => `· on file with the ${date} document`,
+    duplicateNoHolder: "· the same key is on another document",
+    invoiceNo: "invoice no",
+    short: (amount: string) => `Blocked: ${amount} short`,
+    noEnvelope: "Blocked: no envelope",
+    after: (amount: string) => `${amount} left if submitted`,
+    left: (hours: number, minutes: number) => `${hours} h ${minutes} min left`,
+    leftShort: (hours: number, minutes: number) => `${hours} h ${minutes} min`,
+    toLedger: (amount: string) => `To ledger ${amount}`,
+    reversal: (amount: string) => `Reversal ${amount}`,
+    released: "Hold released",
+    noEffect: "No envelope effect",
+  },
+  head: {
+    actions: "Document actions",
+    position: (i: number, n: number) => `${i} / ${n}`,
+    notCorrectable: "This document cannot be corrected; discard only.",
+    notSubmittable: "This document is not ready to submit.",
+    notDiscardable: "This document cannot be discarded.",
+  },
+  band: {
+    title: "Approval link ready, shown only once",
+    linkLabel: "Approval link",
+    mustCopy: "Cannot close before copying",
+    copyFirst: "Copy the link first. It is not shown again after closing.",
+    copied: "Link copied to the clipboard. You can close this now.",
+    copyFailed: "The link could not be copied; select the field and copy it by hand.",
+    closed: "Link closed.",
+  },
+  submitDialog: {
+    title: "Submit for approval?",
+    note: (envelope: string) =>
+      `The amount is held in the ${envelope} envelope. The approval link is shown only once; the approver has 72 hours.`,
+    done: "Submitted. The approval link is at the top; it is shown only once.",
+  },
+  discardDialog: {
+    title: "Discard this document?",
+    note: "No effect on the envelope. The document moves to closed and this cannot be undone.",
+    done: "Document discarded.",
+  },
+  nextJobNone: "Nothing left to correct.",
+  envelopeOf: (department: string, period: string) => `${department}, ${period}`,
+};

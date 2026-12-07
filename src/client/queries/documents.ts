@@ -1,0 +1,106 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { DocumentFields } from "../../contracts/documents";
+import { api, type DocumentDetail } from "../api";
+import { ApiError, call, failure } from "../api-error";
+
+const DESK_KEY = ["desk"] as const;
+const detailKey = (id: string) => ["documents", id] as const;
+
+export function useDepartments() {
+  return useQuery({
+    queryKey: ["departments"],
+    queryFn: async () => {
+      const res = await call(() => api.departments.$get());
+      if (!res.ok) throw await failure(res);
+      return res.json();
+    },
+    staleTime: 60_000,
+  });
+}
+
+/** The desk read model (rows, gate verdict, budget pre-check); see `src/server/desk-store.ts`. */
+export function useDesk() {
+  return useQuery({
+    queryKey: DESK_KEY,
+    queryFn: async () => {
+      const res = await call(() => api.desk.$get());
+      if (!res.ok) throw await failure(res);
+      return res.json();
+    },
+  });
+}
+
+export function useDocument(id: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({
+    enabled,
+    queryKey: detailKey(id),
+    queryFn: async () => {
+      const res = await call(() => api.documents[":id"].$get({ param: { id } }));
+      if (res.status !== 200) throw await failure(res);
+      return (await res.json()) as DocumentDetail;
+    },
+  });
+}
+
+/** Every document mutation answers with the fresh detail: write it, then refresh the desk. */
+function useDocumentMutation<V>(request: (vars: V) => Promise<DocumentDetail>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: request,
+    onSuccess: (doc) => {
+      qc.setQueryData(detailKey(doc.id), doc);
+      void qc.invalidateQueries({ queryKey: DESK_KEY });
+    },
+  });
+}
+
+export function useUpload() {
+  return useDocumentMutation(async (form: { departmentId: string; file: File }) => {
+    const res = await call(() => api.documents.$post({ form }));
+    if (res.status !== 201) throw await failure(res);
+    return (await res.json()) as DocumentDetail;
+  });
+}
+
+export function useCorrect(id: string) {
+  return useDocumentMutation(async (fields: DocumentFields) => {
+    const res = await call(() =>
+      api.documents[":id"].correct.$post({ param: { id }, json: fields }),
+    );
+    if (res.status !== 200) throw await failure(res);
+    return (await res.json()) as DocumentDetail;
+  });
+}
+
+export function useDiscard(id: string) {
+  return useDocumentMutation(async () => {
+    const res = await call(() => api.documents[":id"].discard.$post({ param: { id } }));
+    if (res.status !== 200) throw await failure(res);
+    return (await res.json()) as DocumentDetail;
+  });
+}
+
+/**
+ * A2: the raw approval link exists only in this response. `gcTime: 0` keeps it out of the
+ * mutation cache; the caller moves it into component state and resets the mutation.
+ */
+export function useSubmit(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    gcTime: 0,
+    mutationFn: async () => {
+      const res = await call(() => api.documents[":id"].submit.$post({ param: { id } }));
+      if (res.status !== 200) throw await failure(res);
+      const body = await res.json();
+      if (!("approvalLink" in body)) throw new ApiError(res.status, "UNEXPECTED");
+      return body;
+    },
+    onSuccess: ({ document }) => {
+      qc.setQueryData(detailKey(id), document);
+      void qc.invalidateQueries({ queryKey: DESK_KEY });
+      void qc.invalidateQueries({ queryKey: ["envelopes"] });
+    },
+    // 409 under the lock (precheck was only a preview): the desk must show the new balance.
+    onError: () => void qc.invalidateQueries({ queryKey: DESK_KEY }),
+  });
+}

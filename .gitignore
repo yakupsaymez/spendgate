@@ -12,3 +12,5 @@ blob-report/
 
 # Day 18 backup and restore drill outputs (scripts/backup.sh, scripts/restore-drill.sh)
 backups/
+design-audit/
+design-lab/

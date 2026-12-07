@@ -1,0 +1,95 @@
+@layer reset, base, primitives, screens;
+
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  ul,
+  ol,
+  dl,
+  dd,
+  figure,
+  fieldset {
+    margin: 0;
+    padding: 0;
+  }
+
+  fieldset {
+    border: 0;
+  }
+
+  ul,
+  ol {
+    list-style: none;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  table {
+    border-collapse: collapse;
+  }
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--ft);
+    font-size: var(--fs-body);
+    font-weight: var(--w-regular);
+    line-height: var(--lh-body);
+    font-variant-numeric: tabular-nums;
+    font-synthesis: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: var(--w-heading);
+  }
+
+  h4,
+  b,
+  strong {
+    font-weight: var(--w-medium);
+  }
+
+  a {
+    color: inherit;
+  }
+
+  del,
+  s {
+    color: var(--mute);
+  }
+
+  :focus-visible {
+    outline: var(--stroke-strong) solid var(--acc);
+    outline-offset: var(--sp-2px);
+    border-radius: var(--r-kbd);
+  }
+
+  /* A heading that receives focus after Enter or a save is a place, not a control. */
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+}

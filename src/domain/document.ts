@@ -1,4 +1,5 @@
 import { CURRENCY } from "../contracts/budget";
+import type { CheckKind } from "../contracts/desk";
 import {
   type DocumentStatus,
   type QuarantineReason,
@@ -55,24 +56,66 @@ function isUnsupported(input: ValidationInput): boolean {
   );
 }
 
-/** M3 tolerances; any breach is an arithmetic mismatch. */
-function hasArithmeticMismatch(
+/** M3: a line's VAT may differ from the computed value by at most 1 kuruş. */
+const LINE_VAT_TOLERANCE = 1n;
+
+export type ArithmeticCheck = {
+  /** lineVat/lineNet per line; netSum/vatSum against the header (±line count); headerGross exact. */
+  kind: CheckKind;
+  /** Zero-based line index, `null` for header checks. */
+  line: number | null;
+  read: number;
+  computed: number;
+  difference: number;
+  tolerance: number;
+  ok: boolean;
+};
+
+function check(
+  kind: ArithmeticCheck["kind"],
+  line: number | null,
+  read: bigint,
+  computed: bigint,
+  tolerance: bigint,
+): ArithmeticCheck {
+  const difference = read - computed;
+  return {
+    kind,
+    line,
+    read: Number(read),
+    computed: Number(computed),
+    difference: Number(difference),
+    tolerance: Number(tolerance),
+    ok: abs(difference) <= tolerance,
+  };
+}
+
+/**
+ * M3 as a report: every tolerance check the gate applies, with the read value, the computed value
+ * and the allowed difference. The gate fails exactly when one of these is not `ok`.
+ */
+export function arithmeticChecks(
   input: ValidationInput,
-  computed: { net: bigint; vat: bigint }[],
-): boolean {
+  computed: readonly ComputedLine[],
+): ArithmeticCheck[] {
   const tolerance = BigInt(input.lines.length);
+  const checks: ArithmeticCheck[] = [];
   let netSum = 0n;
   let vatSum = 0n;
   for (const [i, c] of computed.entries()) {
     const read = input.lines[i] as ValidationLine;
-    if (c.net < 0n) return true;
-    if (abs(BigInt(read.vatMinor) - c.vat) > 1n) return true;
-    netSum += c.net;
-    vatSum += c.vat;
+    const net = BigInt(c.netMinor);
+    checks.push({ ...check("lineNet", i, net, net, 0n), ok: net >= 0n });
+    checks.push(check("lineVat", i, BigInt(read.vatMinor), BigInt(c.vatMinor), LINE_VAT_TOLERANCE));
+    netSum += net;
+    vatSum += BigInt(c.vatMinor);
   }
-  if (abs(netSum - BigInt(input.netMinor)) > tolerance) return true;
-  if (abs(vatSum - BigInt(input.vatMinor)) > tolerance) return true;
-  return BigInt(input.netMinor) + BigInt(input.vatMinor) !== BigInt(input.grossMinor);
+  const net = BigInt(input.netMinor);
+  const vat = BigInt(input.vatMinor);
+  checks.push(check("netSum", null, net, netSum, tolerance));
+  checks.push(check("vatSum", null, vat, vatSum, tolerance));
+  checks.push(check("headerGross", null, BigInt(input.grossMinor), net + vat, 0n));
+  return checks;
 }
 
 /**
@@ -84,7 +127,9 @@ export function validateExtraction(input: ValidationInput): ValidationResult {
   // Inputs are schema-bounded so each computed line value is a safe integer.
   const lines = computed.map((c) => ({ netMinor: Number(c.net), vatMinor: Number(c.vat) }));
   if (isUnsupported(input)) return { reason: "UNSUPPORTED_CONTENT", lines };
-  if (hasArithmeticMismatch(input, computed)) return { reason: "ARITHMETIC_MISMATCH", lines };
+  if (arithmeticChecks(input, lines).some((c) => !c.ok)) {
+    return { reason: "ARITHMETIC_MISMATCH", lines };
+  }
   return { reason: null, lines };
 }
 

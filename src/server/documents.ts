@@ -6,6 +6,7 @@ import {
   documentIdParamSchema,
   uploadFormSchema,
 } from "../contracts/documents";
+import type { ApiErrorCode } from "../contracts/errors";
 import type { Db } from "../db/client";
 import { auditEvents, departments, documents } from "../db/schema";
 import { canDiscard } from "../domain/document";
@@ -52,7 +53,7 @@ export function documentRoutes(db: Db, extractor: LLMExtractorPort, auth: Auth) 
     })
     .get("/documents/:id", requireSession, idParam, async (c) => {
       const detail = await loadDetail(db, c.req.valid("param").id);
-      if (!detail) return c.json({ error: "NOT_FOUND" }, 404);
+      if (!detail) return c.json({ error: "NOT_FOUND" satisfies ApiErrorCode }, 404);
       return c.json(detail, 200);
     })
     .post(
@@ -63,7 +64,7 @@ export function documentRoutes(db: Db, extractor: LLMExtractorPort, auth: Auth) 
       async (c) => {
         const { departmentId, file } = c.req.valid("form");
         if (!(await departmentExists(db, departmentId))) {
-          return c.json({ error: "UNKNOWN_DEPARTMENT" }, 422);
+          return c.json({ error: "UNKNOWN_DEPARTMENT" satisfies ApiErrorCode }, 422);
         }
         // The extractor runs outside any transaction; only its validated outcome is persisted.
         const result = await safeExtract(extractor, file);
@@ -83,9 +84,11 @@ export function documentRoutes(db: Db, extractor: LLMExtractorPort, auth: Auth) 
         const input = c.req.valid("json");
         const actorId = c.get("user").id;
         const outcome = await correctDocument(db, id, input, actorId);
-        if (outcome === "NOT_FOUND") return c.json({ error: outcome }, 404);
-        if (outcome === "INVALID_TRANSITION") return c.json({ error: outcome }, 409);
-        if (outcome === "UNKNOWN_DEPARTMENT") return c.json({ error: outcome }, 422);
+        if (outcome === "NOT_FOUND") return c.json({ error: outcome satisfies ApiErrorCode }, 404);
+        if (outcome === "INVALID_TRANSITION")
+          return c.json({ error: outcome satisfies ApiErrorCode }, 409);
+        if (outcome === "UNKNOWN_DEPARTMENT")
+          return c.json({ error: outcome satisfies ApiErrorCode }, 422);
         return c.json(await loadDetail(db, id), 200);
       },
     )
@@ -106,8 +109,9 @@ export function documentRoutes(db: Db, extractor: LLMExtractorPort, auth: Auth) 
         });
         return "OK" as const;
       });
-      if (outcome === "NOT_FOUND") return c.json({ error: outcome }, 404);
-      if (outcome === "INVALID_TRANSITION") return c.json({ error: outcome }, 409);
+      if (outcome === "NOT_FOUND") return c.json({ error: outcome satisfies ApiErrorCode }, 404);
+      if (outcome === "INVALID_TRANSITION")
+        return c.json({ error: outcome satisfies ApiErrorCode }, 409);
       return c.json(await loadDetail(db, id), 200);
     });
 }

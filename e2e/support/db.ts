@@ -1,0 +1,57 @@
+import { eq, sql } from "drizzle-orm";
+import { E2E_DATABASE_URL } from "../../playwright.config";
+import { createDb, type Db } from "../../src/db/client";
+import { budgetEnvelopes, departments } from "../../src/db/schema";
+import { assertTestDatabaseName, truncateTestTables } from "../../tests/db-guard";
+
+/** Direct access to spendgate_test only (AC6.4): the URL guard and the truncate guard both apply. */
+async function withTestDb<T>(fn: (db: Db) => Promise<T>): Promise<T> {
+  assertTestDatabaseName(E2E_DATABASE_URL);
+  const { db, close } = createDb(E2E_DATABASE_URL);
+  try {
+    return await fn(db);
+  } finally {
+    await close();
+  }
+}
+
+/** Fixed demo invoice keys (D1) must never collide across specs. */
+export const resetDocuments = () =>
+  withTestDb((db) => truncateTestTables(db, ["documents", "budget_envelopes"]));
+
+export const openEnvelope = (departmentName: string, period: string, limitMinor: number) =>
+  withTestDb(async (db) => {
+    const [dept] = await db
+      .select({ id: departments.id })
+      .from(departments)
+      .where(eq(departments.name, departmentName));
+    if (!dept) throw new Error(`no department ${departmentName}`);
+    await db
+      .insert(budgetEnvelopes)
+      .values({ departmentId: dept.id, period, limitMinor })
+      .onConflictDoUpdate({
+        target: [budgetEnvelopes.departmentId, budgetEnvelopes.period],
+        set: { limitMinor },
+      });
+  });
+
+/**
+ * The E2E server runs on the real clock, so the 72-hour deadline (A1) is moved into the past
+ * instead; the click-time check (A3) then expires the reservation exactly as it would at T + 72h.
+ */
+export const expirePendingApproval = (documentId: string) =>
+  withTestDb((db) =>
+    db.execute(sql`UPDATE approval_tokens SET expires_at = now() - interval '1 second'
+      WHERE consumed_at IS NULL AND reservation_id IN (
+        SELECT id FROM reservations WHERE document_id = ${documentId} AND released_at IS NULL)`),
+  );
+
+export const pendingApprovalExpiresAt = (documentId: string) =>
+  withTestDb(async (db) => {
+    const rows = await db.execute<{ expires_at: string }>(sql`SELECT t.expires_at::text
+      FROM approval_tokens t JOIN reservations r ON r.id = t.reservation_id
+      WHERE r.document_id = ${documentId} AND r.released_at IS NULL`);
+    const value = rows[0]?.expires_at;
+    if (!value) throw new Error("no pending approval");
+    return new Date(value);
+  });

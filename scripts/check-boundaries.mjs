@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Architecture boundary + file size gate. Zero dependencies, deterministic output.
+// Architecture boundary + file size + design lock (AC7.3) gate. Deterministic output.
 // Usage: node scripts/check-boundaries.mjs [rootDir]
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { checkDesignLock } from "./boundaries/design-lock.mjs";
 
 const ROOT = resolve(process.argv[2] ?? process.cwd());
 const MAX_LINES = 350;
@@ -37,13 +38,13 @@ const CLIENT_FORBIDDEN_IDENTIFIERS = [
   [/(^|[^.\w$])fetch\b/, "raw fetch reference is forbidden in the client; use hc RPC"],
 ];
 
-function walk(dir, out) {
+function walk(dir, out, match = /\.[mc]?tsx?$/) {
   if (!existsSync(dir)) return out;
   for (const name of readdirSync(dir).sort()) {
     if (name === "node_modules") continue;
     const abs = join(dir, name);
-    if (statSync(abs).isDirectory()) walk(abs, out);
-    else if (/\.[mc]?tsx?$/.test(name) && !name.endsWith(".d.ts")) out.push(abs);
+    if (statSync(abs).isDirectory()) walk(abs, out, match);
+    else if (match.test(name) && !name.endsWith(".d.ts")) out.push(abs);
   }
   return out;
 }
@@ -161,9 +162,19 @@ const violations = [];
 const report = (rel, line, msg) => violations.push(`${rel}:${line}: ${msg}`);
 
 const files = SCANNED_DIRS.flatMap((d) => walk(join(ROOT, d), []));
+const stylesheets = walk(join(ROOT, CLIENT_DIR), [], /\.css$/);
+for (const abs of stylesheets) {
+  const rel = relative(ROOT, abs).split(sep).join("/");
+  checkDesignLock(rel, readFileSync(abs, "utf8"), (line, msg) => report(rel, line, msg));
+}
 for (const abs of files) {
   const rel = relative(ROOT, abs).split(sep).join("/");
   const src = readFileSync(abs, "utf8");
+  try {
+    checkDesignLock(rel, src, (line, msg) => report(rel, line, msg));
+  } catch (err) {
+    report(rel, 1, `design lock could not parse the file: ${err.message.split("\n")[0]}`);
+  }
   const lineCount = src.endsWith("\n") ? src.split("\n").length - 1 : src.split("\n").length;
   if (lineCount > MAX_LINES) report(rel, 1, `${lineCount} lines (max ${MAX_LINES})`);
 
@@ -207,4 +218,4 @@ if (violations.length > 0) {
   for (const v of violations) console.error(`  ${v}`);
   process.exit(1);
 }
-console.log(`check-boundaries: ${files.length} files OK`);
+console.log(`check-boundaries: ${files.length} files + ${stylesheets.length} stylesheets OK`);

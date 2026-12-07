@@ -1,18 +1,21 @@
 import { expect, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
+import { login, tr } from "./support/ui";
 
 test("OPERATOR logs in via the real form, survives F5, and stays logged out after logout + F5", async ({
   page,
 }) => {
   await page.goto("/");
-  const loginButton = page.getByRole("button", { name: "Giriş yap" });
-  const logoutButton = page.getByRole("button", { name: "Çıkış yap" });
-  const identity = page.getByText(`${E2E_OPERATOR.email} (OPERATOR)`);
+  const loginButton = page.getByRole("button", { name: tr.common.actions.login.label });
+  const logoutButton = page.getByRole("button", { name: tr.common.actions.logout.label });
+  const identity = page.getByText(
+    tr.common.auth.identity(E2E_OPERATOR.email, tr.common.roles.OPERATOR),
+  );
 
   // (a) real form login
   await expect(loginButton).toBeVisible();
-  await page.getByLabel("E-posta").fill(E2E_OPERATOR.email);
-  await page.getByLabel("Şifre").fill(E2E_OPERATOR.password);
+  await page.getByLabel(tr.common.auth.email).fill(E2E_OPERATOR.email);
+  await page.getByLabel(tr.common.auth.password).fill(E2E_OPERATOR.password);
   await loginButton.click();
   await expect(identity).toBeVisible();
 
@@ -27,5 +30,26 @@ test("OPERATOR logs in via the real form, survives F5, and stays logged out afte
   await page.reload();
   await expect(loginButton).toBeVisible();
   await expect(identity).toHaveCount(0);
-  await expect(page.getByLabel("E-posta")).toHaveValue("");
+  await expect(page.getByLabel(tr.common.auth.email)).toHaveValue("");
+});
+
+test("a wrong password explains what happened and how to fix it", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel(tr.common.auth.email).fill(E2E_OPERATOR.email);
+  await page.getByLabel(tr.common.auth.password).fill("wrong-password");
+  await page.getByRole("button", { name: tr.common.actions.login.label }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(tr.labels.errors.INVALID_CREDENTIALS.what);
+  await expect(alert).toContainText(tr.labels.errors.INVALID_CREDENTIALS.fix);
+});
+
+test("a session that drops mid-use returns to the login form with an explanation", async ({
+  page,
+}) => {
+  await login(page, E2E_OPERATOR);
+  await page.context().clearCookies();
+  // Any server call now answers 401 UNAUTHENTICATED; opening the upload form loads departments.
+  await page.getByRole("button", { name: tr.common.actions.openUpload.label }).click();
+  await expect(page.getByRole("button", { name: tr.common.actions.login.label })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText(tr.labels.errors.UNAUTHENTICATED.what);
 });
