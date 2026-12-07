@@ -9,6 +9,8 @@ import {
   checkReserve,
   decideApproval,
   periodOf,
+  precheck,
+  precheckApplies,
   toSafeMinor,
 } from "../src/domain/budget";
 
@@ -48,6 +50,42 @@ describe("budget invariant (E2, E4, E5)", () => {
   it("limit may drop to the committed amount but not below", () => {
     expect(checkLimitChange(balance, 400_000)).toBeNull();
     expect(checkLimitChange(balance, 399_999)).toBe("LIMIT_BELOW_COMMITTED");
+  });
+});
+
+describe("precheck (informational E2/E4 preview)", () => {
+  it("OK when the envelope covers the net amount, with the balance breakdown", () => {
+    expect(precheck(balance, 600_000)).toEqual({
+      kind: "OK",
+      limitMinor: 1_000_000,
+      reservedMinor: 300_000,
+      ledgerMinor: 100_000,
+      availableMinor: 600_000,
+      shortMinor: null,
+    });
+  });
+  it("SHORT by exactly the missing amount when one kuruş over", () => {
+    const r = precheck(balance, 600_001);
+    expect(r.kind).toBe("SHORT");
+    expect(r.shortMinor).toBe(1);
+    expect(r.availableMinor).toBe(600_000);
+  });
+  it("NO_ENVELOPE without a balance", () => {
+    expect(precheck(null, 1)).toEqual({
+      kind: "NO_ENVELOPE",
+      limitMinor: null,
+      reservedMinor: null,
+      ledgerMinor: null,
+      availableMinor: null,
+      shortMinor: null,
+    });
+  });
+  it("applies only where SUBMIT is possible (rows 9, 15)", () => {
+    expect(precheckApplies("EXTRACTED")).toBe(true);
+    expect(precheckApplies("EXPIRED")).toBe(true);
+    for (const s of ["UPLOADED", "QUARANTINED", "RESERVED", "POSTED", "REVERSED"] as const) {
+      expect(precheckApplies(s)).toBe(false);
+    }
   });
 });
 

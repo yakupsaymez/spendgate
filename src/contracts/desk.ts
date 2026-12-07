@@ -1,0 +1,92 @@
+import { z } from "zod";
+import { ROLES } from "./auth";
+import { DOCUMENT_STATUSES, QUARANTINE_REASONS } from "./documents";
+
+/** Pre-submit budget preview outcomes; informational only, SUBMIT decides under lock. */
+const PRECHECK_KINDS = ["OK", "SHORT", "NO_ENVELOPE"] as const;
+export type PrecheckKind = (typeof PRECHECK_KINDS)[number];
+
+/** M3 gate checks, in the order the domain reports them. */
+const CHECK_KINDS = ["lineNet", "lineVat", "netSum", "vatSum", "headerGross"] as const;
+export type CheckKind = (typeof CHECK_KINDS)[number];
+
+const minor = z.int();
+const nullableMinor = minor.nullable();
+/** Timestamps travel as ISO 8601 strings; the server hands in driver `Date`s. */
+const instant = z
+  .union([z.iso.datetime({ offset: true }), z.date()])
+  .transform((v) => (typeof v === "string" ? v : v.toISOString()));
+
+const failingCheckSchema = z.object({
+  kind: z.enum(CHECK_KINDS),
+  line: z.int().nonnegative().nullable(),
+  read: minor,
+  computed: minor,
+  difference: minor,
+  tolerance: minor,
+});
+
+const precheckSchema = z.object({
+  kind: z.enum(PRECHECK_KINDS),
+  limitMinor: nullableMinor,
+  reservedMinor: nullableMinor,
+  ledgerMinor: nullableMinor,
+  availableMinor: nullableMinor,
+  shortMinor: nullableMinor,
+});
+
+/** One row of the operator desk: everything the list shows without opening the document. */
+export const deskRowSchema = z.object({
+  id: z.uuid(),
+  fileName: z.string(),
+  status: z.enum(DOCUMENT_STATUSES),
+  quarantineReason: z.enum(QUARANTINE_REASONS).nullable(),
+  manuallyCorrected: z.boolean(),
+  createdAt: instant,
+  invoiceNo: z.string().nullable(),
+  supplierTaxId: z.string().nullable(),
+  invoiceDate: z.string().nullable(),
+  period: z.string().nullable(),
+  departmentId: z.uuid(),
+  departmentName: z.string(),
+  netMinor: nullableMinor,
+  grossMinor: nullableMinor,
+  expiresAt: instant.nullable(),
+  failingCheck: failingCheckSchema.nullable(),
+  failingCount: z.int().nonnegative(),
+  checkCount: z.int().nonnegative(),
+  duplicateOf: z.object({ id: z.uuid(), invoiceDate: z.string().nullable() }).nullable(),
+  precheck: precheckSchema.nullable(),
+});
+export type DeskRow = z.output<typeof deskRowSchema>;
+
+/** Most recent documents shown on the desk; older ones are reachable by id only. */
+export const DESK_LIMIT = 200;
+
+const postingSchema = z.object({
+  documentId: z.uuid(),
+  invoiceNo: z.string().nullable(),
+  invoiceDate: z.string().nullable(),
+  supplierTaxId: z.string().nullable(),
+  netMinor: minor,
+  status: z.enum(DOCUMENT_STATUSES),
+  reversible: z.boolean(),
+  postedAt: instant,
+});
+
+const reversalSchema = z.object({
+  documentId: z.uuid(),
+  invoiceNo: z.string().nullable(),
+  amountMinor: minor,
+  reason: z.string(),
+  actorRole: z.enum(ROLES).nullable(),
+  createdAt: instant,
+});
+
+/** FINANCE ledger view per envelope; roles only, never e-mail addresses. */
+export const envelopeLedgerSchema = z.object({
+  envelopeId: z.uuid(),
+  postings: z.array(postingSchema),
+  reversals: z.array(reversalSchema),
+});
+export type EnvelopeLedger = z.output<typeof envelopeLedgerSchema>;

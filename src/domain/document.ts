@@ -1,4 +1,5 @@
 import { CURRENCY } from "../contracts/budget";
+import type { CheckKind } from "../contracts/desk";
 import {
   type DocumentStatus,
   type QuarantineReason,
@@ -60,7 +61,7 @@ const LINE_VAT_TOLERANCE = 1n;
 
 export type ArithmeticCheck = {
   /** lineVat/lineNet per line; netSum/vatSum against the header (±line count); headerGross exact. */
-  kind: "lineVat" | "lineNet" | "netSum" | "vatSum" | "headerGross";
+  kind: CheckKind;
   /** Zero-based line index, `null` for header checks. */
   line: number | null;
   read: number;

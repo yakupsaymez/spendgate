@@ -8,6 +8,7 @@ import type { ApiErrorCode } from "../contracts/errors";
 import type { Db } from "../db/client";
 import { sessions, users } from "../db/schema";
 import { budgetRoutes } from "./budget";
+import { readModelRoutes } from "./desk";
 import { documentRoutes } from "./documents";
 import type { LLMExtractorPort } from "./llm/extractor";
 import { verifyPassword } from "./password";
@@ -52,7 +53,8 @@ export function createApp(db: Db, extractor: LLMExtractorPort, now = () => new D
       return c.json({ email, role }, 200);
     })
     .route("/", documentRoutes(db, extractor, auth))
-    .route("/", budgetRoutes(db, auth, now));
+    .route("/", budgetRoutes(db, auth, now))
+    .route("/", readModelRoutes(db, auth));
 
   return routes;
 }

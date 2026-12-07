@@ -1,4 +1,5 @@
 import { PERIOD_PATTERN } from "../contracts/budget";
+import type { PrecheckKind } from "../contracts/desk";
 import type { DocumentStatus } from "../contracts/documents";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -23,7 +24,7 @@ export function toSafeMinor(value: unknown): number {
 }
 
 /** E2 inputs, all read under the envelope row lock. */
-type Balance = { limitMinor: number; reservedMinor: number; ledgerMinor: number };
+export type Balance = { limitMinor: number; reservedMinor: number; ledgerMinor: number };
 
 export function availableOf(b: Balance): number {
   return b.limitMinor - b.reservedMinor - b.ledgerMinor;
@@ -45,6 +46,47 @@ export function checkLimitChange(
 /** State table rows 9 and 15. */
 export function canSubmit(doc: { status: DocumentStatus }): boolean {
   return doc.status === "EXTRACTED" || doc.status === "EXPIRED";
+}
+
+/** Where a pre-submit budget preview is meaningful: exactly the submittable statuses. */
+export function precheckApplies(status: DocumentStatus): boolean {
+  return canSubmit({ status });
+}
+
+type Precheck = {
+  kind: PrecheckKind;
+  limitMinor: number | null;
+  reservedMinor: number | null;
+  ledgerMinor: number | null;
+  availableMinor: number | null;
+  shortMinor: number | null;
+};
+
+/**
+ * Informational E2/E4 preview read without a lock; SUBMIT recomputes under `FOR UPDATE` and may
+ * still answer 409. `null` balance = no envelope for the document's department and month (E1).
+ */
+export function precheck(b: Balance | null, amountMinor: number): Precheck {
+  if (b === null) {
+    return {
+      kind: "NO_ENVELOPE",
+      limitMinor: null,
+      reservedMinor: null,
+      ledgerMinor: null,
+      availableMinor: null,
+      shortMinor: null,
+    };
+  }
+  const availableMinor = availableOf(b);
+  const short = checkReserve(b, amountMinor) !== null;
+  return {
+    kind: short ? "SHORT" : "OK",
+    limitMinor: b.limitMinor,
+    reservedMinor: b.reservedMinor,
+    ledgerMinor: b.ledgerMinor,
+    availableMinor,
+    shortMinor: short ? amountMinor - availableMinor : null,
+  };
 }
 
 /** State table row 17; the reason (L4) and the role are checked at the boundary. */

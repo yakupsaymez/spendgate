@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import { CURRENCY } from "../src/contracts/budget";
+import { DESK_LIMIT, type DeskRow, deskRowSchema } from "../src/contracts/desk";
+import { documents } from "../src/db/schema";
+import { arithmeticChecks } from "../src/domain/document";
+import { expireDueReservations } from "../src/server/sla-store";
+import { invoice, line, netInvoice, twoLineInvoice } from "./fixtures";
+import { output, setupDocumentsSuite } from "./harness";
+
+const s = setupDocumentsSuite();
+const { h } = s;
+
+const desk = (cookie: string | null = h.operatorCookie) =>
+  h.client.desk.$get({}, cookie ? { headers: { cookie } } : {});
+
+async function rows(): Promise<DeskRow[]> {
+  const res = await desk();
+  expect(res.status).toBe(200);
+  return deskRowSchema.array().parse(await res.json());
+}
+
+const rowOf = async (id: string) => {
+  const row = (await rows()).find((r) => r.id === id);
+  if (!row) throw new Error(`desk row ${id} missing`);
+  return row;
+};
+
+describe("GET /desk (Slice 7 read model)", () => {
+  it("names the first failing check with difference and tolerance, matching the domain report", async () => {
+    const doc = await s.uploadOk(output(twoLineInvoice(5_002)));
+    const row = await rowOf(doc.id);
+    expect(row.status).toBe("QUARANTINED");
+    expect(row.failingCheck).toEqual({
+      kind: "lineVat",
+      line: 1,
+      read: 5_002,
+      computed: 5_000,
+      difference: 2,
+      tolerance: 1,
+    });
+
+    const detail = await s.detail(doc.id);
+    const res = await h.client.documents[":id"].$get(
+      { param: { id: doc.id } },
+      { headers: { cookie: h.operatorCookie } },
+    );
+    const body = (await res.json()) as { computedLines: { netMinor: number; vatMinor: number }[] };
+    if (!detail.fields) throw new Error("fields expected");
+    const report = arithmeticChecks({ ...detail.fields, currency: CURRENCY }, body.computedLines);
+    expect(row.checkCount).toBe(report.length);
+    expect(row.failingCount).toBe(report.filter((c) => !c.ok).length);
+    expect(row.precheck).toBeNull();
+  });
+
+  it("shows invoice number, tax id, department name and the calendar month of the invoice date", async () => {
+    const end = await s.uploadOk(output(netInvoice(10_000, "2026-11-30")));
+    const start = await s.uploadOk(output(netInvoice(10_000, "2026-12-01")));
+    const a = await rowOf(end.id);
+    const b = await rowOf(start.id);
+    expect(a.period).toBe("2026-11");
+    expect(b.period).toBe("2026-12");
+    expect(a.departmentName).toBe("Operations");
+    expect(a.supplierTaxId).toBe("1234567890");
+    expect(a.invoiceNo).toMatch(/^FIX/);
+    expect(a.netMinor).toBe(10_000);
+  });
+
+  it("leaves extraction fields null for a PARSE_FAILED document", async () => {
+    const doc = await s.uploadOk({ kind: "fail", reason: "TIMEOUT" });
+    const row = await rowOf(doc.id);
+    expect(row.quarantineReason).toBe("PARSE_FAILED");
+    expect(row.invoiceNo).toBeNull();
+    expect(row.period).toBeNull();
+    expect(row.netMinor).toBeNull();
+    expect(row.failingCheck).toBeNull();
+    expect(row.checkCount).toBe(0);
+  });
+
+  it("points a duplicate at the live holder of its key, read from the database", async () => {
+    const original = invoice([line()], {
+      netMinor: 100_000,
+      vatMinor: 20_000,
+      grossMinor: 120_000,
+    });
+    const held = await s.uploadOk(output(original));
+    const variant = `${original.invoiceNo.toLowerCase().replace("-", " - ")}`;
+    const dup = await s.uploadOk(output({ ...original, invoiceNo: variant }));
+    expect(dup.quarantineReason).toBe("DUPLICATE_CONFLICT");
+    expect((await rowOf(dup.id)).duplicateOf).toEqual({ id: held.id, invoiceDate: "2026-11-15" });
+
+    expect((await s.discard(held.id)).status).toBe(200);
+    expect((await rowOf(dup.id)).duplicateOf).toBeNull();
+  });
+
+  it("previews the budget for EXTRACTED documents: no envelope, short, enough", async () => {
+    const none = await s.uploadOk(output(netInvoice(50_000, "2026-03-10")));
+    expect((await rowOf(none.id)).precheck?.kind).toBe("NO_ENVELOPE");
+
+    await s.setEnvelope(40_000, "2026-03");
+    const short = (await rowOf(none.id)).precheck;
+    expect(short).toMatchObject({ kind: "SHORT", availableMinor: 40_000, shortMinor: 10_000 });
+
+    await s.setEnvelope(60_000, "2026-03");
+    expect((await rowOf(none.id)).precheck).toEqual({
+      kind: "OK",
+      limitMinor: 60_000,
+      reservedMinor: 0,
+      ledgerMinor: 0,
+      availableMinor: 60_000,
+      shortMinor: null,
+    });
+  });
+
+  it("gives RESERVED documents their deadline and no preview; EXPIRED documents get a preview again", async () => {
+    await s.setEnvelope(1_000_000, "2026-04");
+    const doc = await s.uploadOk(output(netInvoice(70_000, "2026-04-10")));
+    const T = new Date("2020-01-01T09:00:00Z");
+    s.setNow(T);
+    await s.submitOk(doc.id);
+    s.setNow(null);
+    const reserved = await rowOf(doc.id);
+    expect(reserved.status).toBe("RESERVED");
+    expect(reserved.expiresAt).toBe("2020-01-04T09:00:00.000Z");
+    expect(reserved.precheck).toBeNull();
+
+    await expireDueReservations(h.conn.db, new Date("2020-01-04T09:00:00Z"));
+    const expired = await rowOf(doc.id);
+    expect(expired.status).toBe("EXPIRED");
+    expect(expired.expiresAt).toBeNull();
+    expect(expired.precheck).toMatchObject({ kind: "OK", availableMinor: 1_000_000 });
+  });
+
+  it("requires a session, serves both roles and never carries an e-mail address", async () => {
+    expect((await desk(null)).status).toBe(401);
+    expect((await desk(h.financeCookie)).status).toBe(200);
+    const res = await desk();
+    expect(await res.text()).not.toContain("@");
+  });
+
+  it(`returns at most ${DESK_LIMIT} rows, newest first`, async () => {
+    const values = Array.from({ length: DESK_LIMIT + 1 }, (_, i) => ({
+      departmentId: h.departmentId,
+      uploadedBy: h.operatorId,
+      fileName: `bulk-${i}.pdf`,
+      createdAt: new Date(Date.UTC(2019, 0, 1, 0, 0, i)),
+    }));
+    await h.conn.db.insert(documents).values(values);
+    const all = await rows();
+    expect(all).toHaveLength(DESK_LIMIT);
+    const times = all.map((r) => r.createdAt);
+    expect([...times].sort().reverse()).toEqual(times);
+  });
+});

@@ -21,6 +21,8 @@ export default defineConfig({
       "/departments": apiTarget,
       "/envelopes": apiTarget,
       "/approvals": apiTarget,
+      "/desk": apiTarget,
+      "/budget": apiTarget,
     },
   },
   test: {
