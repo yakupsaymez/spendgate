@@ -93,3 +93,6 @@ export function parseQuantityMilli(input: string, lang: Lang): number | null {
 
 export const formatVatRate = (rate: number, lang: Lang) =>
   lang === "tr" ? `%${rate}` : `${rate}%`;
+
+/** AC10.1: a withholding ratio in tenths reads "5/10"; none reads "—". */
+export const formatWithholding = (tenths: number) => (tenths === 0 ? "—" : `${tenths}/10`);

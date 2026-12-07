@@ -157,12 +157,13 @@ export async function runDemoSeed(
       supplierTaxId: r.supplierTaxId,
       invoiceNo: r.invoiceNo,
       invoiceDate: r.invoiceDate,
+      documentDiscountMinor: r.documentDiscountMinor,
       netMinor: r.netMinor,
       vatMinor: r.vatMinor,
       grossMinor: r.grossMinor,
-      lines: r.lines.map(({ withholding: _, ...l }, n) =>
-        n === 1 ? { ...l, vatMinor: l.vatMinor - vatFix } : l,
-      ),
+      withheldVatMinor: r.withheldVatMinor,
+      payableMinor: r.payableMinor,
+      lines: r.lines.map((l, n) => (n === 1 ? { ...l, vatMinor: l.vatMinor - vatFix } : l)),
     };
   };
   const submit = async (i: number, hoursAgo: number) => {

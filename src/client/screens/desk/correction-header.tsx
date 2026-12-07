@@ -92,7 +92,14 @@ export function CorrectionOther({
         }
       />
       <HeaderSum
-        values={{ netMinor: null, vatMinor: null, grossMinor: null }}
+        values={{
+          documentDiscountMinor: null,
+          netMinor: null,
+          vatMinor: null,
+          grossMinor: null,
+          withheldVatMinor: null,
+          payableMinor: null,
+        }}
         marks={marks}
         render={(key) =>
           claimed.has(key) ? (

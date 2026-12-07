@@ -1,6 +1,6 @@
-import { SUPPORTED_VAT_RATES } from "../../contracts/documents";
+import { SUPPORTED_VAT_RATES, SUPPORTED_WITHHOLDING_TENTHS } from "../../contracts/documents";
 import { fieldLabel } from "../format/fields";
-import { formatVatRate } from "../format/money";
+import { formatVatRate, formatWithholding } from "../format/money";
 import { useI18n } from "../i18n/provider";
 import type { FieldErrors, LineDraft } from "./correction-draft";
 import { type CellMarks, FailFlag, LineHead } from "./lines-table";
@@ -96,6 +96,24 @@ export function LinesEditor({
                   {SUPPORTED_VAT_RATES.map((r) => (
                     <option key={r} value={r}>
                       {formatVatRate(r, lang)}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td className="num">
+                <select
+                  className={
+                    line.withholdingTenths !== saved[i]?.withholdingTenths ? "fix fix--hand" : "fix"
+                  }
+                  aria-label={fieldLabel(`lines.${i}.withholdingTenths`, t)}
+                  value={line.withholdingTenths}
+                  onChange={(e) =>
+                    onChange(i, { ...line, withholdingTenths: Number(e.target.value) })
+                  }
+                >
+                  {SUPPORTED_WITHHOLDING_TENTHS.map((r) => (
+                    <option key={r} value={r}>
+                      {formatWithholding(r)}
                     </option>
                   ))}
                 </select>

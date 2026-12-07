@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { ArithmeticCheck } from "../../../domain/document";
-import { formatMinor, formatVatRate } from "../../format/money";
+import { formatMinor, formatVatRate, parseMoney } from "../../format/money";
 import type { Dictionary } from "../../i18n/dictionary";
 import type { Lang } from "../../i18n/lang";
 import { Code } from "../../ui/marks";
@@ -68,12 +68,49 @@ export function equations(
               { fixed: money(0), label: c.fixed },
             ],
           };
+        case "discountCap":
+          return {
+            key,
+            check: k,
+            title,
+            terms: [
+              { fixed: money(k.computed), label: c.sumNets },
+              "≥",
+              { path: "documentDiscountMinor", label: f.documentDiscountMinor },
+            ],
+          };
+        case "withheldSum":
+          return {
+            key,
+            check: k,
+            title,
+            terms: [
+              { fixed: money(k.computed), label: c.sumWithheld },
+              "=",
+              { path: "withheldVatMinor", label: f.withheldVatMinor },
+            ],
+          };
+        case "headerPayable":
+          return {
+            key,
+            check: k,
+            title,
+            terms: [
+              { path: "grossMinor", label: f.grossMinor },
+              "−",
+              { path: "withheldVatMinor", label: f.withheldVatMinor },
+              "=",
+              { path: "payableMinor", label: f.payableMinor },
+            ],
+          };
         case "netSum":
         case "vatSum": {
-          const sum = computed.reduce(
-            (s, l) => s + (k.kind === "netSum" ? l.netMinor : l.vatMinor),
-            0,
-          );
+          // AC10.2: with a document discount the sums run on allocated lines, so the domain's
+          // own figure is shown; without one the live line sums still follow the operator's typing.
+          const discounted = parseMoney(saved.documentDiscountMinor, lang) !== 0;
+          const sum = discounted
+            ? k.computed
+            : computed.reduce((s, l) => s + (k.kind === "netSum" ? l.netMinor : l.vatMinor), 0);
           return {
             key,
             check: k,

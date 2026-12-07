@@ -19,7 +19,7 @@ export const labels: typeof tr = {
     },
     UNSUPPORTED_CONTENT: {
       label: "Unsupported content",
-      note: "Non-TRY currency, withholding, a document-level discount or an unsupported VAT rate. It cannot be corrected; discard only.",
+      note: "Non-TRY currency, an unsupported VAT rate or an unsupported withholding ratio. It cannot be corrected; discard only.",
     },
     ARITHMETIC_MISMATCH: {
       label: "Arithmetic mismatch",
@@ -33,16 +33,22 @@ export const labels: typeof tr = {
   checks: {
     lineNet: "net",
     lineVat: "VAT",
-    netSum: "Sum of line nets = header net",
+    discountCap: "Document discount ≤ line nets",
+    netSum: "Line nets − document discount = header net",
     vatSum: "Sum of line VATs = header VAT",
+    withheldSum: "Sum of line withholdings = header withholding",
     headerGross: "Net + VAT = gross",
+    headerPayable: "Gross − withholding = payable",
   },
   formulas: {
     lineNet: "quantity × unit price − discount ≥ 0",
     lineVat: "line net × VAT rate = line VAT",
-    netSum: "sum of line nets = header net",
-    vatSum: "sum of line VATs = header VAT",
+    discountCap: "document discount ≤ sum of line nets",
+    netSum: "line nets − document discount = header net",
+    vatSum: "line VATs after the discount share = header VAT",
+    withheldSum: "sum of line VAT × withholding ratio = header withholding",
     headerGross: "net + VAT = gross",
+    headerPayable: "gross − withholding = payable",
   },
   precheck: {
     OK: "Budget covers it",
@@ -141,6 +147,9 @@ export const labels: typeof tr = {
     netMinor: "Header net",
     vatMinor: "Header VAT",
     grossMinor: "Header gross",
+    documentDiscountMinor: "Document discount",
+    withheldVatMinor: "Withheld VAT",
+    payableMinor: "Payable",
     line: (n: number, column: string) => `Line ${n}, ${column}`,
   },
   lineColumns: {
@@ -149,6 +158,7 @@ export const labels: typeof tr = {
     unitPriceMinor: "Unit price",
     discountMinor: "Discount",
     vatRate: "VAT rate",
+    withholdingTenths: "Withholding",
     netMinor: "Net",
     vatMinor: "VAT",
   },

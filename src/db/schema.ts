@@ -57,6 +57,10 @@ export const documents = pgTable(
     netMinor: minor("net_minor"),
     vatMinor: minor("vat_minor"),
     grossMinor: minor("gross_minor"),
+    // AC10.1/AC10.2 (ADR-0004 §5): header discount, withheld VAT and payable; NULL like net when unparsed.
+    documentDiscountMinor: minor("document_discount_minor"),
+    withheldVatMinor: minor("withheld_vat_minor"),
+    payableMinor: minor("payable_minor"),
     manuallyCorrected: boolean("manually_corrected").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     // Slice 9: the stored upload. All four NULL for documents from before file storage.
@@ -89,6 +93,14 @@ export const documents = pgTable(
         ${t.supplierTaxId} IS NOT NULL AND ${t.invoiceNo} IS NOT NULL AND ${t.invoiceDate} IS NOT NULL
         AND ${t.currency} IS NOT NULL AND ${t.netMinor} IS NOT NULL AND ${t.vatMinor} IS NOT NULL
         AND ${t.grossMinor} IS NOT NULL)`,
+    ),
+    // AC10.1/AC10.2: a document that passed validation carries its discount and withholding, and
+    // the payable amount is exactly gross − withheld (defence in depth for the 0-tolerance check).
+    check(
+      "documents_passed_payable_consistent",
+      sql`${t.status} NOT IN ('EXTRACTED', 'RESERVED', 'EXPIRED', 'POSTED', 'REJECTED', 'REVERSED') OR (
+        ${t.documentDiscountMinor} IS NOT NULL AND ${t.withheldVatMinor} IS NOT NULL
+        AND ${t.payableMinor} = ${t.grossMinor} - ${t.withheldVatMinor})`,
     ),
     // D1/D2: a live document always carries a valid, non-empty duplicate key.
     check(
@@ -129,6 +141,8 @@ export const documentLines = pgTable(
     unitPriceMinor: minor("unit_price_minor").notNull(),
     discountMinor: minor("discount_minor").notNull(),
     vatRate: integer("vat_rate").notNull(),
+    // AC10.1: VAT withholding ratio in tenths (0 = none).
+    withholdingTenths: integer("withholding_tenths").notNull().default(0),
     // Values read by the extractor (untrusted).
     netMinorRead: minor("net_minor_read").notNull(),
     vatMinorRead: minor("vat_minor_read").notNull(),
@@ -136,7 +150,10 @@ export const documentLines = pgTable(
     netMinor: minor("net_minor").notNull(),
     vatMinor: minor("vat_minor").notNull(),
   },
-  (t) => [uniqueIndex("document_lines_document_position_idx").on(t.documentId, t.position)],
+  (t) => [
+    uniqueIndex("document_lines_document_position_idx").on(t.documentId, t.position),
+    check("document_lines_withholding_tenths_range", sql`${t.withholdingTenths} BETWEEN 0 AND 10`),
+  ],
 );
 
 /** Append-only: UPDATE/DELETE are rejected by a DB trigger (see drizzle/0001). */

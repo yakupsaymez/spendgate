@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { formatQuantityMilli, formatVatRate } from "../format/money";
+import { formatQuantityMilli, formatVatRate, formatWithholding } from "../format/money";
 import { useI18n } from "../i18n/provider";
 import { StopGlyph } from "../ui/glyphs";
 
@@ -11,6 +11,7 @@ export type Line = {
   unitPriceMinor: number;
   discountMinor: number;
   vatRate: number;
+  withholdingTenths: number;
   netMinor: number;
   vatMinor: number;
 };
@@ -69,6 +70,7 @@ export function LineHead() {
             "unitPriceMinor",
             "discountMinor",
             "vatRate",
+            "withholdingTenths",
             "netMinor",
             "vatMinor",
           ] as const
@@ -124,6 +126,13 @@ export function LinesTable({
               <MarkedCell path={`lines.${i}.vatRate`} value={l.vatRate} marks={marks}>
                 <span className="n">{formatVatRate(l.vatRate, lang)}</span>
               </MarkedCell>
+              <MarkedCell
+                path={`lines.${i}.withholdingTenths`}
+                value={l.withholdingTenths}
+                marks={marks}
+              >
+                <span className="n">{formatWithholding(l.withholdingTenths)}</span>
+              </MarkedCell>
               {money(i, "netMinor", l.netMinor)}
               {money(i, "vatMinor", l.vatMinor)}
             </tr>
@@ -134,9 +143,19 @@ export function LinesTable({
   );
 }
 
-type SumKey = "netMinor" | "vatMinor" | "grossMinor";
+type SumKey =
+  | "documentDiscountMinor"
+  | "netMinor"
+  | "vatMinor"
+  | "grossMinor"
+  | "withheldVatMinor"
+  | "payableMinor";
 
-/** Header net / VAT / gross written as a receipt sum: net + VAT = gross (M3, 0 kuruş tolerance). */
+/**
+ * Header net / VAT / gross written as a receipt sum: net + VAT = gross (M3, 0 kuruş tolerance).
+ * AC10.1/AC10.2: the document discount and gross − withholding = payable appear when present
+ * (always while editing).
+ */
 export function HeaderSum({
   values,
   marks = PLAIN,
@@ -167,11 +186,15 @@ export function HeaderSum({
       </div>
     );
   };
+  const shown = (key: SumKey) => render !== undefined || (values[key] ?? 0) > 0;
   return (
     <dl className="sum" aria-label={s.header}>
+      {shown("documentDiscountMinor") && row("documentDiscountMinor", s.discount)}
       {row("netMinor", s.net)}
       {row("vatMinor", `+ ${s.vat}`)}
       {row("grossMinor", `= ${s.gross}`, true)}
+      {shown("withheldVatMinor") && row("withheldVatMinor", `− ${s.withheld}`)}
+      {shown("withheldVatMinor") && row("payableMinor", `= ${s.payable}`, true)}
     </dl>
   );
 }

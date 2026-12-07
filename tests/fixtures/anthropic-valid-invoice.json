@@ -11,7 +11,7 @@
     },
     {
       "type": "text",
-      "text": "{\"supplierTaxId\":\"9876543210\",\"invoiceNo\":\"REC2026000000042\",\"invoiceDate\":\"2026-11-20\",\"currency\":\"TRY\",\"documentDiscountMinor\":0,\"netMinor\":350000,\"vatMinor\":65000,\"grossMinor\":415000,\"lines\":[{\"description\":\"Sunucu bakım hizmeti\",\"quantityMilli\":2000,\"unitPriceMinor\":150000,\"discountMinor\":0,\"vatRate\":20,\"netMinor\":300000,\"vatMinor\":60000,\"withholding\":false},{\"description\":\"Yedek parça\",\"quantityMilli\":1500,\"unitPriceMinor\":33333,\"discountMinor\":0,\"vatRate\":10,\"netMinor\":50000,\"vatMinor\":5000,\"withholding\":false}]}"
+      "text": "{\"supplierTaxId\":\"9876543210\",\"invoiceNo\":\"REC2026000000042\",\"invoiceDate\":\"2026-11-20\",\"currency\":\"TRY\",\"documentDiscountMinor\":0,\"netMinor\":350000,\"vatMinor\":65000,\"grossMinor\":415000,\"lines\":[{\"description\":\"Sunucu bakım hizmeti\",\"quantityMilli\":2000,\"unitPriceMinor\":150000,\"discountMinor\":0,\"vatRate\":20,\"netMinor\":300000,\"vatMinor\":60000,\"withholdingTenths\":0},{\"description\":\"Yedek parça\",\"quantityMilli\":1500,\"unitPriceMinor\":33333,\"discountMinor\":0,\"vatRate\":10,\"netMinor\":50000,\"vatMinor\":5000,\"withholdingTenths\":0}],\"withheldVatMinor\":0,\"payableMinor\":415000}"
     }
   ],
   "stop_reason": "end_turn",

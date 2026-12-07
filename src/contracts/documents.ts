@@ -38,6 +38,8 @@ export const AUDIT_EVENTS = [
 ] as const;
 
 export const SUPPORTED_VAT_RATES: readonly number[] = [0, 1, 10, 20];
+/** AC10.1: GİB VAT withholding ratios in tenths (0 = none); others are UNSUPPORTED_CONTENT. */
+export const SUPPORTED_WITHHOLDING_TENTHS: readonly number[] = [0, 2, 3, 4, 5, 7, 9, 10];
 
 // Bounds keep quantity_milli × unit_price_minor / 1000 within Number.MAX_SAFE_INTEGER.
 // Out-of-range LLM output fails the schema and lands in PARSE_FAILED.
@@ -79,9 +81,22 @@ const baseLine = {
   quantityMilli,
   unitPriceMinor,
   discountMinor: minor,
-  /** Line net and VAT as read by the extractor (untrusted). */
+  /** Line net and VAT as read by the extractor (untrusted), as printed: before any document discount. */
   netMinor: minor,
   vatMinor: minor,
+};
+
+/**
+ * Header amounts as printed. AC10.1/AC10.2: net is after the document discount, and
+ * `payableMinor = grossMinor − withheldVatMinor` (equal to gross without withholding).
+ */
+const headerAmounts = {
+  documentDiscountMinor: minor,
+  netMinor: minor,
+  vatMinor: minor,
+  grossMinor: minor,
+  withheldVatMinor: minor,
+  payableMinor: minor,
 };
 
 /** Raw LLM output. Deliberately permissive about content so unsupported invoices are recognised, not rejected. */
@@ -90,13 +105,14 @@ export const extractionSchema = z.object({
   invoiceNo,
   invoiceDate,
   currency: text(8).trim().toUpperCase().min(1),
-  documentDiscountMinor: minor,
-  netMinor: minor,
-  vatMinor: minor,
-  grossMinor: minor,
+  ...headerAmounts,
   lines: z
     .array(
-      z.object({ ...baseLine, vatRate: z.int().nonnegative().max(100), withholding: z.boolean() }),
+      z.object({
+        ...baseLine,
+        vatRate: z.int().nonnegative().max(100),
+        withholdingTenths: z.int().nonnegative().max(10),
+      }),
     )
     .min(1)
     .max(500),
@@ -109,14 +125,15 @@ export const documentFieldsSchema = z.object({
   supplierTaxId: taxId,
   invoiceNo,
   invoiceDate,
-  netMinor: minor,
-  vatMinor: minor,
-  grossMinor: minor,
+  ...headerAmounts,
   lines: z
     .array(
       z.object({
         ...baseLine,
         vatRate: z.int().refine((r) => SUPPORTED_VAT_RATES.includes(r), "unsupported VAT rate"),
+        withholdingTenths: z
+          .int()
+          .refine((t) => SUPPORTED_WITHHOLDING_TENTHS.includes(t), "unsupported withholding"),
       }),
     )
     .min(1)

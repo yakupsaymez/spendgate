@@ -2,13 +2,21 @@ import { describe, expect, it } from "vitest";
 import { documentFieldsSchema, normalizeInvoiceNo } from "../src/contracts/documents";
 import {
   applyDuplicateGate,
+  arithmeticChecks,
   canCorrect,
   canDiscard,
   diffFields,
   roundHalfUp,
   validateExtraction,
 } from "../src/domain/document";
-import { invoice, line, threeLineInvoice, twoLineInvoice } from "./fixtures";
+import {
+  discountedInvoice,
+  invoice,
+  line,
+  threeLineInvoice,
+  twoLineInvoice,
+  withholdingInvoice,
+} from "./fixtures";
 
 describe("roundHalfUp", () => {
   it("rounds exact halves up and everything below down", () => {
@@ -98,16 +106,15 @@ describe("validateExtraction — unsupported content (AC1.7)", () => {
     );
   });
 
-  it("withholding (tevkifat) line is UNSUPPORTED_CONTENT", () => {
-    const inv = twoLineInvoice();
-    const lines = inv.lines.map((l, i) => (i === 0 ? { ...l, withholding: true } : l));
-    expect(validateExtraction({ ...inv, lines }).reason).toBe("UNSUPPORTED_CONTENT");
-  });
-
-  it("document-level discount and unsupported VAT rate are UNSUPPORTED_CONTENT", () => {
-    expect(validateExtraction({ ...twoLineInvoice(), documentDiscountMinor: 1 }).reason).toBe(
+  it("an unsupported withholding ratio (6/10) is UNSUPPORTED_CONTENT", () => {
+    const inv = withholdingInvoice();
+    const lines = inv.lines.map((l) => ({ ...l, withholdingTenths: 6 }));
+    expect(validateExtraction({ ...inv, lines, withheldVatMinor: 12_000 }).reason).toBe(
       "UNSUPPORTED_CONTENT",
     );
+  });
+
+  it("an unsupported VAT rate (18%) is UNSUPPORTED_CONTENT", () => {
     const inv = invoice([line({ vatRate: 18, vatMinor: 18_000 })], {
       netMinor: 100_000,
       vatMinor: 18_000,
@@ -119,6 +126,60 @@ describe("validateExtraction — unsupported content (AC1.7)", () => {
   it("UNSUPPORTED_CONTENT wins over ARITHMETIC_MISMATCH", () => {
     const inv = { ...twoLineInvoice(5_002), currency: "USD" };
     expect(validateExtraction(inv).reason).toBe("UNSUPPORTED_CONTENT");
+  });
+});
+
+describe("validateExtraction — withholding and document discount (AC10.1, AC10.2)", () => {
+  it("AC10.1 a 5/10 withholding invoice passes: net + vat == gross, payable == gross − withheld", () => {
+    expect(validateExtraction(withholdingInvoice()).reason).toBeNull();
+  });
+
+  it("AC10.1 payable 1 kuruş off is ARITHMETIC_MISMATCH (0 tolerance)", () => {
+    const off = validateExtraction(withholdingInvoice({ payableMinor: 110_001 }));
+    expect(off.reason).toBe("ARITHMETIC_MISMATCH");
+    const checks = arithmeticChecks(withholdingInvoice({ payableMinor: 110_001 }), off.lines);
+    expect(checks.find((c) => c.kind === "headerPayable")).toMatchObject({
+      ok: false,
+      difference: 1,
+      tolerance: 0,
+    });
+  });
+
+  it("AC10.1 a withheld total beyond the line-count tolerance is ARITHMETIC_MISMATCH", () => {
+    const inv = withholdingInvoice({ withheldVatMinor: 10_002, payableMinor: 109_998 });
+    expect(validateExtraction(inv).reason).toBe("ARITHMETIC_MISMATCH");
+  });
+
+  it("AC10.2 multi-rate invoice with a document discount passes on allocated lines", () => {
+    const result = validateExtraction(discountedInvoice());
+    expect(result.reason).toBeNull();
+    // Stored computed lines stay M2 (before the document discount).
+    expect(result.lines).toEqual([
+      { netMinor: 300_000, vatMinor: 60_000 },
+      { netMinor: 50_000, vatMinor: 5_000 },
+      { netMinor: 10_000, vatMinor: 100 },
+    ]);
+  });
+
+  it("AC10.2 header VAT beyond tolerance of the allocated VAT is ARITHMETIC_MISMATCH", () => {
+    expect(validateExtraction(discountedInvoice(3)).reason).toBeNull();
+    expect(validateExtraction(discountedInvoice(4)).reason).toBe("ARITHMETIC_MISMATCH");
+  });
+
+  it("AC10.2 a discount above the line nets is ARITHMETIC_MISMATCH, not UNSUPPORTED_CONTENT", () => {
+    const inv = { ...discountedInvoice(), documentDiscountMinor: 360_001 };
+    expect(validateExtraction(inv).reason).toBe("ARITHMETIC_MISMATCH");
+  });
+
+  it("AC10.2 a negative line net is ARITHMETIC_MISMATCH and blocks the allocation", () => {
+    const inv = discountedInvoice();
+    const lines = inv.lines.map((l, i) => (i === 2 ? { ...l, discountMinor: 10_001 } : l));
+    const result = validateExtraction({ ...inv, lines });
+    expect(result.reason).toBe("ARITHMETIC_MISMATCH");
+    const cap = arithmeticChecks({ ...inv, lines }, result.lines).find(
+      (c) => c.kind === "discountCap",
+    );
+    expect(cap?.ok).toBe(false);
   });
 });
 

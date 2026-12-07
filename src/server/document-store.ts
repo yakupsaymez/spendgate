@@ -41,6 +41,7 @@ async function writeLines(
       unitPriceMinor: l.unitPriceMinor,
       discountMinor: l.discountMinor,
       vatRate: l.vatRate,
+      withholdingTenths: l.withholdingTenths,
       netMinorRead: l.netMinor,
       vatMinorRead: l.vatMinor,
       netMinor: computed[position]?.netMinor ?? 0,
@@ -48,6 +49,16 @@ async function writeLines(
     })),
   );
 }
+
+/** Header amounts as read (M4: `netMinor` stays the only budget amount). */
+const headerOf = (f: Omit<DocumentFields, "departmentId">) => ({
+  documentDiscountMinor: f.documentDiscountMinor,
+  netMinor: f.netMinor,
+  vatMinor: f.vatMinor,
+  grossMinor: f.grossMinor,
+  withheldVatMinor: f.withheldVatMinor,
+  payableMinor: f.payableMinor,
+});
 
 function statusEvent(
   documentId: string,
@@ -174,9 +185,7 @@ export async function persistExtraction(
           invoiceNoNormalized,
           invoiceDate: data.invoiceDate,
           currency: data.currency,
-          netMinor: data.netMinor,
-          vatMinor: data.vatMinor,
-          grossMinor: data.grossMinor,
+          ...headerOf(data),
         });
         await writeLines(tx, id, data.lines, lines);
         await tx.insert(auditEvents).values(statusEvent(id, null, UPLOADED, reason));
@@ -268,9 +277,7 @@ export function correctDocument(
             invoiceNo: input.invoiceNo,
             invoiceNoNormalized,
             invoiceDate: input.invoiceDate,
-            netMinor: input.netMinor,
-            vatMinor: input.vatMinor,
-            grossMinor: input.grossMinor,
+            ...headerOf(input),
             manuallyCorrected: doc.manuallyCorrected || (reason === null && corrected),
           })
           .where(eq(documents.id, id));

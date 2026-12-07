@@ -7,6 +7,7 @@ import { approvalTokens, departments, documentLines, documents, reservations } f
 import { periodOf, precheck, precheckApplies } from "../domain/budget";
 import { arithmeticChecks } from "../domain/document";
 import { listEnvelopes } from "./budget-store";
+import { amountsOf, lineFieldsOf } from "./document-read";
 
 type DocRow = typeof documents.$inferSelect;
 type LineRow = typeof documentLines.$inferSelect;
@@ -91,16 +92,11 @@ function gateOf(d: DocRow, lines: LineRow[]) {
   const checks = arithmeticChecks(
     {
       currency: CURRENCY,
+      ...amountsOf(d, d.grossMinor),
       netMinor: d.netMinor,
       vatMinor: d.vatMinor,
       grossMinor: d.grossMinor,
-      lines: lines.map((l) => ({
-        quantityMilli: l.quantityMilli,
-        unitPriceMinor: l.unitPriceMinor,
-        discountMinor: l.discountMinor,
-        vatRate: l.vatRate,
-        vatMinor: l.vatMinorRead,
-      })),
+      lines: lines.map(lineFieldsOf),
     },
     lines.map((l) => ({ netMinor: l.netMinor, vatMinor: l.vatMinor })),
   );

@@ -64,17 +64,19 @@ describe("Slice 1 — ingestion + arithmetic gate", () => {
     }
   });
 
-  it("AC1.7 USD currency or a withholding line is QUARANTINED (UNSUPPORTED_CONTENT)", async () => {
+  it("AC1.7 USD currency or an unsupported withholding ratio is QUARANTINED (UNSUPPORTED_CONTENT)", async () => {
     // ADR-0003: the contract-phase currency CHECK must not reject a quarantined USD invoice.
     expect(await uploadOk(output({ ...twoLineInvoice(), currency: "USD" }))).toMatchObject({
       status: "QUARANTINED",
       quarantineReason: "UNSUPPORTED_CONTENT",
       currency: "USD",
     });
-    const withholding = invoice([line({ withholding: true })], {
+    // AC10.1: 5/10 is supported since Slice 10; 6/10 is not a GİB withholding ratio.
+    const withholding = invoice([line({ withholdingTenths: 6 })], {
       netMinor: 100_000,
       vatMinor: 20_000,
       grossMinor: 120_000,
+      withheldVatMinor: 12_000,
     });
     expect(await uploadOk(output(withholding))).toMatchObject({
       status: "QUARANTINED",
@@ -161,19 +163,17 @@ describe("Slice 1 — ingestion + arithmetic gate", () => {
     expect((await discard(parseFailed.id)).status).toBe(409);
   });
 
-  it("AC1.7 unsupported VAT rate (18%) or document-level discount is UNSUPPORTED_CONTENT, not PARSE_FAILED", async () => {
+  it("AC1.7 unsupported VAT rate (18%) is UNSUPPORTED_CONTENT, not PARSE_FAILED", async () => {
+    // The document-discount half of this test moved to AC10.2 (tests/withholding.test.ts).
     const rate18 = invoice([line({ vatRate: 18, vatMinor: 18_000 })], {
       netMinor: 100_000,
       vatMinor: 18_000,
       grossMinor: 118_000,
     });
-    const docDiscount = { ...twoLineInvoice(), documentDiscountMinor: 1_000 };
-    for (const raw of [rate18, docDiscount]) {
-      expect(await uploadOk(output(raw))).toMatchObject({
-        status: "QUARANTINED",
-        quarantineReason: "UNSUPPORTED_CONTENT",
-      });
-    }
+    expect(await uploadOk(output(rate18))).toMatchObject({
+      status: "QUARANTINED",
+      quarantineReason: "UNSUPPORTED_CONTENT",
+    });
   });
 
   it("E1 correction can change department and line fields, each audited separately", async () => {

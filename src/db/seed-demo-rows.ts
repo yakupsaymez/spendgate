@@ -108,7 +108,7 @@ export function invoice(
     vatRate: rate,
     netMinor: net,
     vatMinor: vat,
-    withholding: false,
+    withholdingTenths: 0,
   });
   return {
     supplierTaxId: taxId,
@@ -119,6 +119,8 @@ export function invoice(
     netMinor: n1 + n2,
     vatMinor: v1 + v2,
     grossMinor: n1 + n2 + v1 + v2 + (kind === "gross" ? 100 : 0),
+    withheldVatMinor: 0,
+    payableMinor: n1 + n2 + v1 + v2 + (kind === "gross" ? 100 : 0),
     lines: [
       line("Hizmet bedeli", n1, 20, v1),
       line("Malzeme", n2, 10, v2 + (kind === "vat" ? 2 : 0)),
