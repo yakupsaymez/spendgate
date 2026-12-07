@@ -38,6 +38,8 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   role: userRole("role").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  // ADR-0004 §4: users are never deleted; NULL = active. Disabling drops every session.
+  disabledAt: timestamp("disabled_at", { withTimezone: true }),
 });
 
 export const sessions = pgTable("sessions", {
@@ -50,11 +52,18 @@ export const sessions = pgTable("sessions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const departments = pgTable("departments", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull().unique(),
-  approverEmail: text("approver_email").notNull(),
-});
+export const departments = pgTable(
+  "departments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull().unique(),
+    approverEmail: text("approver_email").notNull(),
+    // NULL = active. Archived: no new upload, submission or envelope; history stays readable.
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+  },
+  // Case-insensitive name key; COLLATE "C" folds ASCII only, whatever the database locale (#9).
+  (t) => [uniqueIndex("departments_name_ci_idx").on(sql`lower(${t.name} COLLATE "C")`)],
+);
 
 const minor = (name: string) => bigint(name, { mode: "number" });
 

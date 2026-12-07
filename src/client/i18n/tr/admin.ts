@@ -1,0 +1,73 @@
+/** FINANCE administration: departments, approvers and accounts (Slice 8). */
+export const admin = {
+  title: "Yönetim",
+  archivedName: (name: string) => `${name} (arşivli)`,
+  status: { active: "Aktif", archived: "Arşivli", disabled: "Pasif" },
+  departments: {
+    title: "Departmanlar",
+    empty: "Henüz departman yok.",
+    columns: { name: "Ad", approver: "Onaycı e-postası", status: "Durum", actions: "Eylemler" },
+  },
+  users: {
+    title: "Kullanıcılar",
+    empty: "Henüz kullanıcı yok.",
+    you: (email: string) => `${email} (siz)`,
+    columns: {
+      email: "E-posta",
+      role: "Rol",
+      status: "Durum",
+      created: "Açılış",
+      actions: "Eylemler",
+    },
+  },
+  actions: {
+    newDepartment: "Yeni departman…",
+    newUser: "Yeni kullanıcı…",
+    edit: "Düzenle…",
+    archive: "Arşivle…",
+    resetPassword: "Şifre yenile…",
+    disable: "Pasife al…",
+  },
+  departmentForm: {
+    newTitle: "Yeni departman",
+    editTitle: (name: string) => `Departmanı düzenle: ${name}`,
+    name: "Ad",
+    approverEmail: "Onaycı e-postası",
+    approverHint: "Onay linkleri bu adrese gider.",
+    create: "Oluştur",
+    save: "Kaydet",
+  },
+  archiveForm: {
+    title: (name: string) => `${name} arşivlensin mi?`,
+    body: "Yeni belge yüklenemez, onaya sunulamaz ve zarf açılamaz. Onayda bekleyenler sonuçlanır; geçmiş okunur kalır. Geri alınamaz.",
+    ok: "Arşivle",
+  },
+  userForm: {
+    title: "Yeni kullanıcı",
+    email: "E-posta",
+    role: "Rol",
+    password: "Şifre",
+    passwordHint: "En az 12 karakter.",
+    ok: "Oluştur",
+  },
+  passwordForm: {
+    title: (email: string) => `Şifre yenile: ${email}`,
+    body: "Hesabın açık oturumları hemen kapanır; eski şifre artık çalışmaz.",
+    password: "Yeni şifre",
+    ok: "Şifreyi yenile",
+  },
+  disableForm: {
+    title: (email: string) => `${email} pasife alınsın mı?`,
+    body: "Hesabın açık oturumları hemen kapanır ve yeniden giriş yapamaz. Geri alınamaz.",
+    ok: "Pasife al",
+  },
+  done: {
+    departmentCreated: "Departman oluşturuldu",
+    departmentSaved: "Departman kaydedildi",
+    departmentArchived: "Departman arşivlendi",
+    userCreated: "Kullanıcı oluşturuldu",
+    passwordReset: "Şifre yenilendi",
+    userDisabled: "Kullanıcı pasife alındı",
+  },
+  passwordChanged: "Şifreniz değişti; yeni şifreyle giriş yapın.",
+};

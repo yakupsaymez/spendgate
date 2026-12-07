@@ -49,6 +49,8 @@ export const deskRowSchema = z.object({
   period: z.string().nullable(),
   departmentId: z.uuid(),
   departmentName: z.string(),
+  /** AC8.4: the document stays readable; new money into the department is refused. */
+  departmentArchived: z.boolean(),
   netMinor: nullableMinor,
   grossMinor: nullableMinor,
   expiresAt: instant.nullable(),

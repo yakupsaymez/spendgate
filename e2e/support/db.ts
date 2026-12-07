@@ -1,7 +1,7 @@
-import { eq, sql } from "drizzle-orm";
-import { E2E_DATABASE_URL } from "../../playwright.config";
+import { eq, inArray, notInArray, sql } from "drizzle-orm";
+import { E2E_DATABASE_URL, E2E_FINANCE, E2E_OPERATOR } from "../../playwright.config";
 import { createDb, type Db } from "../../src/db/client";
-import { budgetEnvelopes, departments } from "../../src/db/schema";
+import { budgetEnvelopes, departments, users } from "../../src/db/schema";
 import { assertTestDatabaseName, truncateTestTables } from "../../tests/db-guard";
 
 /** Direct access to spendgate_test only (AC6.4): the URL guard and the truncate guard both apply. */
@@ -18,6 +18,24 @@ async function withTestDb<T>(fn: (db: Db) => Promise<T>): Promise<T> {
 /** Fixed demo invoice keys (D1) must never collide across specs. */
 export const resetDocuments = () =>
   withTestDb((db) => truncateTestTables(db, ["documents", "budget_envelopes"]));
+
+/**
+ * Users and departments outlive E2E runs, and the seed never re-enables an account. Before the
+ * admin spec: only the seed accounts are active (so the seed FINANCE is the last active FINANCE)
+ * and only "Operations" is open, whatever earlier runs created.
+ */
+export const isolateAdminFixtures = () =>
+  withTestDb(async (db) => {
+    const seedEmails = [E2E_OPERATOR.email, E2E_FINANCE.email];
+    await db.update(users).set({ disabledAt: null }).where(inArray(users.email, seedEmails));
+    await db
+      .update(users)
+      .set({ disabledAt: new Date() })
+      .where(notInArray(users.email, seedEmails));
+    await db.update(departments).set({
+      archivedAt: sql`CASE WHEN ${departments.name} = 'Operations' THEN NULL ELSE now() END`,
+    });
+  });
 
 export const openEnvelope = (departmentName: string, period: string, limitMinor: number) =>
   withTestDb(async (db) => {

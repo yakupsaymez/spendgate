@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ApprovalView } from "../../api";
 import { type ErrorCode, errorCodeOf } from "../../api-error";
+import { departmentLabel } from "../../format/department";
 import { fieldValue, originalReading } from "../../format/fields";
 import { formatMinor } from "../../format/money";
 import { formatCalendarDate, formatInstant, remainingUntil } from "../../format/time";
@@ -89,7 +90,9 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
   return (
     <section className="approval" aria-label={a.title}>
       <header className="ap-head">
-        <p className="mute">{a.awaiting(doc.departmentName)}</p>
+        <p className="mute">
+          {a.awaiting(departmentLabel(t, doc.departmentName, doc.departmentArchived))}
+        </p>
         <h1 id="ap-h">
           <Code>{doc.invoiceNo}</Code>
         </h1>

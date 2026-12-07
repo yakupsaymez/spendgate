@@ -1,6 +1,7 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { auditEvents, documentLines, users } from "../db/schema";
+import { auditEvents, departments, documentLines, outboxMessages, users } from "../db/schema";
+import type { Tx } from "./document-store";
 
 /** "{field, value}" payload that `correctDocument` writes on every FIELD_CORRECTED row. */
 const fieldValue = (payload: unknown): { field: string | null; value: unknown } => {
@@ -54,4 +55,24 @@ export async function loadCorrections(db: Db, documentId: string) {
       at: r.at,
     };
   });
+}
+
+/**
+ * Who decided: the recipient of the document's latest approval link, not the department's current
+ * approver (the address may have changed since, AC8.4). Rows written without an outbox message
+ * (direct fixtures) fall back to the department's approver.
+ */
+export async function approverOf(tx: Tx, documentId: string, departmentId: string) {
+  const [sent] = await tx
+    .select({ recipient: outboxMessages.recipient })
+    .from(outboxMessages)
+    .where(and(eq(outboxMessages.documentId, documentId), eq(outboxMessages.kind, "APPROVAL_LINK")))
+    .orderBy(desc(outboxMessages.createdAt), desc(outboxMessages.id))
+    .limit(1);
+  if (sent) return sent.recipient;
+  const [dept] = await tx
+    .select({ approverEmail: departments.approverEmail })
+    .from(departments)
+    .where(eq(departments.id, departmentId));
+  return dept?.approverEmail ?? null;
 }

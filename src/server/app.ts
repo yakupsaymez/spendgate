@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { zValidator } from "@hono/zod-validator";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -7,14 +6,14 @@ import { loginInputSchema } from "../contracts/auth";
 import type { ApiErrorCode } from "../contracts/errors";
 import type { Db } from "../db/client";
 import { sessions, users } from "../db/schema";
+import { adminRoutes } from "./admin";
 import { budgetRoutes } from "./budget";
 import { readModelRoutes } from "./desk";
 import { documentRoutes } from "./documents";
 import type { LLMExtractorPort } from "./llm/extractor";
 import { verifyPassword } from "./password";
-import { createAuth, type Env, hashToken, SESSION_COOKIE } from "./session";
+import { createAuth, type Env, SESSION_COOKIE, startSession } from "./session";
 
-const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 // Equalizes timing between unknown-email and wrong-password paths.
 const DUMMY_HASH =
   "scrypt$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==";
@@ -28,12 +27,13 @@ export function createApp(db: Db, extractor: LLMExtractorPort, now = () => new D
     .post("/auth/login", zValidator("json", loginInputSchema), async (c) => {
       const { email, password } = c.req.valid("json");
       const [user] = await db.select().from(users).where(eq(users.email, email));
+      // A disabled account is verified too, so its answer takes as long and says the same (AC8.2).
       const ok = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
-      if (!user || !ok) return c.json({ error: "INVALID_CREDENTIALS" satisfies ApiErrorCode }, 401);
-
-      const token = randomBytes(32).toString("base64url");
-      const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-      await db.insert(sessions).values({ id: hashToken(token), userId: user.id, expiresAt });
+      const started = user && ok ? await startSession(db, user) : null;
+      if (!user || !started) {
+        return c.json({ error: "INVALID_CREDENTIALS" satisfies ApiErrorCode }, 401);
+      }
+      const { token, expiresAt } = started;
       setCookie(c, SESSION_COOKIE, token, {
         httpOnly: true,
         sameSite: "Strict",
@@ -54,7 +54,8 @@ export function createApp(db: Db, extractor: LLMExtractorPort, now = () => new D
     })
     .route("/", documentRoutes(db, extractor, auth))
     .route("/", budgetRoutes(db, auth, now))
-    .route("/", readModelRoutes(db, auth));
+    .route("/", readModelRoutes(db, auth))
+    .route("/admin", adminRoutes(db, auth));
 
   return routes;
 }

@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
-import { and, eq, gt, lte } from "drizzle-orm";
+import { createHash, randomBytes } from "node:crypto";
+import { and, eq, gt, isNull, lte } from "drizzle-orm";
 import { getCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import type { Role } from "../contracts/auth";
@@ -8,6 +8,7 @@ import type { Db } from "../db/client";
 import { sessions, users } from "../db/schema";
 
 export const SESSION_COOKIE = "sg_session";
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 type SessionUser = { id: string; email: string; role: Role };
 export type Env = { Variables: { user: SessionUser; sessionId: string } };
@@ -24,7 +25,14 @@ export function createAuth(db: Db) {
       .select({ id: users.id, email: users.email, role: users.role })
       .from(sessions)
       .innerJoin(users, eq(users.id, sessions.userId))
-      .where(and(eq(sessions.id, sessionId), gt(sessions.expiresAt, new Date())));
+      .where(
+        and(
+          eq(sessions.id, sessionId),
+          gt(sessions.expiresAt, new Date()),
+          // AC8.2: a disabled account is refused even if a session row survived.
+          isNull(users.disabledAt),
+        ),
+      );
     if (!row) return c.json({ error: "UNAUTHENTICATED" satisfies ApiErrorCode }, 401);
     c.set("user", row);
     c.set("sessionId", sessionId);
@@ -43,6 +51,27 @@ export function createAuth(db: Db) {
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+/**
+ * AC8.2/AC8.5: writes a session for a password verified outside any lock. FOR SHARE conflicts with
+ * the row lock a password reset or a disable takes, so a reset that commits first makes this
+ * re-read refuse, and one that starts later waits for this commit and then deletes the new row.
+ * Returns null when the verified hash is stale or the account is disabled.
+ */
+export function startSession(db: Db, user: { id: string; passwordHash: string }) {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ passwordHash: users.passwordHash, disabledAt: users.disabledAt })
+      .from(users)
+      .where(eq(users.id, user.id))
+      .for("share");
+    if (!row || row.passwordHash !== user.passwordHash || row.disabledAt !== null) return null;
+    const token = randomBytes(32).toString("base64url");
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+    await tx.insert(sessions).values({ id: hashToken(token), userId: user.id, expiresAt });
+    return { token, expiresAt };
+  });
+}
 
 /**
  * #3: deletes every session `requireSession` already rejects (`expires_at <= now` is the exact

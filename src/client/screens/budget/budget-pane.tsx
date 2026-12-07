@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import type { EnvelopeLedger } from "../../../contracts/desk";
 import type { EnvelopeRow } from "../../api";
 import { errorCodeOf } from "../../api-error";
+import { departmentLabel } from "../../format/department";
 import { formatMinor, formatMinorPlain, parseMoney } from "../../format/money";
 import { formatCalendarDate, formatInstant, formatPeriod } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
@@ -100,7 +101,8 @@ export function BudgetPane({ env, ledger }: { env: EnvelopeRow; ledger: Envelope
   const { t, lang } = useI18n();
   const [reversing, setReversing] = useState<Posting | null>(null);
   const b = t.budget;
-  const title = b.envelopeOf(env.departmentName, formatPeriod(env.period, lang));
+  const name = departmentLabel(t, env.departmentName, env.departmentArchived);
+  const title = b.envelopeOf(name, formatPeriod(env.period, lang));
   const postings = ledger?.postings ?? [];
   const reversals = ledger?.reversals ?? [];
   return (

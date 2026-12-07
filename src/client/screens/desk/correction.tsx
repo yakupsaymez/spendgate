@@ -1,6 +1,7 @@
 import type { FormEvent } from "react";
 import type { DocumentFields } from "../../../contracts/documents";
 import type { ArithmeticCheck } from "../../../domain/document";
+import { departmentLabel, selectableDepartments } from "../../format/department";
 import { fieldLabel } from "../../format/fields";
 import { formatMinor } from "../../format/money";
 import { useI18n } from "../../i18n/provider";
@@ -220,9 +221,9 @@ export function Correction({
                 value={draft.departmentId}
                 onChange={(e) => onDraft({ ...draft, departmentId: e.target.value })}
               >
-                {departments.data?.map((d) => (
+                {selectableDepartments(departments.data, saved.departmentId).map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.name}
+                    {departmentLabel(t, d.name, d.archivedAt !== null)}
                   </option>
                 ))}
               </select>

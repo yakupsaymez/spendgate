@@ -1,9 +1,9 @@
 import { type FormEvent, useState } from "react";
 import { errorCodeOf } from "../api-error";
 import { useI18n } from "../i18n/provider";
-import { useLogin, useSessionExpired } from "../session";
+import { useLogin, usePasswordChanged, useSessionExpired } from "../session";
 import { Button, Field } from "../ui/controls";
-import { ErrorNotice } from "../ui/notice";
+import { DoneNotice, ErrorNotice } from "../ui/notice";
 
 export function LoginScreen() {
   const { t } = useI18n();
@@ -11,6 +11,7 @@ export function LoginScreen() {
   const [password, setPassword] = useState("");
   const login = useLogin();
   const expired = useSessionExpired();
+  const passwordChanged = usePasswordChanged();
   const a = t.common.auth;
 
   const onSubmit = (e: FormEvent) => {
@@ -24,6 +25,7 @@ export function LoginScreen() {
       <p className="mute">{a.intro}</p>
       <form onSubmit={onSubmit}>
         {expired && !login.isError && <ErrorNotice code="UNAUTHENTICATED" />}
+        {passwordChanged && !login.isError && <DoneNotice>{t.admin.passwordChanged}</DoneNotice>}
         <Field label={a.email}>
           {(p) => (
             <input

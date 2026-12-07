@@ -28,6 +28,7 @@ function row(overrides: Partial<DeskRow>): DeskRow {
     invoiceDate: "2026-11-15",
     period: "2026-11",
     departmentId: "00000000-0000-4000-8000-000000000999",
+    departmentArchived: false,
     departmentName: "Operations",
     netMinor: 10_000,
     grossMinor: 12_000,

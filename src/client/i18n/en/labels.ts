@@ -82,6 +82,23 @@ export const labels: typeof tr = {
       what: "This link is no longer valid: it was decided or it expired.",
       fix: "If approval is still needed, ask the operator to submit the document again.",
     },
+    EMAIL_ALREADY_EXISTS: {
+      what: "This email is already registered.",
+      fix: "Enter another email.",
+    },
+    DEPARTMENT_ALREADY_EXISTS: {
+      what: "A department with this name exists.",
+      fix: "Enter another name.",
+    },
+    DEPARTMENT_ARCHIVED: {
+      what: "The department is archived.",
+      fix: "Pick an active department, or discard and re-upload frozen documents.",
+    },
+    LAST_FINANCE_ADMIN: {
+      what: "The last active Finance account cannot be disabled.",
+      fix: "Create another Finance account first.",
+    },
+    USER_DISABLED: { what: "The account is disabled.", fix: "Refresh the list." },
     VALIDATION_FAILED: {
       what: "The values sent were not accepted.",
       fix: "Check the marked fields and send again.",

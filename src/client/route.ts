@@ -33,13 +33,18 @@ export function hrefWith(patch: Params): string {
   return `${window.location.pathname}${s ? `?${s}` : ""}`;
 }
 
+/** SPA navigation: moves the URL without a reload and notifies every `useUrlState` reader. */
+export function navigate(href: string, replace = false): void {
+  if (href === `${window.location.pathname}${window.location.search}`) return;
+  window.history[replace ? "replaceState" : "pushState"](null, "", href);
+  window.dispatchEvent(new Event(CHANGE));
+}
+
 export function useUrlState(): [URLSearchParams, (patch: Params, replace?: boolean) => void] {
   const search = useSyncExternalStore(subscribe, snapshot);
-  const set = useCallback((patch: Params, replace = false) => {
-    const next = hrefWith(patch);
-    if (next === `${window.location.pathname}${window.location.search}`) return;
-    window.history[replace ? "replaceState" : "pushState"](null, "", next);
-    window.dispatchEvent(new Event(CHANGE));
-  }, []);
+  const set = useCallback(
+    (patch: Params, replace = false) => navigate(hrefWith(patch), replace),
+    [],
+  );
   return [new URLSearchParams(search), set];
 }

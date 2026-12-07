@@ -5,7 +5,7 @@ export const common = {
   loading: "Yükleniyor…",
   lang: { groupLabel: "Dil", tr: "Türkçe", en: "English" },
   roles: { OPERATOR: "Operatör", FINANCE: "Finans" },
-  screens: { label: "Ekranlar", desk: "Masa", budget: "Bütçe" },
+  screens: { label: "Ekranlar", desk: "Masa", budget: "Bütçe", admin: "Yönetim" },
   find: "Belge ara ya da komut",
   shortcuts: "Klavye kısayolları",
   auth: {
