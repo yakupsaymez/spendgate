@@ -28,7 +28,18 @@ export default defineConfig({
     ...(process.env.CI ? [["html", { open: "never" }] as const] : []),
   ],
   use: { baseURL: `http://localhost:${WEB_PORT}`, trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // AC14.3: `seed` rebuilds the seeded state before `chromium`; `first-run` is its teardown, so it
+  // runs after `chromium` (red or green) on a database it empties to migrations + production seed.
+  projects: [
+    { name: "seed", testMatch: /seed\.spec\.ts$/, teardown: "first-run" },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      dependencies: ["seed"],
+      testIgnore: [/seed\.spec\.ts$/, /first-run\.spec\.ts$/],
+    },
+    { name: "first-run", use: { ...devices["Desktop Chrome"] }, testMatch: /first-run\.spec\.ts$/ },
+  ],
   webServer: [
     {
       // AC12.4: the gate runs on its own after migrate, so a drifted spendgate_test stops E2E with

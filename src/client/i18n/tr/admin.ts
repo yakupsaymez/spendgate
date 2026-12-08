@@ -5,7 +5,7 @@ export const admin = {
   status: { active: "Aktif", archived: "Arşivli", disabled: "Pasif" },
   departments: {
     title: "Departmanlar",
-    empty: "Henüz departman yok.",
+    empty: "Henüz departman yok. İlk departmanı ve onaycısını Yeni departman ile açın.",
     columns: { name: "Ad", approver: "Onaycı e-postası", status: "Durum", actions: "Eylemler" },
   },
   users: {
