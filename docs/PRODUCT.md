@@ -118,7 +118,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **A2** Link onaycıya e-postayla (outbox → SMTP) gider; ham link sunucudan yalnız SUBMIT yanıtında operatöre bir kez çıkar. [ADR-0005 §4] [AC11.2]
 - **A3** Tıklamada süre kontrol edilir; süresi geçmiş token karar üretemez (410) ve belge aynı transaction'da EXPIRED olur. [AC5.2]
 - **A4** Arka plan işçisi süresi dolan RESERVED belgeleri kendiliğinden EXPIRED yapar ve bütçeyi iade eder; idempotenttir. [AC5.7] [AC11.1] [ADR-0005 §6]
-- **A5** Domain fonksiyonları zamanı `now` parametresi olarak alır; saat okumaz. [ADR-0004 §2]
+- **A5** Domain fonksiyonları zamanı (`now`) ve rastgeleliği parametre olarak alır; saat ve rastgele kaynak okumaz. [ADR-0004 §2] [AC13B.10]
 
 ### Defter (L)
 - **L1** `ledger_entries` ve `audit_events` yalnız ekleme alır; UPDATE/DELETE DB trigger'ıyla reddedilir. [ADR-0002 §5] [AC4.6]

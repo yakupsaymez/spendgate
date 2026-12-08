@@ -24,10 +24,16 @@ const PURE_FORBIDDEN_SPECIFIERS = [
   /^@tanstack\//,
   /^(node:)?fs(\/|$)/,
   /^(node:)?http(\/|$)/,
+  /^(node:)?https(\/|$)/,
 ];
 const PURE_FORBIDDEN_TEXT = [
   [/\bprocess\.env\b/, "process.env is forbidden in the functional core"],
   [/\bnew\s+Date\s*\(/, "new Date( is forbidden in the functional core; pass time as input"],
+  [/\bDate\s*\.\s*now\s*\(/, "Date.now( is forbidden in the functional core; pass time as input"],
+  [
+    /\bMath\s*\.\s*random\s*\(/,
+    "Math.random( is forbidden in the functional core; pass randomness as input",
+  ],
 ];
 // Call-form rules run on comment-stripped code (string contents kept: fail-safe toward false positives).
 const CLIENT_FORBIDDEN_TEXT = [
