@@ -9,7 +9,7 @@ Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YO
 
 ## Kapsam kararları
 
-- **N6 — 25 dosyalık tek PR (ürün sahibi kararı):** `/slice-start` sınırı 15 dosyadır. Aşımın nedenleri: TR+EN zorunluluğundan 6 küçük i18n dosyası; dört belge (discovery, `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md`); eleştirmen bulgularının eklediği `e2e/seed.setup.ts` (B5), `docker-compose.livecheck.yml` (B6), `budget.tsx` (B4b) ve `tests/compose.test.ts` (N4). Dilimi bölmek AC14.4 metinlerini ayrı bir PR'a taşırdı; ilk kurulum E2E'si (AC14.3) bu metinleri doğruladığı için ikisi birlikte kalır.
+- **N6 — 25 dosyalık tek PR (ürün sahibi kararı):** `/slice-start` sınırı 15 dosyadır. Aşımın nedenleri: TR+EN zorunluluğundan 6 küçük i18n dosyası; dört belge (discovery, `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md`); eleştirmen bulgularının eklediği `e2e/seed.spec.ts` (B5; planda `seed.setup.ts`, knip'in Playwright eklentisi yalnız `*.spec.ts`'i giriş saydığı için yeniden adlandırıldı), `docker-compose.livecheck.yml` (B6), `budget.tsx` (B4b) ve `tests/compose.test.ts` (N4). Dilimi bölmek AC14.4 metinlerini ayrı bir PR'a taşırdı; ilk kurulum E2E'si (AC14.3) bu metinleri doğruladığı için ikisi birlikte kalır.
 - **N7 — "v2 canlı kontrol kusurları" maddesi kapsam dışı:** ROADMAP:124'teki kapsam cümlesinin AC'si yoktur. Tek aday #30'dur (`src/client/screens/desk/correction.tsx:197`, `<p>` içinde `<div>`). ROADMAP:9 `v2.0.1 (#30)`'u açıkça bu yol haritasının dışına koyar. Bu dilimin kalıcı testleri AC14.1–AC14.7 ile sınırlıdır. Karar PR'ın "Gözlenen tuhaflıklar" bölümüne de yazılır.
 
 ## Keşif olguları (file:line)
@@ -53,3 +53,15 @@ Her biri `/slice-finish` raporunda numarasıyla sonuçlandırılır.
 - **K5** `npm run test:e2e` sonrasında `npm run check` yeşil; tek spec filtreli koşuda seed/teardown zinciri raporlanır.
 - **K6** `smoke` işi `actions/checkout@v4` ve `actions/setup-node@v4` kullanır (`ci.yml:31,35`).
 - **K7** `budget.tsx` boş metinleri departman ve zarf sorgularının ikisi de başarıyla bitince gösterir.
+
+## Filtre 2 sonuçları
+
+- **K1** KARŞILANDI: `e2e/first-run.spec.ts` TR ve EN'de doğruluyor: Bütçe sol (`emptyNoDepartments`, sonra `empty`) ve sağ bölme (`noEnvelopeLedger`), seçili zarfın defter kayıtları (`entries.empty`), Yönetim › Departmanlar, OPERATOR Masa'sı. Her birinde sözlük anahtarı yolu yok (`flattenDictionary`) ve kapsamda `table`/`thead` yok.
+- **K2** KARŞILANDI: `beforeAll` `information_schema.tables` (`public`, `BASE TABLE`) üzerinde her tabloyu sayar; `users` 1 (FINANCE), diğerleri 0. CASCADE: `tests/db-guard.ts:24`.
+- **K3** KARŞILANDI: `scripts/smoke.mjs` `composeEnv` yalnız `PATH`, `HOME`, `DOCKER_*` ve yer tutucuları geçirir; `tests/smoke.test.ts` ortama konan sahte `ANTHROPIC_API_KEY` ve `DATABASE_URL`'in plana girmediğini doğrular. `--livecheck` aynı fonksiyonu kullanır.
+- **K4** KARŞILANDI: yoklama `--client` kipinde ağın içinden; yerel koşuda `/healthz 200 after 20 ms (limit 120000 ms)`.
+- **K5** KARŞILANDI: `npm run test:e2e` (37 geçti, 1 izinli atlama; sıra seed → chromium → first-run) sonrasında DB first-run durumundayken `npm run check` yeşil (vitest 543/543, 1 izinli atlama). Vitest kendi tablolarını her dosyada truncate/seed ettiği için etkilenmez. Tek spec (`npx playwright test e2e/desk.spec.ts`): dosya filtresi bağımlılık ve teardown projelerine uygulanmaz; `seed` + 6 desk testi + 2 `first-run` testi koşar (9/9).
+- **K6** KARŞILANDI: `smoke` işi `actions/checkout@v4`, `actions/setup-node@v4`; `tests/smoke.test.ts` denetler.
+- **K7** KARŞILANDI: `budget.tsx` boş metinleri `envelopes.isSuccess && departments.isSuccess` iken gösterir; beklemede tek `<Loading />`.
+- **Bilinçli kırmızı:** çerezsiz istemciyle smoke `GET /auth/me: 401` ile düştü, loglar basıldı, `down -v` çalıştı (kalan konteyner 0). Kısa şifre ve `0.0.0.0` portu Vitest'te kırmızı vakalardır.
+- **Commit sırası sapması:** pre-commit her commit'te tam `npm run check`'i çalışma ağacında koştuğu için ayrı kırmızı-test commit'i atılamaz; testler uygulamadan önce kırmızı koşturuldu, commit'ler AC grubuna göre yeşil atıldı.
