@@ -40,6 +40,7 @@ ADR-0001..0006 aynen geçerlidir.
 6. **İmaj ve compose:**
    - Çok aşamalı `Dockerfile` (`node:26-slim`). Runtime'da yalnız `dist/`, `dist-server/` (`vite.server.config.ts` SSR paketi), `drizzle/` ve production bağımlılıkları bulunur; süreç `node` kullanıcısıyla çalışır.
    - `.dockerignore` `.env`, `var/`, `backups/` ve gizli değerleri dışarıda bırakır.
+   - Derleme config'leri (`vite.config.ts`, `vite.server.config.ts`) `tests/` ve `e2e/` altından import edemez; bu klasörler build context'inde yoktur. Vitest ayarları `vitest.config.ts`'te durur. Kural `scripts/check-boundaries.mjs`'tedir.
    - Compose sırası `postgres:18` → `migrate` (tek seferlik) → `api` (tek replika, `init: true`) → `mailpit`.
    - `postgres:18` imajının `VOLUME`'u `/var/lib/postgresql`'dir (`PGDATA=/var/lib/postgresql/18/docker`); adlandırılmış hacim buraya bağlanır.
    - Portlar dev ve E2E ile çakışmaz: HTTP 3200, PG `127.0.0.1:5433`, Mailpit `127.0.0.1:8125`. `APP_ORIGIN` yayınlanan HTTP portundan üretilir.

@@ -135,6 +135,33 @@ describe("check-boundaries", () => {
       expect(run(fixture({ "src/client/a.ts": `${code}\n` })).status, code).toBe(1);
     }
   });
+
+  // ADR-0007: the Docker build context has no tests/ or e2e/, so the build configs must not
+  // depend on them (a `./tests/db-guard.ts` import once broke `docker compose up --build`).
+  it("rejects tests/ and e2e/ imports in vite.config.ts and vite.server.config.ts", () => {
+    for (const config of ["vite.config.ts", "vite.server.config.ts"]) {
+      for (const code of [
+        'import { assertTestDatabaseName } from "./tests/db-guard.ts";',
+        'import { x } from "./tests/fixtures/files";',
+        'export { y } from "./e2e/support/helpers.ts";',
+        'import "./tests/setup";',
+      ]) {
+        const res = run(fixture({ [config]: `${code}\n` }));
+        expect(res.status, `${config}: ${code}`).toBe(1);
+        expect(res.output).toContain(`${config}:1: build config must not import test code`);
+      }
+    }
+  });
+
+  it("allows build configs to import src/ and packages, and vitest.config.ts to import tests/", () => {
+    const ok = fixture({
+      "vite.config.ts":
+        'import react from "@vitejs/plugin-react";\nimport { API_PREFIXES } from "./src/contracts/api-prefixes.ts";\n',
+      "vite.server.config.ts": 'import { defineConfig } from "vite";\n',
+      "vitest.config.ts": 'import { assertTestDatabaseName } from "./tests/db-guard.ts";\n',
+    });
+    expect(run(ok).status).toBe(0);
+  });
 });
 
 describe("design lock (AC7.3)", () => {
