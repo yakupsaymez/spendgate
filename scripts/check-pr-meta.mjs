@@ -2,7 +2,9 @@
 // PR metadata gates run by .github/workflows/pr-meta.yml on non-draft PRs.
 //   product-sync (AC13B.4): a PR that changes contracts, schema, migrations, domain or server code
 //   must also change docs/PRODUCT.md or say why not with a body line "PRODUCT: değişmedi — <gerekçe>".
-// Usage: PR_BODY="..." BASE_REF=origin/main node scripts/check-pr-meta.mjs product-sync
+//   oddities (AC13B.13): the body has a "Gözlenen tuhaflıklar" heading followed by issue numbers
+//   (#N) or an explicit "yok". Whether the list is complete cannot be checked (yalnız metin).
+// Usage: PR_BODY="..." BASE_REF=origin/main node scripts/check-pr-meta.mjs product-sync|oddities
 //        git diff --name-status A...B | PR_BODY="..." node scripts/check-pr-meta.mjs product-sync --stdin
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -48,7 +50,21 @@ function productSync() {
   process.exit(1);
 }
 
-const MODES = { "product-sync": productSync };
+function oddities() {
+  const heading = /^#{1,6}\s*Gözlenen tuhaflıklar\s*$/m.exec(body);
+  if (!heading) {
+    console.error('oddities: the PR body has no "## Gözlenen tuhaflıklar" heading.');
+    process.exit(1);
+  }
+  const rest = body.slice(heading.index + heading[0].length);
+  const content = rest.split(/^#{1,6}\s/m)[0] ?? "";
+  if (/#\d+/.test(content)) return "oddities: OK (issues declared)";
+  if (/^\s*(?:[-*]\s*)?yok\.?\s*$/m.test(content)) return 'oddities: OK ("yok" declared)';
+  console.error('oddities: under "Gözlenen tuhaflıklar" list issue numbers (#N) or write "yok".');
+  process.exit(1);
+}
+
+const MODES = { "product-sync": productSync, oddities };
 if (!MODES[mode]) {
   console.error(
     `check-pr-meta: unknown mode "${mode}"; expected ${Object.keys(MODES).join(" | ")}`,

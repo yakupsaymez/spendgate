@@ -50,3 +50,24 @@ describe("check-pr-meta product-sync (AC13B.4)", () => {
     expect(meta("nope", [], "").status).toBe(2);
   });
 });
+
+describe("check-pr-meta oddities (AC13B.13)", () => {
+  const check = (body: string) => meta("oddities", [], body);
+
+  it("fails without the heading", () => {
+    const res = check("## Summary\nAll good.\nyok\n");
+    expect(res.status).toBe(1);
+    expect(res.output).toContain('no "## Gözlenen tuhaflıklar" heading');
+  });
+
+  it("passes with issue numbers or an explicit 'yok' under the heading", () => {
+    expect(check("## Gözlenen tuhaflıklar\n- #46 design audit\n- #48\n").status).toBe(0);
+    expect(check("## Summary\nx\n\n## Gözlenen tuhaflıklar\nyok\n\n## Test\nok").status).toBe(0);
+    expect(check("### Gözlenen tuhaflıklar\r\n- yok.\r\n").status).toBe(0);
+  });
+
+  it("fails when the section is empty or only says something else", () => {
+    expect(check("## Gözlenen tuhaflıklar\n\n## Test\nyok").status).toBe(1);
+    expect(check("## Gözlenen tuhaflıklar\nnothing notable, yoktu sanırım\n").status).toBe(1);
+  });
+});
