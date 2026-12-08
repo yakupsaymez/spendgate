@@ -6,13 +6,13 @@ Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YO
 ## Ön koşullar
 
 - **G13B.1** KARŞILANDI: `.claude/agents/{gate-runner,adversarial-reviewer,xray-explorer}.md` dilim başında izlenmiyordu (`git status` → `?? .claude/agents/`); üçü `cmp` ile `~/.claude/agents/` kopyalarıyla birebir aynı.
-- **G13B.2** KARŞILANDI: ürün sahibi patch'i canlı kontrolden önce uygulamayı taahhüt etti | KALAN: Filtre 2 adım 6–7 — patch `var/patches/13b-settings.patch`, ürün sahibi uygular, ajan `chore(13b): apply settings patch (G13B.2)` olarak commit'ler; commit öncesi `git diff .claude/settings.json` patch ile birebir aynıdır.
+- **G13B.2** KARŞILANDI: ajan patch'i `var/patches/13b-settings.patch` olarak hazırladı; ürün sahibi uyguladı; `git diff .claude/settings.json` patch ile `cmp` düzeyinde birebir aynı; commit `97a4e8c chore(13b): apply settings patch (G13B.2)`.
 - **G13B.3** KARŞILANDI: bugünkü ruleset `main-branch-lock` (id 28837103) zorunlu denetimleri `check`, `adr-gate` (`gh api repos/{owner}/{repo}/rulesets/28837103`) | KALAN: merge sonrası — `product-sync` ve `oddities` iş adlarıyla ruleset'e eklenir (adlar sabittir).
 - **K13B.1** KARŞILANDI: belge — "When multiple subagents share the same name, Claude Code uses the one from the higher-priority location" (`.claude/agents/` öncelik 3, `~/.claude/agents/` öncelik 4; code.claude.com/docs/en/sub-agents, "Choose the subagent scope"); deney — yeni oturumda proje `gate-runner` işareti `gate-runner: proje tanımı` çıktıda göründü (aşağıda "Deney sonuçları").
 - **K13B.2** KARŞILANDI: `context_window.used_percentage` yalnız durum satırı stdin'inde gelir; hiçbir hook girdisi bu alanı taşımaz (code.claude.com/docs/en/statusline "Context window fields"; hooks "Common input fields"). Köprü teknik olarak mümkündür (`~/.claude/plugins/claude-hud/heartbeat.json` `used_percentage` taşır) ama kullanıcı düzeyi bir eklentiye bağlıdır ve repoda değildir; bu yüzden AC13B.12 için (ii) "yalnız metin" seçilir. Kullanıcının HUD'ı yüzdeyi gösterir; proje `statusLine` HUD'ı ezeceği için eklenmez.
 - **K13B.3** KARŞILANDI: "Permission syntax: `Skill(name)` for exact match, `Skill(name *)` for prefix match with any arguments" (code.claude.com/docs/en/skills, "Restrict Claude's skill access"). Her kapalı skill için iki deny kuralı yazılır. Deny'ın kullanıcının `/name` yazmasına etkisi belgede yok.
 - **K13B.4** KARŞILANDI: Vitest JSON raporu `numPendingTests` (`mode === "skip"` ya da `state === "skip"` sayılır; `node_modules/vitest/dist/chunks/cli-api.9v9AxcPO.js:10294`) ve `numTodoTests` (`node_modules/vitest/dist/chunks/plugin.d.Bx2wJglX.d.ts:3146`); test başına `assertionResults[].status`. Playwright JSON raporu `stats.skipped` (`node_modules/playwright/types/testReporter.d.ts:290`); test başına `suites[].specs[].tests[].status`.
-- **K13B.5** KARŞILANDI: belge — "Rules are evaluated in order: deny, then ask, then allow"; "a matching ask rule prompts even when a more specific allow rule also matches"; auto kipinde "Ask rules that match on a command's content … fall back to a permission prompt"; açık ask kuralları `bypassPermissions` dahil hiçbir kipte otomatik onaylanmaz (permissions, permission-modes "Actions no mode auto-approves"). `acceptEdits` için belge sessiz | KALAN: patch uygulandıktan sonra zararsız deney; soru açılmazsa oturum yeniden başlatılıp tekrar denenir; izin kipi buraya yazılır.
+- **K13B.5** KARŞILANDI: belge — "Rules are evaluated in order: deny, then ask, then allow"; "a matching ask rule prompts even when a more specific allow rule also matches"; auto kipinde "Ask rules that match on a command's content … fall back to a permission prompt"; açık ask kuralları `bypassPermissions` dahil hiçbir kipte otomatik onaylanmaz (permissions, permission-modes "Actions no mode auto-approves"). `acceptEdits` için belge sessiz | KALAN: patch uygulandı (97a4e8c); zararsız deney (aşağıda "Devam"). Soru açılmazsa oturum yeniden başlatılıp tekrar denenir; izin kipi buraya yazılır. CLAUDE.md "Branch Naming & Live Gate" maddesindeki "`ask` rules … prompt in every permission mode" ifadesi deneyden önce yazıldı; deney sonucuna göre kesinleşir ya da "yalnız metin" diye düzeltilir.
 
 ## Ek keşif
 
@@ -34,3 +34,21 @@ Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YO
   - Deneme 1, aynı oturum (izin kipi: auto), proje dosyası değiştikten sonra: işaret **görünmedi**, sayım satırı aynen aktarılmadı. Oturum başında yüklenen tanım kullanıldı; belgedeki "yeniden başlatma gerekmez" bu oturumda tutmadı.
   - Deneme 2, yeni oturum (`claude -p`, repo kökünden, varsayılan kip): çıktı `gate-runner: proje tanımı` ile başladı ve `vitest: koşan=476 geçen=476 atlanan=1 başarısız=0` satırını aynen aktardı → aynı adlı proje ajanı kullanıcı düzeyindekinin önüne geçer. Sonuç: ajan tanımı değişince kanıt yeni oturumda alınır.
 - **Yan bulgu (deneme 2 açılış uyarısı):** Claude Code `Write(/docs/ROADMAP.md)`, `Write(/docs/MILESTONES.md)`, `Write(/docs/archive/**)`, `Write(/.claude/settings.json)` deny kuralları için "is not matched by file permission checks — only Edit(path) rules are … Edit rules cover all file-editing tools" uyarısı verir. Yani `Write(...)` kuralları işlevsizdir, koruma `Edit(...)` kurallarından gelir. Yeni yol yasakları yalnız `Edit(...)` ile yazılır.
+
+## Devam
+
+Bu bölüm, oturum kesilirse kaldığı yerden devam etmek içindir. Kalan Filtre 2 adımları:
+
+- **Adım 7 — deneyler** (patch uygulandıktan sonra, zarar veremeyecek biçimde: kural tutmazsa komut hiçbir şeyi değiştirmez). Her deneyin izin kipi ve sonucu "Deney sonuçları" bölümüne yazılır.
+  1. Önce ortam değişkeni önekinin atlanarak eşleştiği doğrulanır: `FOO=1 git push --dry-run` soru açmalı.
+  2. Dal upstream'e bağlı değilken argümansız `git push`: soru açmalı. Kural tutmazsa komut "no upstream" hatasıyla durur.
+  3. Ölü sunucuya karşı `PGHOST=/var/empty PGPORT=1 dropdb spendgate_dev`: deny ile reddedilmeli. Kural tutmazsa bağlantı hatası verir. Gerçek `dropdb spendgate_dev` **hiçbir koşulda** çalıştırılmaz.
+  4. Ölü sunucuya karşı `PGHOST=/var/empty PGPORT=1 dropdb spendgate_dev_copy`: deny kuralına takılmamalı (allow; bağlantı hatası beklenir).
+  5. Var olmayan PR ile `gh pr merge 99999 --admin`: reddedilmeli. PR #1 kullanılmaz.
+  6. `gh pr merge --help`: `ask` soru açmalı (E2: `allow Bash(gh pr *)` varken).
+  7. Write sapması: Write aracıyla `.githooks/deny-probe.txt` oluşturma denenir; `Edit(/.githooks/**)` deny'ı reddetmeli. Dosya oluşursa silinmez, raporlanır.
+  8. AC13B.9: modelin Skill aracıyla `caveman` çağrısı reddedilmeli. Kullanıcının `/caveman` yazmasının sonucu yalnız bilgi olarak yazılır.
+  9. Soru açılmayan bir `ask` deneyi varsa oturum yeniden başlatılıp tekrarlanır; sonra CLAUDE.md'deki "every permission mode" ifadesi kesinleşir.
+- **Adım 8:** `adversarial-reviewer` (yeni oturumda proje tanımıyla), ardından `npm run check` ve `npm run test:e2e` sırayla (port 5175 kapalı); `node scripts/check-skips.mjs --changed main`; `handoff.test.ts`'teki caveman beklentisi patch'ten sonra "bu projede kapalı" diye sıkılaştırılır.
+- **Adım 9:** `node scripts/check-slice-preconditions.mjs --require-closed` yeşil (yalnız G13B.3 "merge sonrası" açık kalır) → canlı kontrol listesi → "Canlı kontrol onaylandı mı?" → DUR. Kapanış yeni `/slice-finish` ile yapılır; skill değişikliği oturumda yüklenmezse yeni oturumda. PR gövdesi `## Gözlenen tuhaflıklar` başlığını taşır.
+
