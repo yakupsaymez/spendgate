@@ -8,13 +8,20 @@ import { users } from "./schema";
 
 const adminSchema = z.object({ email: emailSchema, password: newPasswordSchema });
 
-/** The rule each field broke, never its value (the password must not reach logs). */
+/** AC14.6: errors name the environment variable the operator sets, not the internal field. */
+const ENV_NAME: Record<string, string> = {
+  email: "SPENDGATE_ADMIN_EMAIL",
+  password: "SPENDGATE_ADMIN_PASSWORD",
+};
+
+/** The rule each variable broke, never its value (the password must not reach logs). */
 function brokenRules(error: z.ZodError): string {
   const byField = new Map<string, string>();
   for (const issue of error.issues) {
-    const field = issue.path.join(".");
+    const path = issue.path.join(".");
+    const field = ENV_NAME[path] ?? path;
     if (byField.has(field)) continue;
-    if (field === "email") byField.set(field, "must be a valid e-mail address");
+    if (path === "email") byField.set(field, "must be a valid e-mail address");
     else if (issue.code === "too_small")
       byField.set(field, `must be at least ${issue.minimum} characters`);
     else if (issue.code === "too_big")
