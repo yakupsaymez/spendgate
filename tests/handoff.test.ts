@@ -89,7 +89,7 @@ describe("handoff (AC13B.11)", () => {
     const out = handoff();
     expect(out).toContain("- gate-runner: açık; aynı adlı proje ajanı önde");
     expect(out).toContain("- solo-helper: açık");
-    expect(out).toMatch(/- caveman: (bu projede kapalı|açık)/);
+    expect(out).toContain("- caveman: bu projede kapalı");
     expect(out).toContain("- lean-build: açık");
     expect(out).not.toContain("secret-user-model");
     expect(out).not.toContain("USER-ONLY BODY");
