@@ -99,8 +99,11 @@
     "ask": [
       "Bash(git push)",
       "Bash(git push *)",
+      "Bash(gh pr create)",
       "Bash(gh pr create *)",
+      "Bash(gh pr ready)",
       "Bash(gh pr ready *)",
+      "Bash(gh pr merge)",
       "Bash(gh pr merge *)",
       "Bash(gh api *)"
     ]
