@@ -73,6 +73,10 @@ describe("check-skips static scan (AC13B.1)", () => {
       'describe.skip.each([1])("a", () => {});',
       'it.skip.for([1])("a", () => {});',
       'it.todo.each([1])("a %s");',
+      'it("a", { skip: true }, () => {});',
+      'it("a", { timeout: 5, skip: process.env.X === "1" }, () => {});',
+      'describe("a", { todo: true }, () => {});',
+      'test("a", {\n  skip: true,\n}, () => {});',
     ];
     for (const code of cases) {
       const res = run(fixture({ "tests/x.test.ts": `${code}\n` }));
@@ -106,12 +110,25 @@ describe("check-skips static scan (AC13B.1)", () => {
     expect(run(root).status).toBe(0);
   });
 
+  it("registers an options-object skip by its test title", () => {
+    const root = fixture({
+      "tests/x.test.ts":
+        'it("case", { skip: !on }, () => {});\nit("plain", { timeout: 5 }, () => {});\n',
+      "tests/skip-allowlist.json": [entry("tests/x.test.ts", "case")],
+    });
+    expect(run(root).status).toBe(0);
+  });
+
   it("never allows .only, even when registered or chained", () => {
     const chained = run(
       fixture({ "tests/x.test.ts": 'test.only.each([1])("focus", () => {});\n' }),
     );
     expect(chained.status).toBe(1);
     expect(chained.output).toContain(".only is never allowed");
+
+    const option = run(fixture({ "tests/x.test.ts": 'it("focus", { only: true }, () => {});\n' }));
+    expect(option.status).toBe(1);
+    expect(option.output).toContain(".only is never allowed");
 
     const root = fixture({
       "tests/x.test.ts": 'it.only("focus", () => {});\n',

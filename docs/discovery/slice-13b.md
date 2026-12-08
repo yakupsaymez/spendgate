@@ -50,7 +50,12 @@ Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YO
 ## İnceleme (adım 8, `adversarial-reviewer`)
 
 - **HIGH-RISK 1 (AC13B.1):** statik tarayıcı `it.skip.each(…)(…)`, `describe.skip.each`, `test.only.each`, `it.skip.for` biçimlerini görmüyordu (`scripts/skips/scan.mjs:5`); dosya başına sayım yüzünden `ci: "run"` kaydı olan dosyaya eklenen böyle bir atlama iki katmandan da geçiyordu. Düzeltme: `.each`/`.for` zinciri tanınır, başlık ikinci çağrıdan okunur; `tests/check-skips.test.ts` önce kırmızı, sonra yeşil. Rapor katmanı dosya başına saymaya devam eder (AC13B.1 "report counts per file"); kayıtsız atlama artık statik katmanda düşer.
-- **HIGH-RISK 2 (AC13B.6):** `ask` listesinde `Bash(gh pr ready *)` var ama argümansız `gh pr ready` yalnız `allow Bash(gh pr *)` ile eşleşir; `/slice-finish` adım 6 tam bu biçimi kullanır. Aynısı `gh pr create` ve `gh pr merge` için. Patch `var/patches/13b-settings-2.patch` (üç tam eşleşme `ask` kuralı) ürün sahibinin uygulamasını bekler (#44 durma noktası 3). CLAUDE.md iddiası deneylerin kapsamına daraltıldı.
+- **HIGH-RISK 2 (AC13B.6):** `ask` listesinde `Bash(gh pr ready *)` var ama argümansız `gh pr ready` yalnız `allow Bash(gh pr *)` ile eşleşir; `/slice-finish` adım 6 tam bu biçimi kullanır. Aynısı `gh pr create` ve `gh pr merge` için. Patch `var/patches/13b-settings-2.patch` (üç tam eşleşme `ask` kuralı) ürün sahibince uygulandı (b5eee61; #44 durma noktası 3). CLAUDE.md iddiası deneylerin kapsamına daraltıldı.
+
+## İnceleme (`/slice-finish` adım 2, `adversarial-reviewer`)
+
+- **HIGH-RISK 1 (AC13B.1):** Vitest seçenek nesnesi biçimi (`it("a", { skip: cond }, fn)`, `{ todo: true }`, `{ only: true }`) statik taramaya görünmüyordu; dosya başına sayımda boş hakkı olan dosyada (`ci: "run"` kaydı) iki katmandan da geçiyordu. Düzeltme: `scripts/skips/scan.mjs` başlıktan sonraki seçenek nesnesinde `skip`/`only`/`todo` anahtarlarını bulur ve testin başlığıyla kaydeder; `only` her zaman reddedilir. `tests/check-skips.test.ts` önce kırmızı (3 test), sonra yeşil. Depo taraması 6 atlamada kaldı; gizli seçenek atlaması yok.
+- MEDIUM/LOW bulgular (ruleset zaman kipi, `gh api`/argümansız `gh pr merge` iddiası, prova `allow` biçimi, domain rastgelelik kapsamı, `test:replay` sayımı) ürün sahibine raporlandı; bu turda kod değişikliği yapılmadı.
 
 ## Devam
 

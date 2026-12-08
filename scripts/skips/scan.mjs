@@ -6,14 +6,16 @@ import { lineAt, strip } from "../boundaries/strip.mjs";
 const SKIP_CALL = /\.\s*(skip|only|todo|fixme|skipIf|runIf)\s*(\.\s*(?:each|for)\s*)?\(/g;
 const DECLARATION = /\b(?:it|test|describe|suite)(?:\s*\.\s*\w+)*\s*\(/g;
 const FILE_LEVEL = "*";
+// Vitest TestOptions: it("title", { skip: cond }, fn). Keys anywhere in the options object count.
+const OPTION_KEY = /(?:^|[{,])\s*(skip|only|todo)\s*:/g;
 
-/** Index just past the parenthesis that closes the one opened right before `open`. */
-function closeParen(bare, open) {
+/** Index just past the bracket that closes the one opened right before `open`. */
+function closeParen(bare, open, o = "(", c = ")") {
   let depth = 1;
   let i = open;
   while (i < bare.length && depth > 0) {
-    if (bare[i] === "(") depth += 1;
-    else if (bare[i] === ")") depth -= 1;
+    if (bare[i] === o) depth += 1;
+    else if (bare[i] === c) depth -= 1;
     i += 1;
   }
   return i;
@@ -71,6 +73,19 @@ export function scanSkips(src) {
       }
     }
     found.push({ line: lineAt(bare, m.index), kind, title: title ?? FILE_LEVEL });
+  }
+  for (const m of bare.matchAll(DECLARATION)) {
+    const open = m.index + m[0].length;
+    const title = literalAt(code, open);
+    if (title === null) continue;
+    const afterTitle = code.indexOf(title, open) + title.length + 1;
+    const brace = /^\s*,\s*\{/.exec(bare.slice(afterTitle));
+    if (!brace) continue;
+    const start = afterTitle + brace[0].length;
+    const options = bare.slice(start - 1, closeParen(bare, start, "{", "}"));
+    for (const k of options.matchAll(OPTION_KEY)) {
+      found.push({ line: lineAt(bare, start - 1 + k.index), kind: k[1], title });
+    }
   }
   return found;
 }
