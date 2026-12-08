@@ -1,13 +1,19 @@
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { expireDueReservations } from "../src/server/sla-store";
 import { netInvoice, threeLineInvoice, twoLineInvoice } from "./fixtures";
+import { asFile, demoPdf } from "./fixtures/files";
 import { output, setupDocumentsSuite } from "./harness";
 
 // Day 18 restore drill: populates a dedicated source database with every representative state so
 // scripts/restore-drill.sh can back it up and prove the restore. Skipped in `npm run check`; the
-// data is intentionally left in place (the harness truncates only in beforeAll).
+// data is intentionally left in place (the harness truncates only in beforeAll). Slice 12: the
+// suite's file store is copied to SPENDGATE_DRILL_STORAGE so the backup archives real PDFs.
 const enabled = process.env.SPENDGATE_DRILL_FIXTURE === "1";
+const drillStorage = process.env.SPENDGATE_DRILL_STORAGE;
 
 describe.skipIf(!enabled)("restore drill source fixture", () => {
   const s = setupDocumentsSuite("fake");
@@ -17,9 +23,14 @@ describe.skipIf(!enabled)("restore drill source fixture", () => {
   const T = new Date("2020-01-01T09:00:00Z");
   const hoursAfterT = (hours: number) => new Date(T.getTime() + hours * 3_600_000);
 
-  const reserve = async (netMinor: number, period: string, pinned: Date | null) => {
+  const reserve = async (netMinor: number, period: string, pinned: Date | null, pdf?: string) => {
     await s.setEnvelope(1_000_000, period);
-    const doc = await s.uploadOk(output(netInvoice(netMinor, `${period}-15`)));
+    const script = output(netInvoice(netMinor, `${period}-15`));
+    const doc = pdf
+      ? ((await (await s.uploadFile(asFile(demoPdf(pdf), `${pdf}.pdf`), script)).json()) as {
+          id: string;
+        })
+      : await s.uploadOk(script);
     s.setNow(pinned);
     const token = await s.submitOk(doc.id);
     s.setNow(null);
@@ -28,7 +39,8 @@ describe.skipIf(!enabled)("restore drill source fixture", () => {
 
   // Single block on purpose: every state must coexist in the database when the drill dumps it.
   it("creates POSTED, REVERSED, EXPIRED, RESERVED and both QUARANTINED kinds", async () => {
-    const posted = await reserve(250_000, "2029-01", null);
+    // POSTED with a real stored PDF: the restore must bring back its preview byte for byte.
+    const posted = await reserve(250_000, "2029-01", null, "restore drill posted invoice");
     expect((await s.approval().approve.$post({ param: { token: posted.token } })).status).toBe(200);
 
     const reversed = await reserve(120_000, "2029-02", null);
@@ -63,5 +75,20 @@ describe.skipIf(!enabled)("restore drill source fixture", () => {
     `)) as unknown as { reservations: number; ledger: number; audit: number }[];
     expect(counts).toMatchObject({ reservations: 4, ledger: 3 });
     expect(counts?.audit).toBeGreaterThan(0);
+
+    // Every upload with a PDF signature is stored since Slice 9 (src/server/documents.ts), the
+    // harness's `%PDF-replay` uploads included. What the backup needs: at least one stored file,
+    // and each referenced file present in the store with the bytes its file_sha256 records.
+    const stored = (await h.conn.db.execute(sql`
+      SELECT file_storage_key AS key, file_sha256 AS sha256
+      FROM documents WHERE file_storage_key IS NOT NULL
+    `)) as unknown as { key: string; sha256: string }[];
+    expect(stored.length).toBeGreaterThanOrEqual(1);
+    for (const { key, sha256 } of stored) {
+      const path = join(h.blobRoot, key);
+      expect(existsSync(path), key).toBe(true);
+      expect(createHash("sha256").update(readFileSync(path)).digest("hex"), key).toBe(sha256);
+    }
+    if (drillStorage) cpSync(h.blobRoot, drillStorage, { recursive: true });
   });
 });

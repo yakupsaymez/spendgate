@@ -2,9 +2,18 @@ import { z } from "zod";
 
 /**
  * R1 / ADR-0005: the one place the API reads its delivery and security settings. In production
- * SMTP_HOST and APP_ORIGIN are required, so a misconfigured server never starts; development
- * falls back to the local dev host and Mailpit; tests capture email and never use SMTP.
+ * SMTP_HOST, APP_ORIGIN, DATABASE_URL and FILE_STORAGE_DIR are required (AC12.1, ADR-0007), so a
+ * misconfigured server never starts on a localhost default; development falls back to the local
+ * dev host and Mailpit; tests capture email and never use SMTP.
+ *
+ * LLM (ADR-0002 §8, ADR-0007): production always uses the real Anthropic adapter, so
+ * ANTHROPIC_API_KEY and ANTHROPIC_MODEL are required and LLM_ADAPTER=fake is refused. The fake
+ * adapter runs only under NODE_ENV=test, or in development when chosen with LLM_ADAPTER=fake.
  */
+export type LlmConfig =
+  | { adapter: "fake" }
+  | { adapter: "anthropic"; apiKey: string; model: string; timeoutMs: number };
+
 export type SmtpConfig = {
   host: string;
   port: number;
@@ -21,6 +30,11 @@ export type AppEnv = {
   trustProxy: boolean;
   /** NULL under NODE_ENV=test: tests and CI capture emails and never reach the network. */
   smtp: SmtpConfig | null;
+  /** The in-process SLA/outbox worker (ADR-0005); `WORKER_ENABLED=false` for restore drills. */
+  workerEnabled: boolean;
+  /** Production only: the built UI the API serves (ADR-0007); null = API only. */
+  uiDistDir: string | null;
+  llm: LlmConfig;
 };
 
 const TEST_ORIGIN = "http://localhost:5174";
@@ -31,6 +45,7 @@ const DEV_DEFAULTS = {
   SMTP_PORT: 1025,
 };
 const PRODUCTION_SMTP_PORT = 587;
+const PRODUCTION_UI_DIST_DIR = "dist";
 
 const blankToUndefined = (v: unknown) => (v === "" ? undefined : v);
 const optional = z.preprocess(blankToUndefined, z.string().optional());
@@ -54,7 +69,43 @@ const schema = z.object({
     blankToUndefined,
     z.string().default("SpendGate <no-reply@spendgate.local>"),
   ),
+  DATABASE_URL: optional,
+  FILE_STORAGE_DIR: optional,
+  WORKER_ENABLED: z.preprocess(blankToUndefined, z.enum(["true", "false"]).default("true")),
+  LLM_ADAPTER: z.preprocess(blankToUndefined, z.enum(["fake", "anthropic"]).optional()),
+  ANTHROPIC_API_KEY: optional,
+  ANTHROPIC_MODEL: optional,
+  ANTHROPIC_TIMEOUT_MS: z.preprocess(
+    blankToUndefined,
+    z
+      .string()
+      .regex(/^[1-9]\d{0,14}$/, "must be a positive integer (milliseconds)")
+      .default("60000"),
+  ),
 });
+
+type Parsed = z.infer<typeof schema>;
+
+function llmConfig(e: Parsed): LlmConfig {
+  const { LLM_ADAPTER: choice, ANTHROPIC_API_KEY: apiKey, ANTHROPIC_MODEL: model } = e;
+  if (choice === "fake") {
+    if (e.NODE_ENV === "production") {
+      throw new Error(
+        "invalid environment: LLM_ADAPTER=fake is not allowed in production (ADR-0002 §8)",
+      );
+    }
+    return { adapter: "fake" };
+  }
+  if (apiKey && model) {
+    return { adapter: "anthropic", apiKey, model, timeoutMs: Number(e.ANTHROPIC_TIMEOUT_MS) };
+  }
+  // Tests never reach the network: no key and no model means the fake adapter.
+  if (e.NODE_ENV === "test" && !choice && !apiKey && !model) return { adapter: "fake" };
+  const missing = [!apiKey && "ANTHROPIC_API_KEY", !model && "ANTHROPIC_MODEL"].filter(Boolean);
+  const hint =
+    e.NODE_ENV === "development" && !choice ? " (or LLM_ADAPTER=fake for local development)" : "";
+  throw new Error(`invalid environment: ${missing.join(", ")} required${hint}`);
+}
 
 export function loadEnv(raw: Record<string, string | undefined>): AppEnv {
   const parsed = schema.safeParse(raw);
@@ -63,22 +114,39 @@ export function loadEnv(raw: Record<string, string | undefined>): AppEnv {
     throw new Error(`invalid environment: ${fields}`);
   }
   const e = parsed.data;
-  const base = { nodeEnv: e.NODE_ENV, trustProxy: e.TRUST_PROXY === "true" };
-  if (e.NODE_ENV === "test") return { ...base, appOrigin: e.APP_ORIGIN ?? TEST_ORIGIN, smtp: null };
+  const production = e.NODE_ENV === "production";
+  const base = {
+    nodeEnv: e.NODE_ENV,
+    trustProxy: e.TRUST_PROXY === "true",
+    workerEnabled: e.WORKER_ENABLED === "true",
+    // An explicit empty UI_DIST_DIR means API only; unset means the image's dist/.
+    uiDistDir: production ? (raw.UI_DIST_DIR ?? PRODUCTION_UI_DIST_DIR) || null : null,
+  };
+  if (e.NODE_ENV === "test") {
+    return { ...base, appOrigin: e.APP_ORIGIN ?? TEST_ORIGIN, smtp: null, llm: llmConfig(e) };
+  }
 
-  const dev = e.NODE_ENV === "development";
-  const appOrigin = e.APP_ORIGIN ?? (dev ? DEV_DEFAULTS.APP_ORIGIN : undefined);
-  const host = e.SMTP_HOST ?? (dev ? DEV_DEFAULTS.SMTP_HOST : undefined);
-  if (!host || !appOrigin) {
-    const missing = [!host && "SMTP_HOST", !appOrigin && "APP_ORIGIN"].filter(Boolean);
+  const appOrigin = e.APP_ORIGIN ?? (production ? undefined : DEV_DEFAULTS.APP_ORIGIN);
+  const host = e.SMTP_HOST ?? (production ? undefined : DEV_DEFAULTS.SMTP_HOST);
+  const missing = [
+    !host && "SMTP_HOST",
+    !appOrigin && "APP_ORIGIN",
+    production && !e.DATABASE_URL && "DATABASE_URL",
+    production && !e.FILE_STORAGE_DIR && "FILE_STORAGE_DIR",
+    production && !e.ANTHROPIC_API_KEY && "ANTHROPIC_API_KEY",
+    production && !e.ANTHROPIC_MODEL && "ANTHROPIC_MODEL",
+  ].filter(Boolean);
+  if (!host || !appOrigin || missing.length > 0) {
     throw new Error(`invalid environment: ${missing.join(", ")} required in production`);
   }
+  const llm = llmConfig(e);
   return {
     ...base,
+    llm,
     appOrigin,
     smtp: {
       host,
-      port: e.SMTP_PORT ?? (dev ? DEV_DEFAULTS.SMTP_PORT : PRODUCTION_SMTP_PORT),
+      port: e.SMTP_PORT ?? (production ? PRODUCTION_SMTP_PORT : DEV_DEFAULTS.SMTP_PORT),
       user: e.SMTP_USER,
       pass: e.SMTP_PASS,
       from: e.SMTP_FROM,

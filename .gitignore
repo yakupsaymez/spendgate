@@ -17,3 +17,6 @@ design-lab/
 
 # Slice 9 uploaded-file stores (one per database: var/storage/<db name>)
 var/
+
+# Slice 12 production server bundle (vite.server.config.ts)
+dist-server/

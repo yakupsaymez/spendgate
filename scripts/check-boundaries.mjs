@@ -10,6 +10,9 @@ const MAX_LINES = 350;
 const SCANNED_DIRS = ["src", "tests", "e2e"];
 const PURE_DIRS = ["src/domain/", "src/contracts/"];
 const CLIENT_DIR = "src/client/";
+// ADR-0007: built inside Docker, whose context has no tests/ or e2e/ (.dockerignore).
+const BUILD_CONFIGS = ["vite.config.ts", "vite.server.config.ts"];
+const TEST_CODE = /^(tests|e2e)(\/|$)/;
 
 const PURE_FORBIDDEN_SPECIFIERS = [
   /^drizzle-orm(\/|$)/,
@@ -209,6 +212,26 @@ for (const abs of files) {
         seen.add(line);
         report(rel, line, msg);
       }
+    }
+  }
+}
+
+for (const rel of BUILD_CONFIGS) {
+  const abs = join(ROOT, rel);
+  if (!existsSync(abs)) continue;
+  const [code] = strip(readFileSync(abs, "utf8"));
+  for (const { spec, line } of extractImports(code)) {
+    const local = spec.startsWith(".")
+      ? relative(ROOT, resolve(dirname(abs), spec))
+          .split(sep)
+          .join("/")
+      : null;
+    if (local !== null && TEST_CODE.test(local)) {
+      report(
+        rel,
+        line,
+        `build config must not import test code "${spec}" (absent from the Docker build)`,
+      );
     }
   }
 }

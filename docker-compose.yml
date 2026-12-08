@@ -1,0 +1,106 @@
+# ADR-0007: postgres → migrate (one-shot) → api (one process, one replica; worker inside, ADR-0005).
+# Every port is published on loopback only. Host ports avoid local dev (3000, 5175, 5432) and E2E
+# (3100, 5174). APP_ORIGIN is built from the same SPENDGATE_HTTP_PORT that is published, so
+# emailed /approve links and the Origin guard match.
+name: spendgate
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://spendgate:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/spendgate
+  FILE_STORAGE_DIR: /app/var/storage
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: spendgate
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: spendgate
+    # postgres:18 declares VOLUME /var/lib/postgresql (PGDATA=/var/lib/postgresql/18/docker).
+    volumes:
+      - pgdata:/var/lib/postgresql
+    # Loopback only: backups and the restore drill read it from this machine.
+    ports:
+      - "127.0.0.1:${SPENDGATE_PG_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spendgate -d spendgate"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    build: .
+    image: spendgate:2.0.0
+    command: ["node", "dist-server/migrate.mjs"]
+    environment:
+      <<: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: spendgate:2.0.0
+    init: true
+    environment:
+      <<: *app-env
+      PORT: "3000"
+      APP_ORIGIN: http://localhost:${SPENDGATE_HTTP_PORT:-3200}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_USER: ""
+      SMTP_PASS: ""
+      SMTP_FROM: ${SMTP_FROM:-SpendGate <no-reply@spendgate.local>}
+      TRUST_PROXY: "false"
+      WORKER_ENABLED: "true"
+      # ADR-0002 §8: production always uses the real adapter; the API refuses to start without these.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      ANTHROPIC_TIMEOUT_MS: ${ANTHROPIC_TIMEOUT_MS:-60000}
+    ports:
+      - "127.0.0.1:${SPENDGATE_HTTP_PORT:-3200}:3000"
+    # Bind mount so scripts/backup.sh can archive the store from this machine.
+    volumes:
+      - ./var/compose/storage:/app/var/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    restart: unless-stopped
+
+  # One-off, never started by `up`: `docker compose run --rm seed`. The admin e-mail and password
+  # are interpolated from .env, so the password is never typed on a command line. Refused when
+  # any user exists (ADR-0007).
+  seed:
+    image: spendgate:2.0.0
+    profiles: ["seed"]
+    command: ["node", "dist-server/seed.mjs"]
+    environment:
+      <<: *app-env
+      SPENDGATE_ADMIN_EMAIL: ${SPENDGATE_ADMIN_EMAIL:-}
+      SPENDGATE_ADMIN_PASSWORD: ${SPENDGATE_ADMIN_PASSWORD:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:${SPENDGATE_MAILPIT_PORT:-8125}:8025"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

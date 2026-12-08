@@ -26,7 +26,10 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
-      command: "tsx src/db/migrate.ts && tsx src/db/seed.ts && tsx src/server/index.ts",
+      // AC12.4: the gate runs on its own after migrate, so a drifted spendgate_test stops E2E with
+      // the migration names before any browser starts (the API would refuse to start anyway).
+      command:
+        "tsx src/db/migrate.ts && tsx src/db/check-migrations.ts && tsx src/db/seed.ts && tsx src/server/index.ts",
       // 401 from an unauthenticated /auth/me proves the API is up.
       url: `http://localhost:${API_PORT}/auth/me`,
       reuseExistingServer: false,
@@ -42,6 +45,7 @@ export default defineConfig({
         SEED_FINANCE_EMAIL: E2E_FINANCE.email,
         SEED_FINANCE_PASSWORD: E2E_FINANCE.password,
         // E2E always runs on the demo FakeLLMAdapter; developer shell keys must never leak in.
+        LLM_ADAPTER: "fake",
         ANTHROPIC_API_KEY: "",
         ANTHROPIC_MODEL: "",
         // Slice 11: the browser's Origin through the Vite proxy; NODE_ENV=test captures email.

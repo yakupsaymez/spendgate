@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { extractionSchema } from "../src/contracts/documents";
+import { loadEnv } from "../src/server/env";
 import { AnthropicExtractorAdapter } from "../src/server/llm/anthropic";
 import { createExtractor } from "../src/server/llm/config";
 import { type ExtractionRequest, FakeLLMAdapter } from "../src/server/llm/extractor";
@@ -228,30 +229,39 @@ function subsetViolations(node: unknown, path = "$"): string[] {
   return found;
 }
 
-describe("Slice 3 — extractor configuration", () => {
+describe("Slice 3 — extractor configuration (decided in env.ts, ADR-0002 §8)", () => {
   const key = { ANTHROPIC_API_KEY: "sk-test" };
   const model = { ANTHROPIC_MODEL: "claude-opus-5-5" };
+  const extractorFor = (raw: Record<string, string>) => createExtractor(loadEnv(raw).llm);
 
-  it("uses the fake adapter only when both key and model are unset or empty", () => {
-    expect(createExtractor({})).toBeInstanceOf(FakeLLMAdapter);
-    expect(createExtractor({ ANTHROPIC_API_KEY: "", ANTHROPIC_MODEL: "" })).toBeInstanceOf(
-      FakeLLMAdapter,
+  it("tests use the fake adapter when key and model are unset or empty", () => {
+    expect(extractorFor({ NODE_ENV: "test" })).toBeInstanceOf(FakeLLMAdapter);
+    expect(
+      extractorFor({ NODE_ENV: "test", ANTHROPIC_API_KEY: "", ANTHROPIC_MODEL: "" }),
+    ).toBeInstanceOf(FakeLLMAdapter);
+    expect(extractorFor({ NODE_ENV: "test", ...key, ...model })).toBeInstanceOf(
+      AnthropicExtractorAdapter,
     );
-    expect(createExtractor({ ...key, ...model })).toBeInstanceOf(AnthropicExtractorAdapter);
   });
 
   it("fails fast when only one of key and model is set", () => {
-    expect(() => createExtractor(key)).toThrow(/set together/);
-    expect(() => createExtractor(model)).toThrow(/set together/);
+    expect(() => extractorFor({ NODE_ENV: "test", ...key })).toThrow(/ANTHROPIC_MODEL/);
+    expect(() => extractorFor({ NODE_ENV: "test", ...model })).toThrow(/ANTHROPIC_API_KEY/);
   });
 
   it("accepts only a positive integer timeout", () => {
     for (const bad of ["0", "-5", "1.5", "abc", "1e3", " 100"]) {
-      expect(() => createExtractor({ ...key, ...model, ANTHROPIC_TIMEOUT_MS: bad })).toThrow(
-        /positive integer/,
-      );
+      expect(() =>
+        extractorFor({ NODE_ENV: "test", ...key, ...model, ANTHROPIC_TIMEOUT_MS: bad }),
+      ).toThrow(/positive integer/);
     }
-    const ok = createExtractor({ ...key, ...model, ANTHROPIC_TIMEOUT_MS: "1500" });
-    expect(ok).toBeInstanceOf(AnthropicExtractorAdapter);
+    const ok = loadEnv({ NODE_ENV: "test", ...key, ...model, ANTHROPIC_TIMEOUT_MS: "1500" }).llm;
+    expect(ok).toEqual({
+      adapter: "anthropic",
+      apiKey: "sk-test",
+      model: "claude-opus-5-5",
+      timeoutMs: 1500,
+    });
+    expect(createExtractor(ok)).toBeInstanceOf(AnthropicExtractorAdapter);
   });
 });

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { emailSchema, roleSchema } from "./auth";
 
 /** New passwords; the 256 cap bounds the scrypt input like the login schema does. */
-const newPasswordSchema = z.string().min(12).max(256);
+export const newPasswordSchema = z.string().min(12).max(256);
 
 export const createUserSchema = z.object({
   email: emailSchema,

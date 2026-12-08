@@ -9,18 +9,28 @@ import {
 import { loadEnv } from "../src/server/env";
 
 const ORIGIN = "https://spendgate.example";
+/** Everything production requires (R1 + AC12.1). */
+const PROD = {
+  NODE_ENV: "production",
+  APP_ORIGIN: ORIGIN,
+  SMTP_HOST: "smtp",
+  DATABASE_URL: "postgres://db:5432/spendgate",
+  FILE_STORAGE_DIR: "/app/var/storage",
+  ANTHROPIC_API_KEY: "sk-prod",
+  ANTHROPIC_MODEL: "claude-opus-5-5",
+};
 
 describe("env (R1): one Zod module; production fails fast, development has local defaults", () => {
   it("rejects production without SMTP_HOST", () => {
-    expect(() => loadEnv({ NODE_ENV: "production", APP_ORIGIN: ORIGIN })).toThrow(/SMTP_HOST/);
+    expect(() => loadEnv({ ...PROD, SMTP_HOST: undefined })).toThrow(/SMTP_HOST/);
   });
 
   it("rejects production without APP_ORIGIN", () => {
-    expect(() => loadEnv({ NODE_ENV: "production", SMTP_HOST: "smtp" })).toThrow(/APP_ORIGIN/);
+    expect(() => loadEnv({ ...PROD, APP_ORIGIN: undefined })).toThrow(/APP_ORIGIN/);
   });
 
   it("development (also when NODE_ENV is unset) defaults to the dev host and Mailpit", () => {
-    for (const raw of [{ NODE_ENV: "development" }, {}]) {
+    for (const raw of [{ NODE_ENV: "development", LLM_ADAPTER: "fake" }, { LLM_ADAPTER: "fake" }]) {
       const env = loadEnv(raw);
       expect(env).toMatchObject({
         nodeEnv: "development",
@@ -34,6 +44,7 @@ describe("env (R1): one Zod module; production fails fast, development has local
   it("explicit development values win over the defaults", () => {
     const env = loadEnv({
       NODE_ENV: "development",
+      LLM_ADAPTER: "fake",
       APP_ORIGIN: ORIGIN,
       SMTP_HOST: "mail",
       SMTP_PORT: "2525",
@@ -42,14 +53,12 @@ describe("env (R1): one Zod module; production fails fast, development has local
   });
 
   it("production SMTP_PORT defaults to 587", () => {
-    const env = loadEnv({ NODE_ENV: "production", APP_ORIGIN: ORIGIN, SMTP_HOST: "smtp" });
+    const env = loadEnv(PROD);
     expect(env.smtp?.port).toBe(587);
   });
 
   it("rejects an APP_ORIGIN that is not a bare origin", () => {
-    expect(() =>
-      loadEnv({ NODE_ENV: "production", SMTP_HOST: "smtp", APP_ORIGIN: `${ORIGIN}/app` }),
-    ).toThrow(/APP_ORIGIN/);
+    expect(() => loadEnv({ ...PROD, APP_ORIGIN: `${ORIGIN}/app` })).toThrow(/APP_ORIGIN/);
   });
 
   it("uses the capturing sender only under NODE_ENV=test, even if SMTP_HOST is set", () => {
@@ -59,17 +68,88 @@ describe("env (R1): one Zod module; production fails fast, development has local
   });
 
   it("TRUST_PROXY is off unless set to true", () => {
-    expect(loadEnv({ NODE_ENV: "development" }).trustProxy).toBe(false);
+    expect(loadEnv({ NODE_ENV: "development", LLM_ADAPTER: "fake" }).trustProxy).toBe(false);
     expect(loadEnv({ NODE_ENV: "test", TRUST_PROXY: "true" }).trustProxy).toBe(true);
   });
 
   it("R5: the SMTP transport uses the lease-bounded timeouts", () => {
-    const env = loadEnv({ NODE_ENV: "production", APP_ORIGIN: ORIGIN, SMTP_HOST: "smtp" });
+    const env = loadEnv(PROD);
     if (!env.smtp) throw new Error("expected SMTP config");
     expect(smtpTransportOptions(env.smtp)).toMatchObject({
       connectionTimeout: SMTP_TIMEOUTS.connectionMs,
       greetingTimeout: SMTP_TIMEOUTS.greetingMs,
       socketTimeout: SMTP_TIMEOUTS.socketMs,
     });
+  });
+});
+
+describe("env (AC12.1): production needs its database and file store; worker and UI switches", () => {
+  it("rejects production without DATABASE_URL (no silent localhost default)", () => {
+    expect(() => loadEnv({ ...PROD, DATABASE_URL: undefined })).toThrow(/DATABASE_URL/);
+    expect(() => loadEnv({ ...PROD, DATABASE_URL: "" })).toThrow(/DATABASE_URL/);
+  });
+
+  it("rejects production without FILE_STORAGE_DIR (no silent var/storage/<db> default)", () => {
+    expect(() => loadEnv({ ...PROD, FILE_STORAGE_DIR: undefined })).toThrow(/FILE_STORAGE_DIR/);
+  });
+
+  it("names every missing production variable at once", () => {
+    expect(() => loadEnv({ NODE_ENV: "production" })).toThrow(
+      /SMTP_HOST, APP_ORIGIN, DATABASE_URL, FILE_STORAGE_DIR/,
+    );
+  });
+
+  it("development and test keep their defaults without DATABASE_URL or FILE_STORAGE_DIR", () => {
+    expect(() => loadEnv({ NODE_ENV: "development", LLM_ADAPTER: "fake" })).not.toThrow();
+    expect(() => loadEnv({ NODE_ENV: "test" })).not.toThrow();
+  });
+
+  it("the worker runs by default and WORKER_ENABLED=false turns it off", () => {
+    expect(loadEnv(PROD).workerEnabled).toBe(true);
+    expect(loadEnv({ ...PROD, WORKER_ENABLED: "false" }).workerEnabled).toBe(false);
+    expect(() => loadEnv({ ...PROD, WORKER_ENABLED: "no" })).toThrow(/WORKER_ENABLED/);
+  });
+
+  it("production serves the built UI from dist/ unless UI_DIST_DIR is set empty (API only)", () => {
+    expect(loadEnv(PROD).uiDistDir).toBe("dist");
+    expect(loadEnv({ ...PROD, UI_DIST_DIR: "/srv/ui" }).uiDistDir).toBe("/srv/ui");
+    expect(loadEnv({ ...PROD, UI_DIST_DIR: "" }).uiDistDir).toBeNull();
+    expect(loadEnv({ NODE_ENV: "development", LLM_ADAPTER: "fake" }).uiDistDir).toBeNull();
+  });
+});
+
+describe("env (ADR-0002 §8, ADR-0007): no FakeLLMAdapter in production", () => {
+  it("rejects production without ANTHROPIC_API_KEY or ANTHROPIC_MODEL", () => {
+    expect(() => loadEnv({ ...PROD, ANTHROPIC_API_KEY: undefined })).toThrow(/ANTHROPIC_API_KEY/);
+    expect(() => loadEnv({ ...PROD, ANTHROPIC_MODEL: "" })).toThrow(/ANTHROPIC_MODEL/);
+  });
+
+  it("rejects LLM_ADAPTER=fake in production, even with key and model set", () => {
+    expect(() => loadEnv({ ...PROD, LLM_ADAPTER: "fake" })).toThrow(/not allowed in production/);
+  });
+
+  it("production uses the Anthropic adapter", () => {
+    expect(loadEnv(PROD).llm).toEqual({
+      adapter: "anthropic",
+      apiKey: "sk-prod",
+      model: "claude-opus-5-5",
+      timeoutMs: 60_000,
+    });
+  });
+
+  it("development needs key and model, or the explicit LLM_ADAPTER=fake choice", () => {
+    expect(() => loadEnv({ NODE_ENV: "development" })).toThrow(/LLM_ADAPTER=fake/);
+    expect(loadEnv({ NODE_ENV: "development", LLM_ADAPTER: "fake" }).llm).toEqual({
+      adapter: "fake",
+    });
+    expect(
+      loadEnv({ NODE_ENV: "development", ANTHROPIC_API_KEY: "k", ANTHROPIC_MODEL: "m" }).llm,
+    ).toMatchObject({ adapter: "anthropic" });
+  });
+
+  it("LLM_ADAPTER=anthropic insists on key and model everywhere", () => {
+    expect(() => loadEnv({ NODE_ENV: "test", LLM_ADAPTER: "anthropic" })).toThrow(
+      /ANTHROPIC_API_KEY, ANTHROPIC_MODEL required/,
+    );
   });
 });

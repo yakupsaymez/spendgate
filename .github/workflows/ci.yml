@@ -29,10 +29,19 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/spendgate_dev_canary
     steps:
       - uses: actions/checkout@v4
+        with:
+          # tests/backup-script.test.ts bundles the repository (git bundle --all).
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: PostgreSQL 18 client (pg_dump matching the server, ADR-0007 backup test)
+        run: |
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-18
+          pg_dump --version
       - run: npm ci
       - run: npm run check
       - name: Install Chromium for Playwright

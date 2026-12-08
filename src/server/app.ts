@@ -13,6 +13,7 @@ import { budgetRoutes } from "./budget";
 import { readModelRoutes } from "./desk";
 import { documentRoutes } from "./documents";
 import type { LLMExtractorPort } from "./llm/extractor";
+import { healthRoutes } from "./ops";
 import { verifyPassword } from "./password";
 import {
   clientIp,
@@ -84,6 +85,7 @@ export function createApp(
     .route("/", documentRoutes(db, extractor, auth, { blobs, now }))
     .route("/", budgetRoutes(db, auth, now))
     .route("/", readModelRoutes(db, auth))
+    .route("/", healthRoutes(db, blobs))
     .route("/admin", adminRoutes(db, auth));
 
   return routes;
