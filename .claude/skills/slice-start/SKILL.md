@@ -14,7 +14,7 @@ Prepare Slice `$ARGUMENTS` with the v2.0 Dual-Filter flow. Filter 1 is read-only
 6. If UI changes: draw an Eşik v4 ASCII mockup. Styles go in a new modular `.css` file (`screens.css` is frozen) under `scripts/boundaries/design-lock.mjs`.
 
 **Plan output (max 35 lines)**
-- Target branch `slice/$ARGUMENTS-<slug>`, `file:line` discovery summary, pre-split plan, seam decisions, files to create/edit (max 15), exact failing tests per AC, ASCII mockup if UI.
+- Target branch `slice/<$ARGUMENTS lowercased>-<slug>` (e.g. `13A` → `slice/13a-<slug>`), `file:line` discovery summary, pre-split plan, seam decisions, files to create/edit (max 15), exact failing tests per AC, ASCII mockup if UI.
 - Ask ZERO routine questions; only flag genuine `docs/PRODUCT.md` contradictions. Then STOP and wait for user approval.
 
 **Filter 2 — after approval**
