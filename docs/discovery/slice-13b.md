@@ -45,6 +45,11 @@ Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YO
   - Kullanıcının `/caveman` yazması **denenmeyecek** (ürün sahibi kararı); CLAUDE.md'de yalnız metin.
 - **Yan bulgu (deneme 2 açılış uyarısı, [#51]):** Claude Code `Write(/docs/ROADMAP.md)`, `Write(/docs/MILESTONES.md)`, `Write(/docs/archive/**)`, `Write(/.claude/settings.json)` deny kuralları için "is not matched by file permission checks — only Edit(path) rules are … Edit rules cover all file-editing tools" uyarısı verir. Yani `Write(...)` kuralları işlevsizdir, koruma `Edit(...)` kurallarından gelir. Yeni yol yasakları yalnız `Edit(...)` ile yazılır.
 
+## İnceleme (adım 8, `adversarial-reviewer`)
+
+- **HIGH-RISK 1 (AC13B.1):** statik tarayıcı `it.skip.each(…)(…)`, `describe.skip.each`, `test.only.each`, `it.skip.for` biçimlerini görmüyordu (`scripts/skips/scan.mjs:5`); dosya başına sayım yüzünden `ci: "run"` kaydı olan dosyaya eklenen böyle bir atlama iki katmandan da geçiyordu. Düzeltme: `.each`/`.for` zinciri tanınır, başlık ikinci çağrıdan okunur; `tests/check-skips.test.ts` önce kırmızı, sonra yeşil. Rapor katmanı dosya başına saymaya devam eder (AC13B.1 "report counts per file"); kayıtsız atlama artık statik katmanda düşer.
+- **HIGH-RISK 2 (AC13B.6):** `ask` listesinde `Bash(gh pr ready *)` var ama argümansız `gh pr ready` yalnız `allow Bash(gh pr *)` ile eşleşir; `/slice-finish` adım 6 tam bu biçimi kullanır. Aynısı `gh pr create` ve `gh pr merge` için. Patch `var/patches/13b-settings-2.patch` (üç tam eşleşme `ask` kuralı) ürün sahibinin uygulamasını bekler (#44 durma noktası 3). CLAUDE.md iddiası deneylerin kapsamına daraltıldı.
+
 ## Devam
 
 Bu bölüm, oturum kesilirse kaldığı yerden devam etmek içindir. Kalan Filtre 2 adımları:

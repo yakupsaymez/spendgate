@@ -2,7 +2,8 @@
 // test code and the title of the test or describe block it applies to.
 import { lineAt, strip } from "../boundaries/strip.mjs";
 
-const SKIP_CALL = /\.\s*(skip|only|todo|fixme|skipIf|runIf)\s*\(/g;
+// `.each(...)` / `.for(...)` may follow: it.skip.each(table)("title", ...).
+const SKIP_CALL = /\.\s*(skip|only|todo|fixme|skipIf|runIf)\s*(\.\s*(?:each|for)\s*)?\(/g;
 const DECLARATION = /\b(?:it|test|describe|suite)(?:\s*\.\s*\w+)*\s*\(/g;
 const FILE_LEVEL = "*";
 
@@ -51,8 +52,9 @@ export function scanSkips(src) {
     const kind = m[1];
     const open = m.index + m[0].length;
     let title;
-    if (kind === "skipIf" || kind === "runIf") {
-      // it.skipIf(cond)("title", ...): the title follows the condition call.
+    if (kind === "skipIf" || kind === "runIf" || m[2]) {
+      // it.skipIf(cond)("title", ...) / it.skip.each(table)("title", ...): the title follows
+      // the first call.
       const after = closeParen(bare, open);
       title = /^\s*\(/.test(bare.slice(after))
         ? literalAt(code, after + bare.slice(after).indexOf("(") + 1)

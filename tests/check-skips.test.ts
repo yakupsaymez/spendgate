@@ -69,6 +69,10 @@ describe("check-skips static scan (AC13B.1)", () => {
       'describe.skip("a", () => {});',
       'it("a", (ctx) => { ctx.skip(); });',
       'test.skip(process.env.X !== "1", "on request only");',
+      'it.skip.each([1, 2])("a %s", () => {});',
+      'describe.skip.each([1])("a", () => {});',
+      'it.skip.for([1])("a", () => {});',
+      'it.todo.each([1])("a %s");',
     ];
     for (const code of cases) {
       const res = run(fixture({ "tests/x.test.ts": `${code}\n` }));
@@ -94,7 +98,21 @@ describe("check-skips static scan (AC13B.1)", () => {
     expect(run(root).status).toBe(0);
   });
 
-  it("never allows .only, even when registered", () => {
+  it("registers a chained .each/.for skip by the title in its second call", () => {
+    const root = fixture({
+      "tests/x.test.ts": 'it.skip.each([1, 2])("case %s", () => {});\n',
+      "tests/skip-allowlist.json": [entry("tests/x.test.ts", "case %s")],
+    });
+    expect(run(root).status).toBe(0);
+  });
+
+  it("never allows .only, even when registered or chained", () => {
+    const chained = run(
+      fixture({ "tests/x.test.ts": 'test.only.each([1])("focus", () => {});\n' }),
+    );
+    expect(chained.status).toBe(1);
+    expect(chained.output).toContain(".only is never allowed");
+
     const root = fixture({
       "tests/x.test.ts": 'it.only("focus", () => {});\n',
       "tests/skip-allowlist.json": [entry("tests/x.test.ts", "focus")],
