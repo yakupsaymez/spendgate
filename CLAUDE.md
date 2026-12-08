@@ -10,6 +10,8 @@
 
 UI design source of truth: `docs/DESIGN.md`.
 
+Project rules come before user-level skills (proje kuralları kullanıcı düzeyi skill'lerin önündedir). Mechanism: `.claude/settings.json` denies 18 user-level skills in this project only with `Skill(name)` + `Skill(name *)` (AC13B.9): `caveman`, `ultracave`, `megacave`, `caveman-commit`, `caveman-review`, `caveman-explore`, `cavecrew`, `caveman-compress`, `caveman-learn`, `caveman-setup`, `caveman-discover`, `caveman-manage`, `caveman-optimize`, `caveman-evidence-review`, `frontend-design`, `migration`, `find-skills`, `verify-and-stop`. Open: `caveman-stats`, `caveman-help`, `investigate-first`, `lean-build`, `safe-refactor`, `surgical-patch`.
+
 ## Locked Tech Stack
 - Runtime & API: Node.js + TypeScript (`strict: true`) + Hono (`hc` typed RPC)
 - Database: PostgreSQL + Drizzle ORM (row-level locking via `SELECT ... FOR UPDATE`)
