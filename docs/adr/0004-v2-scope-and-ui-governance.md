@@ -1,6 +1,7 @@
 # ADR 0004 — v2.0 Ürünleştirme Kapsamı ve Arayüz Yönetişimi
 
 - Durum: Accepted
+- Durum: Kısmen değiştirildi (ADR-0008 §2)
 - Tarih: 2026-12-06
 
 ## Bağlam

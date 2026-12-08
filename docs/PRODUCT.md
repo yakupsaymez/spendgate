@@ -1,136 +1,225 @@
-# SpendGate — Ürün Şartnamesi (v1.0)
+# SpendGate — Ürün Şartnamesi (güncel: v2.0.0)
 
-> Çelişkide üstteki kazanır: `src/contracts/` + `src/db/schema.ts` + `drizzle/` > `docs/adr/` > bu dosya.
+> Doğruluk kaynağı sıralaması (üstteki kazanır): `src/contracts/` + `src/db/schema*.ts` + `drizzle/` > `docs/adr/` > bu dosya ve `docs/ROADMAP.md`. Bu dosya kural **koymaz**, kuralları **özetler**; şartname ile ADR çelişirse ADR kazanır ve çelişki bir hatadır (ADR-0008 §2).
+> v1.0 metni `docs/archive/PRODUCT-v1.0.md`'dedir; tarihseldir, doğruluk kaynağı değildir. v1'den farklar §7'dedir.
+> **Referans biçimi:** §2–§7'deki her madde ve tablo satırı bir kuraldır ve en az bir referans taşır: `[ADR-000N §M]` (ADR'nin "Karar" bölümündeki M numaralı madde) ya da `[ACn.m]` (`docs/ROADMAP.md` veya `docs/archive/ROADMAP-v1-v2.md`). §1 anlatıdır. §8 eki kural sayılmaz ve ADR/AC referans denetimine girmez; her satırı bir GitHub issue referansı `[#N]` taşır.
+> Kural kimlikleri (M1, E3, A3…) kodda atıf olarak kullanılır; kimlik değiştirilmez, yeni kural yeni kimlik alır.
 
 ## 1. Problem
 
 B2B şirketlerde tedarikçi faturaları muhasebeye ve ödemeye bütçe kontrolü, mükerrer kontrolü ve izlenebilir onay olmadan gider.
 Sonuç: çifte ödeme, aşılan departman bütçeleri, AI/OCR okuma hatalarının deftere sızması ve zayıf denetim izi.
-SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** ve satır kilitli bir **departman bütçe defteri**dir.
+SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** ve satır kilitli bir **departman bütçe defteri**dir. Tek şirket kurulumudur.
 
 ## 2. Aktörler
 
-| Aktör | Kimlik | Yetki |
-|---|---|---|
-| OPERATOR | Yerel oturum (HTTP-only session cookie) | Belge yükler, karantinayı düzeltir, DISCARDED yapar, onaya sunar |
-| FINANCE | Yerel oturum | Aylık zarf limitlerini belirler, POSTED kaydı REVERSED eder |
-| APPROVER | Hesap yok; tek kullanımlık, süreli link | Departmanına atanmış tek kişi; yalnız APPROVE / REJECT |
-| SYSTEM | Arka plan işi | AI ayrıştırmayı tetikler, SLA süre aşımı taraması yapar |
-| LLM | `LLMExtractorPort` arkasında | Güvenilmeyen veri üretir; hiçbir karar vermez |
+| Aktör | Kimlik | Yetki | Ref |
+|---|---|---|---|
+| OPERATOR | Yerel oturum (HTTP-only cookie) | Belge yükler, karantinayı düzeltir, DISCARD eder, onaya sunar | [AC0.1] [AC1.11] |
+| FINANCE | Yerel oturum | Zarf limiti, dönem kapatma, REVERSE, defter/CSV, kullanıcı ve departman yönetimi | [AC4.8] [AC8.1] [AC10.3] |
+| APPROVER | Hesap yok; e-postayla gelen tek kullanımlık, süreli link | Departmanın tek onaycısı; yalnız APPROVE / REJECT | [AC4.4] [AC11.4] |
+| SYSTEM | Ayrıştırma: OPERATOR'ün yükleme isteği içinde senkron çalışır; arka plan işçisi API süreci içindedir | Yükleme isteğinde LLM ayrıştırmasını doğrulayıp sonucu kaydeder; işçide süre aşımı, outbox teslimatı, oturum temizliği | [AC9.1] [ADR-0005 §7] [ADR-0007 §2] |
+| LLM | `LLMExtractorPort` arkasında | Güvenilmeyen veri üretir; hiçbir karar vermez | [ADR-0002 §7] [ADR-0002 §8] |
 
-- OPERATOR ve FINANCE kullanıcıları seed edilir; kayıt/davet akışı yoktur.
-- Rol yalnızca sunucu tarafı oturum kaydından okunur. İstemciden gelen rol/kimlik header'ı (ör. `x-role`) yasaktır.
+- Kullanıcı rolü yalnız `OPERATOR` ya da `FINANCE`'tir; APPROVER bir kullanıcı rolü değil, token taşıyıcısıdır. [AC0.4] [AC4.4]
+- Kayıt/davet akışı yoktur; hesapları FINANCE açar. Production'daki ilk FINANCE hesabı yalnız boş `users` tablosuna seed ile açılır. [AC8.1] [ADR-0007 §8]
+- Rol yalnız sunucu tarafı oturum kaydından okunur; istemciden gelen rol/kimlik header'ı (ör. `x-role`) yok sayılır. [AC0.3]
 
 ## 3. Varlıklar
 
-| Varlık | Özü |
-|---|---|
-| `users` | email, `password_hash` (scrypt), `role` (OPERATOR \| FINANCE) |
-| `sessions` | rastgele oturum kimliği, `user_id`, `expires_at` |
-| `departments` | ad, `approver_email` (tek onaycı) |
-| `budget_envelopes` | (`department_id`, `period` = `YYYY-MM`) tekil, `limit_minor` |
-| `documents` | `status`, `quarantine_reason`, `supplier_tax_id`, `invoice_no_normalized`, `invoice_date`, `department_id`, başlık `net_minor` / `vat_minor` / `gross_minor`, `manually_corrected`, `uploaded_by` |
-| `document_lines` | `quantity_milli`, `unit_price_minor`, `discount_minor`, `vat_rate`, hesaplanan `net_minor` / `vat_minor` + AI'ın okuduğu değerler |
-| `reservations` | `document_id`, `envelope_id`, `amount_minor`, `released_at`, `release_reason` (APPROVED \| REJECTED \| EXPIRED) |
-| `approval_tokens` | `token_hash`, `reservation_id`, `expires_at`, `consumed_at` |
-| `outbox_messages` | `kind` = APPROVAL_LINK, alıcı, içerik; gönderim yok |
-| `ledger_entries` | `envelope_id`, `document_id`, `amount_minor` (±), `kind` (POSTING \| REVERSAL), `reverses_entry_id`, `actor_id`, `reason` |
-| `audit_events` | yalnız ekleme: belge, aktör, olay, `before` / `after` |
+| Varlık | Özü | Ref |
+|---|---|---|
+| `users` | email (tekil), `password_hash` (scrypt), `role`, `disabled_at` (silinmez) | [ADR-0004 §4] [AC8.2] |
+| `sessions` | sunucu tarafı oturum kaydı, `user_id`, `expires_at` | [AC0.5] [AC6.1] |
+| `departments` | ad, `approver_email` (tek onaycı), `archived_at` | [AC8.1] [AC8.4] |
+| `budget_envelopes` | (`department_id`, `period` = `YYYY-MM`) tekil, `limit_minor`, `currency = 'TRY'`, `closed_at` / `closed_by` | [ADR-0003 §3] [AC10.4] |
+| `documents` | `status`, `quarantine_reason`, `supplier_tax_id`, `invoice_no_normalized`, `invoice_date`, `department_id`, `currency`, başlık `net/vat/gross_minor`, `document_discount_minor`, `withheld_vat_minor`, `payable_minor`, `manually_corrected`, `uploaded_by`, `file_sha256` / `file_mime` / `file_size_bytes` / `file_storage_key` | [ADR-0004 §4] [ADR-0004 §5] [AC9.1] |
+| `document_lines` | `quantity_milli`, `unit_price_minor`, `discount_minor`, `vat_rate`, `withholding_tenths`, hesaplanan ve AI'ın okuduğu `net` / `vat` | [AC10.1] [AC10.2] |
+| `reservations` | `document_id`, `envelope_id`, `amount_minor`, `currency`, `released_at`, `release_reason` (APPROVED \| REJECTED \| EXPIRED) | [AC4.1] [ADR-0003 §3] |
+| `approval_tokens` | `token_hash`, `reservation_id`, `expires_at`, `consumed_at` | [AC4.4] [AC5.4] |
+| `outbox_messages` | `kind = APPROVAL_LINK`, alıcı, gövde, `approval_token_id`, `sent_at`, `attempt_count`, `next_attempt_at`, `last_error` | [ADR-0005 §1] [ADR-0005 §4] |
+| `ledger_entries` | `envelope_id`, `document_id`, `amount_minor` (±), `currency`, `kind` (POSTING \| REVERSAL), `reverses_entry_id` (tekil), `actor_id`, `reason` | [ADR-0002 §5] [ADR-0003 §3] |
+| `audit_events` | yalnız ekleme: belge, aktör (SYSTEM için boş), olay, `before` / `after` | [ADR-0002 §5] [AC1.8] |
 
 ## 4. Durum Makinesi
 
-Durumlar: `UPLOADED`, `EXTRACTED`, `QUARANTINED`, `RESERVED`, `POSTED`, `REJECTED`, `EXPIRED`, `REVERSED`, `DISCARDED`.
-Terminal durumlar: `REJECTED`, `REVERSED`, `DISCARDED`.
-Karantina sebepleri ve öncelik sırası: `PARSE_FAILED` > `UNSUPPORTED_CONTENT` > `ARITHMETIC_MISMATCH` > `DUPLICATE_CONFLICT`.
+- Durumlar: `UPLOADED`, `EXTRACTED`, `QUARANTINED`, `RESERVED`, `POSTED`, `REJECTED`, `EXPIRED`, `REVERSED`, `DISCARDED`. Terminal: `REJECTED`, `REVERSED`, `DISCARDED`. [AC7.1]
+- Karantina sebepleri ve öncelik: `PARSE_FAILED` > `UNSUPPORTED_CONTENT` > `ARITHMETIC_MISMATCH` > `DUPLICATE_CONFLICT`. [ADR-0002 §7]
 
-| # | Kaynak | Olay | Koşul | Hedef | Yan etki | Aktör |
-|---|---|---|---|---|---|---|
-| 1 | UPLOADED | EXTRACTION_FAILED | Zaman aşımı, şema hatası, refusal, `max_tokens` | QUARANTINED (PARSE_FAILED) | audit | SYSTEM |
-| 2 | UPLOADED | EXTRACTION_SUCCEEDED | TRY dışı, tevkifat, belge altı iskonto, desteklenmeyen KDV oranı | QUARANTINED (UNSUPPORTED_CONTENT) | audit | SYSTEM |
-| 3 | UPLOADED | EXTRACTION_SUCCEEDED | Tolerans dışı aritmetik fark | QUARANTINED (ARITHMETIC_MISMATCH) | audit | SYSTEM |
-| 4 | UPLOADED | EXTRACTION_SUCCEEDED | Mükerrer anahtarı başka canlı belgede | QUARANTINED (DUPLICATE_CONFLICT) | audit | SYSTEM |
-| 5 | UPLOADED | EXTRACTION_SUCCEEDED | Tüm kontroller geçti | EXTRACTED | anahtar meşgul edilir | SYSTEM |
-| 6 | QUARANTINED (ARITHMETIC_MISMATCH \| DUPLICATE_CONFLICT) | CORRECT | Yeniden doğrulama geçti | EXTRACTED | alan bazlı audit, `manually_corrected = true` | OPERATOR |
-| 7 | QUARANTINED (ARITHMETIC_MISMATCH \| DUPLICATE_CONFLICT) | CORRECT | Yeniden doğrulama kaldı | QUARANTINED (ARITHMETIC_MISMATCH \| DUPLICATE_CONFLICT) | alan bazlı audit | OPERATOR |
-| 8 | QUARANTINED | DISCARD | — | DISCARDED | audit | OPERATOR |
-| 9 | EXTRACTED | SUBMIT | Zarf var ve kullanılabilir ≥ `net_minor` (kilit altında) | RESERVED | reservation + token + outbox | OPERATOR |
-| 10 | EXTRACTED | SUBMIT | Zarf yok / bütçe yetersiz | EXTRACTED (409) | yok | OPERATOR |
-| 11 | EXTRACTED | DISCARD | — | DISCARDED | anahtar serbest | OPERATOR |
-| 12 | RESERVED | APPROVE | Token geçerli, tüketilmemiş, `now < expires_at` | POSTED | token tüketilir, reservation APPROVED, ledger `+net` | APPROVER |
-| 13 | RESERVED | REJECT | 12 ile aynı | REJECTED | token tüketilir, reservation REJECTED, anahtar serbest | APPROVER |
-| 14 | RESERVED | EXPIRE | `now ≥ expires_at` | EXPIRED | reservation EXPIRED, token geçersiz | SYSTEM |
-| 15 | EXPIRED | SUBMIT | 9 ile aynı | RESERVED | yeni reservation + yeni token | OPERATOR |
-| 16 | EXPIRED | DISCARD | — | DISCARDED | anahtar serbest | OPERATOR |
-| 17 | POSTED | REVERSE | FINANCE, gerekçe dolu, ilk ters kayıt | REVERSED | ledger `−net` (`reverses_entry_id`), anahtar serbest | FINANCE |
+| # | Kaynak | Olay | Koşul | Hedef | Yan etki | Aktör | Ref |
+|---|---|---|---|---|---|---|---|
+| 1 | UPLOADED | EXTRACTION_FAILED | Zaman aşımı, şema hatası, refusal, `max_tokens` | QUARANTINED (PARSE_FAILED) | audit | SYSTEM | [AC1.6] [AC3.1] [AC3.2] |
+| 2 | UPLOADED | EXTRACTION_SUCCEEDED | TRY dışı para birimi ya da desteklenmeyen KDV/tevkifat oranı | QUARANTINED (UNSUPPORTED_CONTENT) | audit | SYSTEM | [ADR-0002 §7] [ADR-0004 §5] |
+| 3 | UPLOADED | EXTRACTION_SUCCEEDED | Tolerans dışı aritmetik fark (M3, M8) | QUARANTINED (ARITHMETIC_MISMATCH) | audit | SYSTEM | [AC1.3] [AC10.2] |
+| 4 | UPLOADED | EXTRACTION_SUCCEEDED | Mükerrer anahtarı başka canlı belgede | QUARANTINED (DUPLICATE_CONFLICT) | audit | SYSTEM | [AC2.1] |
+| 5 | UPLOADED | EXTRACTION_SUCCEEDED | Tüm kontroller geçti | EXTRACTED | anahtar meşgul edilir | SYSTEM | [AC1.1] |
+| 6 | QUARANTINED (ARITHMETIC_MISMATCH \| DUPLICATE_CONFLICT) | CORRECT | Yeniden doğrulama geçti | EXTRACTED | alan bazlı audit, `manually_corrected = true` | OPERATOR | [AC1.8] [AC2.2] |
+| 7 | QUARANTINED (ARITHMETIC_MISMATCH \| DUPLICATE_CONFLICT) | CORRECT | Yeniden doğrulama kaldı | QUARANTINED | alan bazlı audit | OPERATOR | [AC1.8] |
+| 8 | QUARANTINED | DISCARD | — | DISCARDED | audit | OPERATOR | [AC1.9] [AC2.3] |
+| 9 | EXTRACTED | SUBMIT | Zarf var, dönem açık, kullanılabilir ≥ `net_minor` (kilit altında) | RESERVED | reservation + token + outbox | OPERATOR | [AC4.1] [AC10.4] |
+| 10 | EXTRACTED | SUBMIT | Zarf yok / dönem kapalı / bütçe yetersiz | EXTRACTED (409) | yok | OPERATOR | [AC4.2] [AC4.7] [AC10.4] |
+| 11 | EXTRACTED | DISCARD | — | DISCARDED | anahtar serbest | OPERATOR | [AC2.4] |
+| 12 | RESERVED | APPROVE | Token geçerli, tüketilmemiş, `now < expires_at` | POSTED | token tüketilir, reservation APPROVED, ledger `+net` | APPROVER | [AC4.4] [AC5.3] |
+| 13 | RESERVED | REJECT | 12 ile aynı | REJECTED | token tüketilir, reservation REJECTED, anahtar serbest | APPROVER | [AC4.5] |
+| 14 | RESERVED | EXPIRE | `now ≥ expires_at` (işçi ya da tıklama) | EXPIRED | reservation EXPIRED, token geçersiz | SYSTEM | [AC5.1] [AC5.2] [AC11.1] |
+| 15 | EXPIRED | SUBMIT | 9 ile aynı | RESERVED | yeni reservation + yeni token + outbox | OPERATOR | [AC5.4] |
+| 16 | EXPIRED | DISCARD | — | DISCARDED | anahtar serbest | OPERATOR | [AC1.9] [AC5.4] |
+| 17 | POSTED | REVERSE | FINANCE, gerekçe dolu, ilk ters kayıt; dönem kapalı olsa da | REVERSED | ledger `−net` (`reverses_entry_id`), anahtar serbest | FINANCE | [AC5.5] [AC10.4] |
 
-- Tabloda olmayan her geçiş domain'de reddedilir (HTTP 409).
-- PARSE_FAILED ve UNSUPPORTED_CONTENT belgelerde CORRECT yoktur (409); tek çıkış DISCARD'dır (satır 8).
-- EXTRACTED belgenin alanları donmuştur. Değişiklik gerekiyorsa belge DISCARDED yapılıp yeniden yüklenir.
+- Tabloda olmayan her geçiş reddedilir (409 `INVALID_TRANSITION`). [AC1.10] [AC5.6]
+- PARSE_FAILED ve UNSUPPORTED_CONTENT belgelerde CORRECT yoktur (409); tek çıkış DISCARD'dır. [AC1.9]
+- EXTRACTED belgenin alanları donmuştur; değişiklik için belge DISCARD edilip yeniden yüklenir. [AC1.10]
 
 ## 5. Değişmez İş Kuralları
 
 ### Para (M)
-- **M1** Tüm tutarlar TRY ve tam sayı kuruştur (`*_minor`, DB `bigint`). Float ile para hesabı yasaktır.
-- **M2** Satır hesabı tam sayı aritmetiğiyle yapılır, yuvarlama half-up'tır:
-  - `gross = roundHalfUp(quantity_milli × unit_price_minor / 1000)`
-  - `net = gross − discount_minor` (≥ 0)
-  - `vat = roundHalfUp(net × vat_rate / 100)`, `vat_rate ∈ {0, 1, 10, 20}`
-- **M3** Tolerans (herhangi biri aşılırsa ARITHMETIC_MISMATCH):
-  - Satır KDV'si: okunan değer ile M2'ye göre hesaplanan değer arasında en fazla ±1 kuruş.
-  - Kalem toplamları ↔ başlık: hesaplanan satır net toplamı ile başlık `net_minor`, hesaplanan satır KDV toplamı ile başlık `vat_minor` arasında en fazla satır sayısı kadar kuruş.
-  - Başlık içi: `net_minor + vat_minor == gross_minor`, **0 kuruş tolerans**.
-- **M4** Doğrulamadan geçen başlık `net_minor` değeri bütçe, rezervasyon ve defter için tek esas tutardır. Satır toplamları yalnız tutarlılık kontrolü içindir.
-- **M5** Bütçeden bloke edilen tutar belgenin KDV hariç `net_minor` değeridir.
+- **M1** Tüm tutarlar TRY ve tam sayı kuruştur (`*_minor`, DB `bigint`); para tablolarında `currency = 'TRY'` CHECK'i vardır. Float ile para hesabı yasaktır. [ADR-0002 §1] [ADR-0003 §3] [AC6.3]
+- **M2** Satır hesabı tam sayı aritmetiğiyle yapılır, yuvarlama tek `roundHalfUp` yardımcısıyla half-up'tır: `gross = roundHalfUp(quantity_milli × unit_price_minor / 1000)`, `net = gross − discount_minor`, `vat = roundHalfUp(net × vat_rate / 100)`, `vat_rate ∈ {0, 1, 10, 20}`. [ADR-0002 §1] [AC1.1] [AC15.5]
+- **M3** Tolerans: satır KDV'si ±1 kuruş; kalem net/KDV toplamları ile başlık arasında en fazla satır sayısı kadar kuruş; başlık içi `net_minor + vat_minor == gross_minor` 0 kuruş. [ADR-0002 §2] [AC1.2] [AC1.3] [AC1.4] [AC1.5]
+- **M4** Doğrulanmış başlık `net_minor` değeri bütçe, rezervasyon ve defter için tek esas tutardır; satır toplamları yalnız tutarlılık kontrolüdür. [ADR-0002 §2] [AC1.1]
+- **M5** Bütçeden bloke edilen ve deftere yazılan tutar KDV hariç `net_minor`'dır; tevkifatlı belgede de değişmez. [ADR-0004 §5] [AC10.1]
+- **M6** KDV tevkifatı: satır tevkifatı `roundHalfUp(vat × withholding_tenths / 10)`; başlıkta `payable_minor = gross_minor − withheld_vat_minor` 0 kuruş toleranslıdır. [ADR-0004 §5] [AC10.1]
+- **M7** Belge altı iskonto satır net'lerine orantılı, deterministik tam sayı kuruş dağıtılır: her satır `floor(D × net / Σnet)` alır, kalan kuruşlar en büyük kalandan başlayarak (eşitlikte küçük sıra no) birer birer verilir. Negatif iskonto, `D > Σnet` ya da sıfır Σnet ARITHMETIC_MISMATCH'tir. [ADR-0004 §5] [AC10.2]
+- **M8** İskontolu ve tevkifatlı belgede M3'e ek kontroller: iskontolu satır KDV'leri toplamı ve tevkifat toplamı başlıkla en fazla satır sayısı kadar kuruş, iskonto üst sınırı ve `payable` 0 kuruş. [AC10.1] [AC10.2]
 
 ### Mükerrer (D)
-- **D1** Anahtar: `supplier_tax_id` (10 haneli VKN veya 11 haneli TCKN) + `invoice_no_normalized` (boşluk ve tire silinir, locale bağımsız büyük harf).
-- **D2** Anahtarı yalnız `EXTRACTED`, `RESERVED`, `EXPIRED` ve `POSTED` belgeler tutar. DB'de partial unique index ile garanti edilir.
-- **D3** DUPLICATE_CONFLICT'e düşen belgede operatörün iki seçeneği vardır:
-  - Gerçek mükerrerse belgeyi DISCARDED yapar.
-  - AI VKN'yi veya fatura numarasını yanlış okuduysa alanı düzeltir; düzeltme audit'e yazılır ve belge yeniden doğrulanır.
-  - Bu iki yol dışında override yoktur.
+- **D1** Anahtar: `supplier_tax_id` (10 haneli VKN veya 11 haneli TCKN) + `invoice_no_normalized` (boşluk ve tire silinir; `ı/İ` dahil locale bağımsız ASCII büyük harf, SQL'de `COLLATE "C"`). [ADR-0002 §6] [AC2.1] [AC6.2]
+- **D2** Anahtarı yalnız `EXTRACTED`, `RESERVED`, `EXPIRED` ve `POSTED` belgeler tutar; DB'de partial unique index ile garanti edilir; eşzamanlı iki doğrulamadan biri kazanır. [ADR-0002 §6] [AC2.4] [AC2.5]
+- **D3** DUPLICATE_CONFLICT'te operatör ya DISCARD eder ya da yanlış okunan alanı audit kaydıyla düzeltir; başka override yoktur. [ADR-0002 §6] [AC2.2] [AC2.3]
+
+### Dosya (F)
+- **F1** Yalnız PDF, PNG ve JPEG kabul edilir; tür magic-byte'tan belirlenir (uzantı ve istemci Content-Type okunmaz). Sahte tür 415, sınır aşımı 413 döner (PDF 10 MiB, PNG/JPEG 5 MiB); ikisinde de LLM çağrılmaz. [AC9.1] [AC9.2]
+- **F2** Aynı `file_sha256` canlı durumdaki (`EXTRACTED, RESERVED, EXPIRED, POSTED`) bir belgede varsa yükleme LLM'den önce 409 `DUPLICATE_FILE` (mevcut `documentId` ile) alır; yalnız terminal ya da karantinadaki belgelerde varsa engellenmez. [ADR-0004 §4] [AC9.3] [AC9.4]
+- **F3** Dosya içerik adresli depoya kaydedilir ve arayüzde belge ile kalemler yan yana gösterilir. [AC9.1]
+- **F5** Restore sonrası dosya önizlemeleri kayıpsız döner. [AC12.3]
+- **F4** Ham dosyaya erişim: oturum (OPERATOR/FINANCE) ya da o belgeye ait geçerli onay token'ı. Oturumsuz 401, başka belgenin token'ı 403, tüketilmiş/süresi geçmiş token 410. [AC9.5]
 
 ### Karantina ve AI sınırı (Q)
-- **Q1** Elle alan düzeltme yalnız ARITHMETIC_MISMATCH ve DUPLICATE_CONFLICT sebepli QUARANTINED belgelerde açıktır. PARSE_FAILED ve UNSUPPORTED_CONTENT belgeler yalnız DISCARDED yapılabilir. Her alan değişikliği eski/yeni değer, aktör ve zamanla audit'e yazılır. Düzeltmeden sonra doğrulama baştan çalışır.
-- **Q2** Onaycı `manually_corrected` işaretini ve düzeltme geçmişini görür.
-- **Q3** LLM çıktısı güvenilmez veridir. Önce Zod şemasından, sonra domain aritmetik ve mükerrer kontrolünden geçer. Bütçeye ancak bir insanın SUBMIT işlemiyle dokunur.
+- **Q1** Elle alan düzeltme yalnız ARITHMETIC_MISMATCH ve DUPLICATE_CONFLICT sebepli QUARANTINED belgelerde açıktır; her alan değişikliği eski/yeni değer, aktör ve zamanla audit'e yazılır, doğrulama baştan çalışır. [ADR-0002 §7] [AC1.8] [AC1.9]
+- **Q2** Onaycı `manually_corrected` işaretini ve düzeltme geçmişini görür. [AC7.1]
+- **Q3** LLM çıktısı güvenilmez veridir: önce Zod şeması, sonra domain aritmetik ve mükerrer kontrolü; bütçeye yalnız bir insanın SUBMIT'iyle dokunur. [ADR-0002 §7] [AC3.3]
+- **Q4** Anthropic adaptörü structured output kullanır, araç almaz, belge içeriğini yalnız veri sayar; zaman aşımı, şema dışı çıktı, `refusal` ve `max_tokens` PARSE_FAILED'dır ve istisna route'a sızmaz. [ADR-0002 §8] [AC3.1] [AC3.2] [AC3.3]
+- **Q5** Adaptör seçimi yalnız `env.ts`'tedir; production'da gerçek adaptör zorunludur ve `FakeLLMAdapter` hiçbir yoldan açılamaz. [ADR-0007 §7]
 
 ### Bütçe zarfı (E)
-- **E1** Her departman ve takvim ayı (Europe/Istanbul) için bir zarf vardır. Belge, `invoice_date` hangi aya düşüyorsa o ayın zarfından bloke eder. Zarf yoksa `409 ENVELOPE_NOT_FOUND` döner.
-  - `department_id` yükleme sırasında OPERATOR tarafından seçilir; AI çıkarmaz. Yalnız Q1'deki düzeltilebilir karantina durumlarında değiştirilebilir, EXTRACTED'de diğer alanlar gibi donar.
-- **E2** Kilitli değişmez:
-  - `available = limit_minor − active_reserved_minor − net_ledger_minor ≥ 0`
-  - `active_reserved_minor = SUM(reservations.amount_minor WHERE released_at IS NULL)`
-  - `net_ledger_minor = SUM(ledger_entries.amount_minor)`: POSTING pozitif + REVERSAL negatif.
-- **E3** SUBMIT, APPROVE, REJECT, EXPIRE, REVERSE ve limit değişikliği tek transaction'da çalışır ve önce zarf satırını `SELECT ... FOR UPDATE` ile kilitler.
-- **E4** Bütçe yetersizse `409 INSUFFICIENT_BUDGET` döner, belge EXTRACTED kalır. Aşım yolu yoktur.
-- **E5** FINANCE limiti `active_reserved_minor + net_ledger_minor` değerinin altına indiremez.
+- **E1** Her departman ve takvim ayı (Europe/Istanbul) için bir zarf vardır; belge `invoice_date` ayının zarfından bloke eder; zarf yoksa 409 `ENVELOPE_NOT_FOUND`. `department_id`'yi yüklemede OPERATOR seçer, AI çıkarmaz. [AC4.7] [AC8.4]
+- **E2** Kilitli değişmez: `available = limit_minor − active_reserved_minor − net_ledger_minor ≥ 0`; bakiye sayaç kolonunda tutulmaz, kilit altında toplamlardan hesaplanır. [ADR-0002 §3]
+- **E3** SUBMIT, APPROVE, REJECT, EXPIRE, REVERSE, limit değişikliği ve dönem kapatma tek transaction'da önce zarf satırını `SELECT ... FOR UPDATE` ile kilitler. [ADR-0002 §4] [AC4.3] [AC10.3]
+- **E4** Bütçe yetersizse 409 `INSUFFICIENT_BUDGET`, belge EXTRACTED kalır; aşım yolu yoktur. [AC4.2]
+- **E5** Limiti yalnız FINANCE değiştirir (OPERATOR 403) ve `active_reserved_minor + net_ledger_minor` altına indiremez (409). [AC4.8]
+
+### Dönem (P)
+- **P1** FINANCE bir zarf dönemini kapatabilir; aktif rezervasyon varsa 409 `OPEN_RESERVATIONS_EXIST`. [ADR-0004 §5] [AC10.3]
+- **P2** Kapalı dönemde SUBMIT ve limit değişikliği 409 `PERIOD_CLOSED`'dır; POSTED kayda FINANCE gerekçeli tam REVERSE atabilir. [ADR-0004 §5] [AC10.4]
+- **P3** FINANCE defteri filtreli, sayfalı listeler ve CSV indirir; CSV formül enjeksiyonuna (`= + - @`) karşı güvenlidir ve toplamı dönem `net_ledger_minor` ile kuruşu kuruşuna eşittir. [AC10.5]
 
 ### Onay ve SLA (A)
-- **A1** Token 32 bayt rastgeledir. DB'de yalnız SHA-256 hash'i saklanır, tek kullanımlıktır.
-  - Süre: `expires_at = submitted_at + 72 saat` (takvim saati).
-  - Saklama UTC `timestamptz`, gösterim Europe/Istanbul.
-- **A2** Link `outbox_messages` tablosuna yazılır ve operatöre bir kez gösterilir. v1.0'da e-posta gönderilmez.
-- **A3** Linke tıklandığında süre kontrol edilir. Süresi geçmiş token karar üretemez (410). Belge aynı transaction'da EXPIRED yapılır.
-- **A4** Periyodik tarama süresi dolan RESERVED belgeleri EXPIRED yapar. Tarama idempotenttir.
-- **A5** Domain fonksiyonları zamanı `now` parametresi olarak alır; saat okumaz.
+- **A1** Token 32 bayt rastgeledir [ADR-0005 §9]; tek kullanımlıktır, ikinci tıklama 410 alır [AC4.4]; geçerlilik `submitted_at + 72 saat`'tir. [AC5.1] [AC5.3]
+- **A2** Link onaycıya e-postayla (outbox → SMTP) gider; ham link sunucudan yalnız SUBMIT yanıtında operatöre bir kez çıkar. [ADR-0005 §4] [AC11.2]
+- **A3** Tıklamada süre kontrol edilir; süresi geçmiş token karar üretemez (410) ve belge aynı transaction'da EXPIRED olur. [AC5.2]
+- **A4** Arka plan işçisi süresi dolan RESERVED belgeleri kendiliğinden EXPIRED yapar ve bütçeyi iade eder; idempotenttir. [AC5.7] [AC11.1] [ADR-0005 §6]
+- **A5** Domain fonksiyonları zamanı `now` parametresi olarak alır; saat okumaz. [ADR-0004 §2]
 
 ### Defter (L)
-- **L1** `ledger_entries` ve `audit_events` yalnız ekleme alır. UPDATE ve DELETE DB trigger'ı ile engellenir.
-- **L2** POSTING tutarı `+net_minor`'dır. REVERSAL tutarı orijinalin birebir negatifidir ve orijinalle aynı zarfa yazılır; böylece orijinal ayın zarfına iade edilir.
-- **L3** `reverses_entry_id` tekildir: bir kayda en fazla bir ters kayıt atılır. Kısmi ters kayıt yoktur. Kısmi düzeltme = tam ters kayıt + yeniden yükleme.
-- **L4** REVERSE yalnız FINANCE rolüyle ve boş olmayan gerekçeyle yapılabilir.
+- **L1** `ledger_entries` ve `audit_events` yalnız ekleme alır; UPDATE/DELETE DB trigger'ıyla reddedilir. [ADR-0002 §5] [AC4.6]
+- **L2** POSTING `+net_minor`'dır; REVERSAL orijinalin birebir negatifidir ve orijinalle aynı zarfa yazılır. [ADR-0002 §5] [AC5.5]
+- **L3** Bir kayda en fazla bir ters kayıt atılır (`reverses_entry_id` tekil); kısmi ters kayıt yoktur. [ADR-0002 §5] [AC5.6]
+- **L4** REVERSE yalnız FINANCE ve boş olmayan gerekçeyle yapılır: OPERATOR 403, boş gerekçe 422, ikinci ters kayıt 409. [AC5.6]
 
 ### Oturum (S)
-- **S1** Oturum cookie'si `HttpOnly`, `SameSite=Strict` ve production'da `Secure`'dur. Oturum kaydı sunucuda tutulur; logout kaydı geçersiz kılar.
-- **S2** Korunan her route oturumu ve rolü sunucuda doğrular: oturum yoksa 401, rol yetersizse 403.
+- **S1** Oturum cookie'si `HttpOnly`, `SameSite=Strict` ve production'da `Secure`'dur; kayıt sunucudadır, logout onu geçersiz kılar. [AC0.1] [AC0.5]
+- **S2** Korunan her route oturumu ve rolü sunucuda doğrular: oturum yoksa 401, rol yetersizse 403. [AC0.3] [AC4.8]
+- **S3** Süresi dolmuş oturum kayıtları işçi tarafından silinir; aktif oturumlar korunur. [AC6.1]
 
-## 6. Kapsam Dışı (v1.0)
+### Kullanıcı ve departman yönetimi (U)
+- **U1** FINANCE arayüzden departman ve kullanıcı açar; yeni kullanıcı seed gerekmeden giriş yapar. OPERATOR yönetim uçlarında 403 alır. [AC8.1]
+- **U2** Kullanıcı silinmez, pasife alınır (`disabled_at`): oturumları düşer, açık cookie anında 401, yeni giriş reddedilir. [ADR-0004 §4] [AC8.2]
+- **U3** Son aktif FINANCE hesabı pasife alınamaz: 409 `LAST_FINANCE_ADMIN`. [ADR-0004 §4] [AC8.3]
+- **U4** Arşivli departmana belge yüklenemez (409 `DEPARTMENT_ARCHIVED`); geçmiş defter ve audit okunabilir kalır. [AC8.4]
+- **U5** Şifre yenilenince eski şifre ve eski oturumlar 401 alır. [AC8.5]
 
-- e-Fatura/GİB sorgusu, ERP/muhasebe aktarımı, banka ödeme talimatı
-- Çok seviyeli onay, bütçe aşım onayı, onay delegasyonu/vekalet
-- Multi-tenant, SSO, ince taneli yetki matrisi, kullanıcı yönetim ekranı
-- Döviz, tevkifat, stopaj, ÖTV/ÖİV, belge altı iskonto (bunları içeren belgeler UNSUPPORTED_CONTENT olur)
-- Dönem kapatma, bütçe devri (rollover), kısmi ters kayıt
-- Gerçek e-posta/SMS gönderimi (yalnız outbox)
-- Dosya hash'iyle erken mükerrer tespiti
+### Outbox ve işçi (O)
+- **O1** Teslimat lease ile üç adımdır: TX1 `FOR UPDATE SKIP LOCKED` ile satırı alıp lease yazar; SMTP transaction dışında çağrılır; TX2 sonucu `attempt_count` fencing'iyle yazar. [ADR-0005 §1] [AC11.2]
+- **O2** Garanti at-least-once'tır; tekrarlar deterministik `Message-ID: <outbox-id@spendgate>` ile tanınır. [ADR-0005 §2]
+- **O3** SMTP zaman aşımları toplamı lease süresinden küçüktür. [ADR-0005 §3]
+- **O4** Token tüketilmiş/süresi geçmişse satır gönderilmeden kapanır (`TOKEN_INACTIVE`); gönderim, kapanış ya da son denemede gövdedeki link silinir; token'sız v1 satırları `LEGACY_PRE_V2` olarak kapanır. [ADR-0005 §4]
+- **O5** Hata sonrası bekleme 1, 2, 4… dakika, en fazla 1 saattir; 5 denemeden sonra satır kalıcı kapanır; operatöre otomatik uyarı yoktur. [ADR-0005 §5]
+- **O6** SLA taraması E3 kilit zincirini `SKIP LOCKED` ile kullanır; kilitli aday sonraki tura kalır. [ADR-0005 §6]
+- **O7** Tur yeniden girilmez; expire, deliver ve purge adımları birbirinden bağımsız hata yakalar. [ADR-0005 §7]
+- **O8** İşçi API süreci içindedir; `WORKER_ENABLED=false` onu kapatır. [ADR-0007 §2]
+
+### Güvenlik (H)
+- **H1** Güvenli olmayan metotlarda `Origin` varsa ve `APP_ORIGIN`'e eşit değilse ya da `Sec-Fetch-Site: cross-site` ise 403 `FORBIDDEN_ORIGIN`; e-postadaki onay linki kesintisiz çalışır. [ADR-0005 §8] [AC11.4]
+- **H2** Rate-limit: giriş için e-posta + IP başına 5 başarısız deneme / 5 dk; `/approvals/*` için IP başına 60 / dk; aşımda 429 + `Retry-After`. `X-Forwarded-For` yalnız `TRUST_PROXY=true` iken okunur. [ADR-0005 §9] [AC11.3]
+- **H3** Sayaçlar süreç belleğindedir; dağıtım başına tek API süreci varsayılır. [ADR-0005 §10]
+- **H4** Yapılandırma tek Zod modülündedir; production'da `SMTP_HOST`, `APP_ORIGIN`, `DATABASE_URL`, `FILE_STORAGE_DIR`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` zorunludur ve eksikler tek mesajda adıyla verilir. [ADR-0005 §11] [ADR-0007 §3] [ADR-0007 §7]
+
+### Arayüz (I)
+- **I1** Arayüz TR/EN'dir; seçili dil yenileme ve ekran geçişinde korunur, ham çeviri anahtarı görünmez. [ADR-0004 §3] [AC7.2]
+- **I2** Tasarım token + primitif kilidi altındadır; ham renk ve inline `style` `npm run check`'i düşürür. [ADR-0004 §3] [AC7.3]
+
+### İşletim (X)
+- **X1** API açılışta journal'ı DB migration kayıtlarıyla karşılaştırır; `PENDING`, `GAP`, `MODIFIED` ya da `UNKNOWN` varsa adlarıyla `exit 1` yapar. Migration'ı açılış değil, açık bir adım uygular. [ADR-0006 §1] [ADR-0006 §2] [ADR-0007 §1] [AC12.4]
+- **X2** Şema yalnız ileri yönlü, expand → backfill → contract migration'larıyla değişir; uygulanmış migration değiştirilmez. [ADR-0003 §1] [ADR-0006 §4]
+- **X3** `GET /healthz` oturumsuzdur; DB ve depo kontrolüyle 200 ya da 503 döner. [ADR-0007 §5] [AC12.1]
+- **X4** Production'da API arayüzü `UI_DIST_DIR`'den sunar; API önekleri tek kaynaktan (`src/contracts/api-prefixes.ts`) gelir. [ADR-0007 §4]
+- **X5** Dağıtım çok aşamalı imaj + compose'dur (postgres → migrate → api → mailpit), portlar yalnız loopback'e açılır. [ADR-0007 §6] [AC12.1]
+- **X6** Yedek: `pg_dump`, manifest, dosya arşivi, `git bundle`, `SHA256SUMS`; yedek uygulama sessizken alınır. Kaynak depoda eksik ya da bozuk dosya varsa yedek yine yazılır ama `INCOMPLETE` işaretlenir ve betik 3 koduyla çıkar; restore tatbikatı INCOMPLETE yedeği reddeder. [ADR-0007 §9] [AC12.2]
+- **X7** Restore yalnız ayrı bir hedefe yapılır ve manifest'e karşı doğrulanır; `spendgate_dev` hiçbir koşulda hedef değildir. [ADR-0007 §10] [AC12.3]
+- **X8** Canlı geliştirme verisi (`spendgate_dev`) testlerden yalıtılmıştır ve sıfırlanmaz. [ADR-0004 §6] [AC6.4]
+
+## 6. Kapsam Dışı (v2.0.0)
+
+- e-Fatura/GİB, ERP/muhasebe aktarımı, banka ödeme talimatı. [ADR-0004 §1]
+- Çok seviyeli onay, bütçe aşım onayı, onay delegasyonu/vekalet, bütçe devri (rollover). [ADR-0004 §1]
+- Multi-tenant ve SSO. [ADR-0004 §1]
+- Döviz, stopaj, ÖTV/ÖİV (bu içerik UNSUPPORTED_CONTENT olur). [ADR-0004 §1] [AC1.7]
+- Kısmi ters kayıt. [ADR-0002 §5]
+- SMS ve operatöre otomatik teslimat uyarısı. [ADR-0005 §5]
+
+## 7. v1'den Farklar
+
+| v1 ifadesi | v2.0.0 | Değiştiren |
+|---|---|---|
+| Başlık: "Çelişkide üstteki kazanır … bu dosya" (v1.0 metni donuk) | Şartname güncel, referanslı özettir; v1 arşivdedir | [ADR-0008 §2] |
+| §2: "kayıt/davet akışı yoktur", kullanıcılar seed edilir | FINANCE kullanıcı/departman açar (U1); production'da tek seed hesap | [ADR-0004 §1] [ADR-0007 §8] |
+| §2: APPROVER linki yalnız outbox'ta | Link e-postayla gider (A2, O1) | [ADR-0005 §1] |
+| §3: `outbox_messages` "gönderim yok" | Teslimat kolonları ve token bağı (O1–O5) | [ADR-0005 §1] [ADR-0005 §4] |
+| §3: `users` ve `departments` pasif/arşiv alanı taşımaz | `disabled_at`, `archived_at` (U2, U4) | [ADR-0004 §4] |
+| §4 satır 2: tevkifat ve belge altı iskonto → UNSUPPORTED_CONTENT | Hesaplanır (M6–M8); yalnız TRY dışı ve oran dışı karantina | [ADR-0004 §5] |
+| §4 satır 9–10: dönem koşulu yok | Kapalı dönem SUBMIT'i 409 `PERIOD_CLOSED` | [ADR-0004 §5] |
+| A2: "v1.0'da e-posta gönderilmez" | SMTP ile gönderilir; ham link yalnız SUBMIT yanıtında | [ADR-0005 §1] [ADR-0005 §4] |
+| A4: periyodik tarama (otomatik işçi yok) | Otomatik işçi, `SKIP LOCKED` | [ADR-0005 §6] |
+| §6: tevkifat ve belge altı iskonto kapsam dışı | Kapsamda | [ADR-0004 §1] [ADR-0004 §5] |
+| §6: dönem kapatma kapsam dışı | Kapsamda (P1–P3) | [ADR-0004 §1] [ADR-0004 §5] |
+| §6: dosya hash'iyle erken mükerrer kapsam dışı | Kapsamda (F2) | [ADR-0004 §1] [ADR-0004 §4] |
+| §6: gerçek e-posta gönderimi kapsam dışı | E-posta kapsamda; SMS dışarıda | [ADR-0004 §1] [ADR-0005 §1] |
+| §6: kullanıcı yönetim ekranı kapsam dışı | Kapsamda (U1–U5) | [ADR-0004 §1] |
+| AC1.7: tevkifat satırı → UNSUPPORTED_CONTENT | Tevkifat geçerli; USD hâlâ karantina | [ADR-0004 §5] [AC10.1] |
+| Gerçek dosya yok (yalnız fake çıkarım) | PDF/PNG/JPEG yükleme ve önizleme (F1–F4) | [ADR-0004 §1] |
+| Origin ve rate-limit yok | H1–H3 | [ADR-0005 §8] [ADR-0005 §9] |
+| Paketleme ve açılış kapısı yok | Konteyner, migration kapısı, yedek/restore (X1–X7) | [ADR-0006 §1] [ADR-0007 §1] [ADR-0007 §6] |
+| Para tablolarında `currency` yok | `currency = 'TRY'` CHECK'i | [ADR-0003 §3] |
+
+## 8. Ek — Kaynağı Henüz Bağlanmamış Davranışlar
+
+> Bu ek kural **değildir** ve ADR/AC referans denetimine girmez; her satır `[#N]` taşır. v2.0.0'da kodda olup hiçbir ADR bölümüne ya da AC'ye bağlı olmayan davranışları eksiksiz göstermek için vardır. Her satır, davranışı bir ADR'ye/AC'ye bağlayacak issue'yu taşır; bağlandığında satır §5'e taşınır.
+
+| Davranış | Issue |
+|---|---|
+| Dönem, Europe/Istanbul ayı bitmeden kapatılamaz: 409 `PERIOD_NOT_ENDED`. | [#40] |
+| Arşivli departmanda SUBMIT 409 `DEPARTMENT_ARCHIVED`; karantinadaki belge CORRECT ile başka departmana taşınabilir. | [#40] |
+| `PUT /envelopes` eksik zarfı oluşturur (upsert); arşivli departman reddedilir. | [#40] |
+| Negatif satır net'inde KDV 0'dır ve satır ARITHMETIC_MISMATCH'e düşer. | [#41] |
+| Desteklenen tevkifat oranları (onda bir) `{0, 2, 3, 4, 5, 7, 9, 10}`; dışındaki oran UNSUPPORTED_CONTENT. | [#41] |
+| Çıkarım şeması sınırları (1–500 satır, birim fiyat ≤ 1e9 kuruş, miktar ≤ 1e9 milli, tarih 1900–2100, fatura no 1–64) aşılırsa PARSE_FAILED. | [#41] |
+| CORRECT, `file_sha256`'yı da yeniden denetler; canlı sahibi varsa DUPLICATE_CONFLICT. | [#41] |
+| Oturum ömrü 12 saattir. | [#42] |
+| Onay token'ının DB'de yalnız SHA-256 hash'i saklanır. | [#42] |
+| FINANCE'in belirlediği yeni şifre 12–256 karakterdir. | [#42] |
+| Pasif kullanıcıya pasifleştirme/şifre yenileme 409 `USER_DISABLED`; pasifleştirme tek yönlüdür. | [#42] |
+| Departman adı büyük/küçük harfe duyarsız tekildir (409 `DEPARTMENT_ALREADY_EXISTS`); e-posta tekildir (409 `EMAIL_ALREADY_EXISTS`). | [#42] |
+| İşçi turu 60 sn'dir; outbox partisi 20 satırdır. | [#43] |
+| Zaman damgaları UTC `timestamptz` saklanır, Europe/Istanbul gösterilir. | [#43] |
+| Onaycının gördüğü düzeltme geçmişi aktörün yalnız rolünü gösterir, e-postasını göstermez. | [#43] |
+| Belge listesi ve masa en fazla 200 satır; defter sayfası 1–100, varsayılan 25. | [#43] |
