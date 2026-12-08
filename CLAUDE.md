@@ -32,7 +32,7 @@ Each rule names the mechanism that enforces it, or is marked **yalnız metin** (
 - `npm run check` — Full gate (`tsc` + boundaries + `check:process` + `biome` + `knip` + `vitest` with skip report + `test:replay` + `vite build`); also runs as git `pre-commit` and in CI. `check:process` = `check-skips`, `check-product-refs`, `check-slice-preconditions`, `check-claude-refs`.
 - `npm run test:e2e` — Playwright E2E on ports 3100/5174 against `spendgate_test`, then the Playwright skip report (required by `/slice-finish` and CI)
 - `npm run handoff [-- <n>]` — handoff package to the clipboard (`/devir`)
-- CI jobs: `check` and `adr-gate` (`ci.yml`); `product-sync` and `oddities` (`pr-meta.yml`, non-draft PRs only). These four names are fixed. The ruleset requires `check` and `adr-gate` by name; `product-sync` and `oddities` are not required until the product owner adds them to the ruleset (G13B.3), and until then their being required is **yalnız metin.**
+- CI jobs: `check` and `adr-gate` (`ci.yml`); `product-sync` and `oddities` (`pr-meta.yml`, non-draft PRs only). These four names are fixed. The `main-branch-lock` ruleset requires all four by name (G13B.3, verified in `docs/discovery/slice-14.md`).
 
 ## Advisor Rule
 **Yalnız metin.**
