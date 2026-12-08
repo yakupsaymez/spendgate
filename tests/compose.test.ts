@@ -8,30 +8,8 @@ const compose = readFileSync("docker-compose.yml", "utf8");
 // Writes compose/shell placeholders as #{...} to keep them out of noTemplateCurlyInString.
 const tpl = (text: string) => text.replaceAll("#{", "${");
 
-/** Every `- "host:container"` entry under a `ports:` key. */
-function publishedPorts(yaml: string): string[] {
-  const out: string[] = [];
-  let inPorts = false;
-  for (const line of yaml.split("\n")) {
-    if (/^\s+ports:\s*$/.test(line)) {
-      inPorts = true;
-      continue;
-    }
-    const entry = /^\s+-\s+"?([^"\s]+)"?\s*$/.exec(line);
-    if (inPorts && entry) out.push(entry[1] as string);
-    else inPorts = false;
-  }
-  return out;
-}
-
 describe("docker-compose.yml (ADR-0007)", () => {
-  it("publishes every port on loopback only, the API included", () => {
-    const ports = publishedPorts(compose);
-    expect(ports).toHaveLength(3);
-    for (const p of ports) expect(p, p).toMatch(/^127\.0\.0\.1:/);
-    expect(ports).toContain(tpl("127.0.0.1:#{SPENDGATE_HTTP_PORT:-3200}:3000"));
-  });
-
+  // The loopback-only rule for every published port lives in scripts/check-ports.mjs (AC14.5).
   it("builds APP_ORIGIN from the same port the API publishes", () => {
     expect(compose).toContain(tpl("APP_ORIGIN: http://localhost:#{SPENDGATE_HTTP_PORT:-3200}"));
   });
