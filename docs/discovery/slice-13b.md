@@ -12,7 +12,7 @@ Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YO
 - **K13B.2** KARŞILANDI: `context_window.used_percentage` yalnız durum satırı stdin'inde gelir; hiçbir hook girdisi bu alanı taşımaz (code.claude.com/docs/en/statusline "Context window fields"; hooks "Common input fields"). Köprü teknik olarak mümkündür (`~/.claude/plugins/claude-hud/heartbeat.json` `used_percentage` taşır) ama kullanıcı düzeyi bir eklentiye bağlıdır ve repoda değildir; bu yüzden AC13B.12 için (ii) "yalnız metin" seçilir. Kullanıcının HUD'ı yüzdeyi gösterir; proje `statusLine` HUD'ı ezeceği için eklenmez.
 - **K13B.3** KARŞILANDI: "Permission syntax: `Skill(name)` for exact match, `Skill(name *)` for prefix match with any arguments" (code.claude.com/docs/en/skills, "Restrict Claude's skill access"). Her kapalı skill için iki deny kuralı yazılır. Deny'ın kullanıcının `/name` yazmasına etkisi belgede yok.
 - **K13B.4** KARŞILANDI: Vitest JSON raporu `numPendingTests` (`mode === "skip"` ya da `state === "skip"` sayılır; `node_modules/vitest/dist/chunks/cli-api.9v9AxcPO.js:10294`) ve `numTodoTests` (`node_modules/vitest/dist/chunks/plugin.d.Bx2wJglX.d.ts:3146`); test başına `assertionResults[].status`. Playwright JSON raporu `stats.skipped` (`node_modules/playwright/types/testReporter.d.ts:290`); test başına `suites[].specs[].tests[].status`.
-- **K13B.5** KARŞILANDI: belge — "Rules are evaluated in order: deny, then ask, then allow"; "a matching ask rule prompts even when a more specific allow rule also matches"; auto kipinde "Ask rules that match on a command's content … fall back to a permission prompt"; açık ask kuralları `bypassPermissions` dahil hiçbir kipte otomatik onaylanmaz (permissions, permission-modes "Actions no mode auto-approves"). `acceptEdits` için belge sessiz; deney — **auto** kipinde ask kuralları soru açtı (Deney 1, 2, 8, 9, 10; Deney 8'de ask, daha geniş `allow Bash(gh pr *)` kuralının önüne geçti), deny kuralları soru açmadan reddetti (Deney 3–6). Diğer kipler (`acceptEdits`, `bypassPermissions`) denenmedi; onlar için iddia belgeye dayanır ve CLAUDE.md "Branch Naming & Live Gate" maddesinde yalnız metin olarak işaretlendi (ürün sahibi kararı).
+- **K13B.5** KARŞILANDI: belge — "Rules are evaluated in order: deny, then ask, then allow"; "a matching ask rule prompts even when a more specific allow rule also matches"; auto kipinde "Ask rules that match on a command's content … fall back to a permission prompt"; açık ask kuralları `bypassPermissions` dahil hiçbir kipte otomatik onaylanmaz (permissions, permission-modes "Actions no mode auto-approves"). `acceptEdits` için belge sessiz; deney — **auto** kipinde ask kuralları soru açtı (Deney 1, 2, 8, 9, 10, 11; Deney 8'de ask, daha geniş `allow Bash(gh pr *)` kuralının önüne geçti), deny kuralları soru açmadan reddetti (Deney 3–6). Diğer kipler (`acceptEdits`, `bypassPermissions`) denenmedi; onlar için iddia belgeye dayanır ve CLAUDE.md "Branch Naming & Live Gate" maddesinde yalnız metin olarak işaretlendi (ürün sahibi kararı).
 
 ## Ek keşif
 
@@ -22,7 +22,7 @@ Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YO
 - **Yol çapası:** proje `settings.json` içindeki `/path` = `<birincil çalışma dizini>/path` (permissions "Read and Edit"); ajan repo kökünden başlatılır.
 - **Edit deny ve Bash:** Edit/Read deny tanınan Bash yönlendirmelerini ve dosya komutlarını (`>`, `tee`, `sed`) keser; dosyayı kendisi açan bir `node`/`npm` betiğini kesmez.
 - **Domain:** `src/domain/` ve `src/contracts/` altında `Date.now(`, `Math.random(` ya da `https` içe aktarımı yok; AC13B.10 kuralları ana dalı kırmaz.
-- **PRODUCT referans simülasyonu:** §2–§7'de 150 kural satırı; AC tanımı `**ACn.m**` ya da `**ACn.m (…)**` kabul edilince kırık referans 0.
+- **PRODUCT referans simülasyonu:** §2–§7'de 134 kural satırı (`check-product-refs` sayımı); AC tanımı `**ACn.m**` ya da `**ACn.m (…)**` kabul edilince kırık referans 0.
 
 ## Sabit adlar
 
@@ -44,6 +44,7 @@ Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YO
   - Deney 8, `gh pr merge --help` (Devam 7.6, E2'nin asıl kanıtı): soru **açıldı**; Claude Code gerekçesi "Rule Bash(gh pr merge *) overrides auto mode". `allow Bash(gh pr *)` varken ask kuralı önce geldi. Ürün sahibi bilerek reddetti; komut çalışmadı.
   - Deney 9, argümansız `gh pr ready` (canlı kontrol adım 2): soru **açıldı** (`Bash(gh pr ready)` tam eşleşme). Ürün sahibi bilerek reddetti; komut çalışmadı.
   - Deney 10, argümansız `gh pr create` (canlı kontrol adım 2): soru **açıldı** (`Bash(gh pr create)` tam eşleşme). Ürün sahibi bilerek reddetti; komut çalışmadı. Argümanlı biçimler (`gh pr ready *`, `gh pr create *`) bu iki komut için ayrıca denenmedi.
+  - Deney 11, argümansız `gh pr merge` (canlı kontrol düzeltmeleri, M2): soru **açıldı** (`Bash(gh pr merge)` tam eşleşme, b5eee61'de eklendi). Ürün sahibi bilerek reddetti; komut çalışmadı (dalda PR yok, onaylansa da hata verirdi).
   - Kullanıcının `/caveman` yazması **denenmeyecek** (ürün sahibi kararı); CLAUDE.md'de yalnız metin.
 - **Yan bulgu (deneme 2 açılış uyarısı, [#51]):** Claude Code `Write(/docs/ROADMAP.md)`, `Write(/docs/MILESTONES.md)`, `Write(/docs/archive/**)`, `Write(/.claude/settings.json)` deny kuralları için "is not matched by file permission checks — only Edit(path) rules are … Edit rules cover all file-editing tools" uyarısı verir. Yani `Write(...)` kuralları işlevsizdir, koruma `Edit(...)` kurallarından gelir. Yeni yol yasakları yalnız `Edit(...)` ile yazılır.
 
@@ -55,7 +56,8 @@ Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YO
 ## İnceleme (`/slice-finish` adım 2, `adversarial-reviewer`)
 
 - **HIGH-RISK 1 (AC13B.1):** Vitest seçenek nesnesi biçimi (`it("a", { skip: cond }, fn)`, `{ todo: true }`, `{ only: true }`) statik taramaya görünmüyordu; dosya başına sayımda boş hakkı olan dosyada (`ci: "run"` kaydı) iki katmandan da geçiyordu. Düzeltme: `scripts/skips/scan.mjs` başlıktan sonraki seçenek nesnesinde `skip`/`only`/`todo` anahtarlarını bulur ve testin başlığıyla kaydeder; `only` her zaman reddedilir. `tests/check-skips.test.ts` önce kırmızı (3 test), sonra yeşil. Depo taraması 6 atlamada kaldı; gizli seçenek atlaması yok.
-- MEDIUM/LOW bulgular (ruleset zaman kipi, `gh api`/argümansız `gh pr merge` iddiası, prova `allow` biçimi, domain rastgelelik kapsamı, `test:replay` sayımı) ürün sahibine raporlandı; bu turda kod değişikliği yapılmadı.
+- MEDIUM/LOW, ürün sahibi kararıyla: M1 CLAUDE.md'de `product-sync`/`oddities` zorunluluğu G13B.3'e kadar yalnız metin; M2 argümansız `gh api` iddiası çıkarıldı, argümansız `gh pr merge` Deney 11 ile kanıtlandı; M3 [#56], M4 [#57], M5 [#58] park edildi. LOW: `check-product-refs` §5 yoksa ya da 0 kural bulursa düşer (önce kırmızı test); "150 kural" 134'e düzeltildi.
+- **Canlı kontrol bulgusu:** `npm run handoff` "HAZIR: N satırlık" sayısını dizi eleman sayısından alıyordu (13B kipinde 252; panodaki metin 849 satır). Sayı artık panoya giden metnin newline sayısıdır (`wc -l`); `--print` aynı satırı stderr'e yazar ve `tests/handoff.test.ts` stdout satır sayısıyla karşılaştırır (önce kırmızı).
 
 ## Devam
 

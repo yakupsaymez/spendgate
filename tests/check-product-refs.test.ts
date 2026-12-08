@@ -91,4 +91,16 @@ describe("check-product-refs (AC13B.3)", () => {
     expect(missing.status).toBe(1);
     expect(missing.output).toContain("appendix row needs an issue reference");
   });
+
+  it("fails when §5 is missing instead of passing on zero rules", () => {
+    const res = run("# Spec\n\n## 1. Problem\n\n- free text\n\n## 8. Ek\n\n| d | [#41] |\n");
+    expect(res.status).toBe(1);
+    expect(res.output).toContain("no '## 5.' section");
+  });
+
+  it("fails when the rule sections hold no rule", () => {
+    const res = run(product("only prose, no bullet or row"));
+    expect(res.status).toBe(1);
+    expect(res.output).toContain("found 0 rules");
+  });
 });

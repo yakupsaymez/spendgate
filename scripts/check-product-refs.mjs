@@ -43,10 +43,12 @@ if (lines.length < 2) errors.push(`${PRODUCT}: missing`);
 const isSeparator = (l) => /^\|[\s:|-]+\|\s*$/.test(l);
 let section = 0;
 let rules = 0;
+let seenRulesHeading = false;
 lines.forEach((line, i) => {
   const heading = /^## (\d+)\./.exec(line);
   if (heading) {
     section = Number(heading[1]);
+    if (section === 5) seenRulesHeading = true;
     return;
   }
   const isRow = line.startsWith("|") && !isSeparator(line) && !isSeparator(lines[i + 1] ?? "");
@@ -79,6 +81,10 @@ lines.forEach((line, i) => {
     }
   }
 });
+
+// An empty result is a broken parse, not a clean spec: never pass vacuously.
+if (!seenRulesHeading) errors.push(`${PRODUCT}: no '## 5.' section (rules) found`);
+else if (rules === 0) errors.push(`${PRODUCT}: found 0 rules in §${RULE_SECTIONS.join(", §")}`);
 
 if (errors.length > 0) {
   console.error(`check-product-refs: ${errors.length} problem(s)`);

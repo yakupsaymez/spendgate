@@ -26,12 +26,16 @@ beforeAll(() => {
 afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 function handoff(...args: string[]) {
+  return handoffWithReport(...args).out;
+}
+
+function handoffWithReport(...args: string[]) {
   const res = spawnSync(process.execPath, [SCRIPT, ...args, "--print", "--offline"], {
     encoding: "utf8",
     env: { ...process.env, HOME: home },
   });
   expect(res.status, res.stderr).toBe(0);
-  return res.stdout;
+  return { out: res.stdout, err: res.stderr };
 }
 
 describe("handoff (AC13B.11)", () => {
@@ -116,6 +120,14 @@ describe("handoff (AC13B.11)", () => {
     for (const file of readdirSync("docs/archive")) {
       const first = readFileSync(join("docs/archive", file), "utf8").split("\n")[0] as string;
       for (const out of outputs) expect(out, file).not.toContain(first);
+    }
+  });
+
+  it("reports the line count of the text it hands over, as wc -l counts it", () => {
+    for (const mode of [[], ["13b"]]) {
+      const { out, err } = handoffWithReport(...mode);
+      const reported = /HAZIR: (\d+) satırlık/.exec(err)?.[1];
+      expect(reported, err).toBe(String(out.split("\n").length - 1));
     }
   });
 });

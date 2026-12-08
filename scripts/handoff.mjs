@@ -158,9 +158,12 @@ const lines = [
 ];
 
 const payload = `${lines.join("\n")}\n`;
+// Count newlines of the text handed over (as `wc -l` does); entries of `lines` hold whole files.
+const count = payload.split("\n").length - 1;
 const copied = !print && spawnSync("pbcopy", { input: payload }).status === 0;
 if (copied) {
-  console.log(`HAZIR: ${lines.length} satırlık devir paketi panoya (pbcopy) kopyalandı.`);
+  console.log(`HAZIR: ${count} satırlık devir paketi panoya (pbcopy) kopyalandı.`);
 } else {
   process.stdout.write(payload);
+  console.error(`HAZIR: ${count} satırlık devir paketi stdout'a yazıldı.`);
 }
