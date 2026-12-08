@@ -74,7 +74,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 
 ### Para (M)
 - **M1** Tüm tutarlar TRY ve tam sayı kuruştur (`*_minor`, DB `bigint`); para tablolarında `currency = 'TRY'` CHECK'i vardır. Float ile para hesabı yasaktır. [ADR-0002 §1] [ADR-0003 §3] [AC6.3]
-- **M2** Satır hesabı tam sayı aritmetiğiyle yapılır, yuvarlama tek `roundHalfUp` yardımcısıyla half-up'tır: `gross = roundHalfUp(quantity_milli × unit_price_minor / 1000)`, `net = gross − discount_minor`, `vat = roundHalfUp(net × vat_rate / 100)`, `vat_rate ∈ {0, 1, 10, 20}`. [ADR-0002 §1] [AC1.1] [AC15.5]
+- **M2** Satır hesabı tam sayı aritmetiğiyle yapılır, yuvarlama tek `roundHalfUp` yardımcısıyla half-up'tır: `gross = roundHalfUp(quantity_milli × unit_price_minor / 1000)`, `net = gross − discount_minor`, `vat = roundHalfUp(net × vat_rate / 100)`. [ADR-0002 §1] [AC1.1]
 - **M3** Tolerans: satır KDV'si ±1 kuruş; kalem net/KDV toplamları ile başlık arasında en fazla satır sayısı kadar kuruş; başlık içi `net_minor + vat_minor == gross_minor` 0 kuruş. [ADR-0002 §2] [AC1.2] [AC1.3] [AC1.4] [AC1.5]
 - **M4** Doğrulanmış başlık `net_minor` değeri bütçe, rezervasyon ve defter için tek esas tutardır; satır toplamları yalnız tutarlılık kontrolüdür. [ADR-0002 §2] [AC1.1]
 - **M5** Bütçeden bloke edilen ve deftere yazılan tutar KDV hariç `net_minor`'dır; tevkifatlı belgede de değişmez. [ADR-0004 §5] [AC10.1]
@@ -118,7 +118,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **A2** Link onaycıya e-postayla (outbox → SMTP) gider; ham link sunucudan yalnız SUBMIT yanıtında operatöre bir kez çıkar. [ADR-0005 §4] [AC11.2]
 - **A3** Tıklamada süre kontrol edilir; süresi geçmiş token karar üretemez (410) ve belge aynı transaction'da EXPIRED olur. [AC5.2]
 - **A4** Arka plan işçisi süresi dolan RESERVED belgeleri kendiliğinden EXPIRED yapar ve bütçeyi iade eder; idempotenttir. [AC5.7] [AC11.1] [ADR-0005 §6]
-- **A5** Domain fonksiyonları zamanı `now` parametresi olarak alır; saat okumaz. [ADR-0004 §2]
+- **A5** Domain fonksiyonları zamanı (`now`) ve rastgeleliği parametre olarak alır; saat ve rastgele kaynak okumaz. [ADR-0004 §2] [AC13B.10]
 
 ### Defter (L)
 - **L1** `ledger_entries` ve `audit_events` yalnız ekleme alır; UPDATE/DELETE DB trigger'ıyla reddedilir. [ADR-0002 §5] [AC4.6]
@@ -211,6 +211,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 | Arşivli departmanda SUBMIT 409 `DEPARTMENT_ARCHIVED`; karantinadaki belge CORRECT ile başka departmana taşınabilir. | [#40] |
 | `PUT /envelopes` eksik zarfı oluşturur (upsert); arşivli departman reddedilir. | [#40] |
 | Negatif satır net'inde KDV 0'dır ve satır ARITHMETIC_MISMATCH'e düşer. | [#41] |
+| Desteklenen KDV oranları `{0, 1, 10, 20}`; dışındaki oran UNSUPPORTED_CONTENT. | [#41] |
 | Desteklenen tevkifat oranları (onda bir) `{0, 2, 3, 4, 5, 7, 9, 10}`; dışındaki oran UNSUPPORTED_CONTENT. | [#41] |
 | Çıkarım şeması sınırları (1–500 satır, birim fiyat ≤ 1e9 kuruş, miktar ≤ 1e9 milli, tarih 1900–2100, fatura no 1–64) aşılırsa PARSE_FAILED. | [#41] |
 | CORRECT, `file_sha256`'yı da yeniden denetler; canlı sahibi varsa DUPLICATE_CONFLICT. | [#41] |

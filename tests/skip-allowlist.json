@@ -1,0 +1,50 @@
+[
+  {
+    "file": "e2e/design-audit.spec.ts",
+    "test": "*",
+    "count": 1,
+    "reason": "Screenshot pass for the design self-audit; runs only with SPENDGATE_DESIGN_AUDIT=1, never part of the gate.",
+    "issue": 46,
+    "ci": "skip"
+  },
+  {
+    "file": "tests/backup-script.test.ts",
+    "test": "writes db.dump and the manifest, records broken keys, marks INCOMPLETE and exits 3",
+    "count": 1,
+    "reason": "Needs a pg_dump whose major version matches the server; CI installs postgresql-client-18.",
+    "issue": 48,
+    "ci": "run"
+  },
+  {
+    "file": "tests/backup-script.test.ts",
+    "test": "a healthy store gives a complete backup with exit 0 and no INCOMPLETE marker",
+    "count": 1,
+    "reason": "Needs a pg_dump whose major version matches the server; CI installs postgresql-client-18.",
+    "issue": 48,
+    "ci": "run"
+  },
+  {
+    "file": "tests/healthz.test.ts",
+    "test": "answers 503 when the store is not readable",
+    "count": 1,
+    "reason": "root can read a 000 directory, so the probe cannot fail under uid 0; CI runs as a normal user.",
+    "issue": 48,
+    "ci": "run"
+  },
+  {
+    "file": "tests/invoice-key.test.ts",
+    "test": "stays identical under a Turkish ICU column collation",
+    "count": 1,
+    "reason": "Needs the tr-TR-x-icu collation; the CI postgres:18 image has ICU.",
+    "issue": 48,
+    "ci": "run"
+  },
+  {
+    "file": "tests/restore-drill-fixture.test.ts",
+    "test": "restore drill source fixture",
+    "count": 1,
+    "reason": "Populates a drill source database for scripts/restore-drill.sh; runs only with SPENDGATE_DRILL_FIXTURE=1.",
+    "issue": 47,
+    "ci": "skip"
+  }
+]

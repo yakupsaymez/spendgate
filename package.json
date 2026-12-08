@@ -9,9 +9,10 @@
   "scripts": {
     "check:fast": "tsc --noEmit",
     "check:boundaries": "node scripts/check-boundaries.mjs",
-    "check": "tsc --noEmit && node scripts/check-boundaries.mjs && biome check . && knip && vitest run && npm run test:replay && vite build",
+    "check:process": "node scripts/check-skips.mjs && node scripts/check-product-refs.mjs && node scripts/check-slice-preconditions.mjs && node scripts/check-claude-refs.mjs",
+    "check": "tsc --noEmit && node scripts/check-boundaries.mjs && npm run check:process && biome check . && knip && node scripts/check-skips.mjs --reset vitest && vitest run --reporter=default --reporter=json --outputFile.json=var/reports/vitest.json && node scripts/check-skips.mjs --vitest && npm run test:replay && vite build",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/check-skips.mjs --reset playwright && playwright test && node scripts/check-skips.mjs --playwright",
     "build": "vite build",
     "build:server": "vite build --config vite.server.config.ts",
     "start": "node dist-server/server.mjs",
@@ -23,7 +24,7 @@
     "db:seed": "tsx src/db/seed.ts",
     "db:seed:demo": "tsx src/db/seed-demo.ts",
     "dev:expiring-approval": "tsx src/db/dev-expiring-approval.ts",
-    "handoff": "bash scripts/handoff.sh",
+    "handoff": "node scripts/handoff.mjs",
     "backup": "bash scripts/backup.sh",
     "drill:restore": "bash scripts/restore-drill.sh",
     "prepare": "git config core.hooksPath .githooks || true",
@@ -38,7 +39,8 @@
     ],
     "ignoreBinaries": [
       "pg_dump",
-      "shasum"
+      "shasum",
+      "pbcopy"
     ]
   },
   "dependencies": {
