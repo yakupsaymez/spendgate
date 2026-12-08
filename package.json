@@ -24,7 +24,7 @@
     "db:seed": "tsx src/db/seed.ts",
     "db:seed:demo": "tsx src/db/seed-demo.ts",
     "dev:expiring-approval": "tsx src/db/dev-expiring-approval.ts",
-    "handoff": "bash scripts/handoff.sh",
+    "handoff": "node scripts/handoff.mjs",
     "backup": "bash scripts/backup.sh",
     "drill:restore": "bash scripts/restore-drill.sh",
     "prepare": "git config core.hooksPath .githooks || true",
@@ -39,7 +39,8 @@
     ],
     "ignoreBinaries": [
       "pg_dump",
-      "shasum"
+      "shasum",
+      "pbcopy"
     ]
   },
   "dependencies": {
