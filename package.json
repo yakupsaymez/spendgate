@@ -9,7 +9,7 @@
   "scripts": {
     "check:fast": "tsc --noEmit",
     "check:boundaries": "node scripts/check-boundaries.mjs",
-    "check:process": "node scripts/check-skips.mjs",
+    "check:process": "node scripts/check-skips.mjs && node scripts/check-product-refs.mjs",
     "check": "tsc --noEmit && node scripts/check-boundaries.mjs && npm run check:process && biome check . && knip && node scripts/check-skips.mjs --reset vitest && vitest run --reporter=default --reporter=json --outputFile.json=var/reports/vitest.json && node scripts/check-skips.mjs --vitest && npm run test:replay && vite build",
     "test": "vitest run",
     "test:e2e": "node scripts/check-skips.mjs --reset playwright && playwright test && node scripts/check-skips.mjs --playwright",
