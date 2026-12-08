@@ -45,6 +45,7 @@ Project rules come before user-level skills (proje kuralları kullanıcı düzey
 - Convert slice acceptance criteria into failing tests before implementation.
 - Never implement out-of-scope ideas mid-slice; park them via `gh issue create --label idea`.
 - After 2 failed fix attempts on the same issue, stop patching and propose resetting to clean state.
+- **Context:** when context use passes 60%, hand off with `/devir` (`npm run handoff -- <n>`). **Yalnız metin; izlemek ürün sahibinin işidir** (AC13B.12): no hook receives the context percentage, and the user-level status line that shows it is not in the repository. `/slice-pause` always ends with `npm run handoff -- <n>`.
 - **Dual-Filter Slice Flow:** no branch, migration, or red test until the `0 diff` read-only Plan Mode discovery (`file:line` facts), architectural seam decisions, and (if UI changes) the Eşik v4 ASCII mockup are approved.
 - **Pre-Feature Safe Refactoring:** before adding a feature to a file at `300+` lines (cap `350`), split it by responsibility first while tests are green.
 - **Frozen CSS & Full Design Lock:** `src/client/screens/screens.css` is frozen (`0 diff`). New screen/feature styles go in their own modular `.css` file and obey `scripts/boundaries/design-lock.mjs`: only `tokens.css` variables and `src/client/ui/` primitives; zero raw colours, zero `rgb/hsl/oklch/color-mix`, zero non-token spacing, zero JSX `style`.
