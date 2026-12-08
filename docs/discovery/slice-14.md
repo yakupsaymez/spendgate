@@ -40,7 +40,7 @@ Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YO
 
 ### Süreç
 - Ruleset `main-branch-lock` (id 28837103) zorunlu denetimleri: `adr-gate`, `check`, `product-sync`, `oddities` (`gh api repos/{owner}/{repo}/rulesets/28837103`, bu dilimde okundu) → G13B.3 tamamlanmış; `CLAUDE.md:35` bayattır.
-- **Deney (S3):** argümanlı `gh api repos/{owner}/{repo}/rulesets/28837103` otomatik kipte `settings.json` `ask` kuralıyla izin sorusu açtı (ürün sahibi gözlemi; ajan yalnız çağrının onaydan sonra döndüğünü görür). Aynı çağrı `/slice-finish` öncesinde yeniden koştu ve zorunlu denetimleri `adr-gate`, `check`, `product-sync`, `oddities` olarak döndürdü. Argümansız `gh api` denenmedi; onun için kural yoktur.
+- **Deney (S3):** argümanlı `gh api repos/{owner}/{repo}/rulesets/28837103` otomatik kipte `settings.json` `ask` kuralıyla izin sorusu açtı (ürün sahibi gözlemi; ajan yalnız çağrının onaydan sonra döndüğünü görür). Aynı çağrı `/slice-finish` öncesinde yeniden koştu ve zorunlu denetimleri `adr-gate`, `check`, `product-sync`, `oddities` olarak döndürdü. `/slice-finish` oturumunda soru yeniden açıldı (ürün sahibi gözlemi). Çağrı zincirli bir komutun ikinci parçasıyken (`docker ps … && gh api …`) de açıldı. Argümansız `gh api` denenmedi; onun için kural yoktur.
 - İzin: `Bash(npm *)`, `Bash(node *)`, `Bash(docker compose *)` izinli (`.claude/settings.json:5,7,8`); yeni izin gerekmez.
 
 ## Onay koşulları (Filtre 1 revizyon 2 onayı)
