@@ -20,18 +20,22 @@ Project rules come before user-level skills (proje kuralları kullanıcı düzey
 - Gates: Biome (lint/format) + Knip (dead code) + Vitest (real PostgreSQL integration tests) + `scripts/check-boundaries.mjs` (layer/size) + Playwright (live Chromium E2E)
 
 ## Non-Negotiable Architecture Rules
-- **Money Invariant:** Store and compute all monetary amounts strictly as integer minor units (kurus/cents). Floating-point money math is forbidden.
-- **Functional Core (`src/domain/`):** Pure business logic and state machines (`fn(input, state)`). Zero HTTP, Hono, React, or raw process env coupling.
-- **Imperative Shell (`src/server/`):** Thin routes handling auth, Zod validation, DB transaction boundaries, and HTTP status mapping.
-- **Untrusted AI Boundary:** LLM extraction outputs untrusted data; it must pass `src/domain/` arithmetic and duplicate checks before touching budgets.
-- **File Size Cap:** Max 350 lines per file.
+Each rule names the mechanism that enforces it, or is marked **yalnız metin** (enforced only by tests and review).
+- **Money Invariant:** Store and compute all monetary amounts strictly as integer minor units (kurus/cents). Floating-point money math is forbidden. **Yalnız metin:** no script checks it; tests and review do.
+- **Functional Core (`src/domain/`):** Pure business logic and state machines (`fn(input, state)`). Zero HTTP, Hono, React, or raw process env coupling; time and randomness arrive as parameters. Mechanism: `scripts/check-boundaries.mjs` (imports, `process.env`, `new Date(`, `Date.now(`, `Math.random(`, `http`/`https`; AC13B.10).
+- **Imperative Shell (`src/server/`):** Thin routes handling auth, Zod validation, DB transaction boundaries, and HTTP status mapping. **Yalnız metin.**
+- **Untrusted AI Boundary:** LLM extraction outputs untrusted data; it must pass `src/domain/` arithmetic and duplicate checks before touching budgets. Mechanism: integration tests (`tests/documents.test.ts`, `test:replay`).
+- **File Size Cap:** Max 350 lines per file. Mechanism: `scripts/check-boundaries.mjs`.
 
 ## Commands
 - `npm run check:fast` — Fast TypeScript check (`tsc --noEmit`)
-- `npm run check` — Full gate (`tsc` + boundaries + `biome` + `knip` + `vitest` + `test:replay` + `vite build`); also runs as git `pre-commit`
-- `npm run test:e2e` — Playwright E2E on ports 3100/5174 against `spendgate_test` (required by `/slice-finish` and CI)
+- `npm run check` — Full gate (`tsc` + boundaries + `check:process` + `biome` + `knip` + `vitest` with skip report + `test:replay` + `vite build`); also runs as git `pre-commit` and in CI. `check:process` = `check-skips`, `check-product-refs`, `check-slice-preconditions`, `check-claude-refs`.
+- `npm run test:e2e` — Playwright E2E on ports 3100/5174 against `spendgate_test`, then the Playwright skip report (required by `/slice-finish` and CI)
+- `npm run handoff [-- <n>]` — handoff package to the clipboard (`/devir`)
+- CI jobs: `check` and `adr-gate` (`ci.yml`); `product-sync` and `oddities` (`pr-meta.yml`, non-draft PRs only). These four names are fixed; the ruleset requires them by name (G13B.3).
 
 ## Advisor Rule
+**Yalnız metin.**
 - `/advisor fable` is OFF by default (keep it OFF while an external Principal Critic review is active).
 - Turn it on only inside single-agent Plan Mode for these v3 high-risk points (ADR-0008 §9), or after 2 consecutive architectural blockers:
   - **Slice 15:** e-Fatura XML security + mapping rules.
@@ -40,23 +44,40 @@ Project rules come before user-level skills (proje kuralları kullanıcı düzey
   - **Slice 23:** signature verification.
 
 ## Working Protocol
-- Explain in direct, concise Turkish; keep all code, identifiers, tests, and commits in English.
-- 1 session = 1 vertical slice = 1 branch = 1 PR.
-- Convert slice acceptance criteria into failing tests before implementation.
-- Never implement out-of-scope ideas mid-slice; park them via `gh issue create --label idea`.
-- After 2 failed fix attempts on the same issue, stop patching and propose resetting to clean state.
+- Explain in direct, concise Turkish; keep all code, identifiers, tests, and commits in English. **Yalnız metin.**
+- 1 session = 1 vertical slice = 1 branch = 1 PR. **Yalnız metin.**
+- Convert slice acceptance criteria into failing tests before implementation. **Yalnız metin.**
+- A skipped test is never committed silently. Mechanism: `scripts/check-skips.mjs` + `tests/skip-allowlist.json` (every skip registered with issue and `ci: run|skip`; `.only` never; report counts per file; AC13B.1); `gate-runner` relays the script's count line; `/slice-finish` runs `check-skips --changed main` (AC13B.2).
+- Never implement out-of-scope ideas mid-slice; park them via `gh issue create --label idea`. Oddities noticed during a slice become issues at once. Mechanism (partial): the `oddities` PR job requires a `## Gözlenen tuhaflıklar` section with `#N` or `yok` (AC13B.13); **whether the list is complete is yalnız metin.**
+- After 2 failed fix attempts on the same issue, stop patching and propose resetting to clean state. **Yalnız metin.**
 - **Context:** when context use passes 60%, hand off with `/devir` (`npm run handoff -- <n>`). **Yalnız metin; izlemek ürün sahibinin işidir** (AC13B.12): no hook receives the context percentage, and the user-level status line that shows it is not in the repository. `/slice-pause` always ends with `npm run handoff -- <n>`.
-- **Dual-Filter Slice Flow:** no branch, migration, or red test until the `0 diff` read-only Plan Mode discovery (`file:line` facts), architectural seam decisions, and (if UI changes) the Eşik v4 ASCII mockup are approved.
-- **Pre-Feature Safe Refactoring:** before adding a feature to a file at `300+` lines (cap `350`), split it by responsibility first while tests are green.
-- **Frozen CSS & Full Design Lock:** `src/client/screens/screens.css` is frozen (`0 diff`). New screen/feature styles go in their own modular `.css` file and obey `scripts/boundaries/design-lock.mjs`: only `tokens.css` variables and `src/client/ui/` primitives; zero raw colours, zero `rgb/hsl/oklch/color-mix`, zero non-token spacing, zero JSX `style`.
-- **Branch Naming & Live Gate:** Feature branches use `slice/<n>-<slug>`; slice ids may carry a letter (`13A` → `slice/13a-<slug>`). No `git push` or PR until live browser verification is approved. Mechanism: `/slice-finish` asks "Canlı kontrol onaylandı mı?" and stops (AC13B.6); `settings.json` `ask` rules on `git push`, `gh pr create`, `gh pr ready` and `gh pr merge` prompt on every path. The only exception is `/slice-pause` opening a Draft PR, and it goes through the same `ask` prompt.
-- **Live Check Migration Rehearsal (ADR-0006):** Şema değiştiren dilimde canlı kontrol listesini vermeden önce ajan: `pg_dump` ile `spendgate_dev_copy` oluşturur → migration'ı kopyada dener → `spendgate_dev`'e uygular → son migration kaydını raporlar → kopyayı siler. `spendgate_dev` hiçbir koşulda DROP/RESET edilmez. Migration `spendgate_dev`'e uygulandıktan sonra commit edilmemiş olsa da değiştirilmez; düzeltme yeni migration ile yapılır. `spendgate_dev_copy` üzerindeki provada yeniden üretmek serbesttir.
+- **Dual-Filter Slice Flow:** no branch, migration, or red test until the `0 diff` read-only Plan Mode discovery (`file:line` facts), architectural seam decisions, and (if UI changes) the Eşik v4 ASCII mockup are approved. Mechanism: `/slice-start` steps; every `G…`/`K…` precondition gets a `KARŞILANDI` / `ENGEL` / `İSTEĞE BAĞLI YOK` line (a `| KALAN: …` suffix for evidence finished later), and a single `ENGEL` stops the plan. The branch's first commit is `docs/discovery/slice-<n>.md`; `scripts/check-slice-preconditions.mjs` fails `check` when it is missing or an id is unanswered, and `/slice-finish` stops on an open `KALAN` that is not `merge sonrası` (AC13B.5).
+- **Spec sync:** `docs/PRODUCT.md` changes with behavior. Mechanism: `scripts/check-product-refs.mjs` (every rule carries an existing ADR item or AC; AC13B.3) and the `product-sync` PR job (behavior paths need a `PRODUCT.md` change or a `PRODUCT: değişmedi — <gerekçe>` body line; AC13B.4).
+- **Pre-Feature Safe Refactoring:** before adding a feature to a file at `300+` lines (cap `350`), split it by responsibility first while tests are green. **Yalnız metin** (the cap itself is checked).
+- **Frozen CSS & Full Design Lock:** `src/client/screens/screens.css` is frozen (`0 diff`). New screen/feature styles go in their own modular `.css` file and obey `scripts/boundaries/design-lock.mjs`: only `tokens.css` variables and `src/client/ui/` primitives; zero raw colours, zero `rgb/hsl/oklch/color-mix`, zero non-token spacing, zero JSX `style`. Mechanism: `design-lock.mjs` in `check`; the `screens.css` freeze is **yalnız metin.**
+- **Branch Naming & Live Gate:** Feature branches use `slice/<n>-<slug>`; slice ids may carry a letter (`13A` → `slice/13a-<slug>`). No `git push` or PR until live browser verification is approved. Mechanism: `/slice-finish` asks "Canlı kontrol onaylandı mı?" and stops (AC13B.6); `settings.json` `ask` rules on `git push`, `gh pr create`, `gh pr ready`, `gh pr merge` and `gh api` prompt in every permission mode. The only exception is `/slice-pause` opening a Draft PR, and it goes through the same `ask` prompt. `gh pr merge … --admin` is denied (AC13B.14).
+- **Live Check Migration Rehearsal (ADR-0006):** Şema değiştiren dilimde canlı kontrol listesini vermeden önce ajan: `pg_dump` ile `spendgate_dev_copy` oluşturur → migration'ı kopyada dener → `spendgate_dev`'e uygular → son migration kaydını raporlar → kopyayı siler. `spendgate_dev` hiçbir koşulda DROP/RESET edilmez. Migration `spendgate_dev`'e uygulandıktan sonra commit edilmemiş olsa da değiştirilmez; düzeltme yeni migration ile yapılır. `spendgate_dev_copy` üzerindeki provada yeniden üretmek serbesttir. Mechanism: `/slice-finish` step 4a with a green `npm run db:check` in the report (AC13B.7); `settings.json` allows only the copy's `createdb`/`pg_restore`/`dropdb` and denies `dropdb spendgate_dev`; `guard-paths.sh` blocks editing committed migrations.
+- **Agent permissions:** the agent never loosens its own permissions. `.claude/settings.json`, `.claude/hooks/`, `.githooks/`, `docs/ROADMAP.md`, `docs/MILESTONES.md` and `docs/archive/` are denied to `Edit`; changes there are prepared as a patch and applied by the product owner. Mechanism: `settings.json` deny rules; `adr-gate` fails on any change to an existing `docs/archive/` file.
+- **Accepted ADRs are immutable** except for an added `Durum:` line (ADR-0008 §2). **Yalnız metin:** `adr-gate` only checks that a protected doc change comes with an ADR change, not what changed inside an accepted ADR (#49).
 
 ## Environment
-- **Local Dev vs E2E Isolation:** live dev runs at `spendgate.localhost:5175` + API `3000` (`spendgate_dev`, `var/storage/spendgate_dev`); its data is never reset. E2E uses `3100/5174` + `spendgate_test`.
-- **Vite 8 Lock:** never run `npm run check` and `npm run test:e2e` in parallel. Port `5175` must be closed before `test:e2e` (single-server lock; `--bypass-lock` is forbidden).
-- New API route prefixes are added only to `src/contracts/api-prefixes.ts`; the `vite.config.ts` dev proxy is generated from that list (ADR-0007 §4).
+- **Local Dev vs E2E Isolation:** live dev runs at `spendgate.localhost:5175` + API `3000` (`spendgate_dev`, `var/storage/spendgate_dev`); its data is never reset. E2E uses `3100/5174` + `spendgate_test`. Mechanism: `tests/db-guard.ts` refuses non-`_test` databases in Vitest and Playwright.
+- **Vite 8 Lock:** never run `npm run check` and `npm run test:e2e` in parallel. Port `5175` must be closed before `test:e2e` (single-server lock; `--bypass-lock` is forbidden). **Yalnız metin.**
+- New API route prefixes are added only to `src/contracts/api-prefixes.ts`; the `vite.config.ts` dev proxy is generated from that list (ADR-0007 §4). Mechanism: the generated proxy itself.
+
+## Known Limits of the Mechanisms (yalnız metin)
+- `ask`/`deny` patterns match how a command is written. `git -C . push`, `sh -c "…"` or an `exec` from inside `node`/`npm` get past them. This layer protects against accidents, not against deliberate evasion.
+- `Edit` deny rules also cover the Bash redirections and file commands Claude Code recognizes (`>`, `tee`, `sed`), but not a `node`/`npm` script that writes the file itself. `Write(...)` deny rules are not matched at all; `Edit(...)` rules cover every file-editing tool.
+- Permission paths written `/path` resolve against the directory Claude Code was started in; start the agent from the repository root.
+- The gate scripts (`scripts/check-*`, `package.json` `check`, `ci.yml`, `pr-meta.yml`) are written and changed by the agent itself; only review protects those changes.
+- `check-product-refs` checks that a reference exists, not that it supports the rule (13A found F3/A1 by hand), nor that a `[#N]` issue is open (AC13B.3).
+- `Skill(name)` deny blocks the model's Skill tool call (AC13B.9 evidence). What happens when the user types `/name` is recorded in `docs/discovery/slice-13b.md` for information only.
+- A changed agent definition may load only in a new session; prove agent behavior from a fresh session (K13B.1).
 
 ## Autonomous Execution Rule
 - Do NOT ask confirmation for routine technical details, file edits, or test runs.
-- Ask questions ONLY when facing a genuine business-rule contradiction in `docs/PRODUCT.md`.
+- Ask a question when facing a genuine business-rule contradiction in `docs/PRODUCT.md`, and stop at exactly these three process points (#44):
+  1. `/slice-finish` live check: "Canlı kontrol onaylandı mı?" (AC13B.6).
+  2. A precondition is `ENGEL` (AC13B.5): no plan, no branch.
+  3. A patch to an edit-denied file (e.g. `.claude/settings.json`, G13B.2) waits for the product owner to apply it.
+- Permission prompts from `ask` rules are not questions the agent asks; they come from Claude Code.
