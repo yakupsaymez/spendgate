@@ -157,6 +157,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 ### Arayüz (I)
 - **I1** Arayüz TR/EN'dir; seçili dil yenileme ve ekran geçişinde korunur, ham çeviri anahtarı görünmez. [ADR-0004 §3] [AC7.2]
 - **I2** Tasarım token + primitif kilidi altındadır; ham renk ve inline `style` `npm run check`'i düşürür. [ADR-0004 §3] [AC7.3]
+- **I3** Veri içermeyen kurulumda her ana ekranın boş durumu bir sonraki adımı söyler (TR ve EN): FINANCE'in Bütçe'si departman yoksa Yönetim'i, varsa zarf limitini; zarf yokken ve kayıt yokken defter, kayıtların onaylanan belgelerle oluşacağını; Yönetim yeni departmanı; OPERATOR'ün Masa'sı belge yüklemeyi gösterir. Ham çeviri anahtarı ve boş tablo iskeleti görünmez. [AC14.4]
 
 ### İşletim (X)
 - **X1** API açılışta journal'ı DB migration kayıtlarıyla karşılaştırır; `PENDING`, `GAP`, `MODIFIED` ya da `UNKNOWN` varsa adlarıyla `exit 1` yapar. Migration'ı açılış değil, açık bir adım uygular. [ADR-0006 §1] [ADR-0006 §2] [ADR-0007 §1] [AC12.4]
@@ -167,6 +168,9 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **X6** Yedek: `pg_dump`, manifest, dosya arşivi, `git bundle`, `SHA256SUMS`; yedek uygulama sessizken alınır. Kaynak depoda eksik ya da bozuk dosya varsa yedek yine yazılır ama `INCOMPLETE` işaretlenir ve betik 3 koduyla çıkar; restore tatbikatı INCOMPLETE yedeği reddeder. [ADR-0007 §9] [AC12.2]
 - **X7** Restore yalnız ayrı bir hedefe yapılır ve manifest'e karşı doğrulanır; `spendgate_dev` hiçbir koşulda hedef değildir. [ADR-0007 §10] [AC12.3]
 - **X8** Canlı geliştirme verisi (`spendgate_dev`) testlerden yalıtılmıştır ve sıfırlanmaz. [ADR-0004 §6] [AC6.4]
+- **X9** Production seed `SPENDGATE_ADMIN_EMAIL` ya da `SPENDGATE_ADMIN_PASSWORD` eksik ya da geçersizken (şifre 12 karakterden kısa) değişkenin adını ve kuralı söyler, değeri basmaz, sıfırdan farklı kodla çıkar ve kullanıcı oluşturmaz. [ADR-0007 §8] [AC14.6]
+- **X10** Her compose birleşiminde (her profil dahil) yayınlanan her port yalnız `127.0.0.1`'e bağlıdır; tek istisna `tls` profilindeki ters vekilin (`proxy`) 80/443 portlarıdır. API, PostgreSQL ve Mailpit hiçbir profilde loopback dışına açılmaz. `npm run check` bunu `docker compose config --no-interpolate` ile denetler. [AC14.5]
+- **X11** CI'daki `smoke` işi imajı derler, compose yığınını dış ağa kapalı (`internal`) bir ağda yer tutucu anahtarlarla kaldırır: `migrate` biter, `/healthz` 120 sn içinde 200 döner, production seed'in FINANCE hesabıyla giriş 200'dür ve boş veride her ana liste ucu 200 döner; LLM sağlayıcısına ağ yolu yoktur. Başarısızlıkta loglar basılır, iş her durumda `down -v` ile biter. [AC14.1] [AC14.2] [AC14.7]
 
 ## 6. Kapsam Dışı (v2.0.0)
 

@@ -273,7 +273,8 @@ Ortak: köşe yarıçapı düğme 6 px, alan/çip/operatör 5 px, `kbd` ve "elle
 - Sol bölme 440 px, sağında `--line`; sağ bölme kalan genişlik. **Her birinin kendi kaydırması vardır.** Sağ bölmenin başlığı ve eylemleri yapışkandır.
 - İlk açılışta listenin ilk belgesi seçili gelir ve sağda açıktır; URL'ye `doc` yazılmaz.
 - Seçim değişince sağ bölme yerinde güncellenir: animasyon yok, kaydırma başa döner.
-- Sağ bölme hiç kapanmaz. Liste boşsa "Bu süzgeçte belge yok." yazar.
+- Sağ bölme hiç kapanmaz. Liste boşsa "Bu süzgeçte belge yok. Yeni belgeyi Belge yükle ile ekleyin." yazar.
+- **Boş durumlar sonraki adımı söyler (AC14.4).** Yalnız metindir, mevcut `.empty` sınıfıyla çizilir; boşken tablo iskeleti çizilmez. Masa (yalnız OPERATOR): Belge yükle. Bütçe (FINANCE'in ilk ekranı) sol bölme: departman yoksa "Önce Yönetim'de departman ve operatör açın", varsa Zarf limiti. Bütçe sağ bölmesi zarf yokken: defterin ilk zarf ve ilk onayla oluşacağı. Defter kayıtları boşken: kayıtların onaylanan belgelerle oluşacağı. Yönetim › Departmanlar: Yeni departman. Bütçe'deki iki metin departman ve zarf sorgularının ikisi de bitince görünür; bekleme sırasında yalnız yükleniyor göstergesi vardır.
 
 ### 7.2 Hover
 - Hover **yalnız zemin tonu** verir (satır, palet seçeneği, süzgeç `--s1`; düğme `--s2`).

@@ -29,10 +29,11 @@ Each rule names the mechanism that enforces it, or is marked **yalnız metin** (
 
 ## Commands
 - `npm run check:fast` — Fast TypeScript check (`tsc --noEmit`)
-- `npm run check` — Full gate (`tsc` + boundaries + `check:process` + `biome` + `knip` + `vitest` with skip report + `test:replay` + `vite build`); also runs as git `pre-commit` and in CI. `check:process` = `check-skips`, `check-product-refs`, `check-slice-preconditions`, `check-claude-refs`.
+- `npm run check` — Full gate (`tsc` + boundaries + `check-ports` + `check:process` + `biome` + `knip` + `vitest` with skip report + `test:replay` + `vite build`); also runs as git `pre-commit` and in CI. `check:process` = `check-skips`, `check-product-refs`, `check-slice-preconditions`, `check-claude-refs`.
 - `npm run test:e2e` — Playwright E2E on ports 3100/5174 against `spendgate_test`, then the Playwright skip report (required by `/slice-finish` and CI)
+- `npm run smoke` — container smoke test (AC14.1, AC14.2): builds `spendgate:smoke`, starts compose as project `spendgate-smoke` on an internal-only network with placeholders (`.env` is never read), seeds, calls every list endpoint, always `down -v`. `npm run smoke -- --livecheck up|down [--port N]` starts an empty installation for live checks (`spendgate-livecheck`, placeholder FINANCE `finance@livecheck.local` / `livecheck-pass-1234`).
 - `npm run handoff [-- <n>]` — handoff package to the clipboard (`/devir`)
-- CI jobs: `check` and `adr-gate` (`ci.yml`); `product-sync` and `oddities` (`pr-meta.yml`, non-draft PRs only). These four names are fixed. The `main-branch-lock` ruleset requires all four by name (G13B.3, verified in `docs/discovery/slice-14.md`).
+- CI jobs: `check` and `adr-gate` (`ci.yml`); `product-sync` and `oddities` (`pr-meta.yml`, non-draft PRs only). These four names are fixed. The `main-branch-lock` ruleset requires all four by name (G13B.3, verified in `docs/discovery/slice-14.md`). `smoke` (`ci.yml`) is the fifth fixed name; it is not required until the product owner adds it to the ruleset after merge (G14.1), and until then its being required is **yalnız metin.**
 
 ## Advisor Rule
 **Yalnız metin.**
