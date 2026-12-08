@@ -1,0 +1,33 @@
+# Dilim 13B — Keşif ve Ön Koşul Kanıtı
+
+Dal: `slice/13b-process-mechanisms`. Bu dosya dalın ilk commit'idir (AC13B.5).
+Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YOK: <sonuç>`; kanıtı dilim içinde ya da merge sonrasında tamamlanacak kısım `| KALAN: <adım>` ile yazılır.
+
+## Ön koşullar
+
+- **G13B.1** KARŞILANDI: `.claude/agents/{gate-runner,adversarial-reviewer,xray-explorer}.md` dilim başında izlenmiyordu (`git status` → `?? .claude/agents/`); üçü `cmp` ile `~/.claude/agents/` kopyalarıyla birebir aynı.
+- **G13B.2** KARŞILANDI: ürün sahibi patch'i canlı kontrolden önce uygulamayı taahhüt etti | KALAN: Filtre 2 adım 6–7 — patch `var/patches/13b-settings.patch`, ürün sahibi uygular, ajan `chore(13b): apply settings patch (G13B.2)` olarak commit'ler; commit öncesi `git diff .claude/settings.json` patch ile birebir aynıdır.
+- **G13B.3** KARŞILANDI: bugünkü ruleset `main-branch-lock` (id 28837103) zorunlu denetimleri `check`, `adr-gate` (`gh api repos/{owner}/{repo}/rulesets/28837103`) | KALAN: merge sonrası — `product-sync` ve `oddities` iş adlarıyla ruleset'e eklenir (adlar sabittir).
+- **K13B.1** KARŞILANDI: belge — "When multiple subagents share the same name, Claude Code uses the one from the higher-priority location" (`.claude/agents/` öncelik 3, `~/.claude/agents/` öncelik 4); dosya değişikliği yeniden başlatmadan algılanır (code.claude.com/docs/en/sub-agents, "Choose the subagent scope") | KALAN: deney — proje `gate-runner.md` çıktısının ilk satırı sabit `gate-runner: proje tanımı`; kullanıcı kopyasında bu işaret yok. Kanıt, işaretin çıktıda görünmesidir; görünmezse yeni oturumda tekrarlanır.
+- **K13B.2** KARŞILANDI: `context_window.used_percentage` yalnız durum satırı stdin'inde gelir; hiçbir hook girdisi bu alanı taşımaz (code.claude.com/docs/en/statusline "Context window fields"; hooks "Common input fields"). Köprü teknik olarak mümkündür (`~/.claude/plugins/claude-hud/heartbeat.json` `used_percentage` taşır) ama kullanıcı düzeyi bir eklentiye bağlıdır ve repoda değildir; bu yüzden AC13B.12 için (ii) "yalnız metin" seçilir. Kullanıcının HUD'ı yüzdeyi gösterir; proje `statusLine` HUD'ı ezeceği için eklenmez.
+- **K13B.3** KARŞILANDI: "Permission syntax: `Skill(name)` for exact match, `Skill(name *)` for prefix match with any arguments" (code.claude.com/docs/en/skills, "Restrict Claude's skill access"). Her kapalı skill için iki deny kuralı yazılır. Deny'ın kullanıcının `/name` yazmasına etkisi belgede yok.
+- **K13B.4** KARŞILANDI: Vitest JSON raporu `numPendingTests` (`mode === "skip"` ya da `state === "skip"` sayılır; `node_modules/vitest/dist/chunks/cli-api.9v9AxcPO.js:10294`) ve `numTodoTests` (`node_modules/vitest/dist/chunks/plugin.d.Bx2wJglX.d.ts:3146`); test başına `assertionResults[].status`. Playwright JSON raporu `stats.skipped` (`node_modules/playwright/types/testReporter.d.ts:290`); test başına `suites[].specs[].tests[].status`.
+- **K13B.5** KARŞILANDI: belge — "Rules are evaluated in order: deny, then ask, then allow"; "a matching ask rule prompts even when a more specific allow rule also matches"; auto kipinde "Ask rules that match on a command's content … fall back to a permission prompt"; açık ask kuralları `bypassPermissions` dahil hiçbir kipte otomatik onaylanmaz (permissions, permission-modes "Actions no mode auto-approves"). `acceptEdits` için belge sessiz | KALAN: patch uygulandıktan sonra zararsız deney; soru açılmazsa oturum yeniden başlatılıp tekrar denenir; izin kipi buraya yazılır.
+
+## Ek keşif
+
+- **E1 (PRODUCT M2 dayanağı):** `grep -nE "0, ?1, ?10, ?20|vat_rate|KDV oran" docs/archive/ROADMAP-v1-v2.md docs/adr/*.md` yalnız `docs/archive/ROADMAP-v1-v2.md:142` (AC10.2, "çoklu KDV oranlı") verir; {0,1,10,20} kümesini koyan bir v1/v2 AC'si ya da ADR maddesi yoktur. AC15.5 (`docs/ROADMAP.md:160`) vergi türünü sınırlar, oran kümesini değil. **Karar (ürün sahibi):** `[AC15.5]` M2'den kalkar; `vat_rate ∈ {0, 1, 10, 20}` ifadesi §5'ten çıkar ve §8'e `[#41]` ile taşınır (tevkifat kümesiyle aynı biçim). M2 `[ADR-0002 §1] [AC1.1]` ile kalır. Döngüsel atıf #41'e yorum olarak yazılır.
+- **E2 (ask/allow önceliği):** "first match in that order determines the outcome, and rule specificity doesn't change the order" → `allow Bash(gh pr *)` varken `ask Bash(gh pr merge *)` soru açar. `/slice-merge` merge'i ajanın Bash aracıyla çalıştırdığı için düz merge `deny` olamaz, yalnız `ask`. `Bash(gh pr merge * --admin*)` `gh pr merge --admin 12`'yi yakalamaz (`*` önünde boşluk ister); ek deny `Bash(gh pr merge --admin*)`. Deny/ask kuralları baştaki ortam değişkeni atamasının ötesinde de eşleşir; allow eşleşmez (permissions "Wildcard patterns", "Wrappers").
+- **Atlama yerleri (AC13B.1):** `e2e/design-audit.spec.ts:9` (`test.skip`, `SPENDGATE_DESIGN_AUDIT=1`), `tests/restore-drill-fixture.test.ts:18` (`describe.skipIf`, `SPENDGATE_DRILL_FIXTURE=1`, 1 test), `tests/healthz.test.ts:42` (`it.skipIf` root), `tests/backup-script.test.ts:81,112` (`ctx.skip`, pg_dump sürümü), `tests/invoice-key.test.ts:84` (`ctx.skip`, ICU kolasyonu). Eleştirmen listesindeki iki dosyanın dışında üç dosya bulundu.
+- **Yol çapası:** proje `settings.json` içindeki `/path` = `<birincil çalışma dizini>/path` (permissions "Read and Edit"); ajan repo kökünden başlatılır.
+- **Edit deny ve Bash:** Edit/Read deny tanınan Bash yönlendirmelerini ve dosya komutlarını (`>`, `tee`, `sed`) keser; dosyayı kendisi açan bir `node`/`npm` betiğini kesmez.
+- **Domain:** `src/domain/` ve `src/contracts/` altında `Date.now(`, `Math.random(` ya da `https` içe aktarımı yok; AC13B.10 kuralları ana dalı kırmaz.
+- **PRODUCT referans simülasyonu:** §2–§7'de 150 kural satırı; AC tanımı `**ACn.m**` ya da `**ACn.m (…)**` kabul edilince kırık referans 0.
+
+## Sabit adlar
+
+- CI iş adları (G13B.3): `product-sync`, `oddities` (`.github/workflows/pr-meta.yml`).
+
+## Deney sonuçları
+
+(Filtre 2'de doldurulur.)
