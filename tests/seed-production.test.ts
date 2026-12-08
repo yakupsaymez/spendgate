@@ -39,12 +39,19 @@ describe("production seed: exactly one FINANCE, only into an empty user table", 
     expect(await conn.db.select().from(users)).toHaveLength(1);
   });
 
-  it("rejects a short password or an invalid email before touching the database", async () => {
-    await expect(seedFirstFinance(conn.db, { ...ADMIN, password: "short" })).rejects.toThrow(
-      /password/,
-    );
+  it("names the broken rule, never the password itself, before touching the database", async () => {
+    const short = "elevenchars";
+    const tooShort = seedFirstFinance(conn.db, { ...ADMIN, password: short });
+    await expect(tooShort).rejects.toThrow(/password: must be at least 12 characters/);
+    await expect(tooShort).rejects.not.toThrow(new RegExp(short));
+    await expect(
+      seedFirstFinance(conn.db, { ...ADMIN, password: "x".repeat(257) }),
+    ).rejects.toThrow(/password: must be at most 256 characters/);
     await expect(seedFirstFinance(conn.db, { ...ADMIN, email: "not-an-email" })).rejects.toThrow(
-      /email/,
+      /email: must be a valid e-mail address/,
+    );
+    await expect(seedFirstFinance(conn.db, { email: "", password: "" })).rejects.toThrow(
+      /email: must be a valid e-mail address; password: must be at least 12 characters/,
     );
     expect(await conn.db.select().from(users)).toEqual([]);
   });

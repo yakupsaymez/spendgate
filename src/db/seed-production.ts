@@ -8,6 +8,22 @@ import { users } from "./schema";
 
 const adminSchema = z.object({ email: emailSchema, password: newPasswordSchema });
 
+/** The rule each field broke, never its value (the password must not reach logs). */
+function brokenRules(error: z.ZodError): string {
+  const byField = new Map<string, string>();
+  for (const issue of error.issues) {
+    const field = issue.path.join(".");
+    if (byField.has(field)) continue;
+    if (field === "email") byField.set(field, "must be a valid e-mail address");
+    else if (issue.code === "too_small")
+      byField.set(field, `must be at least ${issue.minimum} characters`);
+    else if (issue.code === "too_big")
+      byField.set(field, `must be at most ${issue.maximum} characters`);
+    else byField.set(field, "is invalid");
+  }
+  return [...byField].map(([field, rule]) => `${field}: ${rule}`).join("; ");
+}
+
 /**
  * ADR-0007: the only production seed. Opens exactly one FINANCE account whose password comes from
  * the environment, and only into an empty `users` table; FINANCE then creates departments and the
@@ -18,10 +34,8 @@ export async function seedFirstFinance(
   input: { email: string; password: string },
 ): Promise<void> {
   const parsed = adminSchema.safeParse(input);
-  if (!parsed.success) {
-    const fields = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
-    throw new Error(`invalid first FINANCE account: ${fields}`);
-  }
+  if (!parsed.success)
+    throw new Error(`invalid first FINANCE account: ${brokenRules(parsed.error)}`);
   const { email, password } = parsed.data;
   const passwordHash = await hashPassword(password);
   await db.transaction(async (tx) => {

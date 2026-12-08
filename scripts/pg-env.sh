@@ -23,6 +23,8 @@ load_pgpassword() {
   value="${value#\"}"
   value="${value%\'}"
   value="${value#\'}"
+  # Read it the way docker compose does: `$$` in .env is one literal `$`.
+  value="${value//\$\$/\$}"
   if [ -n "$value" ]; then export PGPASSWORD="$value"; fi
   return 0
 }

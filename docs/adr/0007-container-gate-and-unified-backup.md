@@ -43,7 +43,7 @@ ADR-0001..0006 aynen geçerlidir.
    - Derleme config'leri (`vite.config.ts`, `vite.server.config.ts`) `tests/` ve `e2e/` altından import edemez; bu klasörler build context'inde yoktur. Vitest ayarları `vitest.config.ts`'te durur. Kural `scripts/check-boundaries.mjs`'tedir.
    - Compose sırası `postgres:18` → `migrate` (tek seferlik) → `api` (tek replika, `init: true`) → `mailpit`.
    - `postgres:18` imajının `VOLUME`'u `/var/lib/postgresql`'dir (`PGDATA=/var/lib/postgresql/18/docker`); adlandırılmış hacim buraya bağlanır.
-   - Portlar dev ve E2E ile çakışmaz: HTTP 3200, PG `127.0.0.1:5433`, Mailpit `127.0.0.1:8125`. `APP_ORIGIN` yayınlanan HTTP portundan üretilir.
+   - Bütün portlar yalnız loopback'e açılır ve dev ile E2E ile çakışmaz: HTTP `127.0.0.1:3200`, PG `127.0.0.1:5433`, Mailpit `127.0.0.1:8125`. `APP_ORIGIN` yayınlanan HTTP portundan üretilir.
    - Healthcheck `node` ile yazılır; slim imajda curl yoktur.
    - Dosya deposu `./var/compose/storage` bind mount'udur, böylece yedek makineden arşivlenebilir.
 7. **LLM adaptörü (ADR-0002 §8):** Seçim yalnız `env.ts`'te yapılır.

@@ -1,3 +1,4 @@
+import "./budget.css";
 import { useEffect, useRef, useState } from "react";
 import type { EnvelopeRow } from "../../api";
 import { errorCodeOf } from "../../api-error";

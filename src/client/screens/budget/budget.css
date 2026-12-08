@@ -1,0 +1,8 @@
+/* Slice 12 budget bar fix (DESIGN §8.6). Tokens only; screens.css stays untouched.
+   With no envelope there is no period switcher (.seg, whose auto margin pushes the rest right),
+   so "Zarf limiti" sat at the left and its right-anchored popover (#up-pop) left the screen. */
+@layer screens {
+  #bar > .up:first-child {
+    margin-left: auto;
+  }
+}

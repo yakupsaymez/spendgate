@@ -1,6 +1,7 @@
 # ADR-0007: postgres → migrate (one-shot) → api (one process, one replica; worker inside, ADR-0005).
-# Host ports avoid local dev (3000, 5175, 5432) and E2E (3100, 5174). APP_ORIGIN is built from the
-# same SPENDGATE_HTTP_PORT that is published, so emailed /approve links and the Origin guard match.
+# Every port is published on loopback only. Host ports avoid local dev (3000, 5175, 5432) and E2E
+# (3100, 5174). APP_ORIGIN is built from the same SPENDGATE_HTTP_PORT that is published, so
+# emailed /approve links and the Origin guard match.
 name: spendgate
 
 x-app-env: &app-env
@@ -58,7 +59,7 @@ services:
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
       ANTHROPIC_TIMEOUT_MS: ${ANTHROPIC_TIMEOUT_MS:-60000}
     ports:
-      - "${SPENDGATE_HTTP_PORT:-3200}:3000"
+      - "127.0.0.1:${SPENDGATE_HTTP_PORT:-3200}:3000"
     # Bind mount so scripts/backup.sh can archive the store from this machine.
     volumes:
       - ./var/compose/storage:/app/var/storage
