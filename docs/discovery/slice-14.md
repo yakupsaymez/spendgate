@@ -40,6 +40,7 @@ Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YO
 
 ### Süreç
 - Ruleset `main-branch-lock` (id 28837103) zorunlu denetimleri: `adr-gate`, `check`, `product-sync`, `oddities` (`gh api repos/{owner}/{repo}/rulesets/28837103`, bu dilimde okundu) → G13B.3 tamamlanmış; `CLAUDE.md:35` bayattır.
+- **Deney (S3):** argümanlı `gh api repos/{owner}/{repo}/rulesets/28837103` otomatik kipte `settings.json` `ask` kuralıyla izin sorusu açtı (ürün sahibi gözlemi; ajan yalnız çağrının onaydan sonra döndüğünü görür). Aynı çağrı `/slice-finish` öncesinde yeniden koştu ve zorunlu denetimleri `adr-gate`, `check`, `product-sync`, `oddities` olarak döndürdü. Argümansız `gh api` denenmedi; onun için kural yoktur.
 - İzin: `Bash(npm *)`, `Bash(node *)`, `Bash(docker compose *)` izinli (`.claude/settings.json:5,7,8`); yeni izin gerekmez.
 
 ## Onay koşulları (Filtre 1 revizyon 2 onayı)
@@ -59,9 +60,10 @@ Her biri `/slice-finish` raporunda numarasıyla sonuçlandırılır.
 - **K1** KARŞILANDI: `e2e/first-run.spec.ts` TR ve EN'de doğruluyor: Bütçe sol (`emptyNoDepartments`, sonra `empty`) ve sağ bölme (`noEnvelopeLedger`), seçili zarfın defter kayıtları (`entries.empty`), Yönetim › Departmanlar, OPERATOR Masa'sı. Her birinde sözlük anahtarı yolu yok (`flattenDictionary`) ve kapsamda `table`/`thead` yok.
 - **K2** KARŞILANDI: `beforeAll` `information_schema.tables` (`public`, `BASE TABLE`) üzerinde her tabloyu sayar; `users` 1 (FINANCE), diğerleri 0. CASCADE: `tests/db-guard.ts:24`.
 - **K3** KARŞILANDI: `scripts/smoke.mjs` `composeEnv` yalnız `PATH`, `HOME`, `DOCKER_*` ve yer tutucuları geçirir; `tests/smoke.test.ts` ortama konan sahte `ANTHROPIC_API_KEY` ve `DATABASE_URL`'in plana girmediğini doğrular. `--livecheck` aynı fonksiyonu kullanır.
-- **K4** KARŞILANDI: yoklama `--client` kipinde ağın içinden; yerel koşuda `/healthz 200 after 20 ms (limit 120000 ms)`.
+- **K4** KARŞILANDI: yoklama `--client` kipinde ağın içinden; yerel koşuda `/healthz 200 after 20 ms (limit 120000 ms)`. Bu sayı istemcinin başlangıcından ölçülür ve arada seed adımı vardır. Bu yüzden `hostSmoke` `up -d` döner dönmez tek seferlik bir `--healthz` istemcisi koşturur ve süreyi host saatiyle ölçer. İstemci konteynerinin açılışı da bu süreye dahildir, yani sayı bir üst sınırdır ve 120 sn'yi aşarsa smoke düşer. Yerel koşu: `/healthz 200 within 1486 ms of \`up -d\` returning (host clock, upper bound)`.
 - **K5** KARŞILANDI: `npm run test:e2e` (37 geçti, 1 izinli atlama; sıra seed → chromium → first-run) sonrasında DB first-run durumundayken `npm run check` yeşil (vitest 543/543, 1 izinli atlama). Vitest kendi tablolarını her dosyada truncate/seed ettiği için etkilenmez. Tek spec (`npx playwright test e2e/desk.spec.ts`): dosya filtresi bağımlılık ve teardown projelerine uygulanmaz; `seed` + 6 desk testi + 2 `first-run` testi koşar (9/9).
 - **K6** KARŞILANDI: `smoke` işi `actions/checkout@v4`, `actions/setup-node@v4`; `tests/smoke.test.ts` denetler.
 - **K7** KARŞILANDI: `budget.tsx` boş metinleri `envelopes.isSuccess && departments.isSuccess` iken gösterir; beklemede tek `<Loading />`.
 - **Bilinçli kırmızı:** çerezsiz istemciyle smoke `GET /auth/me: 401` ile düştü, loglar basıldı, `down -v` çalıştı (kalan konteyner 0). Kısa şifre ve `0.0.0.0` portu Vitest'te kırmızı vakalardır.
-- **Commit sırası sapması:** pre-commit her commit'te tam `npm run check`'i çalışma ağacında koştuğu için ayrı kırmızı-test commit'i atılamaz; testler uygulamadan önce kırmızı koşturuldu, commit'ler AC grubuna göre yeşil atıldı.
+- **Commit sırası sapması:** pre-commit her commit'te tam `npm run check`'i çalışma ağacında koştuğu için ayrı kırmızı-test commit'i atılamaz; testler uygulamadan önce kırmızı koşturuldu, commit'ler AC grubuna göre yeşil atıldı. Park: [#60] (`SPENDGATE_WIP=1` bunu karşılamaz: `check:fast` var olmayan sembolü import eden kırmızı testte de düşer ve mesaj `wip(...)` olmak zorundadır).
+- **Livecheck egress:** `docker-compose.livecheck.yml` `internal` ağda değildir; yer tutucu anahtarla bile yüklenen belge sağlayıcıya gider. Koruma yalnız metindir: canlı kontrolde belge yüklenmez. Park: [#61].

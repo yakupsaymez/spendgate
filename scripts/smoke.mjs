@@ -4,13 +4,15 @@
 //
 //   node scripts/smoke.mjs                       build, start, seed, run the client, always `down -v`
 //   node scripts/smoke.mjs --client              inside the compose network (docker-compose.smoke.yml)
+//   node scripts/smoke.mjs --healthz             inside the network: only the /healthz poll
 //   node scripts/smoke.mjs --livecheck up|down [--port N]
 //   node scripts/smoke.mjs --plan                print the plan as JSON (tests/smoke.test.ts)
 //
 // docker compose never inherits this process's environment: it gets PATH, HOME, DOCKER_* and the
 // placeholders below, and `--env-file /dev/null`, so neither a shell export nor .env reaches the
 // interpolation. The placeholder ANTHROPIC_* key satisfies production config (ADR-0007 §7); the
-// smoke network has no egress, so it is never sent anywhere.
+// smoke network has no egress, so it is never sent anywhere. The livecheck stack DOES have egress
+// (#61): never upload a document there.
 import { spawnSync } from "node:child_process";
 
 const HEALTHZ_DEADLINE_MS = 120_000;
@@ -102,12 +104,27 @@ function assertMigrated(stack, env) {
   console.log("smoke: migrate exited 0");
 }
 
+/**
+ * AC14.1 on the host clock, from `up -d` returning. The network has no host port, so a one-off
+ * client polls from inside; its container start is included, so the number is an upper bound.
+ */
+function hostHealthz(stack, env) {
+  const upReturned = Date.now();
+  compose(stack, env, ["run", "--rm", "smoke", "node", "/smoke/smoke.mjs", "--healthz"]);
+  const ms = Date.now() - upReturned;
+  if (ms > HEALTHZ_DEADLINE_MS) throw new Error(`/healthz took ${ms} ms after \`up -d\` returned`);
+  console.log(
+    `smoke: /healthz 200 within ${ms} ms of \`up -d\` returning (host clock, upper bound)`,
+  );
+}
+
 function hostSmoke() {
   const stack = STACKS.smoke;
   const env = composeEnv(stack, process.env);
   let failed = false;
   try {
     compose(stack, env, ["up", "--build", "-d"]);
+    hostHealthz(stack, env);
     assertMigrated(stack, env);
     compose(stack, env, ["run", "--rm", "seed"]);
     const origin = appOrigin(stack, env);
@@ -222,7 +239,9 @@ async function main(argv) {
     };
     console.log(JSON.stringify(plan));
   } else if (argv[0] === "--client") await client();
-  else if (argv[0] === "--livecheck") {
+  else if (argv[0] === "--healthz") {
+    console.log(`smoke: /healthz 200 after ${await waitForHealthz()} ms (client clock)`);
+  } else if (argv[0] === "--livecheck") {
     const portAt = argv.indexOf("--port");
     livecheck(argv[1], portAt === -1 ? undefined : Number(argv[portAt + 1]));
   } else if (argv.length === 0) hostSmoke();
