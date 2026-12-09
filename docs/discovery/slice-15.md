@@ -1,0 +1,88 @@
+# Dilim 15 — Keşif ve Ön Koşul Kanıtı
+
+Dal: `slice/15-einvoice-xml`. Bu dosya dalın ilk commit'idir (AC13B.5).
+Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YOK: <sonuç>`; dilim içinde tamamlanacak kanıt `| KALAN: <adım>` ile yazılır.
+Kaynak kökü (repo dışı): `~/spendgate-kaynak/gib-20261209/` (aşağıda `GIB/`). Safari Türkçe dosya adlarını bozdu; yollar bozuk haliyle, tırnakla verilir.
+
+## Ön koşullar
+
+- **G15.1** KARŞILANDI: `GIB/` altında `e-FaturaPaketi/`, `UBLTR_1.2.1_Paketi/`, `UBLTR_1.2.1_Kilavuzlar/`, `SHA256SUMS` (135 satır), `KAYNAK.txt` (indirme 2026-12-09; şematron 2026-08-21, en yeni UBL-TR örneği 2026-01-12, Kod Listeleri V 1.43 2026-07-27). Kanıt: `cd ~/spendgate-kaynak/gib-20261209 && shasum -a 256 -c SHA256SUMS | grep -vc ': OK$'` → `0`.
+- **G15.2** İSTEĞE BAĞLI YOK: `eval/private/` yok. K15.3 ve K15.5 yalnız GİB örnekleriyle ölçüldü (36 `Invoice` köklü örnek, 50 satır). Sınır: gerçek faturadaki hassasiyet ve yuvarlama dağılımı ölçülmedi; özellikle 3–4 ondalıklı birim fiyat taşıyabilen akaryakıt/enerji faturaları için AC15.6 kuralı (ii) gerçek veride yeniden değerlendirilir (yeni ADR ile).
+- **G15.3** KARŞILANDI: `COMPANY_TAX_ID=1234567890` (ürün sahibi onayı, N2). Alıcısı bu değer olan örnekler: `UBLTR_1.2.1_Paketi/xml/TemelFaturaOrnegi.xml`, `HASTANE.xml`. Alıcısı farklı olanlar (AC15.10 negatifleri): `TicariFaturaOrnegi` 9205121120, `TEVKIFAT` 1870200192, `IadeFaturasiOrnegi` 1288331521, `OTV` 333063526, `OZELMATRAH` 39586528950, `ISTISNA-2` 8720013735, `IHRACAT`/`YOLCUBERABER` 1460415308, `HKS-Ornek1/2` 1111111157, YTB/IDIS/SARJ 3333333888, `e-FaturaPaketi/xml/1_…7_` 9999999999, `TEKNOLOJI_DESTEK` 99999999999; `ISTISNA-1`'de alıcı VKN/TCKN yok.
+- **K15.1** KARŞILANDI: UBL-TR 1.2.1; Kod Listeleri V 1.43 (`GIB/UBLTR_1.2.1_Kilavuzlar/UBLTR_1.2.1_K_çlavuzlar/KOD LòSTELERò/UBL-TR Kod Listeleri - V 1.43.pdf`). `InvoiceTypeCode`: PDF s.6–7 §1.4; şematrondaki tam liste `GIB/e-FaturaPaketi/schematron/UBL-TR_Codelist.xml:10` — SATIS, IADE, TEVKIFAT, TEVKIFATIADE, ISTISNA, OZELMATRAH, IHRACKAYITLI, SGK, KOMISYONCU, HKSSATIS, HKSKOMISYONCU, KONAKLAMAVERGISI, SARJ, SARJANLIK, TEKNOLOJIDESTEK, YTBSATIS, YTBIADE, YTBISTISNA, YTBTEVKIFAT, YTBTEVKIFATIADE (20). `ProfileID`: PDF s.20–21 §2.2 (TEMELFATURA, TICARIFATURA, YOLCUBERABERFATURA, EARSIVFATURA, IHRACAT, OZELFATURA, KAMU, HKS, STDKODFATURA, TEMELIRSALIYE, HKSIRSALIYE, ENERJI, ILAC_TIBBICIHAZ, YATIRIMTESVIK, IDIS, IDISIRSALIYE); şematron `UBL-TR_Codelist.xml:5` (TICARIFATURA, TEMELFATURA, YOLCUBERABERFATURA, IHRACAT, OZELFATURA, KAMU, HKS, ENERJI, ILAC_TIBBICIHAZ, YATIRIMTESVIK, IDIS) + `:6` (EARSIVFATURA). Tutarsızlık: `STDKODFATURA` PDF'te var, şematronda yok; izin listesi (TEMELFATURA, TICARIFATURA) ikisinin kesişimindedir, etkisi yok.
+- **K15.2** KARŞILANDI: KDV = `0015` "Gerçek Usulde Katma Değer Vergisi" (Kod Listeleri PDF s.13 §1.9, Vergi Kodları Listesi). KDV tevkifatı `WithholdingTaxTotal` altında kodlanır (PDF s.14 "bu eleman WithholdingTaxTotal elemanı altında bulunduğunda … aşağıdaki kod listesi"): `601–627` kısmi oranlı (s.14–15), `801–825` 10/10 (s.15); şematron `UBL-TR_Codelist.xml:16` (`WithholdingTaxType`) ve `:17` (`WithholdingTaxTypeWithPercent`, kod+yüzde çiftleri, ör. `60690`). `9015` PDF vergi listesinde yok (s.13–14) ama şematron `TaxType`'ta hâlâ var (`UBL-TR_Codelist.xml:15`); izin listesi yalnız `0015` olduğundan etkisiz. Örnek: `GIB/UBLTR_1.2.1_Paketi/xml/TEVKIFAT.xml:125-136` (606, `Percent` 90). Eşleme bulgusu: tevkifatlı belgede `TaxTotal/TaxAmount` KDV − tevkifattır (`TEVKIFAT.xml:112` = 360), tam KDV `TaxSubtotal/TaxAmount`'tadır (`:115` = 3600); başlık KDV'si 0015 alt toplamlarından okunur.
+- **K15.3** KARŞILANDI: Şema hassasiyeti sınırlamaz: `GIB/UBLTR_1.2.1_Paketi/xsdrt/` altında `fractionDigits`/`totalDigits` yok; `AmountType` `xsd:decimal` tabanlıdır (`xsdrt/common/CCTS_CCT_SchemaModule-2.1.xsd:46`). Örneklerde (50 satır): birim fiyatı 2'den fazla ondalıklı 1 satır (`OTV.xml`, `PriceAmount` 6.9324, miktar 922; `LineExtensionAmount` 6391.67, miktar × fiyat 6391.6728, fark −0.0028 TL); miktarı 3'ten fazla ondalıklı 0 satır. Tip/senaryo izin listesinden geçebilecek örneklerde 0. Seçim: AC15.6 kural (ii) (ADR-0010 §9).
+- **K15.4** KARŞILANDI: Ortak Elemanlar V0.7 (`ORTAK ELEMANLAR/UBL-TR Ortak Elemanlar - V 0.7.pdf`) s.13–14 §2.2.3: `ChargeIndicator` zorunlu, "Iskonto ise false, artırım ise true"; belge düzeyi 0..n (s.16), kalem düzeyi 0..n (s.40). Fatura V1.0 (`BELGELER/UBL-TR Fatura - V 1.0.pdf`) s.30–31 §2.3.36. Şematronda `ChargeIndicator` kuralı yok (`grep` sonuçsuz). Örneklerde 80 `ChargeIndicator`'ın 80'i `false`; `true` yok → ek bedel fixture'ı sentetiktir. `HKS-Ornek2.xml`: `ChargeTotalAmount=220` ama indikatörlerin hepsi `false` (örnek kendi içinde tutarsız). `TicariFaturaOrnegi.xml`: `AllowanceTotalAmount` 786.90 satır iskontolarını tekrar eder; belge iskontosu yalnız belge düzeyindeki `cac:AllowanceCharge` elemanlarından okunur (ADR-0010 §7).
+- **K15.5** KARŞILANDI: **0.** M2/M3/M6 üretim mantığı (`src/domain/document.ts:115-160`, `src/domain/invoice-math.ts`) birebir simüle edildi (eşleme ADR-0010 §7). Tip/senaryo izin listesinden geçebilecek ve yalnız KDV taşıyan 9 örneğin 9'u M3'ten geçer: HASTANE, TEVKIFAT, TemelFaturaOrnegi, TicariFaturaOrnegi, `1_TEMEL_FATURA`, `2_TICARI_FATURA`, `3_TICARI_FATURA`, `6_TEMEL_FATURA_KDV_SIFIR`, `7_TICARI_FATURA`. M3'ün reddettiği 10 örneğin hepsi izin listesi dışındadır ve öncelik gereği `UNSUPPORTED_CONTENT` olur: HKS-Ornek2, ISTISNA-1, ISTISNA-2, OTV, OZELMATRAH, YTB_Istisna ×2, YTB_TevkifatIade ×2, TEKNOLOJI_DESTEK. ADR-0008 §3 riski gerçekleşmedi; yeni ADR gerekmez.
+- **K15.6** KARŞILANDI: `saxes@6.0.0` (ISC; tek bağımlılık `xmlchars`; son sürüm 2022-05-17; jsdom'un ayrıştırıcısı). Saf JS, G/Ç içe aktarmaz; DTD işlemez, `doctype` olayı yayar; tanımsız varlık referansı hata verir; derinlik `opentag`/`closetag` sayacıyla uygulanır. Bakım riski: 2022'den beri sürüm yok; yedek aday `fast-xml-parser` 5.12.1 (MIT, 6 bağımlılık, DOCTYPE işleme geçmişinde CVE'ler). | KALAN: Filtre 2 — `tests/einvoice-safe-parse.test.ts` deneyi (DOCTYPE, XXE, billion laughs, derinlik, ağ/dosya erişimi yok).
+
+## Ürün sahibi kararları
+
+- **N1 — 15 dosya sınırı istisnası (~40 dosya):** Dilim 14 N6 emsali. Gerekçe: iki pause yarısı, her yarı ayrı incelenir. `COMPANY_TAX_ID` tek başına 11 dosyaya dokunur (env, compose, smoke, playwright, vitest, restore-drill, testler).
+- **N2 — G15.3:** `COMPANY_TAX_ID=1234567890`; `.env.example`'da "test değeri (G15.3)" yorumuyla durur.
+- **N3 — Canlı kontrol livecheck yığınında:** `npm run smoke -- --livecheck up` (production kipi, `COMPANY_TAX_ID=1234567890`), iş bitince `down`. `spendgate_dev`'de yalnız migration provası + `db:check` + uygulamanın açılması; `spendgate_dev`'e belge yüklenmez.
+- **N4 — ADR-0010 kapısı:** Pause 1 sonunda ADR-0010 `Proposed` olarak ürün sahibine ve dış eleştirmene sunulur; `Accepted` olmadan Pause 2'ye geçilmez.
+- **N5 — XSLT:** GİB şematronu yalnız test kâhinidir. XSLT/şematron motoru yalnız devDependency olur; `dependencies`'e, imaja ve `src/`'ye girmez; `check-boundaries` kanıtlar (ADR-0010 §1).
+- **N6 — ADR numarası:** ADR-0009 Dilim 17'ye ayrılmış kalır; Dilim 15 kararları ADR-0010'dur. ADR-0008'e yalnız durum satırı eklenir.
+- **N7 — `/advisor fable` KAPALI** (dış eleştirmen aktif).
+- **N8 — #61 bu dilimde çözülmez:** canlı kontrol yalnız XML ile; PDF yolu e2e'de fake adaptörle kanıtlanır; canlı listede "PDF/görsel yükleme yok".
+
+## Onay koşulları (plan rev. 1 onayına ekler)
+
+- **E1 — Güvenilmeyen metin sınırı (ADR-0010 §11):** XML'den DB'ye, `audit_events`'e ya da arayüze giden her ham değer sınırlıdır: kodlar (`einvoice_profile`, `einvoice_type`, audit'teki vergi/tevkifat kodu ve para birimi) ≤ 64 karakter ve `[A-Z0-9_]`; `supplier_name` ≤ 256 karakter. Aşan değer → `PARSE_FAILED`; audit'e yalnız ilk 64 karakter + uzunluk yazılır. Her biri için fixture ve test (ör. 10 KB'lık `InvoiceTypeCode`).
+- **E2 — `DROP DEFAULT` etkisi: `documents`'a satır ekleyen her yer** (`grep -rn "insert(documents)\|INSERT INTO documents"` + seed betikleri):
+  - Üretim: `src/server/document-store.ts:99` (tek insert; bütün HTTP yükleme yolları, `src/db/seed-demo.ts:88` `persistExtraction` üzerinden, `src/db/seed-demo-set.ts:135` ve `src/db/dev-expiring-approval.ts:68` HTTP üzerinden, `tests/restore-drill-fixture.test.ts` harness üzerinden buradan geçer).
+  - Doğrudan SQL/Drizzle insert yapan testler: `tests/document-file.test.ts:131`, `tests/duplicates.test.ts:63`, `tests/desk.test.ts:170`, `tests/uploads.test.ts:209`, `tests/uploads.test.ts:236`, `e2e/support/db.ts:80`.
+  - Kesik journal üzerinde (0018 öncesi şema) insert yapan faz testleri: `tests/schema-evolution.test.ts:69,206,216,225,239`, `tests/schema-evolution-outbox.test.ts:58`, `tests/schema-evolution-withholding.test.ts:59,67` — bunlar `source` kolonu olmayan şemaya yazar; contract sonrası şemada koşmuyorlarsa değişmez, koşuyorlarsa `source` yazar (Pause 2'de doğrulanır).
+  - Hepsi contract sonrası `source`'u açıkça yazar. | KALAN: Pause 2 (migration üçlüsü).
+- **E3 — Şematron kâhini ENGEL kuralı:** SaxonJS + SchXslt GİB şematronunu birebir koşamazsa (desteklenmeyen fonksiyon, `queryBinding`, uzantı) AC15.12 atlanmaz, test gevşetilmez, kurallar elle seçilmez; dilim durur ve ENGEL olarak raporlanır.
+- **E4 — İzin listesi tabloları:** `tests/domain-einvoice-gate.test.ts`, `UBL-TR_Codelist.xml:10`'daki 20 `InvoiceTypeCode`'un ve `:5-6`'daki her `ProfileID`'nin tamamını tablo testi olarak içerir; yalnız SATIS/TEVKIFAT ve TEMELFATURA/TICARIFATURA geçer, artı bilinmeyen bir kod. `ISTISNA-1` `PARSE_FAILED`'a kaydığı için (tedarikçi VKN'si 9 hane) `ISTISNA-2` tip karantinasının orijinal fixture'ıdır.
+- **E5 — Onaycı ekranı:** B3'ün e2e kontrolü onaycı ekranını da kapsar (token'lı sayfada XML için `iframe`/`object`/`img` sayısı 0, yalnız indirme).
+- **E6 — Canlı kontrol, zarf adımı:** `temel-satis` yalnız EXTRACTED'a kadar sınanır; SUBMIT yapılmaz. Karar: zarf adımı canlı listeden **çıkar** (EXTRACTED zarf gerektirmez; zarf yalnız SUBMIT'te aranır, PRODUCT E1). FINANCE yalnız departman ve OPERATOR açar.
+
+## Keşif olguları (file:line)
+
+### Yükleme ve çıkarım akışı
+- Route `POST /documents` `src/server/documents.ts:80-123`: `requireSession`, `operatorOnly`, `uploadLimit` (`:30-33`, `MAX_UPLOAD_BYTES + 64 KiB`, aşımda 413 `FILE_TOO_LARGE`), `zValidator("form")`.
+- `inspectUpload` `src/server/upload-intake.ts:20-33`: boyut → 413; boş/bilinmeyen tür → 415 `UNSUPPORTED_FILE_TYPE`; tür başına sınır → 413; sha256 + depo anahtarı. İstemci Content-Type'ı ve uzantı okunmaz.
+- Magic-byte tespiti `src/domain/file-signature.ts:4-16` (`%PDF-`, PNG, JPEG ön ekleri; `sniffUploadMime`).
+- Sınırlar `src/contracts/documents.ts:145-155` (`UPLOAD_MIMES`, `MAX_UPLOAD_BYTES = 10 MiB`, `MAX_BYTES_BY_MIME`); DB CHECK `documents_file_mime_known` `src/db/schema-documents.ts:73-76` `UPLOAD_MIMES`'tan üretilir (`drizzle/0010_document_file.sql:8`).
+- Erken mükerrer dosya kapısı `documents.ts:93-99` (`fileHolder`, `src/server/duplicate-key.ts`); departman kilidi `:101-107`; içerik adresli yazım `:109`; `safeExtract` `:24-27`, `:111-113` (dallanma noktası); `persistExtraction` `:116` (`src/server/document-store.ts`).
+- Port `src/server/llm/extractor.ts:2-23` (`ExtractionResult = {ok:true, raw} | {ok:false, reason}`; sebepler `:4-10`). Sahte adaptör `:30-40`; çağrı sayacı `tests/harness.ts:76-87`, `extractCalls()` `:221`.
+- `extractionSchema` `src/contracts/documents.ts:103-119`; `supplierName` yok. `SUPPORTED_VAT_RATES` `:40`, `SUPPORTED_WITHHOLDING_TENTHS` `:42`.
+- Domain kapısı `validateExtraction` `src/domain/document.ts:166-175`; `isUnsupported` `:58-67`; `arithmeticChecks` `:115-160`; `canCorrect` `:191-200`.
+- `PARSE_FAILED` sunucuda belirlenir: `document-store.ts:163-166`; audit `after.cause` `:147-148`; `statusEvent` `:63-76`.
+- CORRECT `documents.ts:127-146` → `correctDocument` `document-store.ts:229-291` (departman → belge kilit sırası `:238-242`; alan başına `FIELD_CORRECTED` `:244-255`).
+- Dosya sunumu tek uç: `GET /documents/:id/file` (`documents.ts:124`, `serveDocumentFile` `src/server/document-file.ts`); iki kimlik: oturum ve `?approval=` token'ı (`document-file.ts:38-60`); `EXTENSION`/`CSP` haritaları `:26,31`.
+
+### Şema ve migration
+- `documents` `src/db/schema-documents.ts:31-123`; CHECK'ler `:68-111`; partial unique index'ler `:113-121`.
+- Son migration `0017_outbox_delivery_contract` (`drizzle/meta/_journal.json:125-130`); sıradaki 0018.
+- Expand/backfill/contract emsalleri: `0005–0007` (currency), `0011–0013` (withholding), `0015–0017` (outbox); faz testi `migrateTo` `tests/schema-evolution-withholding.test.ts:28-37`.
+
+### Ortam
+- `src/server/env.ts:57-85` (şema), `:131-138` (production zorunlu listesi), `:139-140` (tek mesaj).
+- `COMPANY_TAX_ID`'nin gideceği yerler: `.env.example`, `docker-compose.yml` api env (`:46-60`), `scripts/smoke.mjs:57-63` (smoke ve livecheck ortak `composeEnv`), `tests/smoke.test.ts:136-138` (env allowlist), `playwright.config.ts:53-71`, `vitest.config.ts:15-17`, `scripts/restore-drill.sh:72-76`, `tests/migration-gate.test.ts:128-141`, `tests/env.test.ts:13-21,96-100`.
+- `Dockerfile:19` `npm ci --omit=dev` → devDependency imaja girmez.
+
+### Denetimler
+- `scripts/check-boundaries.mjs`: `MAX_LINES = 350` (`:10`), saf dizinler (`:12`), yasaklı belirteçler (`:18-28`), `extractImports` (`:62-79`); `src/server`'da belirteç denetimi yok (`:116`). `package.json` bağımlılıklarını okuyan denetim yok.
+
+### İstemci
+- `src/client/screens/desk/upload-form.tsx:119` (`accept`), `:62` (boyut); `pane.tsx` 302 satır (ön bölme gerekir); `src/client/screens/preview/file-preview.tsx:8,54-56`; onaycı sayfası `src/client/screens/approver/approval-page.tsx:17` (`FileSplit`).
+
+### Satır bütçesi (`wc -l`)
+`pane.tsx` 302 → ön bölme; `document-store.ts` 291 → `correctDocument` ayrı dosyaya; diğerleri < 300 (`documents.ts` 170, `env.ts` 155, `document.ts` 232, `contracts/documents.ts` 165, `schema-documents.ts` 170, `document-file.ts` 97, `check-boundaries.mjs` 174).
+
+### GİB örnek ölçümleri
+- Kök elemanlar: `*_ZARF.xml` → `StandardBusinessDocument`; `*UygulamaYaniti*` → `ApplicationResponse`; `Irsaliye*` → `DespatchAdvice`/`ReceiptAdvice`; `4_/5_/8_/9_` → HR-XML. `e-FaturaPaketi/xml/7_UYGULAMA_YANITI_IADE.xml` iyi biçimli değil (satır 2).
+- Hiçbir örnek olduğu gibi EXTRACTED olmaz: `e-FaturaPaketi/xml/1_,2_,3_,6_,7_` `TRL`; `TemelFaturaOrnegi`, `TicariFaturaOrnegi`, `TEVKIFAT` %18; `HASTANE` %8. EXTRACTED fixture'ları türetilmiştir.
+- BOM yok; 12 örnekte XML bildirimi yok. En büyük Invoice 294.635 B, gömülü XSLT base64'ü 285.624 karakter; en derin Invoice 13 seviye (zarf 17, HR-XML 22). `DOCTYPE`/`ENTITY` hiçbir örnekte yok.
+- Şematron `queryBinding` taşımaz ama XPath 2 kullanır (`UBL-TR_Common_Schematron.xml`'de 16 `matches(`, 11 `xs:date`, `current-date` `:169`) → XSLT 2+ motoru gerekir. Makinede Java yok; Node'daki XSLT 3 motoru SaxonJS (`xslt3`/`saxon-js` 2.7.0, lisans "SEE LICENSE IN LICENSE.txt").
+- `inv:Invoice` kökü için doğrudan kurallar var (`UBL-TR_Main_Schematron.xml:134-179`); zarf kuralları `:37-79`.
+
+## Belge iskontosu simülasyonu (C1)
+`belge-iskonto`: satırlar 3×100,00 / 1×33,33 / 7×12,50 (%20), belge iskontosu 10,00 TL. M2 net'leri 30000/3333/8750 (Σ 42083 = `LineExtensionAmount`); `net_minor = TaxExclusiveAmount` 41083 → `netSum` farkı 0. M7 payları 713/79/208; Σ satır KDV'si 8216, düzenleyicinin başlık KDV'si 8217 → `vatSum` farkı 1, tolerans 3. `headerGross` 49300, fark 0. Satır KDV'leri iskonto öncesidir; fark 0.
+
+## Şematron süresi (C5)
+| KALAN: Pause 1 — ölçüm aşağıdaki bölüme yazılır.
