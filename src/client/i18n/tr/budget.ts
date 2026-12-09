@@ -22,6 +22,8 @@ export const budget = {
   noPostings: "Bu zarfta deftere işlenmiş belge yok.",
   noReversals: "Bu zarfta ters kayıt yok.",
   empty: "Henüz zarf yok. Zarf limitiyle ilk zarfı açın.",
+  emptyNoDepartments: "Henüz zarf yok. Önce Yönetim'de departman ve operatör açın.",
+  noEnvelopeLedger: "Defter, ilk zarf açılıp bir belge onaylanınca burada görünür.",
   by: (actor: string, at: string) => `${actor} · ${at}`,
   limitForm: {
     title: "Zarf limiti",
@@ -49,7 +51,7 @@ export const budget = {
     next: "Sonraki",
     pageOf: (page: number, pages: number) => `${page}/${pages}`,
     total: "Toplam",
-    empty: "Bu filtrede defter kaydı yok.",
+    empty: "Bu filtrede defter kaydı yok. Kayıtlar onaylanan belgelerle oluşur.",
   },
   closed: "Kapalı",
   closedNote: "Dönem kapalı: sunma ve limit değişikliği yapılamaz; yalnız ters kayıt açık.",

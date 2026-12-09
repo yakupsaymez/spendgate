@@ -15,7 +15,7 @@ export const desk = {
   periods: { label: "Fatura dönemi", all: "Tüm dönemler" },
   listOf: (tab: string, n: number) => `${tab}, ${n} belge`,
   periodOf: (period: string, n: number) => `Dönem: ${period}, ${n} belge`,
-  empty: "Bu süzgeçte belge yok.",
+  empty: "Bu süzgeçte belge yok. Yeni belgeyi Belge yükle ile ekleyin.",
   reasons: {
     reading: "Okuma sürüyor",
     parse: "Okunamadı · yeniden yükleyin",

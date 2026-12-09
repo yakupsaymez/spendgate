@@ -1,0 +1,21 @@
+# Live check of an empty installation (`npm run smoke -- --livecheck up|down`), project
+# `spendgate-livecheck`. Only the API is published (loopback, SPENDGATE_HTTP_PORT, default 3200);
+# PostgreSQL and Mailpit stay unpublished so a running local stack keeps its ports. Own image tag
+# and named storage volume: spendgate_dev, the local spendgate:2.0.0 image and ./var/compose/storage
+# are never touched, and `down -v` removes everything this file creates.
+services:
+  postgres:
+    ports: !reset []
+  migrate:
+    image: spendgate:smoke
+  api:
+    image: spendgate:smoke
+    volumes: !override
+      - storage:/app/var/storage
+  seed:
+    image: spendgate:smoke
+  mailpit:
+    ports: !reset []
+
+volumes:
+  storage:

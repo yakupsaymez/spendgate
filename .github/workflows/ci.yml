@@ -73,3 +73,17 @@ jobs:
         env:
           BASE_REF: origin/${{ github.base_ref }}
         run: node scripts/check-adr-gate.mjs
+
+  # AC14.1, AC14.2, AC14.7: build the image, start the compose stack on an internal-only network,
+  # seed the first FINANCE account and call every main list endpoint. Node built-ins only: no npm ci.
+  smoke:
+    name: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Container smoke (AC14.1, AC14.2)
+        run: npm run smoke

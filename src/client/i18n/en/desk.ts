@@ -14,7 +14,7 @@ export const desk: typeof tr = {
   periods: { label: "Invoice period", all: "All periods" },
   listOf: (tab: string, n: number) => `${tab}, ${n} documents`,
   periodOf: (period: string, n: number) => `Period: ${period}, ${n} documents`,
-  empty: "No documents in this filter.",
+  empty: "No documents in this filter. Add one with Upload document.",
   reasons: {
     reading: "Reading in progress",
     parse: "Could not be read · upload again",

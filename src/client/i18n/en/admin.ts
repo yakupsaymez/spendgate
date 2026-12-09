@@ -6,7 +6,7 @@ export const admin: typeof tr = {
   status: { active: "Active", archived: "Archived", disabled: "Disabled" },
   departments: {
     title: "Departments",
-    empty: "No departments yet.",
+    empty: "No departments yet. Add the first one and its approver with New department.",
     columns: { name: "Name", approver: "Approver email", status: "Status", actions: "Actions" },
   },
   users: {

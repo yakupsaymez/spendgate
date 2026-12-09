@@ -1,0 +1,155 @@
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { API_PREFIXES, isApiPath } from "../src/contracts/api-prefixes";
+
+// Static guarantees behind `npm run smoke` (AC14.1, AC14.2, AC14.7). The run itself is the CI job.
+type Plan = {
+  env: Record<string, string>;
+  endpoints: string[];
+  unlisted: Record<string, string>;
+  healthzDeadlineMs: number;
+};
+
+function plan(env: NodeJS.ProcessEnv = process.env): Plan {
+  const res = spawnSync(process.execPath, ["scripts/smoke.mjs", "--plan"], {
+    encoding: "utf8",
+    env,
+  });
+  expect(res.status, res.stderr).toBe(0);
+  return JSON.parse(res.stdout) as Plan;
+}
+
+type Merged = {
+  services: Record<
+    string,
+    {
+      image?: string;
+      ports?: unknown[];
+      network_mode?: string;
+      networks?: Record<string, unknown>;
+      volumes?: { type: string; source?: string; target: string }[];
+    }
+  >;
+  networks?: Record<string, { internal?: boolean }>;
+};
+
+function merged(override: string): Merged {
+  const res = spawnSync(
+    "docker",
+    [
+      "compose",
+      "--env-file",
+      "/dev/null",
+      "-f",
+      "docker-compose.yml",
+      "-f",
+      override,
+      "--profile",
+      "*",
+      "config",
+      "--no-interpolate",
+      "--format",
+      "json",
+    ],
+    { encoding: "utf8" },
+  );
+  expect(res.status, res.stderr).toBe(0);
+  return JSON.parse(res.stdout) as Merged;
+}
+
+describe("smoke compose set (docker-compose.smoke.yml)", () => {
+  const config = merged("docker-compose.smoke.yml");
+
+  it("puts every service, the API included, only on internal networks (no egress to the LLM)", () => {
+    expect(Object.keys(config.services)).toEqual(
+      expect.arrayContaining(["api", "migrate", "postgres", "mailpit", "seed", "smoke"]),
+    );
+    for (const [name, svc] of Object.entries(config.services)) {
+      expect(svc.network_mode, name).toBeUndefined();
+      const nets = Object.keys(svc.networks ?? { default: null });
+      expect(nets.length, name).toBeGreaterThan(0);
+      for (const net of nets)
+        expect(config.networks?.[net]?.internal, `${name} → ${net}`).toBe(true);
+    }
+  });
+
+  it("publishes no host port", () => {
+    for (const [name, svc] of Object.entries(config.services)) {
+      expect(svc.ports ?? [], name).toEqual([]);
+    }
+  });
+
+  it("never touches the local image tag or the shared ./var/compose/storage", () => {
+    for (const name of ["migrate", "api", "seed", "smoke"]) {
+      expect(config.services[name]?.image, name).toBe("spendgate:smoke");
+    }
+    const storage = config.services.api?.volumes ?? [];
+    expect(storage).toEqual([
+      expect.objectContaining({ type: "volume", target: "/app/var/storage" }),
+    ]);
+  });
+});
+
+describe("live-check compose set (docker-compose.livecheck.yml)", () => {
+  const config = merged("docker-compose.livecheck.yml");
+
+  it("publishes only the API, on its own image tag and storage volume", () => {
+    expect(config.services.postgres?.ports ?? []).toEqual([]);
+    expect(config.services.mailpit?.ports ?? []).toEqual([]);
+    expect(config.services.api?.ports).toHaveLength(1);
+    expect(config.services.api?.image).toBe("spendgate:smoke");
+    expect(config.services.api?.volumes).toEqual([
+      expect.objectContaining({ type: "volume", target: "/app/var/storage" }),
+    ]);
+  });
+});
+
+describe("scripts/smoke.mjs plan", () => {
+  it("covers every API prefix with a list endpoint or a stated reason (AC14.2)", () => {
+    const { endpoints, unlisted } = plan();
+    for (const e of endpoints) expect(isApiPath(e), e).toBe(true);
+    for (const prefix of API_PREFIXES) {
+      const covered = endpoints.some((e) => e === prefix || e.startsWith(`${prefix}/`));
+      expect(covered || (unlisted[prefix] ?? "").length > 0, prefix).toBe(true);
+    }
+  });
+
+  it("gives /healthz a 120 s deadline (AC14.1)", () => {
+    expect(plan().healthzDeadlineMs).toBe(120_000);
+  });
+
+  it("hands docker compose no inherited variable, only PATH, HOME, DOCKER_* and placeholders", () => {
+    const { env } = plan({
+      ...process.env,
+      ANTHROPIC_API_KEY: "sk-ant-real-key-from-shell",
+      DATABASE_URL: "postgres://real:secret@localhost/spendgate_dev",
+      DOCKER_HOST: "unix:///var/run/docker.sock",
+    });
+    const text = JSON.stringify(env);
+    expect(text).not.toContain("sk-ant-real-key-from-shell");
+    expect(text).not.toContain("spendgate_dev");
+    expect(env.DATABASE_URL).toBeUndefined();
+    expect(env.DOCKER_HOST).toBe("unix:///var/run/docker.sock");
+    expect(env.ANTHROPIC_API_KEY).toMatch(/placeholder/);
+    for (const key of Object.keys(env)) {
+      expect(key, key).toMatch(
+        /^(PATH|HOME|DOCKER_\w+|POSTGRES_PASSWORD|ANTHROPIC_API_KEY|ANTHROPIC_MODEL|SPENDGATE_ADMIN_EMAIL|SPENDGATE_ADMIN_PASSWORD|SPENDGATE_HTTP_PORT)$/,
+      );
+    }
+  });
+});
+
+describe("CI (AC14.7)", () => {
+  const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+
+  it("runs a `smoke` job next to check and adr-gate, with the same action versions", () => {
+    const job = ci.slice(ci.indexOf("\n  smoke:"));
+    expect(job).toMatch(/^\n {2}smoke:\n {4}name: smoke\n/);
+    expect(job).toContain("uses: actions/checkout@v4");
+    expect(job).toContain("uses: actions/setup-node@v4");
+    expect(job).toContain("run: npm run smoke");
+    expect(ci).toMatch(/\n {2}check:\n/);
+    expect(ci).toMatch(/\n {2}adr-gate:\n/);
+  });
+});

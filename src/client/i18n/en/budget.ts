@@ -23,6 +23,8 @@ export const budget: typeof tr = {
   noPostings: "Nothing posted in this envelope.",
   noReversals: "No reversals in this envelope.",
   empty: "No envelopes yet. Open the first one with Envelope limit.",
+  emptyNoDepartments: "No envelopes yet. First add a department and an operator in Admin.",
+  noEnvelopeLedger: "The ledger appears here once an envelope is open and a document is approved.",
   by: (actor: string, at: string) => `${actor} · ${at}`,
   limitForm: {
     title: "Envelope limit",
@@ -50,7 +52,7 @@ export const budget: typeof tr = {
     next: "Next",
     pageOf: (page: number, pages: number) => `${page}/${pages}`,
     total: "Total",
-    empty: "No ledger entries match this filter.",
+    empty: "No ledger entries match this filter. Entries appear when documents are approved.",
   },
   closed: "Closed",
   closedNote: "Period closed: no submission and no limit change; only reversals stay open.",

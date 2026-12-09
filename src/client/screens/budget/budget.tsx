@@ -7,6 +7,7 @@ import { formatPeriod } from "../../format/time";
 import type { Lang } from "../../i18n/lang";
 import { useI18n } from "../../i18n/provider";
 import { useEnvelopes, useLedger } from "../../queries/budget";
+import { useDepartments } from "../../queries/documents";
 import { hrefWith, useUrlState } from "../../route";
 import { Button } from "../../ui/controls";
 import { Amount } from "../../ui/marks";
@@ -31,12 +32,15 @@ function percent(env: EnvelopeRow, lang: Lang): string {
 export function Budget() {
   const { t, lang } = useI18n();
   const envelopes = useEnvelopes();
+  const departments = useDepartments();
   const ledger = useLedger();
   const [url, setUrl] = useUrlState();
   const [layer, setLayer] = useState<"palette" | "help" | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
   const lastIndex = useRef(0);
   const b = t.budget;
+  const settled = envelopes.isSuccess && departments.isSuccess;
+  const noDepartments = departments.data?.length === 0;
 
   const all = envelopes.data ?? [];
   const periods = [...new Set(all.map((e) => e.period))].sort().reverse();
@@ -151,9 +155,13 @@ export function Budget() {
         </div>
         <div className="split">
           <section id="left" aria-label={b.listLabel}>
-            {envelopes.isPending && <Loading />}
+            {(envelopes.isPending || departments.isPending) && <Loading />}
             {envelopes.isError && <ErrorNotice code={errorCodeOf(envelopes.error)} />}
-            {envelopes.isSuccess && rows.length === 0 && <p className="empty">{b.empty}</p>}
+            {departments.isError && <ErrorNotice code={errorCodeOf(departments.error)} />}
+            {/* AC14.4: the next step, shown only once both answers are in (no flash while loading). */}
+            {settled && rows.length === 0 && (
+              <p className="empty">{noDepartments ? b.emptyNoDepartments : b.empty}</p>
+            )}
             <ul>
               {rows.map((e) => {
                 const heading = e.period !== lastPeriod ? formatPeriod(e.period, lang) : null;
@@ -189,6 +197,7 @@ export function Budget() {
             </ul>
           </section>
           <section id="pane" aria-label={b.paneLabel}>
+            {settled && !env && <p className="empty">{b.noEnvelopeLedger}</p>}
             {env && (
               <BudgetPane
                 env={env}

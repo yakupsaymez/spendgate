@@ -1,0 +1,42 @@
+# AC14.1/AC14.2 container smoke: `npm run smoke` merges this over docker-compose.yml as project
+# `spendgate-smoke`. Every service sits on one network with `internal: true`, so no container can
+# reach the internet: the LLM provider is unreachable by construction (tests/smoke.test.ts checks
+# the merged config). No host port is published; the smoke client runs inside the network.
+# Own image tag and named storage volume: the local spendgate:2.0.0 image and ./var/compose/storage
+# are never touched, and `down -v` removes everything this file creates.
+services:
+  postgres:
+    ports: !reset []
+  migrate:
+    image: spendgate:smoke
+  api:
+    image: spendgate:smoke
+    ports: !reset []
+    volumes: !override
+      - storage:/app/var/storage
+  seed:
+    image: spendgate:smoke
+  mailpit:
+    ports: !reset []
+  # One-off: `docker compose run --rm smoke`. The script is not in the runtime image (ADR-0007 §6),
+  # so it is mounted read-only; the image already holds Node, so nothing is pulled.
+  smoke:
+    image: spendgate:smoke
+    profiles: ["smoke"]
+    command: ["node", "/smoke/smoke.mjs", "--client"]
+    environment:
+      SMOKE_EMAIL: ${SPENDGATE_ADMIN_EMAIL:-}
+      SMOKE_PASSWORD: ${SPENDGATE_ADMIN_PASSWORD:-}
+    volumes:
+      - ./scripts/smoke.mjs:/smoke/smoke.mjs:ro
+    depends_on:
+      api:
+        condition: service_started
+    restart: "no"
+
+networks:
+  default:
+    internal: true
+
+volumes:
+  storage:
