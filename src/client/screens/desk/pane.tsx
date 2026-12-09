@@ -7,20 +7,20 @@ import { errorCodeOf } from "../../api-error";
 import { departmentLabel } from "../../format/department";
 import { correctionsOfAudit, fieldLabel, fieldValue, originalReading } from "../../format/fields";
 import { formatMinor } from "../../format/money";
-import { formatCalendarDate, formatInstant, formatPeriod } from "../../format/time";
+import { formatInstant, formatPeriod } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
 import { fileHref, useCorrect, useDepartments } from "../../queries/documents";
 import { Button } from "../../ui/controls";
 import { Amount, Code, HandMark, StatusMark } from "../../ui/marks";
 import { ErrorNotice } from "../../ui/notice";
-import { AuditTrail } from "../audit-trail";
 import { fromDraft, liveGate, sameDraft, toDraft } from "../correction-draft";
 import { modKey } from "../frame";
 import { GateChecks, gateChecks } from "../gate-checks";
 import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
-import { FileSplit, fileSummary } from "../preview/file-preview";
+import { FileSplit } from "../preview/file-preview";
 import { Correction } from "./correction";
 import { stopOf } from "./desk-model";
+import { PaneSide } from "./pane-side";
 import { Precheck, StopText } from "./precheck";
 
 export type PaneNav = { index: number; total: number; prev: () => void; next: () => void };
@@ -250,50 +250,7 @@ export function DocPane({
                 </section>
               )}
             </div>
-            <div className="pn-side">
-              <AuditTrail audit={doc.audit} />
-              <section aria-labelledby="dc-h">
-                <h3 id="dc-h">{p.info}</h3>
-                <dl className="meta">
-                  <dt>{p.file}</dt>
-                  <dd>{doc.fileName}</dd>
-                  {doc.file && (
-                    <>
-                      <dt>{p.fileKind}</dt>
-                      <dd>{fileSummary(doc.file, lang)}</dd>
-                      <dt>{p.sha256}</dt>
-                      <dd>
-                        <Code>{`${doc.file.sha256.slice(0, 12)}…`}</Code>
-                      </dd>
-                    </>
-                  )}
-                  <dt>{p.department}</dt>
-                  <dd>{departmentLabel(t, row.departmentName, row.departmentArchived)}</dd>
-                  {row.period && (
-                    <>
-                      <dt>{p.period}</dt>
-                      <dd>{formatPeriod(row.period, lang)}</dd>
-                    </>
-                  )}
-                  {fields && (
-                    <>
-                      <dt>{t.documents.sheet.supplierTaxId}</dt>
-                      <dd>
-                        <Code>{fields.supplierTaxId}</Code>
-                      </dd>
-                      <dt>{t.documents.sheet.invoiceNo}</dt>
-                      <dd>
-                        <Code>{fields.invoiceNo}</Code>
-                      </dd>
-                      <dt>{t.documents.sheet.invoiceDate}</dt>
-                      <dd>{formatCalendarDate(fields.invoiceDate, lang)}</dd>
-                    </>
-                  )}
-                  <dt>{p.uploaded}</dt>
-                  <dd>{formatInstant(row.createdAt, lang)}</dd>
-                </dl>
-              </section>
-            </div>
+            <PaneSide row={row} doc={doc} />
           </div>
         </FileSplit>
       </div>
