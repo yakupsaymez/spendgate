@@ -20,4 +20,16 @@ Yalnız test kâhini (N9, ADR-0010 §1). `src/`'ye, `dependencies`'e ve imaja gi
 - `saxon-js` 2.7.0 ve `xslt3` 2.7.0, ikisi de sabit sürümlü devDependency. Saxonica özel lisansı (Version 1.0, June 2020): ücretsiz kullanım, açık kaynak değil, tersine mühendislik yasak (N9).
 - Derleme: include → abstract expand → SVRL (XSLT2) → SEF. Çıktı `var/oracle/<girdi özeti>/` altında önbelleklenir; girdilerden biri değişirse yeniden derlenir.
 - Yığın: iskeletin XPath denetimi (`iso_dsdl_include.xsl`, `sch-check:xpath-wf`) karakter başına bir özyineleme yapar; Codelist'teki 14.901 karakterlik `MimeCodeList` Node'un varsayılan yığınında taşar. Derleme adımları `stackSizeMb: 64` olan bir worker thread'de koşar (`schematron.ts`).
+- Dışa aktarma `-relocate:on` ile yapılır.
+
+## `compiled/` — commit'lenmiş SEF (C5 yedeği)
+
+- Neden: taze derleme CI'da 26.063 ms sürdü (C5 sınırı 10 sn). `npm run check` derlemez; `compiled/validator.sef.json`'ı koşar.
+- `MANIFEST.json`: `inputs` = iskelet + GİB şematronu + SaxonJS sürümünün sha256 özeti (`schematron.ts` `inputsDigest`), `sef` = `validator.sef.json`'ın sha256'sı. Kâhin testi önce ikisini doğrular; uyuşmazlık testi düşürür.
+- Tazelik: `npm run check:oracle-fresh` (`scripts/check-oracle-fresh.mjs`, CI `check` işinde ayrı adım) taze derler ve çıktıyı commit'lenmiş SEF'le karşılaştırır. Yalnız derleme zamanı (`buildDateTime`), sağlama (`Σ`) ve stil sayfasının mutlak yolu (`base`) karşılaştırma dışıdır.
+- Yeniden üretme (girdi ya da SaxonJS sürümü değişince):
+  1. `npm run check:oracle-fresh` → `var/oracle/<özet>/3-validator.xsl` (karşılaştırma düşer, beklenen).
+  2. `3-validator.xsl`'i repo dışındaki bir dizine kopyala ve orada `xslt3 -xsl:3-validator.xsl -export:validator.sef.json -nogo -relocate:on` koş. Böylece SEF'teki `base` geliştiricinin ev dizinini taşımaz.
+  3. Çıktıyı `cp` ile `compiled/validator.sef.json`'a kopyala, iki tarafın sha256'sını karşılaştır (N12).
+  4. `MANIFEST.json`'ı yeni iki özetle Edit/Write ile güncelle.
 - Bilinen gösterim kusuru: SVRL çıktısındaki `test` özniteliği iskelette AVT olarak yazıldığından `{3}` gibi niceleyiciler gösterimde kaybolur (`[A-Z0-9]{3}` → `[A-Z0-9]3`). Asıl `xsl:when` testi doğrudur; testler `test` özniteliğine değil `svrl:text`'e bakar.

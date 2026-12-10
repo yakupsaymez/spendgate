@@ -59,7 +59,7 @@ function runXslt3(args: string[]): Promise<void> {
 }
 
 /** sha256 over every input of the compile: skeleton, GİB schematron and the SaxonJS version. */
-function inputsKey(): string {
+function inputsDigest(): string {
   const hash = createHash("sha256");
   for (const dir of [SKELETON_DIR, GIB_DIR]) {
     for (const name of readdirSync(dir).sort()) {
@@ -68,7 +68,38 @@ function inputsKey(): string {
     }
   }
   hash.update(String(require("saxon-js/package.json").version));
-  return hash.digest("hex").slice(0, 16);
+  return hash.digest("hex");
+}
+
+const sha256 = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
+
+// C5 fallback: a fresh compile took 26 s in CI, so `check` runs the committed SEF. MANIFEST.json
+// binds it to the exact compile inputs; scripts/check-oracle-fresh.mjs recompiles and compares.
+const COMPILED_DIR = join(ORACLE_DIR, "compiled");
+export const COMMITTED_SEF = join(COMPILED_DIR, "validator.sef.json");
+
+/** The committed SEF, after checking it against MANIFEST.json and the current compile inputs. */
+export function committedOracle(): string {
+  const manifest = JSON.parse(readFileSync(join(COMPILED_DIR, "MANIFEST.json"), "utf8")) as {
+    inputs: string;
+    sef: string;
+  };
+  const stale = [
+    manifest.inputs !== inputsDigest() && "skeleton, GİB schematron or SaxonJS changed",
+    manifest.sef !== sha256(COMMITTED_SEF) && "validator.sef.json does not match MANIFEST.json",
+  ].filter(Boolean);
+  if (stale.length > 0) {
+    throw new Error(`committed oracle is stale (${stale.join("; ")}): see tests/oracle/SOURCE.md`);
+  }
+  return COMMITTED_SEF;
+}
+
+/** SEF text without what differs between two compiles of the same input: time, checksum, path. */
+export function comparableSef(path: string): string {
+  return readFileSync(path, "utf8")
+    .replace(/"buildDateTime":"[^"]*"/g, '"buildDateTime":""')
+    .replace(/"Σ":"[^"]*"/g, '"Σ":""')
+    .replace(/"base":"file:[^"]*"/g, '"base":""');
 }
 
 export type CompiledOracle = { sef: string; ms: number; cached: boolean };
@@ -78,7 +109,7 @@ export type CompiledOracle = { sef: string; ms: number; cached: boolean };
  * are; the result is cached under var/oracle/<inputs key>/ and rebuilt when any input changes.
  */
 export async function compileOracle(options: { fresh?: boolean } = {}): Promise<CompiledOracle> {
-  const dir = join(CACHE_ROOT, inputsKey());
+  const dir = join(CACHE_ROOT, inputsDigest().slice(0, 16));
   const sef = join(dir, "validator.sef.json");
   if (!options.fresh && existsSync(sef)) return { sef, ms: 0, cached: true };
 
@@ -95,6 +126,7 @@ export async function compileOracle(options: { fresh?: boolean } = {}): Promise<
     `-xsl:${join(work, "3-validator.xsl")}`,
     `-export:${join(work, "validator.sef.json")}`,
     "-nogo",
+    "-relocate:on",
   ]);
   rmSync(dir, { recursive: true, force: true });
   renameSync(work, dir);

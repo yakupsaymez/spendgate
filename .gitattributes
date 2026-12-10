@@ -6,5 +6,6 @@ drizzle/meta/*.json text eol=lf
 # SHA256SUMS (several GİB samples use CRLF); git must never rewrite their line endings.
 tests/oracle/gib/** -text
 tests/oracle/skeleton/** -text
+tests/oracle/compiled/validator.sef.json -text
 tests/fixtures/einvoice/gib/** -text
 tests/fixtures/einvoice/reject/gib/** -text

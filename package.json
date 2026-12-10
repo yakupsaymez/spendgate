@@ -8,6 +8,7 @@
   },
   "scripts": {
     "check:fast": "tsc --noEmit",
+    "check:oracle-fresh": "node scripts/check-oracle-fresh.mjs",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:process": "node scripts/check-skips.mjs && node scripts/check-product-refs.mjs && node scripts/check-slice-preconditions.mjs && node scripts/check-claude-refs.mjs",
     "check": "tsc --noEmit && node scripts/check-boundaries.mjs && node scripts/check-ports.mjs && npm run check:process && biome check . && knip && node scripts/check-skips.mjs --reset vitest && vitest run --reporter=default --reporter=json --outputFile.json=var/reports/vitest.json && node scripts/check-skips.mjs --vitest && npm run test:replay && vite build",

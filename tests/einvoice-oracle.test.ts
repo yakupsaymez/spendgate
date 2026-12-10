@@ -8,7 +8,7 @@ import {
   VARIANTS,
   variantXml,
 } from "./fixtures/einvoice/synthetic.ts";
-import { compileOracle, ORACLE_DIR, validateXml } from "./oracle/schematron.ts";
+import { committedOracle, ORACLE_DIR, validateXml } from "./oracle/schematron.ts";
 
 /** Every SHA256SUMS line matches its file byte for byte, and `dirs` hold nothing unlisted. */
 function expectSums(root: string, dirs: string[]): void {
@@ -33,13 +33,12 @@ function once(text: string, from: string, to: string): string {
 }
 
 describe("e-Fatura schematron oracle (N9, AC15.12)", () => {
+  // C5 fallback: the committed SEF, bound to its inputs; the fresh compile is
+  // scripts/check-oracle-fresh.mjs (CI check job).
   let sef = "";
-  beforeAll(async () => {
-    const compiled = await compileOracle();
-    sef = compiled.sef;
-    // C5 evidence: CI has no cache, so its log carries the fresh compile time.
-    if (!compiled.cached) console.info(`einvoice oracle: fresh compile ${compiled.ms} ms`);
-  }, 120_000);
+  beforeAll(() => {
+    sef = committedOracle();
+  });
 
   it("K1 vendored skeleton and GİB schematron match SHA256SUMS byte for byte, nothing extra", () => {
     expectSums(ORACLE_DIR, ["gib", "skeleton"]);
@@ -49,8 +48,8 @@ describe("e-Fatura schematron oracle (N9, AC15.12)", () => {
     expectSums(FIXTURES, ["gib", "reject/gib"]);
   });
 
-  it("K1 the unmodified GİB schematron compiles", () => {
-    expect(sef).toMatch(/validator\.sef\.json$/);
+  it("K1 the committed SEF matches its manifest and the current compile inputs", () => {
+    expect(sef).toBe(committedOracle());
   });
 
   describe("K2 deliberately broken copies fail with the expected assert", () => {
