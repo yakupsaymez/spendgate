@@ -27,11 +27,14 @@ const CSP: Record<UploadMime, string> = {
   "application/pdf": `default-src 'none'; object-src 'self'; ${COMMON_CSP}`,
   "image/png": `default-src 'none'; img-src 'self' data:; ${COMMON_CSP}; sandbox`,
   "image/jpeg": `default-src 'none'; img-src 'self' data:; ${COMMON_CSP}; sandbox`,
+  // ADR-0010 §13: raw XML is only ever downloaded, never rendered (no XSLT, no preview).
+  "application/xml": "sandbox; default-src 'none'",
 };
 const EXTENSION: Record<UploadMime, string> = {
   "application/pdf": "pdf",
   "image/png": "png",
   "image/jpeg": "jpg",
+  "application/xml": "xml",
 };
 
 /**

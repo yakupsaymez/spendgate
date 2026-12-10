@@ -113,7 +113,13 @@ export function documentRoutes(
           const request = { fileName: file.name, mimeType: mime, bytes: intake.bytes };
           const result = await safeExtract(extractor, request);
           const uploadedBy = c.get("user").id;
-          const base = { departmentId, uploadedBy, fileName: file.name, file: intake.file };
+          const base = {
+            departmentId,
+            uploadedBy,
+            fileName: file.name,
+            source: "LLM" as const,
+            file: intake.file,
+          };
           const persisted = await persistExtraction(db, base, result);
           if (!persisted.ok) {
             const documentId = "documentId" in persisted ? persisted.documentId : undefined;

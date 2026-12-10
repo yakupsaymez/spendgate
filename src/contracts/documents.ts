@@ -141,9 +141,24 @@ export const documentFieldsSchema = z.object({
 });
 export type DocumentFields = z.infer<typeof documentFieldsSchema>;
 
-/** Slice 9: the only stored file types; decided by magic bytes, never by the client's type. */
-export const UPLOAD_MIMES = ["application/pdf", "image/png", "image/jpeg"] as const;
+/**
+ * Slice 9: the only stored file types; decided by the bytes, never by the client's type.
+ * ADR-0010 §2: `application/xml` is a UBL-TR Invoice that passed the safe parser.
+ */
+export const UPLOAD_MIMES = [
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "application/xml",
+] as const;
 export type UploadMime = (typeof UPLOAD_MIMES)[number];
+
+/** ADR-0010 §12: how a document's fields were read; written explicitly on every insert. */
+export const DOCUMENT_SOURCES = ["LLM", "EINVOICE_XML"] as const;
+export type DocumentSource = (typeof DOCUMENT_SOURCES)[number];
+/** ADR-0010 §11 (E1): bounds on untrusted XML text that reaches the DB, audit or UI. */
+export const EINVOICE_CODE_MAX = 64;
+export const SUPPLIER_NAME_MAX = 256;
 
 const MiB = 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 10 * MiB;
@@ -154,6 +169,7 @@ export const MAX_BYTES_BY_MIME: Readonly<Record<UploadMime, number>> = {
   "application/pdf": MAX_UPLOAD_BYTES,
   "image/png": 5 * MiB,
   "image/jpeg": 5 * MiB,
+  "application/xml": MAX_EINVOICE_XML_BYTES,
 };
 
 // Size and type are checked by the shell on the bytes (AC9.2: 413/415), not here (400).

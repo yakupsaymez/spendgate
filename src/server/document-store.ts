@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import {
   type DocumentFields,
+  type DocumentSource,
   extractionSchema,
   normalizeInvoiceNo,
   type QuarantineReason,
@@ -84,6 +85,8 @@ type NewDocument = {
   departmentId: string;
   uploadedBy: string;
   fileName: string;
+  /** ADR-0010 §12: required, the column has no default. */
+  source: DocumentSource;
   file?: StoredFile;
 };
 const UPLOADED = { status: "UPLOADED", quarantineReason: null };

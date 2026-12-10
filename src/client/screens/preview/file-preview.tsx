@@ -5,7 +5,12 @@ import { useI18n } from "../../i18n/provider";
 
 export type StoredFileInfo = DocumentDetail["file"];
 
-const KIND = { "application/pdf": "PDF", "image/png": "PNG", "image/jpeg": "JPEG" } as const;
+const KIND = {
+  "application/pdf": "PDF",
+  "image/png": "PNG",
+  "image/jpeg": "JPEG",
+  "application/xml": "XML",
+} as const;
 
 /** "PDF · 214 KB" in the reader's language; sizes are display only, never money. */
 export function fileSummary(file: NonNullable<StoredFileInfo>, lang: string): string {

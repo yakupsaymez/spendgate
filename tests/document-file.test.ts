@@ -129,8 +129,8 @@ describe("AC9.5 raw document file: who may read it", () => {
   it("an id that is not a UUID → 404; a document without a stored file → 404", async () => {
     expect((await get("not-a-uuid", { cookie: h.operatorCookie })).status).toBe(404);
     const [legacy] = await h.conn.db.execute<{ id: string }>(sql`INSERT INTO documents (status,
-        quarantine_reason, department_id, uploaded_by, file_name)
-      VALUES ('QUARANTINED', 'PARSE_FAILED', ${h.departmentId}, ${h.operatorId}, 'legacy.pdf')
+        quarantine_reason, department_id, uploaded_by, file_name, source)
+      VALUES ('QUARANTINED', 'PARSE_FAILED', ${h.departmentId}, ${h.operatorId}, 'legacy.pdf', 'LLM')
       RETURNING id`);
     expect((await get(legacy?.id as string, { cookie: h.operatorCookie })).status).toBe(404);
   });

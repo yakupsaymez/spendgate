@@ -78,8 +78,8 @@ export const pendingApprovalExpiresAt = (documentId: string) =>
 export const insertFilelessDocument = (fileName: string) =>
   withTestDb(async (db) => {
     const rows = await db.execute<{ id: string }>(sql`INSERT INTO documents (status,
-        quarantine_reason, department_id, uploaded_by, file_name)
-      SELECT 'QUARANTINED', 'PARSE_FAILED', d.id, u.id, ${fileName}
+        quarantine_reason, department_id, uploaded_by, file_name, source)
+      SELECT 'QUARANTINED', 'PARSE_FAILED', d.id, u.id, ${fileName}, 'LLM'
       FROM departments d, users u
       WHERE d.name = 'Operations' AND u.email = ${E2E_OPERATOR.email}
       RETURNING id`);

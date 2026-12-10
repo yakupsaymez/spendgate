@@ -100,7 +100,12 @@ describe("AC8.4 — an archived department takes no new money; its history stays
     expect(up.status).toBe(409);
     expect(await up.json()).toEqual({ error: "DEPARTMENT_ARCHIVED" });
     expect(s.extractCalls()).toBe(calls);
-    const base = { departmentId: h.departmentId, uploadedBy: h.operatorId, fileName: "late.pdf" };
+    const base = {
+      departmentId: h.departmentId,
+      uploadedBy: h.operatorId,
+      fileName: "late.pdf",
+      source: "LLM" as const,
+    };
     expect(await persistExtraction(h.conn.db, base, { ok: true, raw: twoLineInvoice() })).toEqual({
       ok: false,
       error: "DEPARTMENT_ARCHIVED",

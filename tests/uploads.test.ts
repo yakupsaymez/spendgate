@@ -207,8 +207,8 @@ describe("0010 schema guarantees", () => {
     key: string | null,
   ) =>
     h.conn.db.execute(sql`INSERT INTO documents (status, quarantine_reason, department_id,
-        uploaded_by, file_name, file_sha256, file_mime, file_size_bytes, file_storage_key)
-      VALUES ('QUARANTINED', 'PARSE_FAILED', ${h.departmentId}, ${h.operatorId}, 'raw.pdf',
+        uploaded_by, file_name, source, file_sha256, file_mime, file_size_bytes, file_storage_key)
+      VALUES ('QUARANTINED', 'PARSE_FAILED', ${h.departmentId}, ${h.operatorId}, 'raw.pdf', 'LLM',
         ${sha}, ${mime}, ${size}, ${key})`);
   const sha = "a".repeat(64);
 
@@ -234,8 +234,8 @@ describe("0010 schema guarantees", () => {
 
   it("a document from before file storage reads file: null", async () => {
     const res = await h.conn.db.execute<{ id: string }>(sql`INSERT INTO documents (status,
-        quarantine_reason, department_id, uploaded_by, file_name)
-      VALUES ('QUARANTINED', 'PARSE_FAILED', ${h.departmentId}, ${h.operatorId}, 'legacy.pdf')
+        quarantine_reason, department_id, uploaded_by, file_name, source)
+      VALUES ('QUARANTINED', 'PARSE_FAILED', ${h.departmentId}, ${h.operatorId}, 'legacy.pdf', 'LLM')
       RETURNING id`);
     const legacy = (await s.detail(res[0]?.id as string)) as Doc;
     expect(legacy.file).toBeNull();
