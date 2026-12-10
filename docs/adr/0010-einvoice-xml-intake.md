@@ -40,14 +40,18 @@ ADR-0001..0008 bu belgede (ADR-0009 Dilim 17'ye ayrılmıştır, N6) açıkça d
 4. **Boyut ve derinlik.**
    - XML için tür sınırı 5 MiB'dir (`MAX_BYTES_BY_MIME`); aşım ayrıştırmadan önce 413 olur. Gerekçe: en büyük örnek 294.635 B, payı 17 kat.
    - Eleman derinliği en çok 32'dir (kök = 1); 33. seviye açıldığı anda ayrıştırma durur → 415. Gerekçe: en derin Invoice 13, zarf 17, HR-XML 22.
+   - Genişlik de sınırlıdır, çünkü derinlik sınırı tek başına yetmez. 5 MiB'lık düz `<a/>` dizisi (~1,3 milyon eleman) sınırsız ayrıştırıcıda heap'i +221 MB, tek elemanda 5 MiB nitelik +156 MB büyütür (ölçüm, sınır öncesi).
+     - Belge başına en çok 50.000 eleman; aşıldığı anda ayrıştırma durur → 415 (`TOO_MANY_NODES`). Gerekçe: GİB paketindeki 76 XML'de en büyük Invoice 291 elemandır (172 kat pay). Satır başına en çok 48 eleman ölçüldü; 500 satırlık (çıkarım şeması sınırı) en yoğun belge ~24.300 eleman eder.
+     - Eleman başına en çok 256 nitelik (ad alanı bildirimleri dahil) → 415 (`TOO_MANY_ATTRS`). Gerekçe: en çok 12 nitelik ölçüldü (21 kat pay).
+     - İkisi de eleman nesnesi kurulmadan önce, `opentagstart` ve `attribute` olaylarında sayılır. Sınırla heap artışı +12 MB ve +0,1 MB'tır.
    - Satır sayısı ortak çıkarım şemasının sınırıdır (500); aşan belge `PARSE_FAILED` olur.
 
 5. **Ayrıştırıcı ve 415 / `PARSE_FAILED` çizgisi.**
    - Ayrıştırıcı `saxes` 6.0.0'dır (ISC, tam sürüm, tek bağımlılık `xmlchars`); çalışma zamanı bağımlılığıdır. Saf JS'tir, G/Ç içe aktarmaz, DTD işlemez. Yedek aday `fast-xml-parser` (DOCTYPE işleme geçmişinde CVE'ler) seçilmedi. Ayrıştırma istek içinde, bellekteki tampon üzerinde, eşzamanlı yapılır.
-   - `doctype` olayında ayrıştırma hemen durur → 415; iç alt küme hiç okunmaz. Bu, dış varlığı (`SYSTEM`), dış parametre varlığını ve varlık genişletmeyi (billion laughs) tek kuralla kapatır: hiçbir varlık tanımı ayrıştırıcıya ulaşmaz.
+   - `doctype` olayında ayrıştırma durur → 415. `saxes` bu olayı bildirim tamamen okunduktan sonra, kapanış `>`'unda yayar (`saxes.js:813-821`). İç alt küme ham metin olarak okunur ama işlenmez (`:845-861`); hiçbir varlık tanımlanmaz ya da genişlemez; 5 MiB sınırı geçerlidir. Bu, dış varlığı (`SYSTEM`), dış parametre varlığını ve varlık genişletmeyi (billion laughs) tek kuralla kapatır.
    - Yalnız XML'in 5 önceden tanımlı varlığı ve karakter referansları kabul edilir; başka her `&ad;` → 415.
    - İşleme talimatları (`<?xml-stylesheet?>` dahil) yok sayılır ve hiçbir yerde izlenmez. `cbc:EmbeddedDocumentBinaryObject` içeriği saklanmaz ve çözülmez (gömülü XSLT bu elemandadır).
-   - **415** (satır yok, depo yazımı yok, LLM yok): iyi biçimli değil, `DOCTYPE`, tanımsız varlık, kodlama (§3), derinlik (§4), kök/ad alanı (§2).
+   - **415** (satır yok, depo yazımı yok, LLM yok): iyi biçimli değil, `DOCTYPE`, tanımsız varlık, kodlama (§3), derinlik, eleman ve nitelik sayısı (§4), kök/ad alanı (§2).
    - **201 + `QUARANTINED (PARSE_FAILED)`**: dosya kabul edilebilir bir UBL Invoice'tur ama eşlenemez: zorunlu alan yok (`ProfileID`/`InvoiceTypeCode` dahil; profil ve tip kolonları NULL kalır), sayı okunamıyor, §6 taraf kuralı, §11 metin sınırı. 500 dönmez.
 
 6. **Taraf kimliği ve `supplier_name`.**
@@ -70,8 +74,8 @@ ADR-0001..0008 bu belgede (ADR-0009 Dilim 17'ye ayrılmıştır, N6) açıkça d
    - Para birimi: `DocumentCurrencyCode` ve belgedeki her `@currencyID` `TRY` olmalıdır; gerisi `CURRENCY`.
    - KDV oranı: `Percent` ondalık metni tam sayıya eşit olmalı (`18.0` → 18) ve `SUPPORTED_VAT_RATES` `{0, 1, 10, 20}` içinde bulunmalıdır; gerisi `VAT_RATE`.
 
-9. **Fazla hassasiyet: kural (ii).** Birim fiyatı 2'den ya da miktarı 3'ten fazla ondalık taşıyan satır belgeyi `UNSUPPORTED_CONTENT` (`PRECISION_UNSUPPORTED`) yapar. Eşlenen her para tutarı için de 2 ondalık sınırı geçerlidir.
-   - Ondalık sayısı sondaki sıfırlar atıldıktan sonra sayılır: `45.5000` 2 ondalıktır ve kabul edilir; `45.5012` reddedilir. Değer hiçbir zaman yuvarlanmaz.
+9. **Fazla hassasiyet: kural (ii).** Birim fiyatı 2'den ya da miktarı 3'ten fazla ondalık taşıyan satır belgeyi `UNSUPPORTED_CONTENT` (`PRECISION_UNSUPPORTED`) yapar. Eşlenen her para tutarı için de 2 ondalık sınırı geçerlidir: satır ya da belge düzeyinde 2'den fazla ondalık taşıyan para tutarı da belgeyi `UNSUPPORTED_CONTENT` (`PRECISION_UNSUPPORTED`) yapar (ör. `LineExtensionAmount` `136.505`, fixture `hassasiyet-tutar`).
+   - Ondalık sayısı sondaki sıfırlar atıldıktan sonra sayılır: `45.5000` 2 ondalıktır ve kabul edilir; `45.5012` reddedilir. Değer hiçbir zaman yuvarlanmaz. Bu yorumu ürün sahibi kabul etti (2026-12-10).
    - Gerekçe: kural (i) satır tutarını esas alıp birim fiyatı yalnız gösterim için saklardı. M2 satırı miktar × birim fiyattan yeniden hesapladığı için ikinci bir hesap yolu açardı. Ölçümde kapsam içi örneklerde 0 satır etkileniyor (K15.3).
    - Sınır: gerçek fatura ölçülmedi (G15.2). 3–4 ondalıklı birim fiyat taşıyabilen akaryakıt/enerji faturaları gerçek veride görülürse kural yeni bir ADR ile yeniden değerlendirilir.
 

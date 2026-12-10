@@ -7,6 +7,10 @@ import { isXmlCandidate } from "../../domain/file-signature";
 
 const UBL_INVOICE_NS = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
 const MAX_XML_DEPTH = 32;
+// ADR-0010 §4 width limits: largest GİB Invoice 291 elements, densest line 48 elements (500 lines
+// ≈ 24k), most attributes on one element 12. Counted before the element object is built.
+const MAX_XML_ELEMENTS = 50_000;
+const MAX_XML_ATTRIBUTES = 256;
 // Embedded payloads (GİB puts the base64 XSLT here) are neither stored nor decoded (ADR-0010 §5).
 const SKIPPED_TEXT = "EmbeddedDocumentBinaryObject";
 
@@ -28,6 +32,8 @@ type XmlRejectReason =
   | "DOCTYPE"
   | "MALFORMED"
   | "TOO_DEEP"
+  | "TOO_MANY_NODES"
+  | "TOO_MANY_ATTRS"
   | "NOT_UBL_INVOICE";
 
 export type SafeParse =
@@ -54,18 +60,26 @@ function buildTree(xml: string): XmlElement {
   const parser = new SaxesParser({ xmlns: true });
   const stack: XmlElement[] = [];
   let root: XmlElement | null = null;
+  let elements = 0;
+  let attributes = 0;
 
   parser.on("xmldecl", (decl) => {
     if (decl.encoding !== undefined && decl.encoding.toUpperCase() !== "UTF-8") {
       throw new Reject("ENCODING_DECLARED");
     }
   });
-  // Stop at the DOCTYPE itself: no internal subset, external entity or expansion is ever read.
+  // saxes emits this once the whole declaration is read (saxes.js:813-821): the internal subset
+  // is held as raw text (≤ 5 MiB) but never processed, so no entity is defined or expanded.
   parser.on("doctype", () => {
     throw new Reject("DOCTYPE");
   });
   parser.on("opentagstart", () => {
     if (stack.length + 1 > MAX_XML_DEPTH) throw new Reject("TOO_DEEP");
+    if (++elements > MAX_XML_ELEMENTS) throw new Reject("TOO_MANY_NODES");
+    attributes = 0;
+  });
+  parser.on("attribute", () => {
+    if (++attributes > MAX_XML_ATTRIBUTES) throw new Reject("TOO_MANY_ATTRS");
   });
   parser.on("opentag", (tag) => {
     const attrs: Record<string, string> = {};

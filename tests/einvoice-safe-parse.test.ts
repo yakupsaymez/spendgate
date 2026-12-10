@@ -28,6 +28,22 @@ const find = (element: XmlElement, local: string): XmlElement | undefined =>
     ? element
     : element.children.map((child) => find(child, local)).find((hit) => hit !== undefined);
 
+const INVOICE_OPEN = `<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">`;
+const fillToLimit = (open: string, unit: (i: number) => string, close: string) => {
+  const parts = [open];
+  let size = open.length + close.length;
+  for (let i = 0; ; i++) {
+    const next = unit(i);
+    if (size + next.length > MAX_EINVOICE_XML_BYTES) break;
+    parts.push(next);
+    size += next.length;
+  }
+  parts.push(close);
+  return encoder.encode(parts.join(""));
+};
+const flatElements = () => fillToLimit(INVOICE_OPEN, () => "<a/>", "</Invoice>");
+const manyAttributes = () => fillToLimit(`${INVOICE_OPEN}<a`, (i) => ` a${i}=""`, "/></Invoice>");
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -73,6 +89,15 @@ describe("accepted UBL Invoice documents", () => {
     expect(amount?.uri).toBe(
       "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
     );
+  });
+
+  it("keeps decimal text verbatim for the precision rule (ADR-0010 §9, hassasiyet-tutar)", () => {
+    const variant = VARIANTS.find((v) => v.name === "hassasiyet-tutar");
+    if (!variant) throw new Error("variant hassasiyet-tutar missing");
+    const result = safeParseXml(encoder.encode(variantXml(variant)));
+    if (!result.ok) throw new Error(result.reason);
+    const line2 = result.root.children.filter((c) => c.local === "InvoiceLine")[1];
+    expect(line2 && find(line2, "LineExtensionAmount")?.text).toBe("136.505");
   });
 
   it("does not keep EmbeddedDocumentBinaryObject content (embedded XSLT)", () => {
@@ -133,6 +158,37 @@ describe("rejected before any row, file or LLM call (AC15.8, AC15.9)", () => {
   it("an undefined entity without a DOCTYPE is malformed, never resolved", () => {
     const xml = `<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">&nbsp;</Invoice>`;
     expect(rejected(safeParseXml(encoder.encode(xml)))).toBe("415 MALFORMED");
+  });
+
+  // A1 width bombs: depth is capped, so a flat 5 MiB file is the cheapest way to make the
+  // parser build ~1.3 million element objects. Heap growth is logged as evidence.
+  it.each([
+    ["5 MiB of flat <a/> elements", "415 TOO_MANY_NODES", flatElements],
+    ["one element with 5 MiB of attributes", "415 TOO_MANY_ATTRS", manyAttributes],
+  ])("%s → %s", (name, expected, make) => {
+    const bytes = make();
+    const before = process.memoryUsage().heapUsed;
+    const result = safeParseXml(bytes);
+    const growthMb = (process.memoryUsage().heapUsed - before) / 2 ** 20;
+    console.info(
+      `einvoice width bomb: ${name}: ${rejected(result)}, heapUsed +${growthMb.toFixed(1)} MB`,
+    );
+    expect(bytes.length).toBeLessThanOrEqual(MAX_EINVOICE_XML_BYTES);
+    expect(rejected(result)).toBe(expected);
+    expect(growthMb).toBeLessThan(64);
+  });
+
+  it("50,000 elements and 256 attributes on one element are accepted; one more is 415", () => {
+    const elements = (n: number) =>
+      encoder.encode(`${INVOICE_OPEN}${"<a/>".repeat(n - 1)}</Invoice>`);
+    const attrs = (n: number) =>
+      encoder.encode(
+        `${INVOICE_OPEN}<a${Array.from({ length: n }, (_, i) => ` a${i}=""`).join("")}/></Invoice>`,
+      );
+    expect(rejected(safeParseXml(elements(50_000)))).toBe("accepted");
+    expect(rejected(safeParseXml(elements(50_001)))).toBe("415 TOO_MANY_NODES");
+    expect(rejected(safeParseXml(attrs(256)))).toBe("accepted");
+    expect(rejected(safeParseXml(attrs(257)))).toBe("415 TOO_MANY_ATTRS");
   });
 
   it("touches neither network nor file system, and billion laughs ends at once", () => {

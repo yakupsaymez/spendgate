@@ -146,6 +146,11 @@ export const VARIANTS: readonly Variant[] = [
   { name: "hassasiyet-fiyat", base: T, edits: [price2("45.5012")] },
   { name: "hassasiyet-miktar", base: T, edits: [qty2("3.0005")] },
   { name: "hassasiyet-sinirda", base: T, edits: [qty2("3.000"), price2("45.5000")] },
+  {
+    name: "hassasiyet-tutar",
+    base: T,
+    edits: [[">136.50</cbc:LineExtensionAmount>", ">136.505</cbc:LineExtensionAmount>"]],
+  },
   // Parties (AC15.10, B5)
   {
     name: "alici-uyusmaz",

@@ -61,6 +61,7 @@ Taban `T` = `temel-satis.xml`, `W` = `tevkifat.xml`. Tutar tutarlılığı yaln�
 - `hassasiyet-fiyat` — T; satır 2 fiyatı 45.5012; pass → UNSUPPORTED PRECISION_UNSUPPORTED (AC15.6).
 - `hassasiyet-miktar` — T; satır 2 miktarı 3.0005; pass → UNSUPPORTED PRECISION_UNSUPPORTED (AC15.6).
 - `hassasiyet-sinirda` — T; miktar 3.000, fiyat 45.5000 (sondaki sıfırlar); pass → EXTRACTED, tam hassasiyet (AC15.6, ADR-0010 §9).
+- `hassasiyet-tutar` — T; satır 2 `LineExtensionAmount` 136.505 (para tutarında 3 ondalık); pass → UNSUPPORTED PRECISION_UNSUPPORTED (AC15.6, ADR-0010 §9; ADR incelemesi A3).
 - `alici-uyusmaz` — T; alıcı VKN → 9205121120; pass → UNSUPPORTED RECIPIENT_MISMATCH (AC15.10).
 - `alici-cift` — T; alıcıya ikinci aday TCKN 12345678901; expected-fail → UNSUPPORTED RECIPIENT_MISMATCH (AC15.10).
 - `alici-kimliksiz` — T; alıcı `schemeID` → MERSISNO; expected-fail → UNSUPPORTED RECIPIENT_MISMATCH (AC15.10).
