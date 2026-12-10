@@ -7,7 +7,7 @@ Kaynak kökü (repo dışı): `~/spendgate-kaynak/gib-20261209/` (aşağıda `GI
 ## Ön koşullar
 
 - **G15.1** KARŞILANDI: `GIB/` altında `e-FaturaPaketi/`, `UBLTR_1.2.1_Paketi/`, `UBLTR_1.2.1_Kilavuzlar/`, `SHA256SUMS` (135 satır), `KAYNAK.txt` (indirme 2026-12-09; şematron 2026-08-21, en yeni UBL-TR örneği 2026-01-12, Kod Listeleri V 1.43 2026-07-27). Kanıt: `cd ~/spendgate-kaynak/gib-20261209 && shasum -a 256 -c SHA256SUMS | grep -vc ': OK$'` → `0`.
-- **G15.2** İSTEĞE BAĞLI YOK: `eval/private/` yok. K15.3 ve K15.5 yalnız GİB örnekleriyle ölçüldü (36 `Invoice` köklü örnek, 50 satır). Sınır: gerçek faturadaki hassasiyet ve yuvarlama dağılımı ölçülmedi; özellikle 3–4 ondalıklı birim fiyat taşıyabilen akaryakıt/enerji faturaları için AC15.6 kuralı (ii) gerçek veride yeniden değerlendirilir (yeni ADR ile).
+- **G15.2** İSTEĞE BAĞLI YOK: `eval/private/` yok. K15.3 ve K15.5 yalnız GİB örnekleriyle ölçüldü (35 `Invoice` köklü örnek, 50 satır; ilk yazımdaki "36" sayım hatasıydı, 2026-12-10'da kök eleman sayımıyla düzeltildi; satır sayısı ve K15.3/K15.5 sonuçları değişmez). Sınır: gerçek faturadaki hassasiyet ve yuvarlama dağılımı ölçülmedi; özellikle 3–4 ondalıklı birim fiyat taşıyabilen akaryakıt/enerji faturaları için AC15.6 kuralı (ii) gerçek veride yeniden değerlendirilir (yeni ADR ile).
 - **G15.3** KARŞILANDI: `COMPANY_TAX_ID=1234567890` (ürün sahibi onayı, N2). Alıcısı bu değer olan örnekler: `UBLTR_1.2.1_Paketi/xml/TemelFaturaOrnegi.xml`, `HASTANE.xml`. Alıcısı farklı olanlar (AC15.10 negatifleri): `TicariFaturaOrnegi` 9205121120, `TEVKIFAT` 1870200192, `IadeFaturasiOrnegi` 1288331521, `OTV` 333063526, `OZELMATRAH` 39586528950, `ISTISNA-2` 8720013735, `IHRACAT`/`YOLCUBERABER` 1460415308, `HKS-Ornek1/2` 1111111157, YTB/IDIS/SARJ 3333333888, `e-FaturaPaketi/xml/1_…7_` 9999999999, `TEKNOLOJI_DESTEK` 99999999999; `ISTISNA-1`'de alıcı VKN/TCKN yok.
 - **K15.1** KARŞILANDI: UBL-TR 1.2.1; Kod Listeleri V 1.43 (`GIB/UBLTR_1.2.1_Kilavuzlar/UBLTR_1.2.1_K_çlavuzlar/KOD LòSTELERò/UBL-TR Kod Listeleri - V 1.43.pdf`). `InvoiceTypeCode`: PDF s.6–7 §1.4; şematrondaki tam liste `GIB/e-FaturaPaketi/schematron/UBL-TR_Codelist.xml:10` — SATIS, IADE, TEVKIFAT, TEVKIFATIADE, ISTISNA, OZELMATRAH, IHRACKAYITLI, SGK, KOMISYONCU, HKSSATIS, HKSKOMISYONCU, KONAKLAMAVERGISI, SARJ, SARJANLIK, TEKNOLOJIDESTEK, YTBSATIS, YTBIADE, YTBISTISNA, YTBTEVKIFAT, YTBTEVKIFATIADE (20). `ProfileID`: PDF s.20–21 §2.2 (TEMELFATURA, TICARIFATURA, YOLCUBERABERFATURA, EARSIVFATURA, IHRACAT, OZELFATURA, KAMU, HKS, STDKODFATURA, TEMELIRSALIYE, HKSIRSALIYE, ENERJI, ILAC_TIBBICIHAZ, YATIRIMTESVIK, IDIS, IDISIRSALIYE); şematron `UBL-TR_Codelist.xml:5` (TICARIFATURA, TEMELFATURA, YOLCUBERABERFATURA, IHRACAT, OZELFATURA, KAMU, HKS, ENERJI, ILAC_TIBBICIHAZ, YATIRIMTESVIK, IDIS) + `:6` (EARSIVFATURA). Tutarsızlık: `STDKODFATURA` PDF'te var, şematronda yok; izin listesi (TEMELFATURA, TICARIFATURA) ikisinin kesişimindedir, etkisi yok.
 - **K15.2** KARŞILANDI: KDV = `0015` "Gerçek Usulde Katma Değer Vergisi" (Kod Listeleri PDF s.13 §1.9, Vergi Kodları Listesi). KDV tevkifatı `WithholdingTaxTotal` altında kodlanır (PDF s.14 "bu eleman WithholdingTaxTotal elemanı altında bulunduğunda … aşağıdaki kod listesi"): `601–627` kısmi oranlı (s.14–15), `801–825` 10/10 (s.15); şematron `UBL-TR_Codelist.xml:16` (`WithholdingTaxType`) ve `:17` (`WithholdingTaxTypeWithPercent`, kod+yüzde çiftleri, ör. `60690`). `9015` PDF vergi listesinde yok (s.13–14) ama şematron `TaxType`'ta hâlâ var (`UBL-TR_Codelist.xml:15`); izin listesi yalnız `0015` olduğundan etkisiz. Örnek: `GIB/UBLTR_1.2.1_Paketi/xml/TEVKIFAT.xml:125-136` (606, `Percent` 90). Eşleme bulgusu: tevkifatlı belgede `TaxTotal/TaxAmount` KDV − tevkifattır (`TEVKIFAT.xml:112` = 360), tam KDV `TaxSubtotal/TaxAmount`'tadır (`:115` = 3600); başlık KDV'si 0015 alt toplamlarından okunur.
@@ -44,7 +44,14 @@ Kaynak kökü (repo dışı): `~/spendgate-kaynak/gib-20261209/` (aşağıda `GI
       - (b) Main'e özgü bir kural,
       - (c) Codelist denetimi (ör. listede olmayan `InvoiceTypeCode`).
     - **K3:** Bozulmamış GİB örneklerinin sonuç tablosu (`pass` / `expected-fail: sebep`).
-  - Durum: | KALAN: Pause 1 — K1–K3 kanıtı bu bölüme eklenir.
+  - Durum: **K1–K3 KARŞILANDI** (2026-12-10). Dosyalar `tests/oracle/` (`SOURCE.md`, `SHA256SUMS`, `skeleton/LICENSE`); modül `tests/oracle/schematron.ts`. Ölçüm betiği repo dışındadır (scratch); kalıcı karşılığı `tests/einvoice-oracle.test.ts`.
+  - **Yığın bulgusu:** ilk derleme `RangeError: Maximum call stack size exceeded` ile düştü. Kök neden: iskeletin XPath denetimi `sch-check:xpath-wf` (`iso_dsdl_include.xsl:1279` ve çağırdığı `strip-strings`/`test-paren`) karakter başına özyineler; SaxonJS bunu döngüye çevirmez. Tetikleyen: `UBL-TR_Codelist.xml:63` `MimeCodeList` (14.901 karakter) ve `:57` (8.107). Ayırma deneyi: yalnız bu satırı içeren şematron da taşar; aynı öznitelik SaxonJS ayrıştırıcısıyla sorunsuz okunur (14.859). Çözüm iskeleti ve GİB dosyalarını değiştirmez: derleme adımları `worker_threads` `resourceLimits.stackSizeMb: 64` ile koşar (4 MB taşar, 64 ve 256 MB geçer).
+  - **K1:** GİB dosyaları (`tests/oracle/gib/`, özetler G15.1 `SHA256SUMS` ile aynı) değiştirilmeden derlenir. Komut: `compileOracle({ fresh: true })` = include → abstract expand → `iso_svrl_for_xslt2` → `xslt3 -export -nogo`. Süre **9.253 ms** (taze), önbellekten 0 ms. Doğrulayıcıda 160 şablon; soyut kural assert'leri somut kurallara açılmış (`DocumentCheck`'in "sh:StandardBusinessDocumentHeader zorunlu bir elemandır." metni doğrulayıcıda var). `abstract_expand` sonrası 203 `sch:extends` kalır; bunları iskelet SVRL adımında global çözer (N9 gerekçesi).
+  - **K2:** taban `TemelFaturaOrnegi.xml` (kendi 2 bulgusu çıkarıldıktan sonra yeni bulgular):
+    - (a) Main `inv:Invoice/cbc:UUID` bağlamı → Common soyut `UUIDCheck` (`Common:225-227`): `cbc:UUID` = `not-a-uuid` → "Geçersiz cbc:UUID elemanı değeri. cbc:UUID elemanı UUID formatında olmalıdır."
+    - (b) **Yorum notu:** Main'de doğrudan `sch:assert` yoktur (0; bütün assert'ler Common'daki soyut kurallarda). Main'e özgü olan bağlamlar, `sch:ns` ve `let`'lerdir. (b) Main'in `let name="type" value="efatura"` (`Main:18`) tanımıyla sınandı: `ProfileIDCheck` (`Common:146-149`) mesajı `$type`'a göre seçer. `cbc:ProfileID` = `EARSIVFATURA` → "Geçersiz cbc:ProfileID elemanı değeri : 'EARSIVFATURA'. Geçerli cbc:ProfileID değerleri için ProfileIDType listesine bakınız." (e-Arşiv listesinin mesajı değil; Main'in `type` değeri yürürlükte).
+    - (c) Codelist: `cbc:InvoiceTypeCode` = `YENITIP` → "Geçersiz cbc:InvoiceTypeCode elemanı değeri : 'YENITIP'. Geçerli cbc:InvoiceTypeCode değerleri için kod listesine bakınız." (`$InvoiceTypeCodeList`, `Codelist:10`). node-schematron'un 0 bulgu verdiği aynı bozma burada düşer.
+  - **K3:** 35 Invoice köklü örnek (ikisi de `xml/` dizini; zarflar hariç): **12 pass, 23 expected-fail**. Tablo aşağıda, "Şematron kâhini K3 tablosu" bölümünde.
 - **N10 — Plan sapması:** `pane.tsx` ön bölmesinde `pane-header.tsx` yerine `pane-side.tsx` çıkarıldı (yan bilgi sütunu). XML'in kaynak, tedarikçi, senaryo ve tip alanları bu sütuna girer (`de4957f`).
 
 ## Gözlenen tuhaflıklar
@@ -110,4 +117,34 @@ Kaynak kökü (repo dışı): `~/spendgate-kaynak/gib-20261209/` (aşağıda `GI
 `belge-iskonto`: satırlar 3×100,00 / 1×33,33 / 7×12,50 (%20), belge iskontosu 10,00 TL. M2 net'leri 30000/3333/8750 (Σ 42083 = `LineExtensionAmount`); `net_minor = TaxExclusiveAmount` 41083 → `netSum` farkı 0. M7 payları 713/79/208; Σ satır KDV'si 8216, düzenleyicinin başlık KDV'si 8217 → `vatSum` farkı 1, tolerans 3. `headerGross` 49300, fark 0. Satır KDV'leri iskonto öncesidir; fark 0.
 
 ## Şematron süresi (C5)
-| KALAN: Pause 1 — ölçüm aşağıdaki bölüme yazılır.
+Makine: geliştirici Mac, Node 26.13.1, SaxonJS 2.7.0. Taze derleme (4 adım, worker) **9.253 ms**; önbellekli 0 ms (`var/oracle/<girdi özeti>/validator.sef.json`, 5,6 MB). Doğrulama (SEF bir kez yüklenir, süreç içi `SaxonJS.transform`): 35 örnekte medyan **6 ms**, en çok 10 ms, toplam 220 ms; ilk çağrı SEF yüklemesiyle ~50 ms. Sonuç: kâhin `npm run check`'e taze derlemede ~10 sn, önbellekte < 1 sn ekler; CI'da önbellek yoktur (her koşu taze derler).
+
+## Şematron kâhini K3 tablosu
+Bozulmamış GİB örnekleri, `tests/oracle/` kâhiniyle (2026-12-10). Sebep, şematronun `svrl:text`'idir (yinelenenler bir kez).
+
+| Örnek | Sonuç |
+|---|---|
+| `UBLTR/HASTANE` | expected-fail (4): `InvoicedQuantity` `unitCode` eksik |
+| `UBLTR/HKS-Ornek1` | pass |
+| `UBLTR/HKS-Ornek2` | pass |
+| `UBLTR/IDIS_Fatura` | pass |
+| `UBLTR/IHRACAT` | expected-fail (4): imza (`ds:Transforms`, `ds:KeyInfo`, `ds:Object`, tek boş-URI `ds:Reference`) |
+| `UBLTR/ISTISNA-1` | expected-fail (6): TRY dışı kur bilgisi yok; VKN 10 hane değil; VKN/TCKN'li `cbc:ID` yok; boş `schemeID`; `unitCode` |
+| `UBLTR/ISTISNA-2` | expected-fail (3): TRY dışı kur bilgisi yok; `unitCode` |
+| `UBLTR/IadeFaturasiOrnegi` | expected-fail (2): IADE profili; IADE fatura referansı |
+| `UBLTR/OTV` | expected-fail (1): VKN 10 hane değil |
+| `UBLTR/OZELMATRAH` | expected-fail (1): `unitCode` |
+| `UBLTR/SARJ` | pass |
+| `UBLTR/SARJANLIK` | pass |
+| `UBLTR/TEVKIFAT` | expected-fail (1): `unitCode` |
+| `UBLTR/TemelFaturaOrnegi` | expected-fail (2): `cbc:ID` 17 karakter (`GIB20090000000001`, kural 16); `schemeID=TCKN` 10 hane |
+| `UBLTR/TicariFaturaOrnegi` | pass |
+| `UBLTR/YOLCUBERABER` | expected-fail (4): imza (IHRACAT ile aynı) |
+| `UBLTR/YTB_*_EArşiv` ×6 (Iade, Iade_Istisna, Istisna, Satis, TevkifatIade, Tevkifat) | expected-fail (1): `EARSIVFATURA` e-Fatura `ProfileIDType` listesinde yok |
+| `UBLTR/YTB_*_Efatura` ×6 | pass |
+| `e-Fatura/1_TEMEL_FATURA`, `2_TICARI_FATURA` | expected-fail (5): UBL 2.0; `TR1.0`; `schemaLocation`; `TRL`; kur bilgisi |
+| `e-Fatura/3_TICARI_FATURA`, `6_TEMEL_FATURA_KDV_SIFIR`, `7_TICARI_FATURA` | expected-fail (4): UBL 2.0; `TR1.0`; `TRL`; kur bilgisi |
+| `e-Fatura/7_TEMEL_FATURA_IADE` | expected-fail (5): UBL 2.0; `TR1.0`; `TRL`; kur bilgisi; IADE fatura referansı |
+| `e-Fatura/TEKNOLOJI_DESTEK` | expected-fail (1): `EARSIVFATURA` |
+
+Gözlem: `e-FaturaPaketi/xml/` örnekleri eski UBL 2.0 / `TR1.0` örnekleridir; fixture tabanı olarak `UBLTR_1.2.1_Paketi/xml/` örnekleri kullanılır.
