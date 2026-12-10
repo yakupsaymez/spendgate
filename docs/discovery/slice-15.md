@@ -14,7 +14,9 @@ Kaynak kökü (repo dışı): `~/spendgate-kaynak/gib-20261209/` (aşağıda `GI
 - **K15.3** KARŞILANDI: Şema hassasiyeti sınırlamaz: `GIB/UBLTR_1.2.1_Paketi/xsdrt/` altında `fractionDigits`/`totalDigits` yok; `AmountType` `xsd:decimal` tabanlıdır (`xsdrt/common/CCTS_CCT_SchemaModule-2.1.xsd:46`). Örneklerde (50 satır): birim fiyatı 2'den fazla ondalıklı 1 satır (`OTV.xml`, `PriceAmount` 6.9324, miktar 922; `LineExtensionAmount` 6391.67, miktar × fiyat 6391.6728, fark −0.0028 TL); miktarı 3'ten fazla ondalıklı 0 satır. Tip/senaryo izin listesinden geçebilecek örneklerde 0. Seçim: AC15.6 kural (ii) (ADR-0010 §9).
 - **K15.4** KARŞILANDI: Ortak Elemanlar V0.7 (`ORTAK ELEMANLAR/UBL-TR Ortak Elemanlar - V 0.7.pdf`) s.13–14 §2.2.3: `ChargeIndicator` zorunlu, "Iskonto ise false, artırım ise true"; belge düzeyi 0..n (s.16), kalem düzeyi 0..n (s.40). Fatura V1.0 (`BELGELER/UBL-TR Fatura - V 1.0.pdf`) s.30–31 §2.3.36. Şematronda `ChargeIndicator` kuralı yok (`grep` sonuçsuz). Örneklerde 80 `ChargeIndicator`'ın 80'i `false`; `true` yok → ek bedel fixture'ı sentetiktir. `HKS-Ornek2.xml`: `ChargeTotalAmount=220` ama indikatörlerin hepsi `false` (örnek kendi içinde tutarsız). `TicariFaturaOrnegi.xml`: `AllowanceTotalAmount` 786.90 satır iskontolarını tekrar eder; belge iskontosu yalnız belge düzeyindeki `cac:AllowanceCharge` elemanlarından okunur (ADR-0010 §7).
 - **K15.5** KARŞILANDI: **0.** M2/M3/M6 üretim mantığı (`src/domain/document.ts:115-160`, `src/domain/invoice-math.ts`) birebir simüle edildi (eşleme ADR-0010 §7). Tip/senaryo izin listesinden geçebilecek ve yalnız KDV taşıyan 9 örneğin 9'u M3'ten geçer: HASTANE, TEVKIFAT, TemelFaturaOrnegi, TicariFaturaOrnegi, `1_TEMEL_FATURA`, `2_TICARI_FATURA`, `3_TICARI_FATURA`, `6_TEMEL_FATURA_KDV_SIFIR`, `7_TICARI_FATURA`. M3'ün reddettiği 10 örneğin hepsi izin listesi dışındadır ve öncelik gereği `UNSUPPORTED_CONTENT` olur: HKS-Ornek2, ISTISNA-1, ISTISNA-2, OTV, OZELMATRAH, YTB_Istisna ×2, YTB_TevkifatIade ×2, TEKNOLOJI_DESTEK. ADR-0008 §3 riski gerçekleşmedi; yeni ADR gerekmez.
-- **K15.6** KARŞILANDI: `saxes@6.0.0` (ISC; tek bağımlılık `xmlchars`; son sürüm 2022-05-17; jsdom'un ayrıştırıcısı). Saf JS, G/Ç içe aktarmaz; DTD işlemez, `doctype` olayı yayar; tanımsız varlık referansı hata verir; derinlik `opentag`/`closetag` sayacıyla uygulanır. Bakım riski: 2022'den beri sürüm yok; yedek aday `fast-xml-parser` 5.12.1 (MIT, 6 bağımlılık, DOCTYPE işleme geçmişinde CVE'ler). | KALAN: Filtre 2 — `tests/einvoice-safe-parse.test.ts` deneyi (DOCTYPE, XXE, billion laughs, derinlik, ağ/dosya erişimi yok).
+- **K15.6** KARŞILANDI: `saxes@6.0.0` (ISC; tek bağımlılık `xmlchars`; son sürüm 2022-05-17; jsdom'un ayrıştırıcısı). Saf JS, G/Ç içe aktarmaz; DTD işlemez, `doctype` olayı yayar; tanımsız varlık referansı hata verir; derinlik `opentag`/`closetag` sayacıyla uygulanır. Bakım riski: 2022'den beri sürüm yok; yedek aday `fast-xml-parser` 5.12.1 (MIT, 6 bağımlılık, DOCTYPE işleme geçmişinde CVE'ler). Filtre 2 deneyi (2026-12-10): `tests/einvoice-safe-parse.test.ts` 72 test yeşil. DOCTYPE, XXE (dosya ve ağ), billion laughs → 415; derinlik 32 kabul, 33 → 415. Üç saldırı ve bir kabul boyunca `fs.open/openSync/readFile/readFileSync/promises.open`, `net.Socket#connect`, `dns.lookup`, `http(s).request`, `fetch` çağrılmaz; dördü toplam < 1 sn. Kontrol deneyi (scratch, korumasız düz `saxes`): `doctype.xml` hatasız kabul edilir; yani 415 `doctype` işleyicisinin işidir. `xxe-file`/`billion-laughs`'ta varlık genişletilmez ("undefined entity"), `/etc/passwd` içeriği metne girmez.
+- **K15.6 bağımlılık kaydı:** `saxes` `package.json`'a Edit ile `6.0.0` tam sürümle eklendi; `package-lock.json`'ı `npm install` yazdı (lock dosyası elle yazılamaz; bayt kopyası istisnasının dışında kalan tek araç yazımı, N12).
+- **Pause 1 sınırı (adım 3):** tür tespiti (`isXmlCandidate`, `src/domain/file-signature.ts`) ve güvenli ayrıştırma (`safeParseXml`, `src/server/einvoice/safe-parse.ts`; 413/415 sonuçları) saf modüllerdir; `POST /documents`'a bağlanmadı. Gerekçe: XML'i kabul etmek `UPLOAD_MIMES`'ı, dolayısıyla `documents_file_mime_known` CHECK'ini değiştirir (migration 0018, Pause 2). Bugün XML yüklemesi önceki gibi 415 döner; davranış değişikliği yok.
 
 ## Ürün sahibi kararları
 
@@ -52,6 +54,9 @@ Kaynak kökü (repo dışı): `~/spendgate-kaynak/gib-20261209/` (aşağıda `GI
     - (b) **Yorum notu:** Main'de doğrudan `sch:assert` yoktur (0; bütün assert'ler Common'daki soyut kurallarda). Main'e özgü olan bağlamlar, `sch:ns` ve `let`'lerdir. (b) Main'in `let name="type" value="efatura"` (`Main:18`) tanımıyla sınandı: `ProfileIDCheck` (`Common:146-149`) mesajı `$type`'a göre seçer. `cbc:ProfileID` = `EARSIVFATURA` → "Geçersiz cbc:ProfileID elemanı değeri : 'EARSIVFATURA'. Geçerli cbc:ProfileID değerleri için ProfileIDType listesine bakınız." (e-Arşiv listesinin mesajı değil; Main'in `type` değeri yürürlükte).
     - (c) Codelist: `cbc:InvoiceTypeCode` = `YENITIP` → "Geçersiz cbc:InvoiceTypeCode elemanı değeri : 'YENITIP'. Geçerli cbc:InvoiceTypeCode değerleri için kod listesine bakınız." (`$InvoiceTypeCodeList`, `Codelist:10`). node-schematron'un 0 bulgu verdiği aynı bozma burada düşer.
   - **K3:** 35 Invoice köklü örnek (ikisi de `xml/` dizini; zarflar hariç): **12 pass, 23 expected-fail**. Tablo aşağıda, "Şematron kâhini K3 tablosu" bölümünde.
+  - **Ürün sahibi kararı (2026-12-10):** K2(b) yorumu kabul edildi. Main'de doğrudan assert yoktur; (b), Main'e özgü `let name="type" value="efatura"` tanımıyla sınanır. K1–K3 sağlandı; N9'da KALAN yoktur.
+- **N11 — Plan sapması (fixture biçimi):** plan rev. 1 sentetik negatifleri ayrı `.xml` dosyaları olarak sayıyordu (`stopaj.xml`, `alici-cift.xml` …). Bunlar `tests/fixtures/einvoice/synthetic.ts` `VARIANTS` tablosunda taban fixture + tam metin düzenlemesi olarak durur; her düzenleme metinde tam bir kez geçmelidir, taban değişirse test düşer. Gerekçe: 28 neredeyse aynı 6 KB'lık kopya yerine düzenlemenin kendisi incelenir; şematron testi her varyantı dosyalar gibi tarar. Canlı kontrolde yüklenecek dosyalar (`temel-satis.xml`, `xml-stylesheet.xml`, GİB orijinalleri) dosya olarak kalır. Metin olarak yazılamayan bayt girdileri (UTF-16, geçersiz UTF-8, zip, derinlik, 5 MiB+1) `byteFixtures()` ile üretilir. 415 girdileri `reject/` altındadır ve şematron taramasının dışındadır (kâhinin ayrıştırıcısına varlık saldırısı verilmez; zarf/yanıt/irsaliye kökleri eşlemeye hiç ulaşmaz).
+- **N12 — Bayt kopyası istisnası ("dosyalar yalnız Edit/Write"):** 16 GİB örneği `cp` ile kopyalandı ve her biri kaynakla sha256 karşılaştırılarak doğrulandı: 12'si `tests/fixtures/einvoice/gib/`, 4'ü `tests/fixtures/einvoice/reject/gib/`. Özetler `tests/fixtures/einvoice/SHA256SUMS`'ta; `tests/einvoice-oracle.test.ts` her koşuda doğrular ve listede olmayan dosyayı reddeder. Kaynak yollar `tests/fixtures/einvoice/SOURCE.md`'dedir. Bunun dışındaki bütün dosyalar Edit/Write ile yazıldı; biome biçim farkları da Edit ile uygulandı (formatter dosyaya yazdırılmadı).
 - **N10 — Plan sapması:** `pane.tsx` ön bölmesinde `pane-header.tsx` yerine `pane-side.tsx` çıkarıldı (yan bilgi sütunu). XML'in kaynak, tedarikçi, senaryo ve tip alanları bu sütuna girer (`de4957f`).
 
 ## Gözlenen tuhaflıklar
@@ -119,32 +124,58 @@ Kaynak kökü (repo dışı): `~/spendgate-kaynak/gib-20261209/` (aşağıda `GI
 ## Şematron süresi (C5)
 Makine: geliştirici Mac, Node 26.13.1, SaxonJS 2.7.0. Taze derleme (4 adım, worker) **9.253 ms**; önbellekli 0 ms (`var/oracle/<girdi özeti>/validator.sef.json`, 5,6 MB). Doğrulama (SEF bir kez yüklenir, süreç içi `SaxonJS.transform`): 35 örnekte medyan **6 ms**, en çok 10 ms, toplam 220 ms; ilk çağrı SEF yüklemesiyle ~50 ms. Sonuç: kâhin `npm run check`'e taze derlemede ~10 sn, önbellekte < 1 sn ekler; CI'da önbellek yoktur (her koşu taze derler).
 
-## Şematron kâhini K3 tablosu
-Bozulmamış GİB örnekleri, `tests/oracle/` kâhiniyle (2026-12-10). Sebep, şematronun `svrl:text`'idir (yinelenenler bir kez).
+Fixture seti sonrası (2026-12-10, önbellekli): `tests/einvoice-oracle.test.ts` 54 test, 509 ms (6 türetilmiş + 12 GİB orijinali + 28 varyant).
 
-| Örnek | Sonuç |
-|---|---|
-| `UBLTR/HASTANE` | expected-fail (4): `InvoicedQuantity` `unitCode` eksik |
-| `UBLTR/HKS-Ornek1` | pass |
-| `UBLTR/HKS-Ornek2` | pass |
-| `UBLTR/IDIS_Fatura` | pass |
-| `UBLTR/IHRACAT` | expected-fail (4): imza (`ds:Transforms`, `ds:KeyInfo`, `ds:Object`, tek boş-URI `ds:Reference`) |
-| `UBLTR/ISTISNA-1` | expected-fail (6): TRY dışı kur bilgisi yok; VKN 10 hane değil; VKN/TCKN'li `cbc:ID` yok; boş `schemeID`; `unitCode` |
-| `UBLTR/ISTISNA-2` | expected-fail (3): TRY dışı kur bilgisi yok; `unitCode` |
-| `UBLTR/IadeFaturasiOrnegi` | expected-fail (2): IADE profili; IADE fatura referansı |
-| `UBLTR/OTV` | expected-fail (1): VKN 10 hane değil |
-| `UBLTR/OZELMATRAH` | expected-fail (1): `unitCode` |
-| `UBLTR/SARJ` | pass |
-| `UBLTR/SARJANLIK` | pass |
-| `UBLTR/TEVKIFAT` | expected-fail (1): `unitCode` |
-| `UBLTR/TemelFaturaOrnegi` | expected-fail (2): `cbc:ID` 17 karakter (`GIB20090000000001`, kural 16); `schemeID=TCKN` 10 hane |
-| `UBLTR/TicariFaturaOrnegi` | pass |
-| `UBLTR/YOLCUBERABER` | expected-fail (4): imza (IHRACAT ile aynı) |
-| `UBLTR/YTB_*_EArşiv` ×6 (Iade, Iade_Istisna, Istisna, Satis, TevkifatIade, Tevkifat) | expected-fail (1): `EARSIVFATURA` e-Fatura `ProfileIDType` listesinde yok |
-| `UBLTR/YTB_*_Efatura` ×6 | pass |
-| `e-Fatura/1_TEMEL_FATURA`, `2_TICARI_FATURA` | expected-fail (5): UBL 2.0; `TR1.0`; `schemaLocation`; `TRL`; kur bilgisi |
-| `e-Fatura/3_TICARI_FATURA`, `6_TEMEL_FATURA_KDV_SIFIR`, `7_TICARI_FATURA` | expected-fail (4): UBL 2.0; `TR1.0`; `TRL`; kur bilgisi |
-| `e-Fatura/7_TEMEL_FATURA_IADE` | expected-fail (5): UBL 2.0; `TR1.0`; `TRL`; kur bilgisi; IADE fatura referansı |
-| `e-Fatura/TEKNOLOJI_DESTEK` | expected-fail (1): `EARSIVFATURA` |
+- **C5** KARŞILANDI: yerel taze derleme 9.253 ms (sınır 10 sn; pay %7,5). | KALAN: ilk CI koşusunda `check` işinin günlüğünden taze derleme süresi okunur ve buraya yazılır. 10 sn'yi aşarsa plandaki yedek uygulanır: derlenmiş `validator.sef.json`, şematron/iskelet SHA256 özetiyle birlikte `tests/oracle/`'a commit'lenir; test önce özeti doğrular, sonra yalnız doğrulamayı koşar; taze derleme ayrı bir tutarlılık testine iner.
+
+## Şematron kâhini K3 tablosu
+Bozulmamış GİB örnekleri, `tests/oracle/` kâhiniyle (2026-12-10; 2026-12-10'da yeniden koşuldu, sonuç aynı). Parantezdeki sayı `svrl:failed-assert` sayısıdır (yinelenenler dahil); mesajlar şematronun `svrl:text`'idir, harfi harfine, yinelenenler bir kez. Ölçüm betiği scratch'tedir; fixture'a giren örneklerin mesajları `tests/fixtures/einvoice/oracle-expected.ts`'te test edilir.
+
+Mesajlar:
+- **S1** "cbc:InvoicedQuantity elemanı geçerli ve boş değer içermeyen bir adet unitCode niteliğine sahip olmalıdır."
+- **S2** "ds:SignedInfo/ds:Reference/ds:Transforms elemanı zorunlu bir elemandır."
+- **S3** "ds:KeyInfo elemanı zorunlu bir elemandır."
+- **S4** "ds:Object elemanı zorunlu bir elemandır."
+- **S5** "ds:SignedInfo elamanı içerisinde URI niteliği boşluğa("") eşit olan sadece bir tane ds:Reference elemanı bulunmaldır."
+- **S6** "Para birimi TRY olmayan belgelerde kur bilgisi zorunludur."
+- **S7** "cbc:ID elemanının schemeID niteliği değeri 'VKN' olması durumunda cbc:ID elemanına 10 haneli vergi kimlik numarası yazılmalıdır."
+- **S8** "schemeID niteliği değeri 'VKN' ve ya 'TCKN' olan bir tane cbc:ID elemanı bulunmalıdır."
+- **S9** "Geçersiz schemeID niteliği : ''. Geçerli değerler için kod listesine bakınız."
+- **S10** "Fatura tipi IADE iken fatura profili sadece TEMELFATURA , EARSIVFATURA, ILAC_TIBBICIHAZ, YATIRIMTESVIK, IDIS veya KAMU olabilir"
+- **S11** "IADE, TEVKIFATIADE ve YTBIADE fatura tiplerinde iade bilgilerini içeren cbc:DocumentTypeCode değeri IADE ve 16 haneli ID değeri olan iade fatura sayısı kadar cac:BillingReference/cac:InvoiceDocumentReference elemanı içermelidir."
+- **S12** "Geçersiz cbc:ID elemanı değeri. cbc:ID elemanı 'ABC2009123456789' formatında olmalıdır."
+- **S13** "cbc:ID elemanının schemeID niteliği değeri 'TCKN' olması durumunda cbc:ID elemanına 11 haneli TC kimlik numarası yazılmalıdır."
+- **S14** "Geçersiz cbc:ProfileID elemanı değeri : 'EARSIVFATURA'. Geçerli cbc:ProfileID değerleri için ProfileIDType listesine bakınız."
+- **S15** "Geçersiz cbc:UBLVersionID elemanı değeri : '2.0'. cbc:UBLVersionID değeri '2.1' olmalıdır."
+- **S16** "Geçersiz cbc:CustomizationID elemanı değeri : 'TR1.0' cbc:CustomizationID elemanı değeri 'TR1.2' veya 'TR1.2.1' olmalıdır."
+- **S17** "Invoice alanın xsi:schemaLocation özeliği 'UBL-Invoice-2.1.xsd' olmalıdır"
+- **S18** "Geçersiz cbc:DocumentCurrencyCode elemanı değeri. Geçerli değerler için kod listesine bakınız."
+
+| Örnek | Sonuç | Mesajlar | Sebep |
+|---|---|---|---|
+| `UBLTR/HASTANE` | expected-fail (4) | S1 | 4 satırın hiçbirinde `InvoicedQuantity@unitCode` yok |
+| `UBLTR/HKS-Ornek1` | pass | — | — |
+| `UBLTR/HKS-Ornek2` | pass | — | — |
+| `UBLTR/IDIS_Fatura` | pass | — | — |
+| `UBLTR/IHRACAT` | expected-fail (4) | S2, S3, S4, S5 | örnekteki `ds:Signature` yer tutucudur; GİB imza yapısı kurallarını karşılamaz |
+| `UBLTR/ISTISNA-1` | expected-fail (6) | S6, S7, S8, S9, S1 | USD belge ama kur elemanı yok (`ExchangeRate` geçmiyor); tedarikçi VKN'si 9 hane (870612534, `ISTISNA-1.xml:52`); alıcının iki `PartyIdentification/cbc:ID`'si boş ve `schemeID`'siz (`:114`, `:120`) → S8 ve S9; satırlarda `unitCode` yok |
+| `UBLTR/ISTISNA-2` | expected-fail (3) | S6, S1 | USD belge ama kur bilgisi yok; satırlarda `unitCode` yok |
+| `UBLTR/IadeFaturasiOrnegi` | expected-fail (2) | S10, S11 | `IADE` tipi `TICARIFATURA` profiliyle kullanılmış; `BillingReference` var (`:23-29`) ama `cbc:DocumentTypeCode` `IADE` değil (yalnız `cbc:DocumentType` " FATURA") ve `cbc:ID` başında boşluk var (" GIB2009000000011", 17 karakter) |
+| `UBLTR/OTV` | expected-fail (1) | S7 | alıcı VKN'si 9 hane (333063526) |
+| `UBLTR/OZELMATRAH` | expected-fail (1) | S1 | satırda `unitCode` yok |
+| `UBLTR/SARJ` | pass | — | — |
+| `UBLTR/SARJANLIK` | pass | — | — |
+| `UBLTR/TEVKIFAT` | expected-fail (1) | S1 | satırda `unitCode` yok |
+| `UBLTR/TemelFaturaOrnegi` | expected-fail (2) | S12, S13 | `cbc:ID` `GIB20090000000001` 17 karakter (kural: 3 harf + 13 rakam = 16); alıcı `schemeID=TCKN` ama değer 10 hane |
+| `UBLTR/TicariFaturaOrnegi` | pass | — | — |
+| `UBLTR/YOLCUBERABER` | expected-fail (4) | S2, S3, S4, S5 | IHRACAT ile aynı yer tutucu imza |
+| `UBLTR/YTB_*_EArşiv` ×6 (Iade, Iade_Istisna, Istisna, Satis, TevkifatIade, Tevkifat) | expected-fail (1) | S14 | e-Arşiv örneği; `EARSIVFATURA` Main'in `type=efatura` listesinde yok (K2(b) ile aynı mekanizma) |
+| `UBLTR/YTB_*_Efatura` ×6 | pass | — | — |
+| `e-Fatura/1_TEMEL_FATURA`, `2_TICARI_FATURA` | expected-fail (5) | S15, S16, S17, S18, S6 | UBL 2.0 / `TR1.0` dönemi örneği; `schemaLocation` `UBLTR-Invoice-2.1.xsd` (kural `UBL-Invoice-2.1.xsd` ister); para birimi `TRL` (listede yok, TRY değil → kur bilgisi istenir) |
+| `e-Fatura/3_TICARI_FATURA`, `6_TEMEL_FATURA_KDV_SIFIR`, `7_TICARI_FATURA` | expected-fail (4) | S15, S16, S18, S6 | aynı eski dönem; `schemaLocation` zaten `UBL-Invoice-2.1.xsd` olduğu için S17 yok |
+| `e-Fatura/7_TEMEL_FATURA_IADE` | expected-fail (5) | S15, S16, S18, S6, S11 | eski dönem; iade referansı `cac:BillingReference` yerine eski biçim `cac:AdditionalDocumentReference` içinde (`:53-58`) |
+| `e-Fatura/TEKNOLOJI_DESTEK` | expected-fail (1) | S14 | `EARSIVFATURA` profili |
+
+Açıklanamayan satır yoktur: her expected-fail satırının her mesajı, örnekteki somut bir alanla eşleşir.
 
 Gözlem: `e-FaturaPaketi/xml/` örnekleri eski UBL 2.0 / `TR1.0` örnekleridir; fixture tabanı olarak `UBLTR_1.2.1_Paketi/xml/` örnekleri kullanılır.

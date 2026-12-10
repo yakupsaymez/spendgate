@@ -147,6 +147,8 @@ export type UploadMime = (typeof UPLOAD_MIMES)[number];
 
 const MiB = 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 10 * MiB;
+/** ADR-0010 §4: e-Fatura XML limit (largest GİB sample 294,635 B); over it → 413 before parsing. */
+export const MAX_EINVOICE_XML_BYTES = 5 * MiB;
 /** Images stay within the model's per-image limit; a larger one could only fail as PARSE_FAILED. */
 export const MAX_BYTES_BY_MIME: Readonly<Record<UploadMime, number>> = {
   "application/pdf": MAX_UPLOAD_BYTES,
