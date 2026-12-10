@@ -43,6 +43,14 @@ const CLIENT_FORBIDDEN_TEXT = [
     "raw fetch is forbidden in the client; use hc RPC",
   ],
 ];
+// N5 (ADR-0010 §1): the schematron oracle's XSLT engine is test-only. Any string literal naming it
+// in src/ (import, dynamic import, require, require.resolve) fails, in every layer.
+const TEST_ONLY_PACKAGES = ["saxon-js", "xslt3"];
+const TEST_ONLY_LITERAL = new RegExp(
+  `(['"\`])(${TEST_ONLY_PACKAGES.join("|")})(\\/[^'"\`]*)?\\1`,
+  "g",
+);
+const RUNTIME_DEPENDENCY_FIELDS = ["dependencies", "optionalDependencies", "peerDependencies"];
 // Identifier rule runs on code with string contents blanked, so "failed to fetch" text is allowed.
 const CLIENT_FORBIDDEN_IDENTIFIERS = [
   [/(^|[^.\w$])fetch\b/, "raw fetch reference is forbidden in the client; use hc RPC"],
@@ -111,11 +119,16 @@ for (const abs of files) {
   const lineCount = src.endsWith("\n") ? src.split("\n").length - 1 : src.split("\n").length;
   if (lineCount > MAX_LINES) report(rel, 1, `${lineCount} lines (max ${MAX_LINES})`);
 
+  const [code, bare] = strip(src);
+  if (rel.startsWith("src/")) {
+    for (const m of code.matchAll(TEST_ONLY_LITERAL))
+      report(rel, lineAt(code, m.index), `test-only XSLT engine "${m[2]}" referenced from src/`);
+  }
+
   const isPure = PURE_DIRS.some((d) => rel.startsWith(d));
   const isClient = rel.startsWith(CLIENT_DIR);
   if (!isPure && !isClient) continue;
 
-  const [code, bare] = strip(src);
   for (const { spec, typeOnly, line } of extractImports(code)) {
     const local = resolveLocal(spec, abs);
     if (isPure) {
@@ -162,6 +175,17 @@ for (const rel of BUILD_CONFIGS) {
         line,
         `build config must not import test code "${spec}" (absent from the Docker build)`,
       );
+    }
+  }
+}
+
+const pkgPath = join(ROOT, "package.json");
+if (existsSync(pkgPath)) {
+  const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+  for (const field of RUNTIME_DEPENDENCY_FIELDS) {
+    for (const name of TEST_ONLY_PACKAGES) {
+      if (pkg[field] && Object.hasOwn(pkg[field], name))
+        violations.push(`package.json: test-only XSLT engine "${name}" in ${field}`);
     }
   }
 }
