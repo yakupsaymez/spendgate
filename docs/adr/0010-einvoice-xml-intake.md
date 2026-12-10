@@ -1,7 +1,8 @@
 # ADR 0010 — e-Fatura (UBL-TR) XML Alımı: Ayrıştırma, Eşleme, Yönlendirme ve Kâhin
 
-- Durum: Proposed
+- Durum: Accepted
 - Tarih: 2026-12-10
+- Kabul: 2026-12-10, ürün sahibi
 
 ## Bağlam
 
@@ -122,4 +123,4 @@ ADR-0001..0008 bu belgede (ADR-0009 Dilim 17'ye ayrılmıştır, N6) açıkça d
 - **Fazla hassasiyette kural (i):** bkz. §9 gerekçe.
 - **`source DEFAULT 'LLM'`'i contract'ta tutmak:** kaynağı unutan yazma yolunu sessizce LLM olarak etiketlerdi.
 - **Belge iskontosunu `AllowanceTotalAmount`'tan okumak:** satır iskontosunu iki kez düşerdi (K15.4).
-- **DOCTYPE'ı kabul edip varlıkları kapatmak:** ayrıştırıcı ayarına güvenir; DOCTYPE'ı görür görmez durmak saldırı yüzeyini sıfırlar ve hiçbir GİB örneği DOCTYPE taşımaz.
+- **DOCTYPE'ı kabul edip varlıkları kapatmak:** ayrıştırıcı ayarına güvenir; DOCTYPE bildiriminde durmak hiçbir varlığın tanımlanmamasını ve genişlememesini garanti eder ve hiçbir GİB örneği DOCTYPE taşımaz.
