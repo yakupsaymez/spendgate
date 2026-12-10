@@ -2,3 +2,9 @@
 # A CRLF checkout would make every applied migration look "modified after apply".
 drizzle/**/*.sql text eol=lf
 drizzle/meta/*.json text eol=lf
+# N9/N12: vendored GİB and skeleton files and the fixture byte copies are checked against
+# SHA256SUMS (several GİB samples use CRLF); git must never rewrite their line endings.
+tests/oracle/gib/** -text
+tests/oracle/skeleton/** -text
+tests/fixtures/einvoice/gib/** -text
+tests/fixtures/einvoice/reject/gib/** -text

@@ -2,13 +2,30 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { EXPECTED_FAIL } from "./fixtures/einvoice/oracle-expected.ts";
+import {
+  EINVOICE_FIXTURES as FIXTURES,
+  VARIANTS,
+  variantXml,
+} from "./fixtures/einvoice/synthetic.ts";
 import { compileOracle, ORACLE_DIR, validateXml } from "./oracle/schematron.ts";
 
-const FIXTURES = join(process.cwd(), "tests/fixtures/einvoice");
-
-// AC15.12: a fixture either passes the GİB schematron or names every message it fails with.
-// Anything not listed here must pass. Keys are file names under tests/fixtures/einvoice/.
-const EXPECTED_FAIL: Record<string, { reason: string; messages: string[] }> = {};
+/** Every SHA256SUMS line matches its file byte for byte, and `dirs` hold nothing unlisted. */
+function expectSums(root: string, dirs: string[]): void {
+  const sums = readFileSync(join(root, "SHA256SUMS"), "utf8").trim().split("\n");
+  const listed = sums.map((line) => {
+    const [hash, path] = line.split(/\s+/);
+    const actual = createHash("sha256")
+      .update(readFileSync(join(root, path ?? "")))
+      .digest("hex");
+    expect(actual, path).toBe(hash);
+    return path;
+  });
+  const present = dirs.flatMap((dir) =>
+    readdirSync(join(root, dir)).map((name) => `${dir}/${name}`),
+  );
+  expect(present.sort()).toEqual(listed.sort());
+}
 
 function once(text: string, from: string, to: string): string {
   expect(text.split(from)).toHaveLength(2);
@@ -18,23 +35,18 @@ function once(text: string, from: string, to: string): string {
 describe("e-Fatura schematron oracle (N9, AC15.12)", () => {
   let sef = "";
   beforeAll(async () => {
-    sef = (await compileOracle()).sef;
+    const compiled = await compileOracle();
+    sef = compiled.sef;
+    // C5 evidence: CI has no cache, so its log carries the fresh compile time.
+    if (!compiled.cached) console.info(`einvoice oracle: fresh compile ${compiled.ms} ms`);
   }, 120_000);
 
   it("K1 vendored skeleton and GİB schematron match SHA256SUMS byte for byte, nothing extra", () => {
-    const sums = readFileSync(join(ORACLE_DIR, "SHA256SUMS"), "utf8").trim().split("\n");
-    const listed = sums.map((line) => {
-      const [hash, path] = line.split(/\s+/);
-      const actual = createHash("sha256")
-        .update(readFileSync(join(ORACLE_DIR, path ?? "")))
-        .digest("hex");
-      expect(actual, path).toBe(hash);
-      return path;
-    });
-    const present = ["gib", "skeleton"].flatMap((dir) =>
-      readdirSync(join(ORACLE_DIR, dir)).map((name) => `${dir}/${name}`),
-    );
-    expect(present.sort()).toEqual(listed.sort());
+    expectSums(ORACLE_DIR, ["gib", "skeleton"]);
+  });
+
+  it("GİB sample fixtures are byte copies listed in SHA256SUMS, nothing extra", () => {
+    expectSums(FIXTURES, ["gib", "reject/gib"]);
   });
 
   it("K1 the unmodified GİB schematron compiles", () => {
@@ -83,18 +95,34 @@ describe("e-Fatura schematron oracle (N9, AC15.12)", () => {
     });
   });
 
+  // reject/ holds 413/415 inputs (DOCTYPE, XXE, foreign roots): they never reach the mapping, and
+  // the oracle's own parser must not be handed an entity attack (ADR-0010 §1).
   describe("AC15.12 every fixture passes or is marked expected-fail", () => {
-    const names = readdirSync(FIXTURES)
-      .filter((name) => name.endsWith(".xml"))
-      .sort();
+    const xmlIn = (dir: string) =>
+      readdirSync(join(FIXTURES, dir))
+        .filter((name) => name.endsWith(".xml"))
+        .map((name) => (dir === "." ? name : `${dir}/${name}`));
+    const files = [...xmlIn("."), ...xmlIn("gib")].sort();
+    const cases: [string, () => string][] = [
+      ...files.map((key): [string, () => string] => [
+        key,
+        () => readFileSync(join(FIXTURES, key), "utf8"),
+      ]),
+      ...VARIANTS.map((v): [string, () => string] => [v.name, () => variantXml(v)]),
+    ];
 
-    it("lists no expected-fail entry without a fixture", () => {
-      for (const name of Object.keys(EXPECTED_FAIL)) expect(names).toContain(name);
+    it("lists no expected-fail entry without a fixture, and every entry has a reason", () => {
+      const keys = cases.map(([key]) => key);
+      for (const [key, entry] of Object.entries(EXPECTED_FAIL)) {
+        expect(keys).toContain(key);
+        expect(entry.reason.length, key).toBeGreaterThan(0);
+        expect(entry.messages.length, key).toBeGreaterThan(0);
+      }
     });
 
-    it.each(names)("%s", (name) => {
-      const found = validateXml(sef, readFileSync(join(FIXTURES, name), "utf8")).map((f) => f.text);
-      const expected = EXPECTED_FAIL[name];
+    it.each(cases)("%s", (key, xml) => {
+      const found = validateXml(sef, xml()).map((f) => f.text);
+      const expected = EXPECTED_FAIL[key];
       if (!expected) expect(found).toEqual([]);
       else expect([...new Set(found)].sort()).toEqual([...expected.messages].sort());
     });

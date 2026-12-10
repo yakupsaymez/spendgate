@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="ISO-8859-9"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+	<cbc:UBLVersionID>2.1</cbc:UBLVersionID>
+	<cbc:ProfileID>TEMELFATURA</cbc:ProfileID>
+	<cbc:InvoiceTypeCode>SATIS</cbc:InvoiceTypeCode>
+</Invoice>
