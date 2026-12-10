@@ -44,13 +44,13 @@ Kaynak kökü (repo dışı): `~/spendgate-kaynak/gib-20261209/` (aşağıda `GI
       - (b) Main'e özgü bir kural,
       - (c) Codelist denetimi (ör. listede olmayan `InvoiceTypeCode`).
     - **K3:** Bozulmamış GİB örneklerinin sonuç tablosu (`pass` / `expected-fail: sebep`).
-  - Durum: | KALAN: Pause 2 başı (yeni oturum) — K1–K3 kanıtı bu bölüme eklenir.
+  - Durum: | KALAN: Pause 1 — K1–K3 kanıtı bu bölüme eklenir.
 - **N10 — Plan sapması:** `pane.tsx` ön bölmesinde `pane-header.tsx` yerine `pane-side.tsx` çıkarıldı (yan bilgi sütunu). XML'in kaynak, tedarikçi, senaryo ve tip alanları bu sütuna girer (`de4957f`).
 
 ## Gözlenen tuhaflıklar
 
 - Ön bölmede `sed -i` kullanıldı. Bu, "dosyalar yalnız Edit/Write" kuralını (#65) ihlal eder. Dokunulan yerler: `src/server/document-store.ts` (`writeLines`, `headerOf`, `statusEvent` için `export`) ve `src/server/documents.ts` (import satırı). Commit `de4957f`. Değişiklik tsc, biome ve tam `check` (543 test) ile doğrulandı; sonrasında yalnız Edit/Write kullanıldı. Aynı metin #65'e yorum olarak yazıldı.
-- `.claude/skills/**` ve `.claude/agents/**` için Edit yasağı yok → #66. Patch `var/patches/settings-claude-skills-agents.patch`'te; ürün sahibi uygular.
+- `.claude/skills/**` ve `.claude/agents/**` için Edit yasağı yok → #66. Ürün sahibi patch'i uyguladı (`4698fb9`); CLAUDE.md "Agent permissions" satırı güncellendi.
 
 ## Onay koşulları (plan rev. 1 onayına ekler)
 
