@@ -27,6 +27,31 @@ Kaynak kökü (repo dışı): `~/spendgate-kaynak/gib-20261209/` (aşağıda `GI
 - **N7 — `/advisor fable` KAPALI** (dış eleştirmen aktif).
 - **N8 — #61 bu dilimde çözülmez:** canlı kontrol yalnız XML ile; PDF yolu e2e'de fake adaptörle kanıtlanır; canlı listede "PDF/görsel yükleme yok".
 
+- **N9 — Şematron kâhini: SaxonJS 2.7 + ISO Schematron iskeleti (ürün sahibi kararı, E3 ENGEL'inin çözümü):**
+  - **Seçim:** SaxonJS 2.7.0 (`xslt3`, yalnız devDependency) + ISO Schematron iskeleti (Jelliffe; GitHub `Schematron/schematron`, MIT, 2020'den beri arşivde). Pinlenen commit: `77dcd36c53d12ed786c144ece3b2af7694abdc56`. Yalnız kullanılan XSLT2 hattının dosyaları `tests/oracle/` altına girer; yanlarında commit, SHA256 özetleri ve MIT lisans metni bulunur:
+    - `iso_dsdl_include.xsl` `43ff20a1afd89d8a744d1c0b8df94ac5559ffa6a820d1ffbf508d6431ee4fdd9`
+    - `iso_abstract_expand.xsl` `c5267f124abf23eeb6669884e40a98607c055bfaa1f39e73b7d578feceeb6e46`
+    - `iso_svrl_for_xslt2.xsl` `0588d617924a0686255f6d182633d434c7986d561be8fcc3b363907d3f671b26`
+    - `iso_schematron_skeleton_for_saxon.xsl` `95f3195d9f437ea8ff5f75d1a27f4e68ae20b236fe0d4a217bb4209f498a10a3`
+  - **Gerekçe:** GİB şematronu soyut kuralları bir desende tanımlar ve başka desenlerden `sch:extends` ile çağırır. Örnek: `UBL-TR_Common_Schematron.xml:4-8` (`abstracts` deseni, `DocumentCheck`) ile `UBL-TR_Main_Schematron.xml:38`. ISO iskeleti soyut kuralları global çözer. Projede Java yok, iskelet Node içinde SaxonJS ile koşar.
+  - **SchXslt 1.10.1 elendi.** Kaynak: Maven Central, `name.dmaus.schxslt:schxslt`, SHA1 `daae9060a2b18b845fd15dfc1f238f9b68784d9b` doğrulandı. 1.0 hattı SaxonJS ile `expand.xsl#21`'de duruyor: `XTMM9000: The current pattern defines no abstract rule named 'DocumentCheck'`. SchXslt soyut kuralın aynı desende olmasını şart koşuyor (ISO kuralına sıkı uyum); GİB'in yapısı (Common:4-8 + Main:38) bu şartı karşılamıyor.
+  - **node-schematron 2.1.0 (MIT) elendi:** `TemelFaturaOrnegi` kopyasında `InvoiceTypeCode=YENITIP` ve her `currencyID="XXX"` yapıldı; sonuç 0 bulgu. Kurallar hiç uygulanmıyor.
+  - **SaxonJS lisansı:** Saxonica'nın özel lisansı ("Version 1.0, June 2020"). Açık kaynak değil; kullanım ücretsiz; tersine mühendislik yasak. Ürün sahibi bunu bilerek kabul etti. Motor yalnız testte kullanılır; `dependencies`'e ve imaja girmez (ADR-0010 §1).
+  - **Kâhin kabul ölçütü.** Üçü sağlanmadan fixture'a geçilmez; biri sağlanmazsa yine ENGEL:
+    - **K1:** GİB şematronu (Main, Common, Codelist) değiştirilmeden derlenir. Derleme komutu ve süresi buraya yazılır.
+    - **K2:** En az üç bilerek bozulmuş kopya, her biri beklenen assert ve mesajla düşer:
+      - (a) Common'daki soyut kuralı `extends` ile kullanan bir Main deseni,
+      - (b) Main'e özgü bir kural,
+      - (c) Codelist denetimi (ör. listede olmayan `InvoiceTypeCode`).
+    - **K3:** Bozulmamış GİB örneklerinin sonuç tablosu (`pass` / `expected-fail: sebep`).
+  - Durum: | KALAN: Pause 2 başı (yeni oturum) — K1–K3 kanıtı bu bölüme eklenir.
+- **N10 — Plan sapması:** `pane.tsx` ön bölmesinde `pane-header.tsx` yerine `pane-side.tsx` çıkarıldı (yan bilgi sütunu). XML'in kaynak, tedarikçi, senaryo ve tip alanları bu sütuna girer (`de4957f`).
+
+## Gözlenen tuhaflıklar
+
+- Ön bölmede `sed -i` kullanıldı. Bu, "dosyalar yalnız Edit/Write" kuralını (#65) ihlal eder. Dokunulan yerler: `src/server/document-store.ts` (`writeLines`, `headerOf`, `statusEvent` için `export`) ve `src/server/documents.ts` (import satırı). Commit `de4957f`. Değişiklik tsc, biome ve tam `check` (543 test) ile doğrulandı; sonrasında yalnız Edit/Write kullanıldı. Aynı metin #65'e yorum olarak yazıldı.
+- `.claude/skills/**` ve `.claude/agents/**` için Edit yasağı yok → #66. Patch `var/patches/settings-claude-skills-agents.patch`'te; ürün sahibi uygular.
+
 ## Onay koşulları (plan rev. 1 onayına ekler)
 
 - **E1 — Güvenilmeyen metin sınırı (ADR-0010 §11):** XML'den DB'ye, `audit_events`'e ya da arayüze giden her ham değer sınırlıdır: kodlar (`einvoice_profile`, `einvoice_type`, audit'teki vergi/tevkifat kodu ve para birimi) ≤ 64 karakter ve `[A-Z0-9_]`; `supplier_name` ≤ 256 karakter. Aşan değer → `PARSE_FAILED`; audit'e yalnız ilk 64 karakter + uzunluk yazılır. Her biri için fixture ve test (ör. 10 KB'lık `InvoiceTypeCode`).
