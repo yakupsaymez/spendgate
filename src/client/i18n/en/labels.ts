@@ -128,7 +128,7 @@ export const labels: typeof tr = {
     USER_DISABLED: { what: "The account is disabled.", fix: "Refresh the list." },
     FILE_TOO_LARGE: {
       what: "The file is too large.",
-      fix: "A PDF may be up to 10 MB, a PNG/JPEG up to 5 MB.",
+      fix: "A PDF may be up to 10 MB, a PNG/JPEG or an e-Invoice XML up to 5 MB.",
     },
     UNSUPPORTED_FILE_TYPE: {
       what: "The file is not a PDF, PNG, JPEG or a UBL-TR e-Fatura XML.",

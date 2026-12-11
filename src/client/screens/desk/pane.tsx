@@ -20,6 +20,7 @@ import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
 import { FileSplit } from "../preview/file-preview";
 import { Correction } from "./correction";
 import { stopOf } from "./desk-model";
+import { EinvoiceHead, isXml, XmlCauses, XmlDepartmentFix } from "./einvoice";
 import { PaneSide } from "./pane-side";
 import { Precheck, StopText } from "./precheck";
 
@@ -60,6 +61,7 @@ export function DocPane({
     failing: new Set(),
   };
   const editing = fields !== null && canCorrect(doc);
+  const xml = isXml(doc);
   const saved = useMemo(() => (fields ? toDraft(fields, lang) : null), [fields, lang]);
   const [draft, setDraft] = useState(saved);
   const gate = useMemo(() => (draft ? liveGate(draft, lang) : null), [draft, lang]);
@@ -133,6 +135,7 @@ export function DocPane({
           <h2 id="pn-h" tabIndex={-1}>
             {row.invoiceNo ? <Code>{row.invoiceNo}</Code> : row.fileName}
           </h2>
+          <EinvoiceHead doc={doc} />
           <p className="pn-amt">
             {row.netMinor !== null ? (
               <>
@@ -173,7 +176,9 @@ export function DocPane({
             </Button>
           )}
         </fieldset>
-        {editing && !dirty && <p className="pn-hint mute">{t.documents.correction.saveHint}</p>}
+        {editing && !dirty && !xml && (
+          <p className="pn-hint mute">{t.documents.correction.saveHint}</p>
+        )}
       </header>
       <div className="pn-body">
         <FileSplit
@@ -187,9 +192,10 @@ export function DocPane({
               {correct.isError && <ErrorNotice code={errorCodeOf(correct.error)} />}
               <section aria-labelledby="gt-h">
                 <h3 id="gt-h">{p.gate}</h3>
-                {doc.status === "QUARANTINED" && doc.quarantineReason && (
+                {doc.status === "QUARANTINED" && doc.quarantineReason && !(xml && editing) && (
                   <p>{t.labels.reason[doc.quarantineReason].note}</p>
                 )}
+                <XmlCauses doc={doc} />
                 {sentence && <p>{sentence}</p>}
                 {!fields && doc.status === "QUARANTINED" && <p className="mute">{p.noFields}</p>}
                 {fields && !editing && savedGate && (
@@ -207,7 +213,10 @@ export function DocPane({
               {(doc.status === "EXTRACTED" || doc.status === "EXPIRED") && (
                 <Precheck row={row} envelope={envelope} />
               )}
-              {editing && fields && saved && draft && gate && savedGate && (
+              {editing && xml && saved && draft && (
+                <XmlDepartmentFix draft={draft} saved={saved} onDraft={setDraft} onSubmit={save} />
+              )}
+              {editing && !xml && fields && saved && draft && gate && savedGate && (
                 <Correction
                   fields={fields}
                   saved={saved}
@@ -221,7 +230,7 @@ export function DocPane({
                   onSubmit={save}
                 />
               )}
-              {fields && !editing && (
+              {fields && (!editing || xml) && (
                 <section aria-labelledby="ln-h">
                   <h3 id="ln-h">{t.documents.sheet.lines}</h3>
                   <LinesTable

@@ -37,6 +37,15 @@ export const isolateAdminFixtures = () =>
     });
   });
 
+/** An active department besides the seed's "Operations" (the admin spec may have archived it). */
+export const openDepartment = (name: string, approverEmail: string) =>
+  withTestDb(async (db) => {
+    await db
+      .insert(departments)
+      .values({ name, approverEmail })
+      .onConflictDoUpdate({ target: departments.name, set: { archivedAt: null } });
+  });
+
 export const openEnvelope = (departmentName: string, period: string, limitMinor: number) =>
   withTestDb(async (db) => {
     const [dept] = await db

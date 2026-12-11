@@ -6,7 +6,7 @@ export const documents: typeof tr = {
     department: "Department",
     file: "Invoice file",
     noFile: "No file selected",
-    hint: "PDF up to 10 MB; PNG/JPEG up to 5 MB. The AI reads, it never decides: every result passes the gate.",
+    hint: "PDF ≤10 MB · PNG/JPEG ≤5 MB · e-Invoice XML ≤5 MB. Every result passes the gate.",
     drop: "or drop it here",
     openExisting: "Open the existing document",
     pickFile: { what: "No file selected.", fix: "Choose the invoice to upload." },
@@ -64,6 +64,16 @@ export const documents: typeof tr = {
     imageAlt: (name: string) => `Invoice image: ${name}`,
     missing:
       "No file was stored for this document. Documents uploaded before file storage carry only their extracted fields, shown below.",
+  },
+  einvoice: {
+    badge: "e-Invoice XML",
+    scenario: (profile: string, type: string) => `${profile} · ${type}`,
+    supplier: (name: string, taxId: string) => `Supplier: ${name} (tax ID ${taxId})`,
+    causes: "Quarantine cause",
+    cause: (cause: string, value: string) => `${cause}: ${value}`,
+    locked: "An XML record cannot be corrected.",
+    noPreview: "No preview for XML.",
+    download: "Download the raw XML",
   },
   sentences: {
     EXPIRED: "72 hours ran out; the hold was released.",

@@ -116,7 +116,8 @@ export function UploadForm({
               id="upload-file"
               className="visually-hidden"
               type="file"
-              accept={UPLOAD_MIMES.join(",")}
+              // ".xml": pickers that know the file only as text/xml still offer it (ADR-0010 §2).
+              accept={[...UPLOAD_MIMES, ".xml"].join(",")}
               aria-labelledby="upload-file-label"
               aria-describedby="upload-file-name upload-file-hint"
               onChange={(e) => pick(e.target.files?.[0] ?? null)}
