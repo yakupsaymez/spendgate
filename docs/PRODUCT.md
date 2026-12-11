@@ -1,4 +1,4 @@
-# SpendGate — Ürün Şartnamesi (güncel: v2.0.0)
+# SpendGate — Ürün Şartnamesi (güncel: v3.0.0-dev)
 
 > Doğruluk kaynağı sıralaması (üstteki kazanır): `src/contracts/` + `src/db/schema*.ts` + `drizzle/` > `docs/adr/` > bu dosya ve `docs/ROADMAP.md`. Bu dosya kural **koymaz**, kuralları **özetler**; şartname ile ADR çelişirse ADR kazanır ve çelişki bir hatadır (ADR-0008 §2).
 > v1.0 metni `docs/archive/PRODUCT-v1.0.md`'dedir; tarihseldir, doğruluk kaynağı değildir. v1'den farklar §7'dedir.
@@ -18,7 +18,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 | OPERATOR | Yerel oturum (HTTP-only cookie) | Belge yükler, karantinayı düzeltir, DISCARD eder, onaya sunar | [AC0.1] [AC1.11] |
 | FINANCE | Yerel oturum | Zarf limiti, dönem kapatma, REVERSE, defter/CSV, kullanıcı ve departman yönetimi | [AC4.8] [AC8.1] [AC10.3] |
 | APPROVER | Hesap yok; e-postayla gelen tek kullanımlık, süreli link | Departmanın tek onaycısı; yalnız APPROVE / REJECT | [AC4.4] [AC11.4] |
-| SYSTEM | Ayrıştırma: OPERATOR'ün yükleme isteği içinde senkron çalışır; arka plan işçisi API süreci içindedir | Yükleme isteğinde LLM ayrıştırmasını doğrulayıp sonucu kaydeder; işçide süre aşımı, outbox teslimatı, oturum temizliği | [AC9.1] [ADR-0005 §7] [ADR-0007 §2] |
+| SYSTEM | Ayrıştırma: OPERATOR'ün yükleme isteği içinde senkron çalışır; arka plan işçisi API süreci içindedir | Yükleme isteğinde LLM ayrıştırmasını doğrulayıp sonucu kaydeder; e-Fatura XML'ini aynı istek içinde LLM çağırmadan ayrıştırır; işçide süre aşımı, outbox teslimatı, oturum temizliği | [AC9.1] [ADR-0005 §7] [ADR-0007 §2] [ADR-0008 §3] [AC15.1] |
 | LLM | `LLMExtractorPort` arkasında | Güvenilmeyen veri üretir; hiçbir karar vermez | [ADR-0002 §7] [ADR-0002 §8] |
 
 - Kullanıcı rolü yalnız `OPERATOR` ya da `FINANCE`'tir; APPROVER bir kullanıcı rolü değil, token taşıyıcısıdır. [AC0.4] [AC4.4]
@@ -33,7 +33,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 | `sessions` | sunucu tarafı oturum kaydı, `user_id`, `expires_at` | [AC0.5] [AC6.1] |
 | `departments` | ad, `approver_email` (tek onaycı), `archived_at` | [AC8.1] [AC8.4] |
 | `budget_envelopes` | (`department_id`, `period` = `YYYY-MM`) tekil, `limit_minor`, `currency = 'TRY'`, `closed_at` / `closed_by` | [ADR-0003 §3] [AC10.4] |
-| `documents` | `status`, `quarantine_reason`, `supplier_tax_id`, `invoice_no_normalized`, `invoice_date`, `department_id`, `currency`, başlık `net/vat/gross_minor`, `document_discount_minor`, `withheld_vat_minor`, `payable_minor`, `manually_corrected`, `uploaded_by`, `file_sha256` / `file_mime` / `file_size_bytes` / `file_storage_key` | [ADR-0004 §4] [ADR-0004 §5] [AC9.1] |
+| `documents` | `status`, `quarantine_reason`, `supplier_tax_id`, `invoice_no_normalized`, `invoice_date`, `department_id`, `currency`, başlık `net/vat/gross_minor`, `document_discount_minor`, `withheld_vat_minor`, `payable_minor`, `manually_corrected`, `uploaded_by`, `file_sha256` / `file_mime` / `file_size_bytes` / `file_storage_key`, `source` (`LLM` \| `EINVOICE_XML`), `supplier_name`, `einvoice_profile`, `einvoice_type` | [ADR-0004 §4] [ADR-0004 §5] [AC9.1] [ADR-0010 §12] |
 | `document_lines` | `quantity_milli`, `unit_price_minor`, `discount_minor`, `vat_rate`, `withholding_tenths`, hesaplanan ve AI'ın okuduğu `net` / `vat` | [AC10.1] [AC10.2] |
 | `reservations` | `document_id`, `envelope_id`, `amount_minor`, `currency`, `released_at`, `release_reason` (APPROVED \| REJECTED \| EXPIRED) | [AC4.1] [ADR-0003 §3] |
 | `approval_tokens` | `token_hash`, `reservation_id`, `expires_at`, `consumed_at` | [AC4.4] [AC5.4] |
@@ -48,8 +48,8 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 
 | # | Kaynak | Olay | Koşul | Hedef | Yan etki | Aktör | Ref |
 |---|---|---|---|---|---|---|---|
-| 1 | UPLOADED | EXTRACTION_FAILED | Zaman aşımı, şema hatası, refusal, `max_tokens` | QUARANTINED (PARSE_FAILED) | audit | SYSTEM | [AC1.6] [AC3.1] [AC3.2] |
-| 2 | UPLOADED | EXTRACTION_SUCCEEDED | TRY dışı para birimi ya da desteklenmeyen KDV/tevkifat oranı | QUARANTINED (UNSUPPORTED_CONTENT) | audit | SYSTEM | [ADR-0002 §7] [ADR-0004 §5] |
+| 1 | UPLOADED | EXTRACTION_FAILED | Zaman aşımı, şema hatası, refusal, `max_tokens`; XML eşleme hatası (zorunlu alan yok, sayı okunamıyor) | QUARANTINED (PARSE_FAILED) | audit | SYSTEM | [AC1.6] [AC3.1] [AC3.2] [ADR-0010 §5] [AC15.8] |
+| 2 | UPLOADED | EXTRACTION_SUCCEEDED | TRY dışı para birimi ya da desteklenmeyen KDV/tevkifat oranı; XML'de izin listesi dışı fatura tipi, senaryo, vergi türü ya da uyuşmayan alıcı | QUARANTINED (UNSUPPORTED_CONTENT) | audit | SYSTEM | [ADR-0002 §7] [ADR-0004 §5] [ADR-0010 §8] [AC15.3] [AC15.4] [AC15.5] [AC15.10] |
 | 3 | UPLOADED | EXTRACTION_SUCCEEDED | Tolerans dışı aritmetik fark (M3, M8) | QUARANTINED (ARITHMETIC_MISMATCH) | audit | SYSTEM | [AC1.3] [AC10.2] |
 | 4 | UPLOADED | EXTRACTION_SUCCEEDED | Mükerrer anahtarı başka canlı belgede | QUARANTINED (DUPLICATE_CONFLICT) | audit | SYSTEM | [AC2.1] |
 | 5 | UPLOADED | EXTRACTION_SUCCEEDED | Tüm kontroller geçti | EXTRACTED | anahtar meşgul edilir | SYSTEM | [AC1.1] |
@@ -74,7 +74,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 
 ### Para (M)
 - **M1** Tüm tutarlar TRY ve tam sayı kuruştur (`*_minor`, DB `bigint`); para tablolarında `currency = 'TRY'` CHECK'i vardır. Float ile para hesabı yasaktır. [ADR-0002 §1] [ADR-0003 §3] [AC6.3]
-- **M2** Satır hesabı tam sayı aritmetiğiyle yapılır, yuvarlama tek `roundHalfUp` yardımcısıyla half-up'tır: `gross = roundHalfUp(quantity_milli × unit_price_minor / 1000)`, `net = gross − discount_minor`, `vat = roundHalfUp(net × vat_rate / 100)`. [ADR-0002 §1] [AC1.1]
+- **M2** Satır hesabı tam sayı aritmetiğiyle yapılır, yuvarlama tek `roundHalfUp` yardımcısıyla half-up'tır: `gross = roundHalfUp(quantity_milli × unit_price_minor / 1000)`, `net = gross − discount_minor`, `vat = roundHalfUp(net × vat_rate / 100)`. Desteklenen KDV oranları `{0, 1, 10, 20}`; dışındaki oran UNSUPPORTED_CONTENT'tir. [ADR-0002 §1] [AC1.1] [AC15.5]
 - **M3** Tolerans: satır KDV'si ±1 kuruş; kalem net/KDV toplamları ile başlık arasında en fazla satır sayısı kadar kuruş; başlık içi `net_minor + vat_minor == gross_minor` 0 kuruş. [ADR-0002 §2] [AC1.2] [AC1.3] [AC1.4] [AC1.5]
 - **M4** Doğrulanmış başlık `net_minor` değeri bütçe, rezervasyon ve defter için tek esas tutardır; satır toplamları yalnız tutarlılık kontrolüdür. [ADR-0002 §2] [AC1.1]
 - **M5** Bütçeden bloke edilen ve deftere yazılan tutar KDV hariç `net_minor`'dır; tevkifatlı belgede de değişmez. [ADR-0004 §5] [AC10.1]
@@ -88,16 +88,24 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **D3** DUPLICATE_CONFLICT'te operatör ya DISCARD eder ya da yanlış okunan alanı audit kaydıyla düzeltir; başka override yoktur. [ADR-0002 §6] [AC2.2] [AC2.3]
 
 ### Dosya (F)
-- **F1** Yalnız PDF, PNG ve JPEG kabul edilir; tür magic-byte'tan belirlenir (uzantı ve istemci Content-Type okunmaz). Sahte tür 415, sınır aşımı 413 döner (PDF 10 MiB, PNG/JPEG 5 MiB); ikisinde de LLM çağrılmaz. [AC9.1] [AC9.2]
-- **F2** Aynı `file_sha256` canlı durumdaki (`EXTRACTED, RESERVED, EXPIRED, POSTED`) bir belgede varsa yükleme LLM'den önce 409 `DUPLICATE_FILE` (mevcut `documentId` ile) alır; yalnız terminal ya da karantinadaki belgelerde varsa engellenmez. [ADR-0004 §4] [AC9.3] [AC9.4]
+- **F1** Yalnız PDF, PNG, JPEG ve UBL-TR e-Fatura XML'i kabul edilir; tür içerikten belirlenir (uzantı ve istemci Content-Type okunmaz). XML'in sihirli baytı yoktur: kök eleman (`Invoice`) ve ad alanı kesin karardır; zarf, zip ve başka kök 415'tir. Sahte tür 415, sınır aşımı 413 döner (PDF 10 MiB, PNG/JPEG ve XML 5 MiB); ikisinde de LLM çağrılmaz. [AC9.1] [AC9.2] [ADR-0010 §2] [ADR-0010 §4] [AC15.9]
+- **F2** Aynı `file_sha256` canlı durumdaki (`EXTRACTED, RESERVED, EXPIRED, POSTED`) bir belgede varsa yükleme LLM'den önce 409 `DUPLICATE_FILE` (mevcut `documentId` ile) alır; yalnız terminal ya da karantinadaki belgelerde varsa engellenmez. XML için de geçerlidir. [ADR-0004 §4] [AC9.3] [AC9.4] [ADR-0008 §3]
 - **F3** Dosya içerik adresli depoya kaydedilir ve arayüzde belge ile kalemler yan yana gösterilir. [AC9.1]
 - **F5** Restore sonrası dosya önizlemeleri kayıpsız döner. [AC12.3]
 - **F4** Ham dosyaya erişim: oturum (OPERATOR/FINANCE) ya da o belgeye ait geçerli onay token'ı. Oturumsuz 401, başka belgenin token'ı 403, tüketilmiş/süresi geçmiş token 410. [AC9.5]
 
 ### Karantina ve AI sınırı (Q)
-- **Q1** Elle alan düzeltme yalnız ARITHMETIC_MISMATCH ve DUPLICATE_CONFLICT sebepli QUARANTINED belgelerde açıktır; her alan değişikliği eski/yeni değer, aktör ve zamanla audit'e yazılır, doğrulama baştan çalışır. [ADR-0002 §7] [AC1.8] [AC1.9]
+- **Q1** Elle alan düzeltme yalnız ARITHMETIC_MISMATCH ve DUPLICATE_CONFLICT sebepli QUARANTINED belgelerde açıktır; her alan değişikliği eski/yeni değer, aktör ve zamanla audit'e yazılır, doğrulama baştan çalışır. XML kaynağında (`source = EINVOICE_XML`) yalnız `department_id` değişebilir; başka alan değişikliği 409 `FIELDS_LOCKED`'tır. [ADR-0002 §7] [AC1.8] [AC1.9] [ADR-0008 §3] [AC15.11]
 - **Q2** Onaycı `manually_corrected` işaretini ve düzeltme geçmişini görür. [AC7.1]
 - **Q3** LLM çıktısı güvenilmez veridir: önce Zod şeması, sonra domain aritmetik ve mükerrer kontrolü; bütçeye yalnız bir insanın SUBMIT'iyle dokunur. [ADR-0002 §7] [AC3.3]
+
+### e-Fatura XML (EF)
+- **EF1** Yönlendirme izin listeleriyledir: fatura tipi `SATIS`, `TEVKIFAT`; senaryo `TEMELFATURA`, `TICARIFATURA` (`EARSIVFATURA` değil); vergi türü yalnız KDV `0015` ve şematron listesindeki KDV tevkifatı kodları; para birimi ve her `currencyID` `TRY`. Listede olmayan her değer, tanınmayan kodlar dahil, ham değeriyle audit'e yazılır ve UNSUPPORTED_CONTENT olur; sebepler sabit sırayla birlikte toplanır. [ADR-0010 §8] [ADR-0010 §11] [AC15.3] [AC15.4] [AC15.5]
+- **EF2** XML güvenliği: `DOCTYPE`, tanımsız varlık, UTF-8 dışı kodlama, derinlik (32), eleman (50.000) ve nitelik (256) sınırı aşımı satır yazılmadan 415'tir; ayrıştırma ağ ve dosya sistemine erişmez. Ham XML hiçbir zaman işlenmez ya da gösterilmez; yalnız ek olarak indirilir. [ADR-0010 §3] [ADR-0010 §4] [ADR-0010 §5] [ADR-0010 §13] [AC15.8]
+- **EF3** Eşleme: başlık net `TaxExclusiveAmount` (bütçe esası, M4), KDV başlık `0015` alt toplamları, tevkifat başlık `WithholdingTaxTotal`; satır iskontosu `discount_minor`'a, belge iskontosu `document_discount_minor`'a yazılır. Satırda `0015` alt toplamı yoksa satır KDV'si belgedeki tek orandan M2 ile hesaplanır ve audit'e satır numarasıyla yazılır; belgede birden çok oran varsa UNSUPPORTED_CONTENT (`LINE_TAX_AMBIGUOUS`). Sonra LLM yoluyla aynı domain ve mükerrer kapısı çalışır. Eksik ya da boş zorunlu alan (`TaxTypeCode` dahil) PARSE_FAILED'dır. [ADR-0010 §5] [ADR-0010 §7] [AC15.1] [AC15.2] [AC15.7]
+- **EF4** Fazla hassasiyet kural (ii)'dir: 2'den fazla ondalıklı birim fiyat ya da para tutarı veya 3'ten fazla ondalıklı miktar UNSUPPORTED_CONTENT (`PRECISION_UNSUPPORTED`) olur; değer hiçbir zaman yuvarlanmaz ve alanlar yazılmaz. Sondaki sıfırlar sayılmaz. [ADR-0010 §9] [AC15.6]
+- **EF5** Tutarı sıfırdan büyük ek bedel (`ChargeIndicator=true`) UNSUPPORTED_CONTENT'tir; sıfır tutarlı ek bedel yok sayılır ve sayısı audit'e yazılır. [ADR-0010 §10] [AC15.7]
+- **EF6** Alıcı VKN/TCKN'si tek aday olmalı ve `COMPANY_TAX_ID`'ye eşit olmalıdır; aksi halde UNSUPPORTED_CONTENT. Tedarikçi kimliği yoksa, birden çoksa ya da 10/11 hane değilse PARSE_FAILED. [ADR-0010 §6] [AC15.10]
 - **Q4** Anthropic adaptörü structured output kullanır, araç almaz, belge içeriğini yalnız veri sayar; zaman aşımı, şema dışı çıktı, `refusal` ve `max_tokens` PARSE_FAILED'dır ve istisna route'a sızmaz. [ADR-0002 §8] [AC3.1] [AC3.2] [AC3.3]
 - **Q5** Adaptör seçimi yalnız `env.ts`'tedir; production'da gerçek adaptör zorunludur ve `FakeLLMAdapter` hiçbir yoldan açılamaz. [ADR-0007 §7]
 
@@ -152,7 +160,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **H1** Güvenli olmayan metotlarda `Origin` varsa ve `APP_ORIGIN`'e eşit değilse ya da `Sec-Fetch-Site: cross-site` ise 403 `FORBIDDEN_ORIGIN`; e-postadaki onay linki kesintisiz çalışır. [ADR-0005 §8] [AC11.4]
 - **H2** Rate-limit: giriş için e-posta + IP başına 5 başarısız deneme / 5 dk; `/approvals/*` için IP başına 60 / dk; aşımda 429 + `Retry-After`. `X-Forwarded-For` yalnız `TRUST_PROXY=true` iken okunur. [ADR-0005 §9] [AC11.3]
 - **H3** Sayaçlar süreç belleğindedir; dağıtım başına tek API süreci varsayılır. [ADR-0005 §10]
-- **H4** Yapılandırma tek Zod modülündedir; production'da `SMTP_HOST`, `APP_ORIGIN`, `DATABASE_URL`, `FILE_STORAGE_DIR`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` zorunludur ve eksikler tek mesajda adıyla verilir. [ADR-0005 §11] [ADR-0007 §3] [ADR-0007 §7]
+- **H4** Yapılandırma tek Zod modülündedir; production'da `SMTP_HOST`, `APP_ORIGIN`, `DATABASE_URL`, `FILE_STORAGE_DIR`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `COMPANY_TAX_ID` zorunludur ve eksikler tek mesajda adıyla verilir. [ADR-0005 §11] [ADR-0007 §3] [ADR-0007 §7] [ADR-0008 §3] [AC15.10]
 
 ### Arayüz (I)
 - **I1** Arayüz TR/EN'dir; seçili dil yenileme ve ekran geçişinde korunur, ham çeviri anahtarı görünmez. [ADR-0004 §3] [AC7.2]
@@ -174,7 +182,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 
 ## 6. Kapsam Dışı (v2.0.0)
 
-- e-Fatura/GİB, ERP/muhasebe aktarımı, banka ödeme talimatı. [ADR-0004 §1]
+- Canlı GİB/entegratör bağlantısı, e-Arşiv XML, ZIP/zarf; ERP/muhasebe aktarımı, banka ödeme talimatı. [ADR-0004 §1] [ADR-0008 §10]
 - Çok seviyeli onay, bütçe aşım onayı, onay delegasyonu/vekalet, bütçe devri (rollover). [ADR-0004 §1]
 - Multi-tenant ve SSO. [ADR-0004 §1]
 - Döviz, stopaj, ÖTV/ÖİV (bu içerik UNSUPPORTED_CONTENT olur). [ADR-0004 §1] [AC1.7]
@@ -215,7 +223,6 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 | Arşivli departmanda SUBMIT 409 `DEPARTMENT_ARCHIVED`; karantinadaki belge CORRECT ile başka departmana taşınabilir. | [#40] |
 | `PUT /envelopes` eksik zarfı oluşturur (upsert); arşivli departman reddedilir. | [#40] |
 | Negatif satır net'inde KDV 0'dır ve satır ARITHMETIC_MISMATCH'e düşer. | [#41] |
-| Desteklenen KDV oranları `{0, 1, 10, 20}`; dışındaki oran UNSUPPORTED_CONTENT. | [#41] |
 | Desteklenen tevkifat oranları (onda bir) `{0, 2, 3, 4, 5, 7, 9, 10}`; dışındaki oran UNSUPPORTED_CONTENT. | [#41] |
 | Çıkarım şeması sınırları (1–500 satır, birim fiyat ≤ 1e9 kuruş, miktar ≤ 1e9 milli, tarih 1900–2100, fatura no 1–64) aşılırsa PARSE_FAILED. | [#41] |
 | CORRECT, `file_sha256`'yı da yeniden denetler; canlı sahibi varsa DUPLICATE_CONFLICT. | [#41] |
