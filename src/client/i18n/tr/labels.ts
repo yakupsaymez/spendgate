@@ -141,8 +141,12 @@ export const labels = {
       fix: "PDF en çok 10 MB, PNG/JPEG en çok 5 MB olabilir.",
     },
     UNSUPPORTED_FILE_TYPE: {
-      what: "Dosya PDF, PNG ya da JPEG değil.",
+      what: "Dosya PDF, PNG, JPEG ya da UBL-TR e-Fatura XML'i değil.",
       fix: "Uzantı değil içerik denetlenir; faturanın asıl dosyasını seçin.",
+    },
+    FIELDS_LOCKED: {
+      what: "e-Fatura'nın alanları XML'den gelir, düzeltilemez.",
+      fix: "Yalnız departman değişebilir; aksi halde belgeyi iptal edin.",
     },
     DUPLICATE_FILE: {
       what: "Bu dosya zaten sistemde, işlemdeki bir belgede.",

@@ -2,7 +2,13 @@ import { and, eq } from "drizzle-orm";
 import { type DocumentFields, normalizeInvoiceNo } from "../contracts/documents";
 import type { Db } from "../db/client";
 import { auditEvents, documents } from "../db/schema";
-import { applyDuplicateGate, canCorrect, diffFields, validateExtraction } from "../domain/document";
+import {
+  applyDuplicateGate,
+  canCorrect,
+  diffFields,
+  lockedFields,
+  validateExtraction,
+} from "../domain/document";
 import { lockDepartment } from "./department-guard";
 import { linesOf, toFields } from "./document-read";
 import { headerOf, statusEvent, type Tx, writeLines } from "./document-store";
@@ -21,6 +27,7 @@ type CorrectOutcome =
   | "OK"
   | "NOT_FOUND"
   | "INVALID_TRANSITION"
+  | "FIELDS_LOCKED"
   | "UNKNOWN_DEPARTMENT"
   | "DEPARTMENT_ARCHIVED";
 
@@ -46,6 +53,7 @@ export function correctDocument(
         if (department !== "OK") return department;
 
         const changes = diffFields(toFields(doc, await linesOf(tx, id)), input);
+        if (lockedFields(doc.source, changes).length > 0) return "FIELDS_LOCKED";
         if (changes.length > 0) {
           await tx.insert(auditEvents).values(
             changes.map((ch) => ({

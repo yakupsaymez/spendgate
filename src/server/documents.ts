@@ -157,7 +157,11 @@ export function documentRoutes(
           const outcome = await correctDocument(db, id, input, actorId);
           if (outcome === "NOT_FOUND")
             return c.json({ error: outcome satisfies ApiErrorCode }, 404);
-          if (outcome === "INVALID_TRANSITION" || outcome === "DEPARTMENT_ARCHIVED")
+          if (
+            outcome === "INVALID_TRANSITION" ||
+            outcome === "FIELDS_LOCKED" ||
+            outcome === "DEPARTMENT_ARCHIVED"
+          )
             return c.json({ error: outcome satisfies ApiErrorCode }, 409);
           if (outcome === "UNKNOWN_DEPARTMENT")
             return c.json({ error: outcome satisfies ApiErrorCode }, 422);

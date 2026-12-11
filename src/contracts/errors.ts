@@ -25,6 +25,8 @@ export const API_ERROR_CODES = [
   "FILE_TOO_LARGE",
   "UNSUPPORTED_FILE_TYPE",
   "DUPLICATE_FILE",
+  /** AC15.11: an e-Fatura's fields are read-only; only its department may change. */
+  "FIELDS_LOCKED",
   "OPEN_RESERVATIONS_EXIST",
   "PERIOD_CLOSED",
   "PERIOD_NOT_ENDED",

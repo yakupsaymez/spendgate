@@ -1,6 +1,7 @@
 import { CURRENCY } from "../contracts/budget";
 import type { CheckKind } from "../contracts/desk";
 import {
+  type DocumentSource,
   type DocumentStatus,
   type QuarantineReason,
   SUPPORTED_VAT_RATES,
@@ -205,6 +206,15 @@ export function canDiscard(state: DocumentState): boolean {
 }
 
 type FieldChange = { field: string; before: unknown; after: unknown };
+
+/**
+ * AC15.11 (ADR-0010 §13): an e-Fatura's fields come from the XML, so a correction may move only
+ * its department. Returns the changed fields that are locked (empty = allowed).
+ */
+export function lockedFields(source: DocumentSource, changes: readonly FieldChange[]): string[] {
+  if (source !== "EINVOICE_XML") return [];
+  return changes.map((c) => c.field).filter((field) => field !== "departmentId");
+}
 
 function flatten(value: unknown, prefix: string, out: Map<string, unknown>): void {
   if (value !== null && typeof value === "object") {

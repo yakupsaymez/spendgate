@@ -131,8 +131,12 @@ export const labels: typeof tr = {
       fix: "A PDF may be up to 10 MB, a PNG/JPEG up to 5 MB.",
     },
     UNSUPPORTED_FILE_TYPE: {
-      what: "The file is not a PDF, PNG or JPEG.",
+      what: "The file is not a PDF, PNG, JPEG or a UBL-TR e-Fatura XML.",
       fix: "The content is checked, not the extension; choose the invoice's own file.",
+    },
+    FIELDS_LOCKED: {
+      what: "The fields of an e-Fatura come from its XML and cannot be edited.",
+      fix: "Only the department can change; otherwise discard the document.",
     },
     DUPLICATE_FILE: {
       what: "This file is already in the system, on a document in progress.",
