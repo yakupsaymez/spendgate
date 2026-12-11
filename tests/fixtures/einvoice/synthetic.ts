@@ -12,28 +12,33 @@ export type Variant = { name: string; base: string; edits: readonly Edit[] };
 
 const T = "temel-satis.xml";
 const W = "tevkifat.xml";
+const D = "belge-iskonto.xml";
 
 const supplierId = "1288331521</cbc:ID>\n\t\t\t</cac:PartyIdentification>\n\t\t\t<cac:PartyName>";
 const recipientId = '<cbc:ID schemeID="VKN">1234567890</cbc:ID>\n\t\t\t</cac:PartyIdentification>';
 const headerTaxTotal =
   '\t<cac:TaxTotal>\n\t\t<cbc:TaxAmount currencyID="TRY">313.65</cbc:TaxAmount>';
 const headerTaxEnd = "\t</cac:TaxTotal>\n\t<cac:LegalMonetaryTotal>";
-const line2Tax = [
-  "\t\t<cac:TaxTotal>",
-  '\t\t\t<cbc:TaxAmount currencyID="TRY">13.65</cbc:TaxAmount>',
-  "\t\t\t<cac:TaxSubtotal>",
-  '\t\t\t\t<cbc:TaxableAmount currencyID="TRY">136.50</cbc:TaxableAmount>',
-  '\t\t\t\t<cbc:TaxAmount currencyID="TRY">13.65</cbc:TaxAmount>',
-  "\t\t\t\t<cbc:Percent>10</cbc:Percent>",
-  "\t\t\t\t<cac:TaxCategory>",
-  "\t\t\t\t\t<cac:TaxScheme>",
-  "\t\t\t\t\t\t<cbc:Name>KDV</cbc:Name>",
-  "\t\t\t\t\t\t<cbc:TaxTypeCode>0015</cbc:TaxTypeCode>",
-  "\t\t\t\t\t</cac:TaxScheme>",
-  "\t\t\t\t</cac:TaxCategory>",
-  "\t\t\t</cac:TaxSubtotal>",
-  "\t\t</cac:TaxTotal>\n",
-].join("\n");
+/** A line's whole 0015 `TaxTotal` block, as the base fixtures write it. */
+const lineTax = (taxable: string, amount: string, percent: number) =>
+  [
+    "\t\t<cac:TaxTotal>",
+    `\t\t\t<cbc:TaxAmount currencyID="TRY">${amount}</cbc:TaxAmount>`,
+    "\t\t\t<cac:TaxSubtotal>",
+    `\t\t\t\t<cbc:TaxableAmount currencyID="TRY">${taxable}</cbc:TaxableAmount>`,
+    `\t\t\t\t<cbc:TaxAmount currencyID="TRY">${amount}</cbc:TaxAmount>`,
+    `\t\t\t\t<cbc:Percent>${percent}</cbc:Percent>`,
+    "\t\t\t\t<cac:TaxCategory>",
+    "\t\t\t\t\t<cac:TaxScheme>",
+    "\t\t\t\t\t\t<cbc:Name>KDV</cbc:Name>",
+    "\t\t\t\t\t\t<cbc:TaxTypeCode>0015</cbc:TaxTypeCode>",
+    "\t\t\t\t\t</cac:TaxScheme>",
+    "\t\t\t\t</cac:TaxCategory>",
+    "\t\t\t</cac:TaxSubtotal>",
+    "\t\t</cac:TaxTotal>\n",
+  ].join("\n");
+const line2Tax = lineTax("136.50", "13.65", 10);
+const dropped = (block: string): Edit => [block, ""];
 
 const partyId = (scheme: string, id: string, tabs: string) =>
   `\n${tabs}<cac:PartyIdentification>\n${tabs}\t<cbc:ID schemeID="${scheme}">${id}</cbc:ID>\n${tabs}</cac:PartyIdentification>`;
@@ -107,7 +112,18 @@ export const VARIANTS: readonly Variant[] = [
     base: T,
     edits: [['<cbc:PriceAmount currencyID="TRY">45.50', '<cbc:PriceAmount currencyID="USD">45.50']],
   },
-  { name: "satir-vergi-belirsiz", base: T, edits: [[line2Tax, ""]] },
+  { name: "satir-vergi-belirsiz", base: T, edits: [dropped(line2Tax)] },
+  // P2-4: a line without its 0015 TaxTotal takes the document's single rate (ADR-0010 §7)
+  { name: "tevkifat-satir-vergisiz", base: W, edits: [dropped(lineTax("1000.00", "200.00", 20))] },
+  {
+    name: "belge-iskonto-satir-vergisiz",
+    base: D,
+    edits: [
+      dropped(lineTax("300.00", "60.00", 20)),
+      dropped(lineTax("33.33", "6.67", 20)),
+      dropped(lineTax("87.50", "17.50", 20)),
+    ],
+  },
   { name: "tevkifat-kod-disi", base: W, edits: [code("TaxTypeCode", "606", "699")] },
   {
     name: "tevkifat-belirsiz",
@@ -189,6 +205,13 @@ export const VARIANTS: readonly Variant[] = [
       ["\t<cbc:InvoiceTypeCode>SATIS</cbc:InvoiceTypeCode>\n", ""],
     ],
   },
+  // P2-2: an empty TaxTypeCode is a missing required field (ADR-0010 §5)
+  {
+    name: "vergi-kodu-bos",
+    base: T,
+    edits: [[headerTaxEnd, `${headerSubtotal("", "KDV")}${headerTaxEnd}`]],
+  },
+  { name: "tevkifat-kodu-bos", base: W, edits: [code("TaxTypeCode", "606", "")] },
   // Untrusted text bounds (E1): codes ≤ 64 characters of [A-Z0-9_], supplier name ≤ 256
   { name: "uzun-tip", base: T, edits: [code("InvoiceTypeCode", "SATIS", "A".repeat(10_240))] },
   { name: "tip-64", base: T, edits: [code("InvoiceTypeCode", "SATIS", "A".repeat(64))] },

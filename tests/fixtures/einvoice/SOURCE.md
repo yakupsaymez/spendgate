@@ -32,7 +32,7 @@ Kökteki türetilmiş dosyaların hiçbiri `ds:Signature` taşımaz (imza: yok).
 
 - `IadeFaturasiOrnegi.xml` — TICARIFATURA / IADE / TRY / %18; expected-fail (2) → UNSUPPORTED, TYPE `IADE`; canlı kontrolde ham kod görünür.
 - `ISTISNA-1.xml` — TICARIFATURA / ISTISNA / USD; expected-fail (5) → PARSE_FAILED, tedarikçi VKN'si 9 hane (B5).
-- `ISTISNA-2.xml` — TICARIFATURA / ISTISNA / USD; expected-fail (2) → UNSUPPORTED, TYPE `ISTISNA` (E4'ün orijinal tip fixture'ı).
+- `ISTISNA-2.xml` — TICARIFATURA / ISTISNA / USD; expected-fail (2) → PARSE_FAILED `XML_MISSING_FIELD` (`TaxTypeCode`): başlık alt toplamının `TaxScheme`'i boş (`:148-154`, P2-2). ISTISNA tipinin kapsamı E4 tablosundadır.
 - `OZELMATRAH.xml` — TICARIFATURA / OZELMATRAH / TRY / %18; expected-fail (1) → UNSUPPORTED, TYPE `OZELMATRAH`.
 - `OTV.xml` — TICARIFATURA / SATIS / TRY / %18, vergi 0015+0071; expected-fail (1) → UNSUPPORTED, TAX_TYPE `0071`.
 - `IHRACAT.xml` — IHRACAT / ISTISNA / TRY / %0; expected-fail (4) → UNSUPPORTED, PROFILE `IHRACAT`.
@@ -52,6 +52,8 @@ Taban `T` = `temel-satis.xml`, `W` = `tevkifat.xml`. Tutar tutarlılığı yaln�
 - `stopaj` — T; başlık `TaxTotal`'a `0003` alt toplamı; pass → UNSUPPORTED TAX_TYPE (AC15.5).
 - `para-birimi-uyusmaz` — T; satır 2 `PriceAmount@currencyID` → USD; pass → UNSUPPORTED CURRENCY (AC15.5).
 - `satir-vergi-belirsiz` — T; satır 2'nin `TaxTotal`'ı silindi, belgede iki oran; pass → UNSUPPORTED LINE_TAX_AMBIGUOUS.
+- `tevkifat-satir-vergisiz` — W; satırın `TaxTotal`'ı silindi, belgede tek oran %20; pass → EXTRACTED, satır KDV'si M2 ile 200,00, audit `lineTaxMissing: [1]` (P2-4).
+- `belge-iskonto-satir-vergisiz` — `belge-iskonto.xml`; üç satırın `TaxTotal`'ı silindi; pass → EXTRACTED, satır KDV'leri 60,00 / 6,67 / 17,50, audit `lineTaxMissing: [1, 2, 3]` (P2-4).
 - `tevkifat-kod-disi` — W; 606 → 699; expected-fail → UNSUPPORTED TAX_TYPE (AC15.5).
 - `tevkifat-belirsiz` — W; başlığa ikinci alt toplam 613/%70, satır düzeyi yok; pass → UNSUPPORTED WITHHOLDING_AMBIGUOUS.
 - `tevkifat-tutarsiz` — W; satıra `WithholdingTaxTotal` 613/%70, başlık 606; pass → UNSUPPORTED WITHHOLDING_INCONSISTENT.
@@ -67,6 +69,8 @@ Taban `T` = `temel-satis.xml`, `W` = `tevkifat.xml`. Tutar tutarlılığı yaln�
 - `alici-kimliksiz` — T; alıcı `schemeID` → MERSISNO; expected-fail → UNSUPPORTED RECIPIENT_MISMATCH (AC15.10).
 - `tedarikci-cift` — T; tedarikçiye ikinci aday TCKN; expected-fail → PARSE_FAILED (B5).
 - `profil-tip-eksik` — T; `ProfileID` ve `InvoiceTypeCode` silindi; expected-fail → 201 + PARSE_FAILED, 500 değil (plan rev. 1 d).
+- `vergi-kodu-bos` — T; başlığa `TaxTypeCode`'u boş alt toplam; expected-fail → PARSE_FAILED `XML_MISSING_FIELD` (P2-2).
+- `tevkifat-kodu-bos` — W; 606 → boş; expected-fail → PARSE_FAILED `XML_MISSING_FIELD` (P2-2).
 - `uzun-tip` — T; `InvoiceTypeCode` 10.240 × `A`; expected-fail → PARSE_FAILED; audit'e ilk 64 karakter + uzunluk (E1).
 - `tip-64` — T; `InvoiceTypeCode` 64 × `A`; expected-fail → UNSUPPORTED TYPE, sınırda geçer (E1).
 - `tip-karakter` — T; `InvoiceTypeCode` `SATİS` (Türkçe İ); expected-fail → PARSE_FAILED, `[A-Z0-9_]` dışı (E1).

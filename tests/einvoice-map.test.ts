@@ -115,6 +115,23 @@ describe("derived fixtures → EXTRACTED (AC15.1, AC15.2, AC15.7)", () => {
     expect(verdict(run(variant(name)))).toBe("EXTRACTED");
   });
 
+  it.each([
+    // tevkifat line 1: 1000.00 × 20 / 100 = 200.00
+    ["tevkifat-satir-vergisiz", [1], [20000]],
+    // belge-iskonto: 300.00 → 60.00, 33.33 → 6.666 → 6.67 (half-up), 87.50 → 17.50
+    ["belge-iskonto-satir-vergisiz", [1, 2, 3], [6000, 667, 1750]],
+  ])("P2-4 %s: line VAT from the single rate (M2), lines audited", (name, missing, vats) => {
+    const out = mapped(run(variant(name)));
+    expect(out.causes).toEqual([]);
+    expect(out.lineTaxMissing).toEqual(missing);
+    expect(out.extraction?.lines.map((l) => l.vatMinor)).toEqual(vats);
+    expect(verdict(out)).toBe("EXTRACTED");
+  });
+
+  it("P2-4 lines with their own 0015 TaxTotal report no missing tax", () => {
+    expect(mapped(run(file("tevkifat.xml"))).lineTaxMissing).toEqual([]);
+  });
+
   it("a zero charge is ignored and counted for the audit (AC15.7)", () => {
     expect(mapped(run(variant("ek-bedel-sifir"))).zeroCharges).toBe(1);
     expect(mapped(run(file("temel-satis.xml"))).zeroCharges).toBe(0);
@@ -128,6 +145,7 @@ describe("UNSUPPORTED_CONTENT causes, fixed order, raw value (ADR-0010 §11)", (
     ["tip-64", [{ cause: "TYPE", value: "A".repeat(64) }]],
     ["stopaj", [{ cause: "TAX_TYPE", value: "0003" }]],
     ["para-birimi-uyusmaz", [{ cause: "CURRENCY", value: "USD" }]],
+    // P2-4: a line without tax in a two-rate document has no single rate to use
     ["satir-vergi-belirsiz", [{ cause: "LINE_TAX_AMBIGUOUS", value: "2" }]],
     ["tevkifat-kod-disi", [{ cause: "TAX_TYPE", value: "699" }]],
     ["tevkifat-belirsiz", [{ cause: "WITHHOLDING_AMBIGUOUS", value: "606,613" }]],
@@ -159,7 +177,6 @@ describe("UNSUPPORTED_CONTENT causes, fixed order, raw value (ADR-0010 §11)", (
 
   it.each([
     ["gib/IadeFaturasiOrnegi.xml", { cause: "TYPE", value: "IADE" }],
-    ["gib/ISTISNA-2.xml", { cause: "TYPE", value: "ISTISNA" }],
     ["gib/OZELMATRAH.xml", { cause: "TYPE", value: "OZELMATRAH" }],
     ["gib/OTV.xml", { cause: "TAX_TYPE", value: "0071" }],
     ["gib/IHRACAT.xml", { cause: "PROFILE", value: "IHRACAT" }],
@@ -197,8 +214,18 @@ describe("PARSE_FAILED wins over every UNSUPPORTED cause (ADR-0010 §5, §6, §1
     ["uzun-vergi-kodu", bound("TaxTypeCode", "0".repeat(64), 65)],
     ["uzun-tevkifat-kodu", bound("TaxTypeCode", "6".repeat(64), 65)],
     ["uzun-tedarikci-adi", bound("PartyName", "Ş".repeat(64), 257)],
+    // P2-2: an empty TaxTypeCode is a missing required field, as ProfileID is (ADR-0010 §5)
+    ["vergi-kodu-bos", { cause: "XML_MISSING_FIELD", field: "TaxTypeCode" }],
+    ["tevkifat-kodu-bos", { cause: "XML_MISSING_FIELD", field: "TaxTypeCode" }],
   ])("%s", (name, failure) => {
     expect(run(variant(name))).toEqual({ kind: "PARSE_FAILED", failure });
+  });
+
+  it("P2-2 ISTISNA-2: a TaxScheme without TaxTypeCode → XML_MISSING_FIELD", () => {
+    expect(run(file("gib/ISTISNA-2.xml"))).toEqual({
+      kind: "PARSE_FAILED",
+      failure: { cause: "XML_MISSING_FIELD", field: "TaxTypeCode" },
+    });
   });
 
   it("ISTISNA-1: a 9-digit supplier VKN fails the shared taxId rule (B5)", () => {

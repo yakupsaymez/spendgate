@@ -125,4 +125,13 @@ export const EXPECTED_FAIL: Record<string, { reason: string; messages: string[] 
     reason: "E1: 65-character withholding code",
     messages: [M.withholdingCode("6".repeat(65)), M.withholdingPercent("6".repeat(65), 90)],
   },
+  "vergi-kodu-bos": { reason: "P2-2: empty TaxTypeCode", messages: [M.taxType("")] },
+  "tevkifat-kodu-bos": {
+    reason: "P2-2: empty withholding TaxTypeCode",
+    messages: [
+      "cac:WithholdingTaxTotal elemanı geçerli ve boş değer içermeyen cac:TaxSubtotal/cac:TaxCategory/cac:TaxScheme/cbc:TaxTypeCode ve cac:TaxSubtotal/cbc:Percent elemanlarına sahip olmalıdır.",
+      M.withholdingCode(""),
+      M.withholdingPercent("", 90),
+    ],
+  },
 };

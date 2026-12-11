@@ -18,6 +18,7 @@ import {
   vatRateOf,
   withholdingTenthsOf,
 } from "../../domain/einvoice-gate";
+import { vatOf } from "../../domain/invoice-math";
 import type { XmlElement } from "./safe-parse";
 import {
   all,
@@ -57,6 +58,8 @@ export type Mapped = {
   causes: UnsupportedCause[];
   /** AC15.7: charges with a zero amount, ignored but audited. */
   zeroCharges: number;
+  /** P2-4: lines whose VAT came from the document's single rate, audited. */
+  lineTaxMissing: number[];
   /** `null` when a value cannot be represented without rounding or guessing (causes say why). */
   extraction: Extraction | null;
 };
@@ -73,6 +76,8 @@ function bounded(result: Bounded, field: string): string {
 
 class Reader {
   readonly causes: UnsupportedCause[] = [];
+  /** P2-4: 1-based numbers of lines whose VAT was computed from the document's single rate. */
+  readonly lineTaxMissing: number[] = [];
   complete = true;
   zeroCharges = 0;
 
@@ -93,9 +98,10 @@ class Reader {
     return bounded(boundCode(raw), field);
   }
 
-  /** §8: an absent or empty TaxTypeCode is an unknown code (TAX_TYPE ""), never an allowed one. */
+  /** §5 (P2-2): an absent or empty TaxTypeCode is a missing required field, as ProfileID is. */
   taxCode(raw: string): string {
-    return trimXml(raw) === "" ? "" : this.code(raw, "TaxTypeCode");
+    if (trimXml(raw) === "") this.fail("XML_MISSING_FIELD", "TaxTypeCode");
+    return this.code(raw, "TaxTypeCode");
   }
 
   /** §7, §9: FORMAT → PARSE_FAILED; PRECISION → cause, and no value (never rounded). */
@@ -132,8 +138,9 @@ class Reader {
   }
 
   /** §7, §8: 0015 subtotals give VAT and rates; any other TaxTypeCode is TAX_TYPE. */
-  taxes(parent: XmlElement): { vat: number; rates: number[] } {
+  taxes(parent: XmlElement): { vat: number; rates: number[]; found: boolean } {
     let vat = 0;
+    let found = false;
     const rates = new Set<number>();
     for (const sub of all(parent, "cac:TaxTotal").flatMap(subtotals)) {
       const code = this.taxCode(sub.code);
@@ -141,6 +148,7 @@ class Reader {
         this.unsupported({ cause: "TAX_TYPE", value: code });
         continue;
       }
+      found = true;
       vat += this.read(sub.element, 2, "cbc:TaxAmount") ?? 0;
       const rate = vatRateOf(sub.percent);
       if (rate.ok) rates.add(rate.rate);
@@ -152,7 +160,7 @@ class Reader {
         if (whole.ok) rates.add(whole.value);
       }
     }
-    return { vat, rates: [...rates] };
+    return { vat, rates: [...rates], found };
   }
 
   /** §8: (code → tenths) of every withholding subtotal; unsupported pairs are TAX_TYPE. */
@@ -230,6 +238,13 @@ function mapLine(
   }
   const description = trimXml(textAt(line, "cac:Item", "cbc:Name") ?? "");
   const vatRate = rates[0] ?? 0;
+  // §7 (P2-4): no 0015 subtotal on the line → its VAT is M2 of its net at the single rate,
+  // written as the read value; the header checks (M3 vatSum, net + VAT = gross) still apply.
+  let vatMinor = tax.vat;
+  if (!tax.found && rates.length === 1 && netMinor !== null) {
+    vatMinor = Number(vatOf(BigInt(netMinor), vatRate));
+    r.lineTaxMissing.push(index + 1);
+  }
   const values = [quantityMilli, unitPriceMinor, netMinor, withholdingTenths];
   if (values.some((v) => v === null)) r.complete = false;
   return {
@@ -238,7 +253,7 @@ function mapLine(
     unitPriceMinor: unitPriceMinor ?? 0,
     discountMinor,
     netMinor: netMinor ?? 0,
-    vatMinor: tax.vat,
+    vatMinor,
     vatRate,
     withholdingTenths: withholdingTenths ?? 0,
   };
@@ -262,9 +277,9 @@ export function mapInvoice(root: XmlElement, companyTaxId: string | undefined): 
 
   const { profile, type, supplierName } = head;
   const result = { einvoice: { profile, type, supplierName }, causes: orderCauses(r.causes) };
-  const zeroCharges = r.zeroCharges;
+  const audited = { zeroCharges: r.zeroCharges, lineTaxMissing: r.lineTaxMissing };
   if (!r.complete || netMinor === null || grossMinor === null || payableMinor === null) {
-    return { ...result, zeroCharges, extraction: null };
+    return { ...result, ...audited, extraction: null };
   }
   const extraction: Extraction = {
     supplierTaxId: head.supplierTaxId,
@@ -279,5 +294,5 @@ export function mapInvoice(root: XmlElement, companyTaxId: string | undefined): 
     payableMinor,
     lines,
   };
-  return { ...result, zeroCharges, extraction };
+  return { ...result, ...audited, extraction };
 }

@@ -94,6 +94,19 @@ describe("AC15.1 / AC15.2 — XML becomes EXTRACTED without the LLM", () => {
     expect(doc.status).toBe("EXTRACTED");
     expect(audit[0]?.after).toMatchObject({ status: "EXTRACTED", zeroCharges: 1 });
   });
+
+  it("P2-4 lines without a 0015 TaxTotal: VAT from the single rate, line numbers audited", async () => {
+    const { doc, audit } = await created(variant("belge-iskonto-satir-vergisiz"));
+    expect(doc).toMatchObject({ status: "EXTRACTED", netMinor: 41083, vatMinor: 8217 });
+    expect(audit[0]?.after).toMatchObject({ status: "EXTRACTED", lineTaxMissing: [1, 2, 3] });
+    const lines = await h.conn.db
+      .select({ read: documentLines.vatMinorRead })
+      .from(documentLines)
+      .where(eq(documentLines.documentId, doc.id))
+      .orderBy(documentLines.position);
+    // The computed VAT is written as the line's read VAT (P2-4).
+    expect(lines.map((l) => l.read)).toEqual([6000, 667, 1750]);
+  });
 });
 
 describe("UNSUPPORTED_CONTENT with every cause and its raw value (AC15.3–AC15.7, AC15.10)", () => {
@@ -144,6 +157,12 @@ describe("PARSE_FAILED: 201 with a quarantined row, never a 500 (ADR-0010 §5, �
       netMinor: null,
     });
     expect(audit[0]?.after).toMatchObject({ cause: "XML_MISSING_FIELD", field: "ProfileID" });
+  });
+
+  it("P2-2 ISTISNA-2: a missing TaxTypeCode → XML_MISSING_FIELD", async () => {
+    const { doc, audit } = await created(fixture("gib/ISTISNA-2.xml"));
+    expect(doc).toMatchObject({ status: "QUARANTINED", quarantineReason: "PARSE_FAILED" });
+    expect(audit[0]?.after).toMatchObject({ cause: "XML_MISSING_FIELD", field: "TaxTypeCode" });
   });
 
   it("E1 uzun-tip: the audit holds only the first 64 characters and the length", async () => {

@@ -7,7 +7,7 @@ import {
   SUPPORTED_VAT_RATES,
   SUPPORTED_WITHHOLDING_TENTHS,
 } from "../contracts/documents";
-import { allocateDiscount, roundHalfUp, withheldOf } from "./invoice-math";
+import { allocateDiscount, roundHalfUp, vatOf, withheldOf } from "./invoice-math";
 
 export { roundHalfUp } from "./invoice-math";
 
@@ -44,10 +44,6 @@ type ValidationResult = {
 
 const abs = (n: bigint) => (n < 0n ? -n : n);
 const sum = (xs: readonly bigint[]) => xs.reduce((a, b) => a + b, 0n);
-
-/** M2: VAT of a line net; a negative net yields zero VAT. */
-const vatOf = (net: bigint, rate: number) =>
-  net < 0n ? 0n : roundHalfUp(net * BigInt(rate), 100n);
 
 /** M2: line amounts in integer minor units. */
 function computeLine(line: ValidationLine): { net: bigint; vat: bigint } {

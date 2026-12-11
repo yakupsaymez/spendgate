@@ -98,12 +98,18 @@ export type NewDocument = {
   einvoice?: EinvoiceColumns;
 };
 /** ADR-0010 §10, §11: what the XML gate found; written to the outcome's audit `after`. */
-export type XmlVerdict = { causes: readonly UnsupportedCause[]; zeroCharges: number };
+export type XmlVerdict = {
+  causes: readonly UnsupportedCause[];
+  zeroCharges: number;
+  /** P2-4: lines whose VAT came from the document's single rate. */
+  lineTaxMissing: readonly number[];
+};
 const UPLOADED = { status: "UPLOADED", quarantineReason: null };
 
 const xmlAfter = (xml: XmlVerdict | undefined) => ({
   ...(xml && xml.causes.length > 0 ? { causes: xml.causes } : {}),
   ...(xml && xml.zeroCharges > 0 ? { zeroCharges: xml.zeroCharges } : {}),
+  ...(xml && xml.lineTaxMissing.length > 0 ? { lineTaxMissing: xml.lineTaxMissing } : {}),
 });
 
 async function insertDocument(

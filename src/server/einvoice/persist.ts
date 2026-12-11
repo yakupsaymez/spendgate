@@ -19,7 +19,8 @@ export function persistEinvoice(
   const { profile, type, supplierName } = outcome.einvoice;
   const einvoice = { einvoiceProfile: profile, einvoiceType: type, supplierName };
   const withHeader = { ...base, einvoice };
-  const verdict = { causes: outcome.causes, zeroCharges: outcome.zeroCharges };
+  const { causes, zeroCharges, lineTaxMissing } = outcome;
+  const verdict = { causes, zeroCharges, lineTaxMissing };
   if (outcome.extraction === null) return persistXmlUnsupported(db, withHeader, verdict);
   return persistExtraction(db, withHeader, { ok: true, raw: outcome.extraction }, verdict);
 }
