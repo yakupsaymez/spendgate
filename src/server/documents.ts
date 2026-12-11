@@ -6,6 +6,7 @@ import {
   documentFieldsSchema,
   documentIdParamSchema,
   MAX_UPLOAD_BYTES,
+  type UploadMime,
   uploadFormSchema,
 } from "../contracts/documents";
 import type { ApiErrorCode } from "../contracts/errors";
@@ -18,6 +19,8 @@ import { type FileDeps, serveDocumentFile } from "./document-file";
 import { loadDetail } from "./document-read";
 import { persistExtraction } from "./document-store";
 import { fileHolder } from "./duplicate-key";
+import { extractEinvoice } from "./einvoice/extract";
+import { persistEinvoice } from "./einvoice/persist";
 import type { ExtractionRequest, ExtractionResult, LLMExtractorPort } from "./llm/extractor";
 import type { Auth, Env } from "./session";
 import { inspectUpload } from "./upload-intake";
@@ -33,11 +36,15 @@ const uploadLimit = bodyLimit({
   onError: (c) => c.json({ error: "FILE_TOO_LARGE" satisfies ApiErrorCode }, 413),
 });
 
+const XML: UploadMime = "application/xml";
+
+/** `companyTaxId` (ADR-0010 §6, AC15.10): the recipient every e-Fatura must name; unset in dev/test. */
 export function documentRoutes(
   db: Db,
   extractor: LLMExtractorPort,
   auth: Auth,
   files: Omit<FileDeps, "db">,
+  companyTaxId: string | undefined,
 ) {
   const { requireSession, requireRole } = auth;
   const operatorOnly = requireRole("OPERATOR");
@@ -90,6 +97,12 @@ export function documentRoutes(
           const intake = await inspectUpload(file);
           if (!intake.ok)
             return c.json({ error: intake.error satisfies ApiErrorCode }, intake.status);
+          // ADR-0010 §5: XML is parsed before any lookup, write or stored file; a reject is final.
+          const xml = intake.file.mime === XML ? extractEinvoice(intake.bytes, companyTaxId) : null;
+          if (xml?.kind === "REJECTED") {
+            const error = xml.status === 413 ? "FILE_TOO_LARGE" : "UNSUPPORTED_FILE_TYPE";
+            return c.json({ error: error satisfies ApiErrorCode }, xml.status);
+          }
           // AC9.3: a file held by a live document is refused before any AI work or write.
           const holder = await fileHolder(db, intake.file.sha256);
           if (holder) {
@@ -108,19 +121,19 @@ export function documentRoutes(
           }
           // Stored before the row that points at it is committed (content-addressed, idempotent).
           await files.blobs.put(intake.file.sha256, intake.bytes);
-          // The extractor runs outside any transaction; only its validated outcome is persisted.
-          const { mime } = intake.file;
-          const request = { fileName: file.name, mimeType: mime, bytes: intake.bytes };
-          const result = await safeExtract(extractor, request);
           const uploadedBy = c.get("user").id;
-          const base = {
-            departmentId,
-            uploadedBy,
-            fileName: file.name,
-            source: "LLM" as const,
-            file: intake.file,
-          };
-          const persisted = await persistExtraction(db, base, result);
+          const base = { departmentId, uploadedBy, fileName: file.name, file: intake.file };
+          let persisted: Awaited<ReturnType<typeof persistExtraction>>;
+          if (xml) {
+            // AC15.1: the e-Fatura path never calls the LLM adapter.
+            persisted = await persistEinvoice(db, { ...base, source: "EINVOICE_XML" }, xml);
+          } else {
+            // The extractor runs outside any transaction; only its validated outcome is persisted.
+            const { mime } = intake.file;
+            const request = { fileName: file.name, mimeType: mime, bytes: intake.bytes };
+            const result = await safeExtract(extractor, request);
+            persisted = await persistExtraction(db, { ...base, source: "LLM" }, result);
+          }
           if (!persisted.ok) {
             const documentId = "documentId" in persisted ? persisted.documentId : undefined;
             return c.json({ error: persisted.error satisfies ApiErrorCode, documentId }, 409);

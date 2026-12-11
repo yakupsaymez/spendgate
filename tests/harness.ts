@@ -24,6 +24,8 @@ export const OPERATOR = { email: "operator@test.local", password: "operator-pass
 const FINANCE = { email: "finance@test.local", password: "finance-pass-123" };
 /** R1/AC11.4: the only origin the suite's app trusts for state-changing requests. */
 export const TEST_ORIGIN = "http://spendgate.test";
+/** G15.3 (N2): the recipient of every derived e-Fatura fixture. */
+const COMPANY_TAX_ID = "1234567890";
 
 export type DocBody = {
   id: string;
@@ -99,10 +101,14 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
     h.blobRoot = mkdtempSync(join(tmpdir(), "spendgate-blobs-"));
     const blobs = createBlobStore(h.blobRoot);
     // trustProxy: suites pick their client IP with X-Forwarded-For (AC11.3).
-    h.app = createApp(h.conn.db, extractor, () => pinnedNow ?? new Date(), blobs, {
-      appOrigin: TEST_ORIGIN,
-      trustProxy: true,
-    });
+    h.app = createApp(
+      h.conn.db,
+      extractor,
+      () => pinnedNow ?? new Date(),
+      blobs,
+      { appOrigin: TEST_ORIGIN, trustProxy: true },
+      { companyTaxId: COMPANY_TAX_ID },
+    );
     h.client = testClient(h.app);
     h.operatorCookie = await loginCookie(OPERATOR);
     h.financeCookie = await loginCookie(FINANCE);

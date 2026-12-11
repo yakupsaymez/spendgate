@@ -23,7 +23,12 @@ export const UNSUPPORTED_CAUSES = [
   "RECIPIENT_MISMATCH",
   "RECIPIENT_UNCONFIGURED",
 ] as const;
-export type UnsupportedCause = { cause: (typeof UNSUPPORTED_CAUSES)[number]; value: string };
+export type UnsupportedCause = {
+  cause: (typeof UNSUPPORTED_CAUSES)[number];
+  value: string;
+  /** E1: present only when `value` was cut to its first 64 characters. */
+  length?: number;
+};
 
 const ALLOWED_TYPES: readonly string[] = ["SATIS", "TEVKIFAT"];
 const ALLOWED_PROFILES: readonly string[] = ["TEMELFATURA", "TICARIFATURA"];
@@ -144,5 +149,12 @@ export function orderCauses(causes: readonly UnsupportedCause[]): UnsupportedCau
   return unique
     .map((c, i) => ({ c, i }))
     .sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i)
-    .map(({ c }) => c);
+    .map(({ c }) => capValue(c));
+}
+
+/** E1: the audit gets at most 64 code points of a raw value, plus the full length. */
+function capValue(c: UnsupportedCause): UnsupportedCause {
+  const points = [...c.value];
+  if (points.length <= EINVOICE_CODE_MAX) return c;
+  return { ...c, value: points.slice(0, EINVOICE_CODE_MAX).join(""), length: points.length };
 }

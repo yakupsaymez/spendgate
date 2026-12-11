@@ -10,6 +10,7 @@ import {
 import type { Db } from "../db/client";
 import { auditEvents, documentLines, documents } from "../db/schema";
 import { applyDuplicateGate, validateExtraction } from "../domain/document";
+import type { UnsupportedCause } from "../domain/einvoice-gate";
 import { lockDepartment } from "./department-guard";
 import {
   FILE_SHA_INDEX,
@@ -81,25 +82,40 @@ export type StoredFile = {
   sizeBytes: number;
   storageKey: string;
 };
-type NewDocument = {
+/** ADR-0010 §12: e-Fatura header columns; absent on the LLM path and on PARSE_FAILED. */
+type EinvoiceColumns = {
+  einvoiceProfile: string;
+  einvoiceType: string;
+  supplierName: string | null;
+};
+export type NewDocument = {
   departmentId: string;
   uploadedBy: string;
   fileName: string;
   /** ADR-0010 §12: required, the column has no default. */
   source: DocumentSource;
   file?: StoredFile;
+  einvoice?: EinvoiceColumns;
 };
+/** ADR-0010 §10, §11: what the XML gate found; written to the outcome's audit `after`. */
+export type XmlVerdict = { causes: readonly UnsupportedCause[]; zeroCharges: number };
 const UPLOADED = { status: "UPLOADED", quarantineReason: null };
+
+const xmlAfter = (xml: XmlVerdict | undefined) => ({
+  ...(xml && xml.causes.length > 0 ? { causes: xml.causes } : {}),
+  ...(xml && xml.zeroCharges > 0 ? { zeroCharges: xml.zeroCharges } : {}),
+});
 
 async function insertDocument(
   tx: Tx,
-  { file, ...base }: NewDocument,
+  { file, einvoice, ...base }: NewDocument,
   values: Omit<typeof documents.$inferInsert, keyof NewDocument>,
 ): Promise<string> {
   const [row] = await tx
     .insert(documents)
     .values({
       ...base,
+      ...einvoice,
       ...values,
       fileSha256: file?.sha256 ?? null,
       fileMime: file?.mime ?? null,
@@ -135,21 +151,40 @@ async function liveFileHolder(tx: Tx, file: StoredFile | undefined): Promise<str
 const departmentOpen = async (tx: Tx, departmentId: string) =>
   (await lockDepartment(tx, departmentId)) === "OK";
 
-/** State table row 1: header and lines stay NULL. */
-function insertParseFailed(db: Db, base: NewDocument, cause: string): Promise<Persisted> {
+/**
+ * State table row 1: header and lines stay NULL. Also the XML outcome whose values cannot be
+ * represented without rounding (ADR-0010 §9): UNSUPPORTED_CONTENT with its causes, no fields.
+ */
+function insertWithoutFields(
+  db: Db,
+  base: NewDocument,
+  reason: "PARSE_FAILED" | "UNSUPPORTED_CONTENT",
+  detail: Record<string, unknown>,
+): Promise<Persisted> {
   return db.transaction(async (tx): Promise<Persisted> => {
     if (!(await departmentOpen(tx, base.departmentId))) return ARCHIVED;
     const holder = await liveFileHolder(tx, base.file);
     if (holder) return duplicateFile(holder);
-    const id = await insertDocument(tx, base, {
-      status: "QUARANTINED",
-      quarantineReason: "PARSE_FAILED",
-    });
-    const event = statusEvent(id, null, UPLOADED, "PARSE_FAILED");
-    await tx.insert(auditEvents).values({ ...event, after: { ...event.after, cause } });
+    const id = await insertDocument(tx, base, { status: "QUARANTINED", quarantineReason: reason });
+    const event = statusEvent(id, null, UPLOADED, reason);
+    await tx.insert(auditEvents).values({ ...event, after: { ...event.after, ...detail } });
     return { ok: true, id };
   });
 }
+
+const insertParseFailed = (db: Db, base: NewDocument, detail: { cause: string }) =>
+  insertWithoutFields(db, { ...base, einvoice: undefined }, "PARSE_FAILED", detail);
+
+/** ADR-0010 §5: an e-Fatura that is a UBL Invoice but cannot be mapped (201, never a 500). */
+export const persistXmlParseFailed = (
+  db: Db,
+  base: NewDocument,
+  failure: { cause: string; field: string; head?: string; length?: number },
+) => insertParseFailed(db, base, failure);
+
+/** ADR-0010 §9, §11: causes found but the extraction was withheld (excess precision). */
+export const persistXmlUnsupported = (db: Db, base: NewDocument, xml: XmlVerdict) =>
+  insertWithoutFields(db, base, "UNSUPPORTED_CONTENT", xmlAfter(xml));
 
 /**
  * SYSTEM step: untrusted extractor output → Zod → domain gate → duplicate gate → EXTRACTED | QUARANTINED.
@@ -160,13 +195,16 @@ export async function persistExtraction(
   db: Db,
   base: NewDocument,
   result: ExtractionResult,
+  xml?: XmlVerdict,
 ): Promise<Persisted> {
   const parsed = result.ok ? extractionSchema.safeParse(result.raw) : null;
   if (!parsed?.success) {
-    return insertParseFailed(db, base, result.ok ? "SCHEMA_INVALID" : result.reason);
+    return insertParseFailed(db, base, { cause: result.ok ? "SCHEMA_INVALID" : result.reason });
   }
   const data = parsed.data;
-  const { reason: contentReason, lines } = validateExtraction(data);
+  const { reason: domainReason, lines } = validateExtraction(data);
+  // ADR-0010 §11: an XML cause is UNSUPPORTED_CONTENT, ahead of the arithmetic gate.
+  const contentReason = xml && xml.causes.length > 0 ? "UNSUPPORTED_CONTENT" : domainReason;
   const invoiceNoNormalized = normalizeInvoiceNo(data.invoiceNo);
   try {
     return await withDuplicateFallback((forceDuplicate) =>
@@ -189,7 +227,9 @@ export async function persistExtraction(
           ...headerOf(data),
         });
         await writeLines(tx, id, data.lines, lines);
-        await tx.insert(auditEvents).values(statusEvent(id, null, UPLOADED, reason));
+        const event = statusEvent(id, null, UPLOADED, reason);
+        const after = { ...event.after, ...xmlAfter(xml) };
+        await tx.insert(auditEvents).values({ ...event, after });
         return { ok: true, id };
       }),
     );
@@ -201,6 +241,6 @@ export async function persistExtraction(
     }
     // Schema-valid output that the database still rejects is unparseable (Q3, ADR-0002 §7).
     console.error("extraction persist rejected; quarantining as PARSE_FAILED", err);
-    return insertParseFailed(db, base, "PERSIST_REJECTED");
+    return insertParseFailed(db, base, { cause: "PERSIST_REJECTED" });
   }
 }

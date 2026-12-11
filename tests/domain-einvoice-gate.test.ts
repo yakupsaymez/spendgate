@@ -173,6 +173,18 @@ describe("untrusted text bounds (ADR-0010 §11, E1)", () => {
   });
 });
 
+describe("cause values are bounded too (ADR-0010 §11, E1)", () => {
+  it("a raw value over 64 characters keeps its first 64 and its length", () => {
+    const id = "9".repeat(10_000);
+    expect(orderCauses([{ cause: "RECIPIENT_MISMATCH", value: id }])).toEqual([
+      { cause: "RECIPIENT_MISMATCH", value: "9".repeat(64), length: 10_000 },
+    ]);
+    expect(orderCauses([{ cause: "TYPE", value: "A".repeat(64) }])).toEqual([
+      { cause: "TYPE", value: "A".repeat(64) },
+    ]);
+  });
+});
+
 describe("cause order (ADR-0010 §11)", () => {
   it("is the fixed list", () => {
     expect(UNSUPPORTED_CAUSES).toEqual([
