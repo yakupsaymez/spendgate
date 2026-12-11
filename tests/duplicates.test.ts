@@ -65,6 +65,7 @@ async function raceAgainstUncommittedHolder<T>(
       departmentId: h.departmentId,
       uploadedBy: h.operatorId,
       fileName: "holder.pdf",
+      source: "LLM",
       supplierTaxId,
       invoiceNo,
       invoiceNoNormalized: normalizeInvoiceNo(invoiceNo),

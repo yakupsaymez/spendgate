@@ -5,7 +5,12 @@ import { useI18n } from "../../i18n/provider";
 
 export type StoredFileInfo = DocumentDetail["file"];
 
-const KIND = { "application/pdf": "PDF", "image/png": "PNG", "image/jpeg": "JPEG" } as const;
+const KIND = {
+  "application/pdf": "PDF",
+  "image/png": "PNG",
+  "image/jpeg": "JPEG",
+  "application/xml": "XML",
+} as const;
 
 /** "PDF · 214 KB" in the reader's language; sizes are display only, never money. */
 export function fileSummary(file: NonNullable<StoredFileInfo>, lang: string): string {
@@ -43,6 +48,24 @@ export function FileSplit({
         <p className="fp-missing mute">{v.missing}</p>
         {children}
       </>
+    );
+  }
+  if (file.mime === "application/xml") {
+    // ADR-0010 §13: XML is never rendered here (no iframe/object/img); the raw file only downloads.
+    const x = t.documents.einvoice;
+    return (
+      <div className="fp-split">
+        <section className="fp-view" aria-labelledby="fp-h">
+          <Heading id="fp-h">
+            {v.title} <span className="mute">{fileSummary(file, lang)}</span>
+          </Heading>
+          <p className="fp-fallback">{x.noPreview}</p>
+          <a className="fp-open" href={href} download={fileName}>
+            {x.download} ↓
+          </a>
+        </section>
+        <div className="fp-content">{children}</div>
+      </div>
     );
   }
   return (

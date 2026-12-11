@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Invoice>
+	<UBLVersionID>2.1</UBLVersionID>
+	<ProfileID>TEMELFATURA</ProfileID>
+	<InvoiceTypeCode>SATIS</InvoiceTypeCode>
+</Invoice>

@@ -58,6 +58,8 @@ function composeEnv(stack, inherited, httpPort) {
     POSTGRES_PASSWORD: `${stack.project}-placeholder-pg`,
     ANTHROPIC_API_KEY: "sk-ant-smoke-placeholder",
     ANTHROPIC_MODEL: "smoke-placeholder-model",
+    // AC15.10: production-required; the G15.3 test recipient (N2), shared by smoke and livecheck.
+    COMPANY_TAX_ID: "1234567890",
     SPENDGATE_ADMIN_EMAIL: stack.admin.email,
     SPENDGATE_ADMIN_PASSWORD: stack.admin.password,
   });

@@ -165,6 +165,7 @@ describe("GET /desk (Slice 7 read model)", () => {
       departmentId: h.departmentId,
       uploadedBy: h.operatorId,
       fileName: `bulk-${i}.pdf`,
+      source: "LLM" as const,
       createdAt: new Date(Date.UTC(2019, 0, 1, 0, 0, i)),
     }));
     await h.conn.db.insert(documents).values(values);

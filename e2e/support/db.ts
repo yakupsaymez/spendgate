@@ -37,6 +37,15 @@ export const isolateAdminFixtures = () =>
     });
   });
 
+/** An active department besides the seed's "Operations" (the admin spec may have archived it). */
+export const openDepartment = (name: string, approverEmail: string) =>
+  withTestDb(async (db) => {
+    await db
+      .insert(departments)
+      .values({ name, approverEmail })
+      .onConflictDoUpdate({ target: departments.name, set: { archivedAt: null } });
+  });
+
 export const openEnvelope = (departmentName: string, period: string, limitMinor: number) =>
   withTestDb(async (db) => {
     const [dept] = await db
@@ -78,8 +87,8 @@ export const pendingApprovalExpiresAt = (documentId: string) =>
 export const insertFilelessDocument = (fileName: string) =>
   withTestDb(async (db) => {
     const rows = await db.execute<{ id: string }>(sql`INSERT INTO documents (status,
-        quarantine_reason, department_id, uploaded_by, file_name)
-      SELECT 'QUARANTINED', 'PARSE_FAILED', d.id, u.id, ${fileName}
+        quarantine_reason, department_id, uploaded_by, file_name, source)
+      SELECT 'QUARANTINED', 'PARSE_FAILED', d.id, u.id, ${fileName}, 'LLM'
       FROM departments d, users u
       WHERE d.name = 'Operations' AND u.email = ${E2E_OPERATOR.email}
       RETURNING id`);

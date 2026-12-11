@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { MAX_BYTES_BY_MIME, MAX_UPLOAD_BYTES } from "../contracts/documents";
-import { sniffUploadMime } from "../domain/file-signature";
+import { isXmlCandidate, sniffUploadMime } from "../domain/file-signature";
 import { storageKeyOf } from "./blob-store";
 import type { StoredFile } from "./document-store";
 
@@ -11,6 +11,7 @@ export type Intake =
 
 const TOO_LARGE = { ok: false, status: 413, error: "FILE_TOO_LARGE" } as const;
 const UNSUPPORTED = { ok: false, status: 415, error: "UNSUPPORTED_FILE_TYPE" } as const;
+const XML = "application/xml";
 
 /**
  * AC9.2: the bytes alone decide, in a fixed order, before any AI, row or stored file:
@@ -21,7 +22,9 @@ export async function inspectUpload(upload: File): Promise<Intake> {
   if (upload.size > MAX_UPLOAD_BYTES) return TOO_LARGE;
   const bytes = new Uint8Array(await upload.arrayBuffer());
   if (bytes.length > MAX_UPLOAD_BYTES) return TOO_LARGE;
-  const mime = bytes.length === 0 ? null : sniffUploadMime(bytes);
+  // ADR-0010 §2: binary signatures first; an XML candidate is only marked, the parser decides.
+  const mime =
+    bytes.length === 0 ? null : (sniffUploadMime(bytes) ?? (isXmlCandidate(bytes) ? XML : null));
   if (mime === null) return UNSUPPORTED;
   if (bytes.length > MAX_BYTES_BY_MIME[mime]) return TOO_LARGE;
   const sha256 = createHash("sha256").update(bytes).digest("hex");

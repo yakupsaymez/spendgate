@@ -1,12 +1,13 @@
 import { CURRENCY } from "../contracts/budget";
 import type { CheckKind } from "../contracts/desk";
 import {
+  type DocumentSource,
   type DocumentStatus,
   type QuarantineReason,
   SUPPORTED_VAT_RATES,
   SUPPORTED_WITHHOLDING_TENTHS,
 } from "../contracts/documents";
-import { allocateDiscount, roundHalfUp, withheldOf } from "./invoice-math";
+import { allocateDiscount, roundHalfUp, vatOf, withheldOf } from "./invoice-math";
 
 export { roundHalfUp } from "./invoice-math";
 
@@ -43,10 +44,6 @@ type ValidationResult = {
 
 const abs = (n: bigint) => (n < 0n ? -n : n);
 const sum = (xs: readonly bigint[]) => xs.reduce((a, b) => a + b, 0n);
-
-/** M2: VAT of a line net; a negative net yields zero VAT. */
-const vatOf = (net: bigint, rate: number) =>
-  net < 0n ? 0n : roundHalfUp(net * BigInt(rate), 100n);
 
 /** M2: line amounts in integer minor units. */
 function computeLine(line: ValidationLine): { net: bigint; vat: bigint } {
@@ -205,6 +202,15 @@ export function canDiscard(state: DocumentState): boolean {
 }
 
 type FieldChange = { field: string; before: unknown; after: unknown };
+
+/**
+ * AC15.11 (ADR-0010 §13): an e-Fatura's fields come from the XML, so a correction may move only
+ * its department. Returns the changed fields that are locked (empty = allowed).
+ */
+export function lockedFields(source: DocumentSource, changes: readonly FieldChange[]): string[] {
+  if (source !== "EINVOICE_XML") return [];
+  return changes.map((c) => c.field).filter((field) => field !== "departmentId");
+}
 
 function flatten(value: unknown, prefix: string, out: Map<string, unknown>): void {
   if (value !== null && typeof value === "object") {

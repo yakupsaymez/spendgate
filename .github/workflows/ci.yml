@@ -44,6 +44,8 @@ jobs:
           pg_dump --version
       - run: npm ci
       - run: npm run check
+      - name: Schematron oracle fresh compile equals the committed SEF (C5)
+        run: npm run check:oracle-fresh
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
       - name: Live browser E2E

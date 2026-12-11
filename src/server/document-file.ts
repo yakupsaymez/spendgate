@@ -27,11 +27,14 @@ const CSP: Record<UploadMime, string> = {
   "application/pdf": `default-src 'none'; object-src 'self'; ${COMMON_CSP}`,
   "image/png": `default-src 'none'; img-src 'self' data:; ${COMMON_CSP}; sandbox`,
   "image/jpeg": `default-src 'none'; img-src 'self' data:; ${COMMON_CSP}; sandbox`,
+  // ADR-0010 §13: raw XML is only ever downloaded, never rendered (no XSLT, no preview).
+  "application/xml": "sandbox; default-src 'none'",
 };
 const EXTENSION: Record<UploadMime, string> = {
   "application/pdf": "pdf",
   "image/png": "png",
   "image/jpeg": "jpg",
+  "application/xml": "xml",
 };
 
 /**
@@ -82,12 +85,14 @@ export async function serveDocumentFile(deps: FileDeps, c: Context, id: string) 
     console.error("blob.missing", { documentId: id });
     return c.body(null, 500);
   }
+  // ADR-0010 §13: XML is never handed to the browser as XML (no XSLT, no render): download only.
+  const xml = mime === "application/xml";
   return c.body(new Uint8Array(bytes), 200, {
-    "Content-Type": mime,
+    "Content-Type": xml ? "application/octet-stream" : mime,
     "Content-Length": String(bytes.length),
     "X-Content-Type-Options": "nosniff",
     // A generated name: the uploader's file name never reaches a response header.
-    "Content-Disposition": `inline; filename="${id}.${EXTENSION[mime]}"`,
+    "Content-Disposition": `${xml ? "attachment" : "inline"}; filename="${id}.${EXTENSION[mime]}"`,
     "Cache-Control": "private, no-store",
     "Referrer-Policy": "no-referrer",
     "Cross-Origin-Resource-Policy": "same-origin",

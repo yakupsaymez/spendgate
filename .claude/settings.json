@@ -59,6 +59,8 @@
       "Bash(dropdb * spendgate_dev)",
       "Edit(/.claude/hooks/**)",
       "Edit(/.githooks/**)",
+      "Edit(/.claude/skills/**)",
+      "Edit(/.claude/agents/**)",
       "Skill(caveman)",
       "Skill(caveman *)",
       "Skill(ultracave)",

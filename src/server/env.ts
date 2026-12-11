@@ -35,6 +35,8 @@ export type AppEnv = {
   /** Production only: the built UI the API serves (ADR-0007); null = API only. */
   uiDistDir: string | null;
   llm: LlmConfig;
+  /** AC15.10: required in production; unset elsewhere → XML quarantines RECIPIENT_UNCONFIGURED. */
+  companyTaxId: string | undefined;
 };
 
 const TEST_ORIGIN = "http://localhost:5174";
@@ -75,6 +77,14 @@ const schema = z.object({
   LLM_ADAPTER: z.preprocess(blankToUndefined, z.enum(["fake", "anthropic"]).optional()),
   ANTHROPIC_API_KEY: optional,
   ANTHROPIC_MODEL: optional,
+  // ADR-0010 §6 (AC15.10): the company's own VKN/TCKN, the only accepted e-Fatura recipient.
+  COMPANY_TAX_ID: z.preprocess(
+    blankToUndefined,
+    z
+      .string()
+      .regex(/^\d{10,11}$/, "must be a VKN (10 digits) or TCKN (11 digits)")
+      .optional(),
+  ),
   ANTHROPIC_TIMEOUT_MS: z.preprocess(
     blankToUndefined,
     z
@@ -121,6 +131,7 @@ export function loadEnv(raw: Record<string, string | undefined>): AppEnv {
     workerEnabled: e.WORKER_ENABLED === "true",
     // An explicit empty UI_DIST_DIR means API only; unset means the image's dist/.
     uiDistDir: production ? (raw.UI_DIST_DIR ?? PRODUCTION_UI_DIST_DIR) || null : null,
+    companyTaxId: e.COMPANY_TAX_ID,
   };
   if (e.NODE_ENV === "test") {
     return { ...base, appOrigin: e.APP_ORIGIN ?? TEST_ORIGIN, smtp: null, llm: llmConfig(e) };
@@ -135,6 +146,7 @@ export function loadEnv(raw: Record<string, string | undefined>): AppEnv {
     production && !e.FILE_STORAGE_DIR && "FILE_STORAGE_DIR",
     production && !e.ANTHROPIC_API_KEY && "ANTHROPIC_API_KEY",
     production && !e.ANTHROPIC_MODEL && "ANTHROPIC_MODEL",
+    production && !e.COMPANY_TAX_ID && "COMPANY_TAX_ID",
   ].filter(Boolean);
   if (!host || !appOrigin || missing.length > 0) {
     throw new Error(`invalid environment: ${missing.join(", ")} required in production`);

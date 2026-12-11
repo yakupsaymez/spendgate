@@ -3,6 +3,10 @@ export function roundHalfUp(numerator: bigint, denominator: bigint): bigint {
   return (2n * numerator + denominator) / (2n * denominator);
 }
 
+/** M2: VAT of a line net at a whole-percent rate, half-up; a negative net yields zero VAT. */
+export const vatOf = (net: bigint, rate: number): bigint =>
+  net < 0n ? 0n : roundHalfUp(net * BigInt(rate), 100n);
+
 type AllocLine = { position: number; netMinor: bigint };
 
 /**

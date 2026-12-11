@@ -135,6 +135,7 @@ describe("AC12.4 built server bundle refuses to start on an unmigrated database"
     // Production refuses the fake adapter; this run never extracts, so the key is never used.
     ANTHROPIC_API_KEY: "gate-test-unused",
     ANTHROPIC_MODEL: "claude-opus-5-5",
+    COMPANY_TAX_ID: "1234567890",
     WORKER_ENABLED: "false",
     UI_DIST_DIR: "",
     PORT: String(port),

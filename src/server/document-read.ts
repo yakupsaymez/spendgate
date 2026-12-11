@@ -95,6 +95,11 @@ export async function loadDetail(q: Querier, id: string) {
     currency: doc.currency,
     manuallyCorrected: doc.manuallyCorrected,
     createdAt: doc.createdAt,
+    // ADR-0010 §12: how the fields were read; the e-Fatura header (NULL on the LLM path).
+    source: doc.source,
+    supplierName: doc.supplierName,
+    einvoiceProfile: doc.einvoiceProfile,
+    einvoiceType: doc.einvoiceType,
     file: fileOf(doc),
     fields: toFields(doc, lines),
     computedLines: lines.map((l) => ({ netMinor: l.netMinor, vatMinor: l.vatMinor })),

@@ -5,7 +5,7 @@ export const documents = {
     department: "Departman",
     file: "Fatura dosyası",
     noFile: "Dosya seçilmedi",
-    hint: "PDF en çok 10 MB; PNG/JPEG en çok 5 MB. AI okur, karar vermez: her sonuç kapıdan geçer.",
+    hint: "PDF ≤10 MB · PNG/JPEG ≤5 MB · e-Fatura XML ≤5 MB. Her sonuç kapıdan geçer.",
     drop: "ya da buraya bırakın",
     openExisting: "Mevcut belgeyi aç",
     pickFile: { what: "Dosya seçilmedi.", fix: "Yüklenecek faturayı seçin." },
@@ -63,6 +63,17 @@ export const documents = {
     imageAlt: (name: string) => `Fatura görüntüsü: ${name}`,
     missing:
       "Bu belgenin dosyası saklanmadı. Dosya saklama, bu sürümden önce yüklenen belgelerde yoktur; ayrıştırılan alanlar aşağıdadır.",
+  },
+  /** Slice 15 (ADR-0010): an e-Fatura read from its UBL-TR XML, never rendered. */
+  einvoice: {
+    badge: "e-Fatura XML",
+    scenario: (profile: string, type: string) => `${profile} · ${type}`,
+    supplier: (name: string, taxId: string) => `Tedarikçi: ${name} (VKN/TCKN ${taxId})`,
+    causes: "Karantina sebebi",
+    cause: (cause: string, value: string) => `${cause}: ${value}`,
+    locked: "XML kaydı düzeltilemez.",
+    noPreview: "XML önizlemesi yok.",
+    download: "Ham XML'i indir",
   },
   sentences: {
     EXPIRED: "72 saat doldu, bloke çözüldü.",

@@ -31,11 +31,14 @@ mkdirSync(storageRoot, { recursive: true });
 const blobs = createBlobStore(storageRoot);
 const limiter = createRateLimiter();
 
-const app = createApp(db, extractor, undefined, blobs, {
-  appOrigin: env.appOrigin,
-  trustProxy: env.trustProxy,
-  limiter,
-});
+const app = createApp(
+  db,
+  extractor,
+  undefined,
+  blobs,
+  { appOrigin: env.appOrigin, trustProxy: env.trustProxy, limiter },
+  { companyTaxId: env.companyTaxId },
+);
 if (env.uiDistDir) serveUi(app, env.uiDistDir);
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(

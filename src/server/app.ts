@@ -33,6 +33,7 @@ const DUMMY_HASH =
  * `now` is the request-time clock (A5: injected, so SLA tests can pin it); `blobs` is the uploaded
  * file store (Slice 9), whose root follows the database so dev and test never share files.
  * `security` (Slice 11): the trusted origin, proxy trust and the rate-limit store the worker prunes.
+ * `intake.companyTaxId` (ADR-0010 §6): the e-Fatura recipient; unset → RECIPIENT_UNCONFIGURED.
  */
 export function createApp(
   db: Db,
@@ -40,6 +41,7 @@ export function createApp(
   now: () => Date = () => new Date(),
   blobs: BlobStore,
   security: SecurityOptions = {},
+  intake: { companyTaxId?: string } = {},
 ) {
   const auth = createAuth(db);
   const { requireSession } = auth;
@@ -82,7 +84,7 @@ export function createApp(
       const { email, role } = c.get("user");
       return c.json({ email, role }, 200);
     })
-    .route("/", documentRoutes(db, extractor, auth, { blobs, now }))
+    .route("/", documentRoutes(db, extractor, auth, { blobs, now }, intake.companyTaxId))
     .route("/", budgetRoutes(db, auth, now))
     .route("/", readModelRoutes(db, auth))
     .route("/", healthRoutes(db, blobs))

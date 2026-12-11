@@ -1,6 +1,7 @@
 # ADR 0007 — Konteyner Paketleme, Açılış Kapısı ve Birleşik Yedek/Restore
 
 - Durum: Accepted
+- Durum: Kısmen değiştirildi (ADR-0008 §3)
 - Tarih: 2026-12-08
 
 ## Bağlam

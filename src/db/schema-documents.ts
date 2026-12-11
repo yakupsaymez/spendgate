@@ -16,12 +16,19 @@ import {
 } from "drizzle-orm/pg-core";
 import {
   AUDIT_EVENTS,
+  DOCUMENT_SOURCES,
   DOCUMENT_STATUSES,
+  type DocumentSource,
+  EINVOICE_CODE_MAX,
   LIVE_STATUSES,
   QUARANTINE_REASONS,
+  SUPPLIER_NAME_MAX,
   UPLOAD_MIMES,
 } from "../contracts/documents";
 import { departments, minor, users } from "./schema-core";
+
+const quoted = (values: readonly string[]) => values.map((v) => `'${v}'`).join(", ");
+const CODE_PATTERN = `'^[A-Z0-9_]{1,${EINVOICE_CODE_MAX}}$'`;
 
 /** Document intake tables (documents, lines, audit trail); re-exported by `schema.ts`. */
 export const documentStatus = pgEnum("document_status", DOCUMENT_STATUSES);
@@ -62,6 +69,12 @@ export const documents = pgTable(
     fileMime: text("file_mime"),
     fileSizeBytes: integer("file_size_bytes"),
     fileStorageKey: text("file_storage_key"),
+    // ADR-0010 §12 (Slice 15): field source and the e-Fatura header read from the XML.
+    // No default (ADR-0010 §12): every insert names its source, so an XML path cannot pass as LLM.
+    source: text("source").$type<DocumentSource>().notNull(),
+    supplierName: text("supplier_name"),
+    einvoiceProfile: text("einvoice_profile"),
+    einvoiceType: text("einvoice_type"),
   },
   (t) => [
     index("documents_created_at_idx").on(t.createdAt),
@@ -108,6 +121,30 @@ export const documents = pgTable(
       "documents_passed_currency_try",
       sql`${t.status} NOT IN ('EXTRACTED', 'RESERVED', 'EXPIRED', 'POSTED', 'REJECTED', 'REVERSED')
         OR ${t.currency} = 'TRY'`,
+    ),
+    // ADR-0010 §12: the source, its file type and the e-Fatura header agree; E1 bounds repeated.
+    check("documents_source_known", sql`${t.source} IN (${sql.raw(quoted(DOCUMENT_SOURCES))})`),
+    check(
+      "documents_xml_source_has_xml_file",
+      sql`${t.source} <> 'EINVOICE_XML' OR ${t.fileMime} = 'application/xml'`,
+    ),
+    check(
+      "documents_xml_file_has_xml_source",
+      sql`${t.fileMime} IS DISTINCT FROM 'application/xml' OR ${t.source} = 'EINVOICE_XML'`,
+    ),
+    check(
+      "documents_passed_einvoice_header_present",
+      sql`${t.source} <> 'EINVOICE_XML'
+        OR ${t.status} NOT IN ('EXTRACTED', 'RESERVED', 'EXPIRED', 'POSTED', 'REJECTED', 'REVERSED')
+        OR (${t.einvoiceProfile} IS NOT NULL AND ${t.einvoiceType} IS NOT NULL)`,
+    ),
+    check(
+      "documents_einvoice_codes_bounded",
+      sql`${t.einvoiceProfile} ~ ${sql.raw(CODE_PATTERN)} AND ${t.einvoiceType} ~ ${sql.raw(CODE_PATTERN)}`,
+    ),
+    check(
+      "documents_supplier_name_bounded",
+      sql`char_length(${t.supplierName}) <= ${sql.raw(String(SUPPLIER_NAME_MAX))}`,
     ),
     // D2: only live documents hold the key; DISCARDED/REJECTED/REVERSED/QUARANTINED free it.
     uniqueIndex("documents_duplicate_key_idx")

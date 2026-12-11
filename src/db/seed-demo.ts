@@ -84,7 +84,12 @@ export async function seedDemo(db: Db, creds: SeedCredentials, now: Date): Promi
   const seen = new Set(existing.map((d) => d.fileName));
   for (const [fileName, raw] of demos) {
     if (seen.has(fileName)) continue;
-    const base = { departmentId: ops.id, uploadedBy: operator.id, fileName };
+    const base = {
+      departmentId: ops.id,
+      uploadedBy: operator.id,
+      fileName,
+      source: "LLM" as const,
+    };
     const persisted = await persistExtraction(db, base, { ok: true, raw });
     if (!persisted.ok) throw new Error(`demo department is ${persisted.error}`);
   }

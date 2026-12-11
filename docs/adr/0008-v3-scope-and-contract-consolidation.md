@@ -1,6 +1,7 @@
 # ADR 0008 — v3.0 Kapsamı, Şartname Birleştirmesi ve e-Fatura Sınırı
 
 - Durum: Accepted
+- Durum: Kısmen değiştirildi (ADR-0010 §1, §9)
 - Tarih: 2026-12-08
 
 ## Bağlam
