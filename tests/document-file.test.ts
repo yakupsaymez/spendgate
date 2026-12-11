@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { users } from "../src/db/schema";
 import { hashPassword } from "../src/server/password";
 import { netInvoice } from "./fixtures";
+import { EINVOICE_FIXTURES } from "./fixtures/einvoice/synthetic";
 import { asFile, demoPdf, demoPng } from "./fixtures/files";
 import { output, setupDocumentsSuite } from "./harness";
 
@@ -133,5 +136,31 @@ describe("AC9.5 raw document file: who may read it", () => {
       VALUES ('QUARANTINED', 'PARSE_FAILED', ${h.departmentId}, ${h.operatorId}, 'legacy.pdf', 'LLM')
       RETURNING id`);
     expect((await get(legacy?.id as string, { cookie: h.operatorCookie })).status).toBe(404);
+  });
+});
+
+describe("ADR-0010 §13 (B3): raw e-Fatura XML is only ever an attachment", () => {
+  const XML_HEADERS = {
+    "content-type": "application/octet-stream",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "sandbox; default-src 'none'",
+  };
+  it("both credentials get octet-stream, attachment, nosniff and a sandbox CSP", async () => {
+    const xml = readFileSync(join(EINVOICE_FIXTURES, "xml-stylesheet.xml"), "utf8");
+    await s.setEnvelope(1_000_000, "2026-11");
+    const res = await s.uploadFile(new File([xml], "fatura.xml", { type: "application/xml" }));
+    expect(res.status).toBe(201);
+    const { id, status } = (await res.json()) as { id: string; status: string };
+    expect(status).toBe("EXTRACTED");
+    const token = await s.submitOk(id);
+    for (const opts of [{ cookie: h.operatorCookie }, { approval: token }]) {
+      const file = await get(id, opts);
+      expect(file.status).toBe(200);
+      expect(await file.text()).toBe(xml);
+      expect(Object.fromEntries(file.headers)).toMatchObject({
+        ...XML_HEADERS,
+        "content-disposition": `attachment; filename="${id}.xml"`,
+      });
+    }
   });
 });
