@@ -64,6 +64,8 @@ export default defineConfig({
         LLM_ADAPTER: "fake",
         ANTHROPIC_API_KEY: "",
         ANTHROPIC_MODEL: "",
+        // AC15.10: the G15.3 recipient of every derived e-Fatura fixture.
+        COMPANY_TAX_ID: "1234567890",
         // Slice 11: the browser's Origin through the Vite proxy; NODE_ENV=test captures email.
         APP_ORIGIN: `http://localhost:${WEB_PORT}`,
         TRUST_PROXY: "false",

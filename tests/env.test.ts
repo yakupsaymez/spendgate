@@ -18,7 +18,33 @@ const PROD = {
   FILE_STORAGE_DIR: "/app/var/storage",
   ANTHROPIC_API_KEY: "sk-prod",
   ANTHROPIC_MODEL: "claude-opus-5-5",
+  COMPANY_TAX_ID: "1234567890",
 };
+
+describe("AC15.10 COMPANY_TAX_ID (ADR-0010 §6): the e-Fatura recipient", () => {
+  it("production requires it and names it", () => {
+    expect(() => loadEnv({ ...PROD, COMPANY_TAX_ID: undefined })).toThrow(
+      /COMPANY_TAX_ID required in production/,
+    );
+    expect(() => loadEnv({ ...PROD, COMPANY_TAX_ID: "" })).toThrow(/COMPANY_TAX_ID/);
+  });
+
+  it("must be a VKN (10) or TCKN (11) of digits", () => {
+    expect(loadEnv(PROD).companyTaxId).toBe("1234567890");
+    expect(loadEnv({ ...PROD, COMPANY_TAX_ID: "12345678901" }).companyTaxId).toBe("12345678901");
+    for (const bad of ["123456789", "123456789012", "12345 67890", "VKN1234567"]) {
+      expect(() => loadEnv({ ...PROD, COMPANY_TAX_ID: bad })).toThrow(/COMPANY_TAX_ID/);
+    }
+  });
+
+  it("development and test may leave it unset (XML then quarantines RECIPIENT_UNCONFIGURED)", () => {
+    expect(loadEnv({ NODE_ENV: "test" }).companyTaxId).toBeUndefined();
+    expect(loadEnv({ NODE_ENV: "development", LLM_ADAPTER: "fake" }).companyTaxId).toBeUndefined();
+    expect(loadEnv({ NODE_ENV: "test", COMPANY_TAX_ID: "1234567890" }).companyTaxId).toBe(
+      "1234567890",
+    );
+  });
+});
 
 describe("env (R1): one Zod module; production fails fast, development has local defaults", () => {
   it("rejects production without SMTP_HOST", () => {

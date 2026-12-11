@@ -72,7 +72,7 @@ healthz_on() {
   NODE_ENV=production DATABASE_URL="$url" FILE_STORAGE_DIR="$storage" PORT="$API_PORT" \
     APP_ORIGIN="http://localhost:$API_PORT" SMTP_HOST=smtp.invalid WORKER_ENABLED=false \
     UI_DIST_DIR="" LLM_ADAPTER="" ANTHROPIC_MODEL=claude-opus-5-5 \
-    ANTHROPIC_API_KEY=restore-drill-never-extracts \
+    ANTHROPIC_API_KEY=restore-drill-never-extracts COMPANY_TAX_ID=1234567890 \
     node dist-server/server.mjs >&2 &
   pid=$!
   for i in $(seq 1 50); do

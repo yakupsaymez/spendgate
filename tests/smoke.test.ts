@@ -132,9 +132,11 @@ describe("scripts/smoke.mjs plan", () => {
     expect(env.DATABASE_URL).toBeUndefined();
     expect(env.DOCKER_HOST).toBe("unix:///var/run/docker.sock");
     expect(env.ANTHROPIC_API_KEY).toMatch(/placeholder/);
+    // AC15.10: production requires it; the G15.3 test value (N2), not a secret.
+    expect(env.COMPANY_TAX_ID).toBe("1234567890");
     for (const key of Object.keys(env)) {
       expect(key, key).toMatch(
-        /^(PATH|HOME|DOCKER_\w+|POSTGRES_PASSWORD|ANTHROPIC_API_KEY|ANTHROPIC_MODEL|SPENDGATE_ADMIN_EMAIL|SPENDGATE_ADMIN_PASSWORD|SPENDGATE_HTTP_PORT)$/,
+        /^(PATH|HOME|DOCKER_\w+|POSTGRES_PASSWORD|ANTHROPIC_API_KEY|ANTHROPIC_MODEL|COMPANY_TAX_ID|SPENDGATE_ADMIN_EMAIL|SPENDGATE_ADMIN_PASSWORD|SPENDGATE_HTTP_PORT)$/,
       );
     }
   });
