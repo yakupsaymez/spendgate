@@ -131,6 +131,23 @@ describe("UNSUPPORTED_CONTENT with every cause and its raw value (AC15.3–AC15.
     });
   });
 
+  it.each(["150", "100.5", "18"])(
+    "#70 VAT Percent %s → VAT_RATE with the raw text, never PARSE_FAILED (AC15.5, §8)",
+    async (percent) => {
+      const text = fixture("temel-satis.xml").toString("utf8");
+      expect(text.split("<cbc:Percent>20</cbc:Percent>")).toHaveLength(3);
+      const xml = text.replaceAll(
+        "<cbc:Percent>20</cbc:Percent>",
+        `<cbc:Percent>${percent}</cbc:Percent>`,
+      );
+      const { doc, audit } = await created(xml);
+      expect(doc).toMatchObject({ status: "QUARANTINED", quarantineReason: "UNSUPPORTED_CONTENT" });
+      const after = audit[0]?.after as { causes: { cause: string; value: string }[] };
+      // Header and line carry the same rate; orderCauses keeps one entry per (cause, value).
+      expect(after.causes).toEqual([{ cause: "VAT_RATE", value: percent }]);
+    },
+  );
+
   it.each([
     ["hassasiyet-fiyat", "PRECISION_UNSUPPORTED"],
     ["ek-bedel-pozitif", "CHARGE"],

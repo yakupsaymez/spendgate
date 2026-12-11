@@ -65,6 +65,7 @@ export type Mapped = {
 };
 
 const MAX_LINES = 500;
+const MAX_RECORD_VAT_RATE = 100; // extractionSchema line vatRate.max(100)
 const TAX_ID = /^\d{10,11}$/;
 const LMT: Step = "cac:LegalMonetaryTotal";
 
@@ -154,10 +155,11 @@ class Reader {
       if (rate.ok) rates.add(rate.rate);
       else if ("error" in rate) this.fail("XML_NUMBER", "Percent");
       else {
-        // VAT_RATE: a whole unsupported rate (18) is kept for the record; 20.5 has no value.
+        // VAT_RATE: a whole rate the schema holds (18) is kept; 20.5 or 150 withholds it (#70).
         const whole = parseDecimalText(sub.percent, 0);
-        this.unsupported(rate.cause, !whole.ok);
-        if (whole.ok) rates.add(whole.value);
+        const kept = whole.ok && whole.value <= MAX_RECORD_VAT_RATE;
+        this.unsupported(rate.cause, !kept);
+        if (kept) rates.add(whole.value);
       }
     }
     return { vat, rates: [...rates], found };
