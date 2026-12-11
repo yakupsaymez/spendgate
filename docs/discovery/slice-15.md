@@ -94,9 +94,69 @@ Uygulama kararları (ADR-0010 içinde, metinde açık olmayan yerler):
 
 Kalan (Pause 2 devamı): arayüz (mockup rev. 1 — repoda yok, bu oturumda görülmedi), `PRODUCT.md` (plan i + C4), e2e (`e2e/einvoice-upload.spec.ts`, E5 onaycı ekranı), canlı kontrol listesi (N3, C9).
 
+## Plan rev. 1 — repoda olmayan onaylı bölümler (dış eleştirmen oturumundan aktarıldı)
+
+Aktarım tarihi 2026-12-11 (yerel oturum). Onaylı plan bundan sonra yalnız bu dosyadadır; dışarıdaki kopya kaynak değildir.
+
+### A) `docs/PRODUCT.md` değişiklikleri (plan i + C4)
+Her madde referanslıdır; `check-product-refs` referansların varlığını denetler.
+- Başlık: "güncel: v3.0.0-dev".
+- **F1:** tür içerikten belirlenir; XML'in sihirli baytı yoktur; kök eleman ve ad alanı kesin karardır [ADR-0010 §2] [AC15.9].
+- **F2:** XML için de geçerlidir [ADR-0008 §3].
+- **Q1:** "XML kaynağında yalnız `department_id`" [ADR-0008 §3] [AC15.11].
+- **H4:** `COMPANY_TAX_ID` production zorunlu listesine girer [ADR-0008 §3] [AC15.10].
+- **§2 SYSTEM:** XML ayrıştırması aynı yükleme isteği içinde, LLM çağrılmadan yapılır [ADR-0008 §3] [AC15.1].
+- **§3 documents:** `source`, `supplier_name`, `einvoice_profile`, `einvoice_type`.
+- **§4 satır 1:** koşula "XML eşleme hatası (zorunlu alan yok, sayı okunamıyor)" eklenir [ADR-0010 §5] [AC15.8]. **§4 satır 2:** tip, senaryo, vergi türü, alıcı.
+- Yeni **EF1–EF6**: izin listeleri, XML güvenliği, eşleme, hassasiyet, ek bedel, alıcı; her biri [ADR-0010 §n] / [AC15.n].
+- **§6:** "e-Fatura/GİB" yerine "canlı GİB/entegratör bağlantısı, e-Arşiv XML, ZIP/zarf".
+- **§8**'deki KDV oranı satırı (#41) M2'ye [AC15.5] ile taşınır.
+
+### B) Arayüz (plan j, mockup rev. 1)
+- Yükleme XML kabul eder; ipucu: "PDF ≤10 MB · PNG/JPEG ≤5 MB · e-Fatura XML ≤5 MB" (TR/EN).
+- Belge ayrıntısında `[e-Fatura XML]` rozeti, senaryo · tip, tedarikçi adı + VKN/TCKN. Stil `src/client/screens/desk/einvoice.css`'te; yalnız `tokens.css` değişkenleri ve `ui/` primitifleri (design-lock).
+- `UNSUPPORTED_CONTENT` ya da `PARSE_FAILED` XML: karantina sebebi ve ham kod görünür (ör. "TYPE: IADE"); tek eylem `[Sil (DISCARD)]`.
+- `ARITHMETIC_MISMATCH` ya da `DUPLICATE_CONFLICT` XML: "XML kaydı düzeltilemez." + yalnız Departman seçimi `[Kaydet]` + `[Sil (DISCARD)]`.
+- Dosya bölmesi XML için: "XML önizlemesi yok." + `[Ham XML'i indir]`; `iframe`/`object`/`img` yok. Aynısı onaycı ekranında (E5). Ayrıştırılmış alan önizlemesi Dilim 16'dadır.
+
+```
+┌ Masa ─ Belge #... (UNSUPPORTED_CONTENT) ─────┐
+│ [e-Fatura XML] TICARIFATURA · IADE          │
+│ Tedarikçi: ... (VKN ...)                    │
+│ ┌ Dosya ───────────────┐ ┌ Kalemler ──────┐ │
+│ │ XML önizlemesi yok.  │ │ ...            │ │
+│ │ [Ham XML'i indir]    │ │                │ │
+│ └──────────────────────┘ └────────────────┘ │
+│ Karantina: Desteklenmeyen içerik — TYPE: IADE│
+│                             [Sil (DISCARD)] │
+└─────────────────────────────────────────────┘
+```
+
+### C) e2e (`e2e/einvoice-upload.spec.ts`)
+XML yükle → `EXTRACTED`, rozet görünür; Masa'da ve onaycı ekranında XML için `iframe`/`object`/`img` sayısı 0; indirme `attachment`; PDF yolu fake adaptörle.
+
+### D) Canlı kontrol listesi (N3, C9, E6)
+1. `npm run smoke -- --livecheck up` (production kipi, `COMPANY_TAX_ID=1234567890`). Değer verilmeyince API'nin açılmadığı da kontrol edilir.
+2. FINANCE (`finance@livecheck.local`) departman ve OPERATOR açar (zarf adımı E6 kararıyla listeden çıkar: `EXTRACTED` zarf gerektirmez).
+3. OPERATOR yükler: `temel-satis.xml` → `EXTRACTED` + rozet; `IadeFaturasiOrnegi.xml` → `UNSUPPORTED_CONTENT`, "TYPE: IADE", yalnız DISCARD; `1_TEMEL_FATURA_ZARF.xml` → 415 mesajı; `xml-stylesheet.xml` → indirme ek dosya olarak gelir, sekme açılmaz.
+4. PDF/görsel yükleme yok (#61).
+5. `npm run smoke -- --livecheck down`.
+6. `spendgate_dev`: `spendgate_dev_copy` provası → `spendgate_dev`'e migrate → son migration kaydı → `db:check` yeşil → `npm run dev` açılıyor. Belge yüklenmez.
+
+### E) Pause 2 kararları — ürün sahibi + eleştirmen incelemesi
+- **P2-2 DEĞİŞİR (ürün sahibi kararı):** eksik ya da boş `TaxTypeCode` zorunlu alan eksikliğidir → `PARSE_FAILED` (`XML_MISSING_FIELD`), ADR-0010 §5 ile aynı (`ProfileID`/`InvoiceTypeCode` gibi). `ISTISNA-2` bu yüzden `PARSE_FAILED`'a kayarsa `SOURCE.md` ve testler güncellenir. ISTISNA tipinin kapsamı sentetik tip varyantı ve E4 tablosuyla sürer. Durum: bekliyor (P2-4 ENGEL'i nedeniyle uygulanmadı).
+- **P2-4 doğrulaması: ENGEL (2026-12-11).** Soru: UBL-TR şematronu `InvoiceLine/TaxTotal`'ı zorunlu tutuyor mu? **Tutmuyor.**
+  - Şematron: `tests/oracle/gib/UBL-TR_Main_Schematron.xml:232-250` `inv:Invoice/cac:InvoiceLine` bağlamı 17 soyut kural çağırır; hiçbiri satırda `cac:TaxTotal`'ı koşulsuz istemez. Tek koşullu istek `YatirimTesvikLineKDVCheck` (`UBL-TR_Common_Schematron.xml:500`): yalnız `YATIRIMTESVIK` profili ya da e-Arşiv YTB tipleri için; ikisi de izin listesi dışındadır. Satır `TaxTotal`'ına dokunan tek bağlam `:210-212` (`TaxTypeCheck`, kod varsa geçerli olmalı). Satır `TaxSubtotal` için `TaxExemptionReasonCheck` `:223-226`'da yorum satırıdır. `UBL-TR_Common_Schematron.xml`'de `zorunlu` geçen hiçbir assert `TaxTotal` ya da `InvoiceLine` değildir.
+  - Deney (kâhin, `validateXml`, commit'li SEF): `temel-satis`, `tevkifat`, `belge-iskonto`, `ticari-satis-iskonto` fixture'larından satır `cac:TaxTotal`'larının tamamı silindi; dördü de **0 bulgu** ile geçer. `cac:InvoiceLine`'ların tamamı silinince de 0 bulgu.
+  - Yan kanıt (repo dışı GİB XSD'si, G15.1): `UBLTR_1.2.1_Paketi/xsdrt/common/UBL-CommonAggregateComponents-2.1.xsd:1799` `InvoiceLineType` içinde `<xsd:element ref="cac:TaxTotal" minOccurs="0"/>`. Belge düzeyi `TaxTotal` ve `InvoiceLine` zorunludur (`maindoc/UBL-Invoice-2.1.xsd:49`, `:52`, `minOccurs` varsayılan 1).
+  - Bugünkü davranış (deney, `extractEinvoice` + `validateExtraction`): tek oranlı `tevkifat` ve `belge-iskonto` satır `TaxTotal`'sız → **`ARITHMETIC_MISMATCH`** (şematrondan geçen meşru fatura). İki oranlı `temel-satis` ve `ticari-satis-iskonto` → `UNSUPPORTED_CONTENT` (`LINE_TAX_AMBIGUOUS` ×2).
+  - Sonuç: P2-4'ün gerekçesi ("şematron zorunlu tutar") yoktur. Karar ürün sahibinindir; dilim burada durdu.
+- **P2-1, P2-3, P2-5–P2-8:** kabul.
+
 ## Gözlenen tuhaflıklar
 
-- Pause 2 (2026-12-11): tam Vitest koşusunda "2 skipped" görünüyor (PR gövdesindeki son kapı "1 skipped" diyordu); `check-skips` ikisini de izin listesinde buluyor. Fark ortam kaynaklı olabilir (bu oturum bulut konteyneri, PostgreSQL 16, Node 22); doğrulanmadı.
+- Pause 2 (2026-12-11): tam Vitest koşusunda "2 skipped" görünüyor (PR gövdesindeki son kapı "1 skipped" diyordu); `check-skips` ikisini de izin listesinde buluyor. Fark ortam kaynaklı olabilir (bu oturum bulut konteyneri, PostgreSQL 16, Node 22); doğrulanmadı. **Çözüldü (2026-12-11, yerel Mac, Node 26.13.1, PostgreSQL 18.7):** `npm ci` + `npm run check` yeşil (çıkış 0); Vitest 76 dosya, 904 test: 903 geçti, **1 atlandı** (`tests/restore-drill-fixture.test.ts`, `SPENDGATE_DRILL_FIXTURE` yok); `check-skips: 6 skip call(s), 6 allowlist entr(ies) OK`; `test:replay` 34/34. `tests/healthz.test.ts` 4/4 koştu: `:42` `it.skipIf(process.getuid?.() === 0)` yerelde uid ≠ 0 olduğu için koşar. Konteynerdeki fazladan atlananın bu test olduğu çıkarımdır (konteyner uid 0, #48); konteyner artık yok, doğrudan doğrulanamaz. Ortam farkıdır, kod hatası değil ([#68]).
+- Pause 2, yerel oturum (2026-12-11): bu oturum `git worktree` ile ayrılmış bir çalışma ağacında. `npm run check` elle yeşil; aynı kapı `.githooks/pre-commit` içinde 5 testte düşer (`tests/check-skips.test.ts` 2, `tests/backup-script.test.ts` 3; `fatal: this operation must be run in a work tree`). Geçici git deposu kuran testler hook'un dışa aktardığı `GIT_DIR`'ı miras alıyor. Bu çalışma ağacından commit atılamaz → [#69].
 
 - Ön bölmede `sed -i` kullanıldı. Bu, "dosyalar yalnız Edit/Write" kuralını (#65) ihlal eder. Dokunulan yerler: `src/server/document-store.ts` (`writeLines`, `headerOf`, `statusEvent` için `export`) ve `src/server/documents.ts` (import satırı). Commit `de4957f`. Değişiklik tsc, biome ve tam `check` (543 test) ile doğrulandı; sonrasında yalnız Edit/Write kullanıldı. Aynı metin #65'e yorum olarak yazıldı.
 - `.claude/skills/**` ve `.claude/agents/**` için Edit yasağı yok → #66. Ürün sahibi patch'i uyguladı (`4698fb9`); CLAUDE.md "Agent permissions" satırı güncellendi.
