@@ -1,0 +1,89 @@
+# Dilim 16 — Keşif ve Ön Koşul Kanıtı
+
+Dal: `slice/16-einvoice-ettn-preview`. Bu dosya dalın ilk commit'idir (AC13B.5).
+Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YOK: <sonuç>`; dilim içinde tamamlanacak kanıt `| KALAN: <adım>` ile yazılır.
+Kaynak kökü (repo dışı): `~/spendgate-kaynak/gib-20261209/` (aşağıda `GIB/`, G15.1 paketi; Dilim 15 keşfindeki `SHA256SUMS` ile doğrulanmış).
+
+## Ön koşullar
+
+- **K16.1** KARŞILANDI: ETTN = `cbc:UUID`. `GIB/UBLTR_1.2.1_Kilavuzlar/UBLTR_1.2.1_K_çlavuzlar/BELGELER/UBL-TR Fatura - V 1.0.pdf` §2.3.7 s.12–13 (özet tablo s.8, satır 7 "UUID — Evrensel Tekil Tanımlama Numarası (ETTN)"): kardinalite "Zorunlu (1)", kullanım "GUID formatı", örnek `e093a490-dd99-11dd-ad8b-0800200c9a66`. XSD `GIB/UBLTR_1.2.1_Paketi/xsdrt/maindoc/UBL-Invoice-2.1.xsd:15` `<xsd:element ref="cbc:UUID"/>` (`minOccurs` yok → 1..1). Şematron: `GIB/e-FaturaPaketi/schematron/UBL-TR_Main_Schematron.xml:168-169` (`inv:Invoice/cbc:UUID` → `sch:extends rule="UUIDCheck"`) ve `UBL-TR_Common_Schematron.xml:225-227` `UUIDCheck`: `matches(.,'^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$')`, mesaj "Geçersiz cbc:UUID elemanı değeri. cbc:UUID elemanı UUID formatında olmalıdır." Büyük/küçük harf serbesttir, baş/son boşluk şematronda geçmez. Sayfa numaraları PDFKit metin çıkarımıyla bulundu (scratch betiği).
+
+## Keşif ölçümleri
+
+- **spendgate_dev XML sayımı (2026-12-12):** `SELECT count(*) FROM documents WHERE source='EINVOICE_XML'` → `0` (dağılım: yalnız `LLM`, 46 satır). **Karar: 16 öncesi XML belge yok, backfill gerekmez.**
+- Son migration `drizzle/0020_documents_source_contract.sql`; journal `drizzle/meta/_journal.json:149`.
+
+## Keşif bulguları (`file:line`)
+
+**Yükleme ve mükerrer**
+- Rota `src/server/documents.ts:88-143`: `inspectUpload` :97 → XML ise `extractEinvoice` :101 → 413/415 :102-105 → `fileHolder` 409 `DUPLICATE_FILE` :107-113 → departman :115-121 → `persistEinvoice` :127-129.
+- `src/server/einvoice/extract.ts:12-24` `safeParseXml` → `mapInvoice`; `ParseFail` yakalanır :21.
+- `src/server/einvoice/map.ts` (300): tipler/`ParseFail` :1-70, `Reader` :72-183, `header()` :185-211 (ProfileID, InvoiceTypeCode, ID, IssueDate, DocumentCurrencyCode, taraflar), `mapLine()` :213-262, `mapInvoice` :264-300. `cbc:UUID` hiçbir yerde okunmuyor.
+- `ParseFailure.cause` (`map.ts:36-42`): `XML_MISSING_FIELD`, `XML_NUMBER`, `XML_TEXT_BOUND`, `XML_SUPPLIER_ID`, `XML_CHARGE_INDICATOR`, `XML_LINES`.
+- `src/server/einvoice/persist.ts:12-26`: PARSE_FAILED → `persistXmlParseFailed` (einvoice kolonları yok); `extraction === null` → `persistXmlUnsupported`; aksi `persistExtraction`.
+- `src/server/document-store.ts` (252): `EinvoiceColumns` :86-90, `insertDocument` :115-134, `insertWithoutFields` :164-179, `persistExtraction` :200-252. Yarış yedeği `withDuplicateFallback(...)` :216 yalnız varsayılan `[DUPLICATE_KEY_INDEX]` ile çalışır; başka unique ihlali :242-251'de `PERSIST_REJECTED` → `PARSE_FAILED` olur.
+- `src/server/duplicate-key.ts` (80): `DUPLICATE_KEY_INDEX` :8, `FILE_SHA_INDEX` :10, `keyTaken` :13-32, `fileHolder` :35-52, `isUniqueViolation` :55-61, `withDuplicateFallback` :68-78, `KEY_AND_FILE_INDEXES` :80 (tek kullanım `document-correct.ts:101`).
+- Domain kapısı `src/domain/document.ts:178-184` `applyDuplicateGate(reason, taken)`.
+- Index'ler `src/db/schema-documents.ts:150-152` (D1, `drizzle/0002_duplicate_key.sql:31`) ve :154-158 (sha, `drizzle/0010_document_file.sql:5`). Kısıt deseni `schema-documents.ts:126-148`, `0020` satır 3-10.
+- F2 XML'de: `tests/einvoice-upload.test.ts:236` "the same XML file again while live → 409 DUPLICATE_FILE before any write" (E5).
+
+**Düzeltme (#72)**
+- `src/server/document-correct.ts` (103): `diffFields` :55, `lockedFields` :56 (XML'de yalnız `departmentId`, `domain/document.ts:210-213`), `validateExtraction` :69-72, `keyTaken`/`fileHolder` :74-78, `corrected` :81, `manuallyCorrected: doc.manuallyCorrected || (reason === null && corrected)` :93. Departman değişikliği `changes`'e girer → XML belge `manually_corrected = true` alabilir (#72).
+- Mevcut test `tests/einvoice-correct.test.ts:51` departman CORRECT'i `DUPLICATE_CONFLICT`'te bırakıyor (true dalı denenmemiş).
+
+**Onaycı ve önizleme**
+- `src/server/approval-store.ts:39-80` `readApproval`: `source`, `einvoice*`, `supplierName` yok. Tip `src/client/api.ts:9` (çıkarım; Zod kontratı yok). Rota `src/server/budget.ts:103`.
+- `src/server/approval-view.ts:35` `loadCorrections` bütün `FIELD_CORRECTED` olaylarını verir; `approval-page.tsx:137` geçmişi `manuallyCorrected`'dan bağımsız çizer (Q2).
+- `src/client/screens/preview/file-preview.tsx:53-70` XML dalı: `noPreview` + indirme bağlantısı; PDF `<object>` :79, görsel `<img>` :83.
+- `src/server/document-file.ts:70-102` XML başlıkları (:91 octet-stream, :93 nosniff, :95 attachment, :31/:100 CSP sandbox); test `tests/document-file.test.ts:148`.
+- Masa: `src/client/screens/desk/einvoice.tsx:12-28` `EinvoiceHead`; detay `src/server/document-read.ts:74-108` (`source`, `supplierName`, `einvoiceProfile`, `einvoiceType` :99-102).
+- `src/client/ui/notice.tsx` (41): `ProblemNotice`, `ErrorNotice`, `DoneNotice`, `Loading`.
+- `src/client/screens/desk/desk.tsx` (332): `act` + `useKeymap` :153-205.
+
+**Smoke**
+- `scripts/smoke.mjs` (256): proje `spendgate-smoke` :40, `COMPANY_TAX_ID=1234567890` :62, istemci `docker compose run --rm smoke` → `API = "http://api:3000"` :151, `assertNoEgress` :170-175, giriş `Origin = APP_ORIGIN` :189-203.
+- `docker-compose.smoke.yml` (42): `ports: !reset []`, `networks.default.internal: true` :37-39; `smoke` servisi :23-35.
+- `docker-compose.yml:49-56`: `APP_ORIGIN: http://localhost:${SPENDGATE_HTTP_PORT:-3200}`, `SMTP_HOST: mailpit`, `SMTP_PORT: "1025"`, `WORKER_ENABLED: "true"`. Mailpit :101-105, ağ içinden `http://mailpit:8025`.
+- Onay linki: `budget-store.ts:185` `/approve/${token}`; işçi `absoluteApprovalText(body, appOrigin)` (`src/domain/outbox.ts:38`, `outbox-store.ts:88`) → e-postada `http://localhost:3200/approve/<token>`. İşçi turu 60 sn (#43).
+- Fixture `tests/fixtures/einvoice/temel-satis.xml`: alıcı VKN `1234567890` :72, `IssueDate 2026-11-20` :16.
+
+**Fixture'lar**
+- Kök fixture'ların ETTN'i birbirinden farklı (`temel-satis` `3B1F6E2A-9C4D-4E7B-8A15-2D6C0F9E7A41`). `gib/` bayt kopyalarından altısı `F47AC10B-58CC-4372-A567-0E02B2C3D479`'u paylaşır. Varyantlar tabanın ETTN'ini devralır.
+
+## Onaylı plan (2026-12-12)
+
+- **Bölme (ayrı commit'ler, testler yeşilken):** `map.ts` `Reader` → `src/server/einvoice/reader.ts`; `desk.tsx` `act` + `useKeymap` → `src/client/screens/desk/desk-keys.ts`.
+- **Domain:** `src/domain/ettn.ts` `normalizeEttn` (trim → Common:225 kalıbı → küçük harf).
+- **Alt kodlar:** eksik/boş → `XML_MISSING_FIELD` (`field: "cbc:UUID"`); biçim dışı → `XML_ETTN_FORMAT`.
+- **Karantinada `ettn`:** biçim geçerliyse her karantina sebebinde yazılır; `PARSE_FAILED`'da NULL. Gerekçe: departman CORRECT'iyle EXTRACTED olabilen belgede ETTN kapısı değeri yeniden denetler; index karantinayı kapsamaz.
+- **Kapı:** `ETTN_INDEX` + `ettnTaken`; `taken = keyTaken || ettnTaken`; index ihlali D1 gibi `DUPLICATE_CONFLICT` (yükleme ve CORRECT yedek listeleri).
+- **#72:** `manually_corrected` XML'de her zaman false; departman değişikliği Q2 geçmişinde görünür.
+- **Onaycı yanıtı:** `source`, `einvoiceProfile`, `einvoiceType`.
+- **Önizleme / uyarı / smoke / testler:** sohbetteki plan; revizyon R1 aşağıda önceliklidir.
+
+## Ürün sahibi kararları
+
+- **N1 — 15 dosya sınırı istisnası (~32 dosya):** Dilim 14 N6 ve Dilim 15 N1 emsali. İki pause: Pause 1 sunucu (bölme, migration, ETTN kapısı, AC16.1/16.2/16.5/16.6), Pause 2 arayüz + smoke (AC16.3/16.4, onaycı ekranı, e2e, AC16.7, PRODUCT).
+- **N2 — Biçim dışı ETTN (2026-12-12):** [ADR-0010 §5] "kabul edilebilir UBL Invoice ama eşlenemez" yorumuyla `PARSE_FAILED` (`XML_ETTN_FORMAT`). Gerekçe: GİB şematronu (Common:225-227) bu biçimi reddeder. Eksik/boş ETTN §5 "zorunlu alan yok" kapsamındadır (K16.1).
+- **N3 — Canlı kontrol yalnız XML ile:** PDF yüklenmez (#61, Q5); çapraz D1'in PDF yarısı fake adaptörle rota testinde.
+- **N4 — #64 bu dilimde, #63 park:** #64 zincir log kanıtının parçasıdır; #63 (`pull_policy`) AC16.7 ile ilgisizdir.
+- **N5 — `/advisor fable` KAPALI** (dış eleştirmen aktif).
+- **N6 — Fikir issue'su:** #78 (handoff, ADR durum zinciri).
+
+## Revizyon R1 (2026-12-12, ürün sahibi; plan onayıyla)
+
+- **E1 (X2):** `0021` expand: `ettn uuid NULL`, `documents_ettn_xml_only`, `documents_ettn_live_idx`. `0022` contract: `documents_passed_einvoice_ettn_present`. Backfill yok (0 satır). Tek migration'da birleştirme yok.
+- **E2:** `0022`'ye `documents_xml_not_manually_corrected` CHECK (`source <> 'EINVOICE_XML' OR manually_corrected = false`). Rota testi + DB testi (doğrudan UPDATE reddedilir).
+- **E3:** "Canlı ETTN" testinde ETTN aynı, VKN + no farklı. Tutucu durum EXTRACTED/RESERVED/EXPIRED/POSTED parametreli; DISCARDED/REJECTED/REVERSED ve QUARANTINED engellemez. UNSUPPORTED_CONTENT ve ARITHMETIC_MISMATCH'te `ettn` yazıldığı ayrı test (`persistXmlUnsupported` dahil).
+- **E4:** `gib/` dosyaları bayt kopyasıdır (Dilim 15 N12), değişmez. ETTN yüzünden beklentisi değişen test raporda "dosya:satır · eski → yeni sebep" olarak yazılır; çözüm test kurgusundadır, beklenti sessizce değişmez.
+- **E5:** F2'nin XML'de çalıştığı test: `tests/einvoice-upload.test.ts:236`.
+- **E6:** Önizleme DB satırından çizilir (XML yeniden ayrıştırılmaz): tedarikçi, VKN, fatura no, tarih, ETTN, senaryo/tip, Net · KDV · Brüt (+ tevkifat varsa ödenecek). Uyarı mevcut `src/client/ui/notice.tsx` üzerinden. `supplier_name`'de `<img onerror>` taşıyan varyant düz metin görünür; `img`/`iframe`/`object` = 0; `dangerouslySetInnerHTML` yok.
+- **E7 (smoke):** `WORKER_ENABLED` ve `SMTP_HOST=mailpit` `docker-compose.yml:51,56` satırlarından gelir. E-postadaki link `APP_ORIGIN` (`http://localhost:3200`) taşır; istemci yalnız `/approve/<token>` yolunu alır, token'ı ayıklar ve `http://api:3000/approvals/<token>` uçlarını çağırır. APPROVE onay sayfası gibi gönderilir: `Origin: APP_ORIGIN`; H1 delinmez. Zarf 2026-11 (`IssueDate 2026-11-20`). Mailpit yoklaması 2 sn aralıkla en çok 150 sn (işçi turu 60 sn); her HTTP çağrısı 10 sn timeout.
+- **E8 (PRODUCT):** Değişen satırlar §4 satır 6, Q1/Q2, F3/F4, X11. Yeni kimlikler: **EF7** ETTN mükerrer [ADR-0008 §3] [AC16.1] [ADR-0010 §5]; **EF8** TICARIFATURA uyarısı [ADR-0008 §6] [AC16.4].
+- **E9:** `DUPLICATE_CONFLICT` audit'i çakışan anahtarı taşır: `after.duplicateKey` = `D1` | `ETTN`.
+
+## Kırmızı rapor
+
+| Dosya | Başarısız | İlk hata |
+|---|---|---|
+| (Pause 1'de doldurulur) | | |
