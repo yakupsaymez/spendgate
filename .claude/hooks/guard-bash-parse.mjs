@@ -3,7 +3,7 @@
 // which is enough to find the command words, the write targets and the inline code.
 export function parse(src) {
   const cmds = [];
-  let cur = { words: [], redirs: [], bodies: [] };
+  let cur = { words: [], redirs: [], bodies: [], subs: [] };
   let word = null;
   let redir = null;
   const heredocs = [];
@@ -19,8 +19,10 @@ export function parse(src) {
   };
   const endCmd = () => {
     endWord();
-    if (cur.words.length || cur.redirs.length || cur.bodies.length) cmds.push(cur);
-    cur = { words: [], redirs: [], bodies: [] };
+    if (cur.words.length || cur.redirs.length || cur.bodies.length || cur.subs.length) {
+      cmds.push(cur);
+    }
+    cur = { words: [], redirs: [], bodies: [], subs: [] };
   };
   let i = 0;
   while (i < src.length) {
@@ -47,15 +49,10 @@ export function parse(src) {
       word = (word ?? "") + src.slice(i + 1, end === -1 ? src.length : end);
       i = end === -1 ? src.length : end + 1;
     } else if (c === '"') {
-      let j = i + 1;
-      let s = "";
-      while (j < src.length && src[j] !== '"') {
-        if (src[j] === "\\" && '"\\$`'.includes(src[j + 1] ?? "")) j += 1;
-        s += src[j];
-        j += 1;
-      }
-      word = (word ?? "") + s;
-      i = j + 1;
+      const dq = readDq(src, i + 1);
+      word = (word ?? "") + dq.text;
+      cur.subs.push(...dq.subs);
+      i = dq.end;
     } else if (c === "\\") {
       if (src[i + 1] !== "\n") word = (word ?? "") + (src[i + 1] ?? "");
       i += 2;
@@ -86,4 +83,70 @@ export function parse(src) {
   }
   endCmd();
   return cmds;
+}
+
+// "…" starting at i (after the opening quote). $(…) and `…` inside are returned as subs so the
+// caller checks them as commands; their own quotes and heredoc bodies stay inside them (#75).
+function readDq(src, i) {
+  let j = i;
+  let text = "";
+  const subs = [];
+  while (j < src.length && src[j] !== '"') {
+    if (src[j] === "\\" && '"\\$`'.includes(src[j + 1] ?? "")) {
+      text += src[j + 1];
+      j += 2;
+    } else if (src[j] === "$" && src[j + 1] === "(") {
+      const end = subEnd(src, j + 2);
+      subs.push(src.slice(j + 2, end - 1));
+      text += src.slice(j, end);
+      j = end;
+    } else if (src[j] === "`") {
+      const close = src.indexOf("`", j + 1);
+      const end = close === -1 ? src.length : close + 1;
+      subs.push(src.slice(j + 1, end - 1));
+      text += src.slice(j, end);
+      j = end;
+    } else {
+      text += src[j];
+      j += 1;
+    }
+  }
+  return { text, subs, end: j + 1 };
+}
+
+// Index just past the ")" that closes a $( whose body starts at i: quotes, nested parentheses
+// and heredoc bodies (which may hold unbalanced quotes and parentheses) are skipped.
+function subEnd(src, i) {
+  let j = i;
+  let depth = 1;
+  const delims = [];
+  while (j < src.length) {
+    const c = src[j];
+    if (c === "\\") j += 2;
+    else if (c === "'") {
+      const close = src.indexOf("'", j + 1);
+      j = close === -1 ? src.length : close + 1;
+    } else if (c === '"') j = readDq(src, j + 1).end;
+    else if (c === "<" && src.startsWith("<<", j) && src[j + 2] !== "<") {
+      const m = /^<<-?\s*(['"]?)([^\s'"<>;&|()]+)\1/.exec(src.slice(j));
+      if (m) delims.push(m[2]);
+      j += m ? m[0].length : 2;
+    } else if (c === "\n" && delims.length > 0) {
+      j += 1;
+      for (const d of delims.splice(0)) {
+        while (j < src.length) {
+          const nl = src.indexOf("\n", j);
+          const line = src.slice(j, nl === -1 ? src.length : nl);
+          j = nl === -1 ? src.length : nl + 1;
+          if (line.replace(/^\t+/, "") === d) break;
+        }
+      }
+    } else {
+      if (c === "(") depth += 1;
+      if (c === ")") depth -= 1;
+      j += 1;
+      if (depth === 0) return j;
+    }
+  }
+  return src.length;
 }

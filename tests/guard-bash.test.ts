@@ -103,6 +103,10 @@ const BLOCKED: [string, string][] = [
   ["patch", "patch -p1 < fix.patch"],
   ["git checkout -- .", "git checkout -- ."],
   ["git restore ROADMAP", "git restore docs/ROADMAP.md"],
+  ["perl -p -e open > (#74)", `perl -p -e 'open(my $f, ">", "src/a.ts")' x`],
+  ["awk -F with print >", `awk -F ',' '{print > "src/a.ts"}' x`],
+  ["sed -i in quoted $( )", `echo "$(sed -i s/a/b/ src/a.ts)"`],
+  ["> in quoted $( )", `echo "$(echo x > src/a.ts)"`],
 ];
 
 const ALLOWED: [string, string][] = [
@@ -136,6 +140,11 @@ const ALLOWED: [string, string][] = [
   ["patch --dry-run", "patch --dry-run -p1 < x"],
   ["rehearsal pipe", "pg_dump --format=custom spendgate_dev | pg_restore -d spendgate_dev_copy"],
   ["drizzle-kit", "npx drizzle-kit generate"],
+  [
+    "quoted command in a PR body heredoc (#75)",
+    `gh pr create --body "$(cat <<'EOF'\nKomut: "echo x > CLAUDE.md" engellendi (\nEOF\n)"`,
+  ],
+  ["node -p read", `node -p "require('fs').readFileSync('src/a.ts', 'utf8')"`],
 ];
 
 describe("guard-bash PreToolUse hook (#65)", () => {

@@ -115,13 +115,25 @@ function checkRedirTarget(ctx, target, how) {
   );
 }
 
+// The flag that takes inline code, per interpreter (#74: perl's -p alone takes none).
+function codeFlag(base, a) {
+  if (base.startsWith("python")) return a === "-c";
+  if (base === "perl" || base === "ruby") return /^-[a-zA-Z]*[eE]$/.test(a);
+  if (base === "php") return a === "-r";
+  return a === "-e" || a === "-p";
+}
+
 function interpreterCode(ctx, base, args, bodies) {
   const code = [...bodies];
   let script = null;
   for (let k = 0; k < args.length; k += 1) {
     const a = args[k];
-    if (/^-[a-zA-Z]*[ceEpr]$/.test(a) && !/^-[a-zA-Z]*[m]$/.test(a) && k + 1 < args.length) {
-      if (base.startsWith("python") ? a.endsWith("c") : true) code.push(args[k + 1]);
+    if (codeFlag(base, a) && k + 1 < args.length) {
+      code.push(args[k + 1]);
+      k += 1;
+    } else if (/^[gm]?awk$/.test(base) && /^-[Fv]$/.test(a)) k += 1;
+    else if (/^[gm]?awk$/.test(base) && a === "-f" && script === null) {
+      script = args[k + 1] ?? null;
       k += 1;
     } else if (/^--(?:eval|print)=/.test(a)) code.push(a.slice(a.indexOf("=") + 1));
     else if (a === "--eval" || a === "--print") {
@@ -289,6 +301,10 @@ function checkArgv(ctx, argv, redirs, bodies, depth) {
 function checkText(ctx, text, depth = 0) {
   if (depth > 4) return block("ic ice kabuk derinligi asildi");
   for (const cmd of parse(text)) {
+    for (const sub of cmd.subs) {
+      const r = checkText(ctx, sub, depth + 1);
+      if (r) return r;
+    }
     const r = checkArgv(ctx, cmd.words, cmd.redirs, cmd.bodies, depth + 1);
     if (r) return r;
   }
