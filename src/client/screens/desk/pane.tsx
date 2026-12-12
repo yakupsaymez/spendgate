@@ -184,7 +184,7 @@ export function DocPane({
       </header>
       <div className="pn-body">
         <FileSplit
-          einvoice={doc.fields ? facts : null}
+          einvoice={facts}
           file={doc.file}
           href={doc.file ? fileHref(doc.id) : null}
           fileName={doc.fileName}

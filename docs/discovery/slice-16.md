@@ -159,6 +159,15 @@ smoke: OK
 - `createdb spendgate_dev_copy` → `pg_dump --format=custom spendgate_dev | pg_restore` → kopyada `__drizzle_migrations` 21, XML belge 0 → kopyaya `db:migrate` → 23; `documents_ettn_xml_only`, `documents_passed_einvoice_ettn_present`, `documents_xml_not_manually_corrected`, `documents_ettn_live_idx` mevcut.
 - `spendgate_dev`: 21 → `db:migrate` → `db:check` "migration gate: database matches the journal"; son kayıt `23 | 24632423d066…cf3e | 1797104889648`. `dropdb spendgate_dev_copy`.
 
+### `/slice-finish` kapıları (2026-12-12)
+
+- gate-runner: `npm run check` PASS (vitest 1091 geçti, 1 kayıtlı atlama); `npm run test:e2e` PASS (45 geçti, 1 atlama); `check-skips --changed main` "7 changed test file(s) ran and passed".
+- adversarial-reviewer: **CLEAN** (BLOCKER/HIGH-RISK yok). NIT'ler:
+  - NIT 1: alanları yazılmamış TICARIFATURA'da (EF4 karantinası) Masa uyarısı yoktu; EF8 ihlali. Düzeltildi: kırmızı e2e "AC16.4: the warning shows on a TICARIFATURA whose fields were not written" 1/1 düştü (`element(s) not found`), düzeltme sonrası dosya 12/12.
+  - NIT 2: ETTN'siz Dilim 15 XML karantina satırı departman CORRECT'iyle EXTRACTED'a geçerse 23514 → 500; bugün erişilemez (dev 0 XML) → #80.
+  - NIT 3: `smoke.test.ts` kırmızı koşulmadı (yukarıda sapma).
+- gate-runner gözlemi: e2e log'unda React `<p>` iç içe uyarısı; Pause 1 log'unda da aynı sayıda (12), dilim öncesi → mevcut #30.
+
 ### Dosya sayısı
 
 - N1 ~32 onaylıydı; dal sonunda 45 dosya (3'ü `drizzle/meta` üretimi). Aşım: Pause 1 bölmeleri (`reader.ts`, `desk-keys.ts`), `keys.ts` (350 sınırı), `einvoice-preview.tsx/.css` (Masa ve onaycı ortak), `smoke-chain.mjs` (`smoke.mjs` 350'ye yaklaşıyordu), `temel-satis-ettn-ikiz.xml` (P4).

@@ -59,6 +59,15 @@ export function EinvoicePreview({ facts }: { facts: EinvoiceFacts }) {
   const { t, lang } = useI18n();
   const p = t.documents.einvoice.preview;
   const withheld = (facts.withheldVatMinor ?? 0) > 0;
+  // AC16.4 holds for every TICARIFATURA, also one whose fields were never written (EF4).
+  if (facts.invoiceNo === null) {
+    return (
+      <>
+        <TicariNotice profile={facts.einvoiceProfile} />
+        <p className="fp-fallback">{t.documents.einvoice.noPreview}</p>
+      </>
+    );
+  }
   return (
     <>
       <TicariNotice profile={facts.einvoiceProfile} />

@@ -112,6 +112,26 @@ test("AC16.4: a TICARIFATURA shows the fixed warning on the desk and the approve
   await expect(trApproval.getByText(e.badge, { exact: true })).toBeVisible();
 });
 
+test("AC16.4: the warning shows on a TICARIFATURA whose fields were not written (UNSUPPORTED_CONTENT)", async ({
+  page,
+}) => {
+  await login(page, E2E_OPERATOR);
+  const v = VARIANTS.find((x) => x.name === "hassasiyet-fiyat") as (typeof VARIANTS)[number];
+  const text = withKeys(variantXml(v), {
+    invoiceNo: "SGF2026000000162",
+    ettn: freshEttn(),
+  }).replace(
+    "<cbc:ProfileID>TEMELFATURA</cbc:ProfileID>",
+    "<cbc:ProfileID>TICARIFATURA</cbc:ProfileID>",
+  );
+  const file = xmlFile("ticari-hassasiyet.xml", text);
+  await upload(page, file.name, "Operations", file);
+  const pane = sheet(page);
+  await expectStatus(pane, "QUARANTINED", "UNSUPPORTED_CONTENT");
+  await expect(ticari(pane)).toBeVisible();
+  await expect(pane.getByText(e.noPreview)).toBeVisible();
+});
+
 test("AC16.3: an xml-stylesheet XML is previewed from its fields; the stylesheet never reaches the DOM", async ({
   page,
 }) => {
