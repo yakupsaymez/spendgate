@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DeskRow } from "../../../contracts/desk";
 import { canSubmit } from "../../../domain/budget";
-import { canDiscard } from "../../../domain/document";
 import type { DocumentDetail } from "../../api";
 import { errorCodeOf } from "../../api-error";
 import { formatPeriod } from "../../format/time";
@@ -12,19 +11,18 @@ import { flipFrom } from "../../ui/flip";
 import { ErrorNotice, Loading } from "../../ui/notice";
 import { Frame } from "../frame";
 import { Help } from "../keys/help";
-import type { KeyAction } from "../keys/keymap";
 import { Palette } from "../keys/palette";
 import { useKeymap } from "../keys/use-keymap";
 import { useNow } from "../use-now";
 import { DiscardDialog, SubmitDialog } from "./confirm";
 import { DeskBar } from "./desk-bar";
+import { deskKeyAction, type Layer } from "./desk-keys";
 import { DeskList } from "./desk-list";
 import {
   bucketOf,
   groupRows,
   moveSelection,
   nextJob,
-  nextPeriod,
   periodsOf,
   settleSelection,
   stopOf,
@@ -37,7 +35,6 @@ import { deskPaletteItems } from "./desk-palette";
 import { LinkBand } from "./link-band";
 import { DocPane } from "./pane";
 
-type Layer = "palette" | "help" | "submit" | "discard" | null;
 const isTab = (v: string | null): v is TabKey => TAB_KEYS.includes(v as TabKey);
 const narrow = () => window.matchMedia("(max-width: 1279.98px)").matches;
 
@@ -150,59 +147,25 @@ export function Desk() {
     setFocus("head");
   };
 
-  const act = (a: KeyAction): boolean => {
-    if (a.kind === "palette") {
-      if (layer === "palette") setLayer(null);
-      else if (layer === null) setLayer("palette");
-      return true;
-    }
-    switch (a.kind) {
-      case "help":
-        setLayer("help");
-        return true;
-      case "escape":
-        if (uploadOpen) setUploadOpen(false);
-        else if (open) back();
-        else return false;
-        return true;
-      case "move":
-        select(moveSelection(ids, selected, a.dir));
-        return true;
-      case "enter":
-        enter();
-        return true;
-      case "tab": {
-        const next = TAB_KEYS[a.index];
-        if (next) select(null, { tab: next });
-        return true;
-      }
-      case "nextPeriod":
-        select(null, { p: nextPeriod(periodsOf(rows), period) });
-        return true;
-      case "upload":
-        setUploadOpen((v) => !v);
-        return true;
-      case "nextJob":
-        doNextJob();
-        return true;
-      case "edit":
-        (document.querySelector("#fix [data-fix]") as HTMLElement | null)?.focus();
-        return true;
-      case "save": {
-        const form = document.getElementById("fix") as HTMLFormElement | null;
-        const button = document.querySelector<HTMLButtonElement>('button[form="fix"]');
-        if (form && button && !button.disabled) form.requestSubmit();
-        return form !== null;
-      }
-      case "submit":
-        if (submittable) setLayer("submit");
-        return submittable;
-      case "discard":
-        if (row && canDiscard(row)) setLayer("discard");
-        return row !== null && canDiscard(row);
-    }
-  };
-  useKeymap(act);
+  useKeymap(
+    deskKeyAction({
+      layer,
+      setLayer,
+      uploadOpen,
+      setUploadOpen,
+      open,
+      back,
+      enter,
+      select,
+      ids,
+      selected,
+      rows,
+      period,
+      row,
+      submittable,
+      doNextJob,
+    }),
+  );
 
   const counts = Object.fromEntries(TAB_KEYS.map((k) => [k, tabCount(rows, k, period)])) as Record<
     TabKey,
