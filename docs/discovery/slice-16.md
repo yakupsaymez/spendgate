@@ -168,6 +168,37 @@ smoke: OK
   - NIT 3: `smoke.test.ts` kırmızı koşulmadı (yukarıda sapma).
 - gate-runner gözlemi: e2e log'unda React `<p>` iç içe uyarısı; Pause 1 log'unda da aynı sayıda (12), dilim öncesi → mevcut #30.
 
+### İlk deneme (dev sunucusu, 2026-12-12) — başarısız
+
+- `temel-satis.xml` dev sunucusunda (`LLM_ADAPTER=fake npm run dev:server` + `npm run dev:client`) **QUARANTINED · UNSUPPORTED_CONTENT** oldu (beklenen EXTRACTED). Satır `58dc0ed7-d6ac-453e-af3b-3ca9ff228f76`; audit 115 `{"causes":[{"cause":"RECIPIENT_UNCONFIGURED","value":"1234567890"}]}`. Fatura no ve ETTN doğru okunmuştu; fixture'ın alıcısı beklenen değer.
+- **Sebep (ortam):** sunucu `COMPANY_TAX_ID` olmadan açıldı. `src/domain/einvoice-gate.ts:110` undefined'da `RECIPIENT_UNCONFIGURED` verir (AC15.10; `env.ts:38`, `:149` yalnız production'da zorunlu). Dev sunucusu `.env` yüklemez: `src/server/index.ts:17` `loadEnv(process.env)`; `src/` altında `dotenv`/`loadEnvFile` yok. Canlı kontrol listesi repoda olmayan `npm run dev` komutunu yazmıştı ve Dilim 15 N3'ün livecheck emsalini (`docs/discovery/slice-15.md:25`, `:139`) atlamıştı.
+- Aynı turda `ticari-satis-iskonto.xml` de yüklendi (satır `31cf348f-d8c6-476f-9c53-3f2c5c75af49`, aynı sebeple karantina, audit 116); TICARIFATURA uyarısı ve tutarlar beklendiği gibi göründü. Ürün sahibi uyarıyı bu ikinci dosyada gördü; ilk dosya için ayrıca kontrole gerek yok. Kod tarafında da uyarı yalnız `einvoiceProfile === "TICARIFATURA"` iken çizilir (`src/client/screens/preview/einvoice-preview.tsx` `TicariNotice`); `58dc0ed7` satırı `TEMELFATURA`'dır.
+- Karantinadaki iki satır (`58dc0ed7-…`, `31cf348f-…`) `spendgate_dev`'de kalıyor; canlı index'e ve D1'e girmezler (tek çıkışları DISCARD).
+- **Ders:** canlı kontrol listesi, komutları ve ortam değerlerini (burada `COMPANY_TAX_ID`, port, `APP_ORIGIN`) doğrulamadan yazılmaz. İkinci liste `npm run smoke -- --livecheck up --port 3300` yığınına göre, `docker compose config` ile çözülmüş değerlerle yazıldı (`NODE_ENV=production`, `APP_ORIGIN=http://localhost:3300`, `COMPANY_TAX_ID=1234567890`, `WORKER_ENABLED=true`, `SMTP_HOST=mailpit`; 3200 yerel `spendgate` yığınında dolu).
+
+### Revizyon R3 — DUPLICATE_CONFLICT açıklaması (2026-12-13, ürün sahibi kararı B)
+
+- Bulgu: canlı kontrol listesi (c) için "Aynı VKN ve fatura no…" açıklamasını beklemişti; yanlıştı. `src/client/screens/desk/pane.tsx:198` açıklamayı `xml && editing`'de gizler; XML DUPLICATE_CONFLICT her zaman departman düzeltmesine açık olduğundan ETTN çakışmasında hiç açıklama yoktu.
+- Karar B: LLM yolunda genel metin (VKN + no ya da ETTN) ve mevcut "düzeltin" cümlesi; XML DUPLICATE_CONFLICT için ayrı metin, "XML kaydı düzeltilemez." satırıyla birlikte görünür. Kapsam yalnız DUPLICATE_CONFLICT; XML ARITHMETIC_MISMATCH açıklaması gizli kalır → #84.
+- Kırmızı:
+
+| Dosya | Başarısız / toplam | İlk hata |
+|---|---|---|
+| `e2e/duplicates.spec.ts` (beklenti sözlükten sabit yeni genel metne) + `e2e/einvoice-upload.spec.ts` (yeni: ETTN ikizi XML metni) | 2 / 14 | `duplicates.spec.ts:8` → `getByText('Aynı fatura başka canlı bir belgede: … AI yanlış okuduysa düzeltin.')` `element(s) not found` |
+
+- Yeşil: aynı iki dosya + `i18n.spec.ts` 16/16.
+
+### Gözlenen tuhaflıklar (PR gövdesine)
+
+- #30: React iç içe `<p>` uyarısı (dilim öncesi; e2e log'unda Pause 1 ile aynı sayıda).
+- #79: `after.duplicateKey` hiçbir ADR/AC'ye bağlı değil (P1).
+- #80: ETTN'siz Dilim 15 XML karantina satırı departman CORRECT'iyle EXTRACTED'a geçerse 23514 → 500 (reviewer NIT 2).
+- #81: UNSUPPORTED_CONTENT açıklaması XML alıcı sebebinde de "TRY dışı para birimi / KDV oranı" diyor (Dilim 15'ten).
+- #83: onaycının düzeltme geçmişi departman değişikliğini `— · —` gösteriyor; eski/yeni ad görünmeli (Q2, #72).
+- #84: XML ARITHMETIC_MISMATCH Masa'da açıklama göstermiyor (`pane.tsx:198`).
+- #82: `/slice-finish` canlı kontrol listesi ortamını (yığın, env, başlatma komutları) söylemiyor; e-Fatura canlı kontrolü livecheck yığınında.
+- Ayrıca: imaj commit SHA'sı taşımıyor (Dockerfile `COPY . .`, LABEL/ARG yok); canlı kontrolde kaynak, temiz ağaç + HEAD + imaj zamanı + imajdaki `drizzle/` ile kanıtlanır.
+
 ### Dosya sayısı
 
 - N1 ~32 onaylıydı; dal sonunda 45 dosya (3'ü `drizzle/meta` üretimi). Aşım: Pause 1 bölmeleri (`reader.ts`, `desk-keys.ts`), `keys.ts` (350 sınırı), `einvoice-preview.tsx/.css` (Masa ve onaycı ortak), `smoke-chain.mjs` (`smoke.mjs` 350'ye yaklaşıyordu), `temel-satis-ettn-ikiz.xml` (P4).

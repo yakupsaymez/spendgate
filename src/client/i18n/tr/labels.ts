@@ -37,7 +37,7 @@ export const labels = {
     },
     DUPLICATE_CONFLICT: {
       label: "Mükerrer",
-      note: "Aynı VKN ve fatura no başka canlı belgede. Gerçek mükerrerse elden çıkarın; AI yanlış okuduysa düzeltin.",
+      note: "Aynı fatura başka canlı bir belgede: VKN ve fatura no ya da e-Fatura ETTN'i aynı. Gerçek mükerrerse elden çıkarın; AI yanlış okuduysa düzeltin.",
     },
   } satisfies Record<QuarantineReason, { label: string; note: string }>,
   checks: {

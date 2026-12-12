@@ -198,6 +198,10 @@ export function DocPane({
                 {doc.status === "QUARANTINED" && doc.quarantineReason && !(xml && editing) && (
                   <p>{t.labels.reason[doc.quarantineReason].note}</p>
                 )}
+                {/* Slice 16: an e-Fatura duplicate (D1 or ETTN) cannot be corrected; #84 for ARITHMETIC. */}
+                {xml && editing && doc.quarantineReason === "DUPLICATE_CONFLICT" && (
+                  <p>{t.documents.einvoice.duplicateNote}</p>
+                )}
                 <XmlCauses doc={doc} />
                 {sentence && <p>{sentence}</p>}
                 {!fields && doc.status === "QUARANTINED" && <p className="mute">{p.noFields}</p>}

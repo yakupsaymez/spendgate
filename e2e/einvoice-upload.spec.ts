@@ -187,6 +187,24 @@ test("E6: no client source writes raw HTML (dangerouslySetInnerHTML)", () => {
   expect(offenders).toEqual([]);
 });
 
+test("AC16.1: an ETTN twin of the live temel-satis is DUPLICATE_CONFLICT with the XML note", async ({
+  page,
+}) => {
+  await login(page, E2E_OPERATOR);
+  // temel-satis.xml (first test) is RESERVED: its ETTN is live; the twin differs only in its number.
+  const file = xmlFile("temel-satis-ettn-ikiz.xml");
+  await upload(page, file.name, "Operations", file);
+  const pane = sheet(page);
+  await expectStatus(pane, "QUARANTINED", "DUPLICATE_CONFLICT");
+  await expect(pane.getByText(e.locked)).toBeVisible();
+  await expect(
+    pane.getByText(
+      "Aynı fatura başka canlı bir belgede: VKN ve fatura no ya da e-Fatura ETTN'i aynı. Gerçek mükerrerse elden çıkarın; diğer belge elden çıkarılırsa Kaydet kapıyı yeniden çalıştırır.",
+    ),
+  ).toBeVisible();
+  await expect(pane.getByText(/AI yanlış okuduysa/)).toHaveCount(0);
+});
+
 test("UNSUPPORTED_CONTENT XML shows the raw cause and offers only DISCARD", async ({ page }) => {
   await login(page, E2E_OPERATOR);
   const file = xmlFile("gib/IadeFaturasiOrnegi.xml");

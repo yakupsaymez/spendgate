@@ -16,7 +16,12 @@ test("rows 5, 4, 6: a re-uploaded invoice is quarantined as duplicate and the mi
   // Same VKN, "dmo-2026 000000001" normalizes to the key already held above.
   await upload(page, "fatura-mukerrer.pdf");
   await expectStatus(detail, "QUARANTINED", "DUPLICATE_CONFLICT");
-  await expect(detail.getByText(tr.labels.reason.DUPLICATE_CONFLICT.note)).toBeVisible();
+  // Slice 16: the note names both keys (D1 or the e-Fatura ETTN); the LLM path keeps "correct".
+  await expect(
+    detail.getByText(
+      "Aynı fatura başka canlı bir belgede: VKN ve fatura no ya da e-Fatura ETTN'i aynı. Gerçek mükerrerse elden çıkarın; AI yanlış okuduysa düzeltin.",
+    ),
+  ).toBeVisible();
 
   await page.reload();
   await expectStatus(detail, "QUARANTINED", "DUPLICATE_CONFLICT");

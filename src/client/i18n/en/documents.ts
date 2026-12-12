@@ -73,6 +73,8 @@ export const documents: typeof tr = {
     cause: (cause: string, value: string) => `${cause}: ${value}`,
     locked: "An XML record cannot be corrected.",
     noPreview: "No preview for XML.",
+    duplicateNote:
+      "The same invoice is held by another live document: same tax ID and invoice no, or the same e-Fatura ETTN. If it is a true duplicate, discard it; once the other document is discarded, Save runs the gate again.",
     download: "Download the raw XML",
     ticari:
       "Approving or rejecting in SpendGate is not sent to GİB. A commercial invoice must be accepted or rejected separately, through the integrator or the GİB portal, within 8 days of its delivery to the buyer. SpendGate does not track this deadline.",

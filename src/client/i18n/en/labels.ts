@@ -27,7 +27,7 @@ export const labels: typeof tr = {
     },
     DUPLICATE_CONFLICT: {
       label: "Duplicate",
-      note: "The same tax id and invoice number sit on another live document. Discard a true duplicate; correct a misreading.",
+      note: "The same invoice is held by another live document: same tax ID and invoice no, or the same e-Fatura ETTN. Discard a true duplicate; correct a misreading.",
     },
   },
   checks: {

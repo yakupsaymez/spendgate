@@ -73,6 +73,9 @@ export const documents = {
     cause: (cause: string, value: string) => `${cause}: ${value}`,
     locked: "XML kaydı düzeltilemez.",
     noPreview: "XML önizlemesi yok.",
+    /** Slice 16: DUPLICATE_CONFLICT on an e-Fatura; its fields cannot be corrected (AC15.11). */
+    duplicateNote:
+      "Aynı fatura başka canlı bir belgede: VKN ve fatura no ya da e-Fatura ETTN'i aynı. Gerçek mükerrerse elden çıkarın; diğer belge elden çıkarılırsa Kaydet kapıyı yeniden çalıştırır.",
     download: "Ham XML'i indir",
     /** AC16.4: fixed, only for TICARIFATURA. */
     ticari:
