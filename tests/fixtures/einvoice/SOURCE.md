@@ -24,6 +24,7 @@ Kökteki türetilmiş dosyaların hiçbiri `ds:Signature` taşımaz (imza: yok).
 - `tevkifat.xml` — `UBLTR/TEVKIFAT.xml` yapısı + `temel-satis` tarafları; `TEVKIFAT`, 10×100,00 %20; başlıkta tek `WithholdingTaxTotal` 606/%90 = 180,00; `TaxTotal/TaxAmount` = KDV − tevkifat = 20,00 (`TEVKIFAT.xml:112` kalıbı, K15.2); satırda tevkifat yok; pass → EXTRACTED, AC10.1 aritmetiği, `withheld_vat_minor` 18000 (AC15.2).
 - `temel-kdv-sifir.xml` — `eFatura/6_TEMEL_FATURA_KDV_SIFIR.xml` kalıbı (%0 + muafiyet); UBL 2.0 / imzalı örnek yerine `temel-satis` iskeleti; 4×250,00 %0, `TaxExemptionReasonCode` 351; pass → EXTRACTED (KDV oranı 0, AC15.5).
 - `belge-iskonto.xml` — `temel-satis.xml`; C1 girdisi: 3×100,00 / 1×33,33 / 7×12,50 %20; belge düzeyi iskonto 10,00 (`cac:AllowanceCharge`, `ChargeIndicator=false`); `TaxExclusiveAmount` 410,83, KDV 82,17, brüt 493,00; pass → EXTRACTED, `document_discount_minor` 1000, M7 payları 713/79/208 (AC15.7, C1).
+- `temel-satis-ettn-ikiz.xml` — `temel-satis.xml`; yalnız `ID` `SGF2026000000107` (aynı `UUID` 3B1F6E2A-…); pass → `temel-satis` canlıyken DUPLICATE_CONFLICT (ETTN), o DISCARD edilince EXTRACTED (AC16.1, Dilim 16 canlı kontrol P4 c).
 - `xml-stylesheet.xml` — `temel-satis.xml`; 2. satıra `<?xml-stylesheet type="text/xsl" href="http://example.invalid/x.xsl"?>`; `ID` `SGF2026000000106`, yeni `UUID`, tarih 2026-11-25 (canlı kontrolde `temel-satis` ile mükerrer olmasın); pass → EXTRACTED; PI yok sayılır; ham dosya yalnız ek olarak iner (B3, canlı kontrol).
 
 ## GİB orijinalleri — `gib/` (bayt kopyası)
@@ -80,6 +81,26 @@ Taban `T` = `temel-satis.xml`, `W` = `tevkifat.xml`. Tutar tutarlılığı yaln�
 - `uzun-tevkifat-kodu` — W; 606 → 65 × `6`; expected-fail → PARSE_FAILED (E1).
 - `uzun-tedarikci-adi` — T; tedarikçi adı 257 × `Ş`; pass → PARSE_FAILED (E1; uzunluk Unicode kod noktasıyla).
 - `tedarikci-adi-256` — T; tedarikçi adı 256 × `Ş`; pass → EXTRACTED, sınırda geçer (E1).
+
+### Dilim 16 — ETTN (AC16.1, K16.1) ve kapı eşitliği (AC16.6)
+
+ETTN = `cbc:UUID` (Fatura V1.0 §2.3.7, zorunlu, GUID; şematron Common:225-227 `UUIDCheck`). Bir dosyada canlı kalan iki yükleme farklı ETTN taşımak zorundadır; testler `keys.ts` (`withKeys`, `freshEttn`) ile fatura no ve ETTN'i değiştirir. Bu çalışma zamanı değişikliği yalnız geçerli bir no ve geçerli bir UUID yazar; şematron sonucunu değiştirmez.
+
+- `ettn-eksik` — T; `cbc:UUID` silindi; **pass** (şematronda UUID'nin varlığını arayan kural yok, eksikliği yalnız XSD'nin 1..1'i yakalar) → PARSE_FAILED `XML_MISSING_FIELD` `UUID`.
+- `ettn-bos` — T; `cbc:UUID` boş; expected-fail (`UUIDCheck`) → PARSE_FAILED `XML_MISSING_FIELD`.
+- `ettn-bicim` — T; tiresiz 32 hex; expected-fail (`UUIDCheck`) → PARSE_FAILED `XML_ETTN_FORMAT` (N2).
+- `ettn-bosluklu` — T; geçerli UUID'nin iki yanında boşluk; expected-fail (`UUIDCheck` boşluğa izin vermez) → EXTRACTED, trim + küçük harf (ADR-0010 §6, madde 10). Bilinen sapma: GİB'in reddedeceği biçimi SpendGate kırpıp kabul eder.
+- `tedarikci-adi-html` — T; tedarikçi adı `&lt;img src=x onerror=alert(1)&gt;` (XML kaçışlı; okunan değer `<img src=x onerror=alert(1)>`); pass → EXTRACTED; arayüzde düz metin, `img` = 0 (AC16.3, E6/P3).
+- `ettn-kucuk-harf` — T; aynı UUID küçük harfle; pass → büyük harfli kopyayla aynı anahtar.
+- `parite-satir-kdv-1` — T; satır 2 KDV'si 13.66 (1 kuruş); pass → EXTRACTED (AC1.2).
+- `parite-satir-kdv-2` — T; satır 2 KDV'si 13.67 (2 kuruş); pass → ARITHMETIC_MISMATCH (AC1.3).
+- `parite-net-2` — T; başlık net 1636.52, brüt/ödenecek 1950.17 (satır toplamından 2 kuruş, 2 satır); pass → EXTRACTED (AC1.4).
+- `parite-net-3` — T; başlık net 1636.53, brüt/ödenecek 1950.18; pass → ARITHMETIC_MISMATCH (AC1.4).
+- `parite-brut-1` — T; brüt 1950.16 (net + KDV'den 1 kuruş); pass → ARITHMETIC_MISMATCH (AC1.5).
+- `parite-usd` — T; `DocumentCurrencyCode` USD; expected-fail (kur bilgisi) → UNSUPPORTED CURRENCY (AC1.7).
+- `parite-kdv-18` — T; satır 1 oranı %18; pass → UNSUPPORTED VAT_RATE (AC1.7).
+- `parite-odenecek-1` — W; ödenecek 1020.01; pass → ARITHMETIC_MISMATCH (AC10.1).
+- `parite-iskonto-kdv` — D; başlık KDV 82.27, brüt/ödenecek 493.10 (dağıtılmış KDV'den 10 kuruş); pass → ARITHMETIC_MISMATCH (AC10.2).
 
 ## 415 / 413 — `reject/` ve `byteFixtures()`
 

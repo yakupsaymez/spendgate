@@ -12,7 +12,7 @@ import {
 import { lockDepartment } from "./department-guard";
 import { linesOf, toFields } from "./document-read";
 import { headerOf, statusEvent, type Tx, writeLines } from "./document-store";
-import { fileHolder, KEY_AND_FILE_INDEXES, keyTaken, withDuplicateFallback } from "./duplicate-key";
+import { KEY_AND_FILE_INDEXES, takenKey, withDuplicateFallback } from "./duplicate-key";
 
 async function hasFieldCorrections(tx: Tx, documentId: string): Promise<boolean> {
   const [row] = await tx
@@ -44,7 +44,7 @@ export function correctDocument(
   actorId: string,
 ): Promise<CorrectOutcome> {
   return withDuplicateFallback(
-    (forceDuplicate) =>
+    (forced) =>
       db.transaction(async (tx): Promise<CorrectOutcome> => {
         const department = await lockDepartment(tx, input.departmentId);
         const [doc] = await tx.select().from(documents).where(eq(documents.id, id)).for("update");
@@ -71,14 +71,19 @@ export function correctDocument(
           currency: doc.currency ?? "",
         });
         const invoiceNoNormalized = normalizeInvoiceNo(input.invoiceNo);
-        const taken =
-          forceDuplicate ||
-          (contentReason === null &&
-            ((await keyTaken(tx, input.supplierTaxId, invoiceNoNormalized, id)) ||
-              (doc.fileSha256 !== null && (await fileHolder(tx, doc.fileSha256, id)) !== null)));
-        const reason = applyDuplicateGate(contentReason, taken);
-        // Q2: the manual flag reflects real field corrections, not a mere revalidation.
-        const corrected = changes.length > 0 || (await hasFieldCorrections(tx, id));
+        // Item 13 (Slice 16): every key re-runs, the ETTN too, even for a department-only move.
+        const keys = {
+          supplierTaxId: input.supplierTaxId,
+          invoiceNoNormalized,
+          ettn: doc.ettn,
+          fileSha256: doc.fileSha256,
+        };
+        const taken = forced ?? (contentReason === null ? await takenKey(tx, keys, id) : null);
+        const reason = applyDuplicateGate(contentReason, taken !== null);
+        // Q2: the manual flag reflects real field corrections, not a mere revalidation. An e-Fatura's
+        // fields are never corrected by hand: its only change is the department (#72, AC16.5, E2).
+        const corrected =
+          doc.source === "LLM" && (changes.length > 0 || (await hasFieldCorrections(tx, id)));
         await tx
           .update(documents)
           .set({
@@ -95,7 +100,7 @@ export function correctDocument(
           .where(eq(documents.id, id));
         await writeLines(tx, id, input.lines, computed);
         const before = { status: doc.status, quarantineReason: doc.quarantineReason };
-        await tx.insert(auditEvents).values(statusEvent(id, actorId, before, reason));
+        await tx.insert(auditEvents).values(statusEvent(id, actorId, before, reason, taken));
         return "OK";
       }),
     KEY_AND_FILE_INDEXES,

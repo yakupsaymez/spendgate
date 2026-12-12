@@ -41,6 +41,7 @@ describe("derived fixtures → EXTRACTED (AC15.1, AC15.2, AC15.7)", () => {
       profile: "TEMELFATURA",
       type: "SATIS",
       supplierName: "AAA Anonim Şirketi",
+      ettn: "3b1f6e2a-9c4d-4e7b-8a15-2d6c0f9e7a41", // AC16.1: canonical lower case
     });
     expect(out.extraction).toMatchObject({
       supplierTaxId: "1288331521",

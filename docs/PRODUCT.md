@@ -51,9 +51,9 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 | 1 | UPLOADED | EXTRACTION_FAILED | Zaman aşımı, şema hatası, refusal, `max_tokens`; XML eşleme hatası (zorunlu alan yok, sayı okunamıyor) | QUARANTINED (PARSE_FAILED) | audit | SYSTEM | [AC1.6] [AC3.1] [AC3.2] [ADR-0010 §5] [AC15.8] |
 | 2 | UPLOADED | EXTRACTION_SUCCEEDED | TRY dışı para birimi ya da desteklenmeyen KDV/tevkifat oranı; XML'de izin listesi dışı fatura tipi, senaryo, vergi türü ya da uyuşmayan alıcı | QUARANTINED (UNSUPPORTED_CONTENT) | audit | SYSTEM | [ADR-0002 §7] [ADR-0004 §5] [ADR-0010 §8] [AC15.3] [AC15.4] [AC15.5] [AC15.10] |
 | 3 | UPLOADED | EXTRACTION_SUCCEEDED | Tolerans dışı aritmetik fark (M3, M8) | QUARANTINED (ARITHMETIC_MISMATCH) | audit | SYSTEM | [AC1.3] [AC10.2] |
-| 4 | UPLOADED | EXTRACTION_SUCCEEDED | Mükerrer anahtarı başka canlı belgede | QUARANTINED (DUPLICATE_CONFLICT) | audit | SYSTEM | [AC2.1] |
+| 4 | UPLOADED | EXTRACTION_SUCCEEDED | Mükerrer anahtarı (D1; XML'de ETTN de) başka canlı belgede | QUARANTINED (DUPLICATE_CONFLICT) | audit | SYSTEM | [AC2.1] [AC16.1] [AC16.2] |
 | 5 | UPLOADED | EXTRACTION_SUCCEEDED | Tüm kontroller geçti | EXTRACTED | anahtar meşgul edilir | SYSTEM | [AC1.1] |
-| 6 | QUARANTINED (ARITHMETIC_MISMATCH \| DUPLICATE_CONFLICT) | CORRECT | Yeniden doğrulama geçti | EXTRACTED | alan bazlı audit, `manually_corrected = true` | OPERATOR | [AC1.8] [AC2.2] |
+| 6 | QUARANTINED (ARITHMETIC_MISMATCH \| DUPLICATE_CONFLICT) | CORRECT | Yeniden doğrulama geçti | EXTRACTED | alan bazlı audit; `manually_corrected = true` yalnız LLM kaynağında, XML'de her zaman `false` | OPERATOR | [AC1.8] [AC2.2] [AC16.5] |
 | 7 | QUARANTINED (ARITHMETIC_MISMATCH \| DUPLICATE_CONFLICT) | CORRECT | Yeniden doğrulama kaldı | QUARANTINED | alan bazlı audit | OPERATOR | [AC1.8] |
 | 8 | QUARANTINED | DISCARD | — | DISCARDED | audit | OPERATOR | [AC1.9] [AC2.3] |
 | 9 | EXTRACTED | SUBMIT | Zarf var, dönem açık, kullanılabilir ≥ `net_minor` (kilit altında) | RESERVED | reservation + token + outbox | OPERATOR | [AC4.1] [AC10.4] |
@@ -90,13 +90,13 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 ### Dosya (F)
 - **F1** Yalnız PDF, PNG, JPEG ve UBL-TR e-Fatura XML'i kabul edilir; tür içerikten belirlenir (uzantı ve istemci Content-Type okunmaz). XML'in sihirli baytı yoktur: kök eleman (`Invoice`) ve ad alanı kesin karardır; zarf, zip ve başka kök 415'tir. Sahte tür 415, sınır aşımı 413 döner (PDF 10 MiB, PNG/JPEG ve XML 5 MiB); ikisinde de LLM çağrılmaz. [AC9.1] [AC9.2] [ADR-0010 §2] [ADR-0010 §4] [AC15.9]
 - **F2** Aynı `file_sha256` canlı durumdaki (`EXTRACTED, RESERVED, EXPIRED, POSTED`) bir belgede varsa yükleme LLM'den önce 409 `DUPLICATE_FILE` (mevcut `documentId` ile) alır; yalnız terminal ya da karantinadaki belgelerde varsa engellenmez. XML için de geçerlidir. [ADR-0004 §4] [AC9.3] [AC9.4] [ADR-0008 §3]
-- **F3** Dosya içerik adresli depoya kaydedilir ve arayüzde belge ile kalemler yan yana gösterilir. [AC9.1]
+- **F3** Dosya içerik adresli depoya kaydedilir ve arayüzde belge ile kalemler yan yana gösterilir. e-Fatura XML'i işlenmez ve gösterilmez; yerine saklanan alanlardan düz metin önizleme çizilir (tedarikçi, VKN/TCKN, fatura no, tarih, ETTN, Net (bütçe esası) · KDV · Brüt, tevkifatta ödenecek). XML'deki biçimlendirme ve `xml-stylesheet`/XSLT hiçbir yerde çalışmaz. [AC9.1] [ADR-0008 §4] [AC16.3]
 - **F5** Restore sonrası dosya önizlemeleri kayıpsız döner. [AC12.3]
-- **F4** Ham dosyaya erişim: oturum (OPERATOR/FINANCE) ya da o belgeye ait geçerli onay token'ı. Oturumsuz 401, başka belgenin token'ı 403, tüketilmiş/süresi geçmiş token 410. [AC9.5]
+- **F4** Ham dosyaya erişim: oturum (OPERATOR/FINANCE) ya da o belgeye ait geçerli onay token'ı. Oturumsuz 401, başka belgenin token'ı 403, tüketilmiş/süresi geçmiş token 410. XML dosyası için de geçerlidir; XML yalnız `Content-Disposition: attachment` ve `nosniff` ile iner. [AC9.5] [AC16.3]
 
 ### Karantina ve AI sınırı (Q)
-- **Q1** Elle alan düzeltme yalnız ARITHMETIC_MISMATCH ve DUPLICATE_CONFLICT sebepli QUARANTINED belgelerde açıktır; her alan değişikliği eski/yeni değer, aktör ve zamanla audit'e yazılır, doğrulama baştan çalışır. XML kaynağında (`source = EINVOICE_XML`) yalnız `department_id` değişebilir; başka alan değişikliği 409 `FIELDS_LOCKED`'tır. [ADR-0002 §7] [AC1.8] [AC1.9] [ADR-0008 §3] [AC15.11]
-- **Q2** Onaycı `manually_corrected` işaretini ve düzeltme geçmişini görür. [AC7.1]
+- **Q1** Elle alan düzeltme yalnız ARITHMETIC_MISMATCH ve DUPLICATE_CONFLICT sebepli QUARANTINED belgelerde açıktır; her alan değişikliği eski/yeni değer, aktör ve zamanla audit'e yazılır, doğrulama baştan çalışır. XML kaynağında (`source = EINVOICE_XML`) yalnız `department_id` değişebilir; başka alan değişikliği 409 `FIELDS_LOCKED`'tır. XML'de departman değişikliği her mükerrer anahtarını (ETTN dahil) yeniden denetler ve `manually_corrected`'ı `false` bırakır. [ADR-0002 §7] [AC1.8] [AC1.9] [ADR-0008 §3] [AC15.11] [AC16.5]
+- **Q2** Onaycı belgenin kaynağını (XML'de "e-Fatura XML", senaryo ve fatura tipiyle), `manually_corrected` işaretini ve düzeltme geçmişini görür; XML belgede işaret her zaman `false`'tur, departman değişikliği geçmişte görünür. [AC7.1] [AC16.5]
 - **Q3** LLM çıktısı güvenilmez veridir: önce Zod şeması, sonra domain aritmetik ve mükerrer kontrolü; bütçeye yalnız bir insanın SUBMIT'iyle dokunur. [ADR-0002 §7] [AC3.3]
 
 ### e-Fatura XML (EF)
@@ -106,6 +106,8 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **EF4** Fazla hassasiyet kural (ii)'dir: 2'den fazla ondalıklı birim fiyat ya da para tutarı veya 3'ten fazla ondalıklı miktar UNSUPPORTED_CONTENT (`PRECISION_UNSUPPORTED`) olur; değer hiçbir zaman yuvarlanmaz ve alanlar yazılmaz. Sondaki sıfırlar sayılmaz. [ADR-0010 §9] [AC15.6]
 - **EF5** Tutarı sıfırdan büyük ek bedel (`ChargeIndicator=true`) UNSUPPORTED_CONTENT'tir; sıfır tutarlı ek bedel yok sayılır ve sayısı audit'e yazılır. [ADR-0010 §10] [AC15.7]
 - **EF6** Alıcı VKN/TCKN'si tek aday olmalı ve `COMPANY_TAX_ID`'ye eşit olmalıdır; aksi halde UNSUPPORTED_CONTENT. Tedarikçi kimliği yoksa, birden çoksa ya da 10/11 hane değilse PARSE_FAILED. [ADR-0010 §6] [AC15.10]
+- **EF7** ETTN (`cbc:UUID`) ikinci mükerrer anahtarıdır. Değer kırpılır ve küçük harfe çevrilir; yalnız harf büyüklüğü farklı iki ETTN aynı anahtardır. Anahtarı D2'deki canlı durumlar tutar (DB'de partial unique index). Başka canlı belgede aynı ETTN, VKN ve fatura no farklı olsa da DUPLICATE_CONFLICT'tir. Eksik ya da boş ETTN PARSE_FAILED (`XML_MISSING_FIELD`), GUID biçimi dışındaki ETTN PARSE_FAILED (`XML_ETTN_FORMAT`) olur. D1 kaynak gözetmez: PDF ve XML aynı anahtarda birbirini engeller. [ADR-0008 §3] [AC16.1] [AC16.2] [ADR-0010 §5]
+- **EF8** `TICARIFATURA` senaryolu belgede Masa'da ve onaycı ekranında sabit bir uyarı (TR/EN) görünür: SpendGate'teki onay/ret GİB'e iletilmez; kabul/red yanıtı 8 gün içinde entegratörden ya da GİB portalından ayrıca verilmelidir; SpendGate bu süreyi izlemez. [ADR-0008 §6] [AC16.4]
 - **Q4** Anthropic adaptörü structured output kullanır, araç almaz, belge içeriğini yalnız veri sayar; zaman aşımı, şema dışı çıktı, `refusal` ve `max_tokens` PARSE_FAILED'dır ve istisna route'a sızmaz. [ADR-0002 §8] [AC3.1] [AC3.2] [AC3.3]
 - **Q5** Adaptör seçimi yalnız `env.ts`'tedir; production'da gerçek adaptör zorunludur ve `FakeLLMAdapter` hiçbir yoldan açılamaz. [ADR-0007 §7]
 
@@ -178,7 +180,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **X8** Canlı geliştirme verisi (`spendgate_dev`) testlerden yalıtılmıştır ve sıfırlanmaz. [ADR-0004 §6] [AC6.4]
 - **X9** Production seed `SPENDGATE_ADMIN_EMAIL` ya da `SPENDGATE_ADMIN_PASSWORD` eksik ya da geçersizken (şifre 12 karakterden kısa) değişkenin adını ve kuralı söyler, değeri basmaz, sıfırdan farklı kodla çıkar ve kullanıcı oluşturmaz. [ADR-0007 §8] [AC14.6]
 - **X10** Her compose birleşiminde (her profil dahil) yayınlanan her port yalnız `127.0.0.1`'e bağlıdır; tek istisna `tls` profilindeki ters vekilin (`proxy`) 80/443 portlarıdır. API, PostgreSQL ve Mailpit hiçbir profilde loopback dışına açılmaz. `npm run check` bunu `docker compose config --no-interpolate` ile denetler. [AC14.5]
-- **X11** CI'daki `smoke` işi imajı derler, compose yığınını dış ağa kapalı (`internal`) bir ağda yer tutucu anahtarlarla kaldırır: `migrate` biter, `/healthz` 120 sn içinde 200 döner, production seed'in FINANCE hesabıyla giriş 200'dür ve boş veride her ana liste ucu 200 döner; LLM sağlayıcısına ağ yolu yoktur. Başarısızlıkta loglar basılır, iş her durumda `down -v` ile biter. [AC14.1] [AC14.2] [AC14.7]
+- **X11** CI'daki `smoke` işi imajı derler, compose yığınını dış ağa kapalı (`internal`) bir ağda yer tutucu anahtarlarla kaldırır: `migrate` biter, `/healthz` 120 sn içinde 200 döner, production seed'in FINANCE hesabıyla giriş 200'dür ve boş veride her ana liste ucu 200 döner; LLM sağlayıcısına ağ yolu yoktur. Ardından bir e-Fatura XML'iyle onay zinciri koşar: yükleme EXTRACTED → SUBMIT RESERVED → onay e-postası Mailpit'te → APPROVE POSTED → ikinci APPROVE 410; API log'unda LLM çıkarım denemesi yoktur. Başarısızlıkta loglar basılır, iş her durumda `down -v` ile biter. [AC14.1] [AC14.2] [AC14.7] [AC16.7]
 
 ## 6. Kapsam Dışı (v2.0.0)
 
@@ -226,6 +228,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 | Desteklenen tevkifat oranları (onda bir) `{0, 2, 3, 4, 5, 7, 9, 10}`; dışındaki oran UNSUPPORTED_CONTENT. | [#41] |
 | Çıkarım şeması sınırları (1–500 satır, birim fiyat ≤ 1e9 kuruş, miktar ≤ 1e9 milli, tarih 1900–2100, fatura no 1–64) aşılırsa PARSE_FAILED. | [#41] |
 | CORRECT, `file_sha256`'yı da yeniden denetler; canlı sahibi varsa DUPLICATE_CONFLICT. | [#41] |
+| DUPLICATE_CONFLICT audit'i çakışan anahtarı `after.duplicateKey` ile yazar: `D1` \| `ETTN` \| `FILE` (birden çoğu tutuluyorsa bu sırayla ilki; `FILE` yalnız CORRECT'te). | [#79] |
 | Oturum ömrü 12 saattir. | [#42] |
 | Onay token'ının DB'de yalnız SHA-256 hash'i saklanır. | [#42] |
 | FINANCE'in belirlediği yeni şifre 12–256 karakterdir. | [#42] |

@@ -14,6 +14,7 @@
 // smoke network has no egress, so it is never sent anywhere. The livecheck stack DOES have egress
 // (#61): never upload a document there.
 import { spawnSync } from "node:child_process";
+import { approvalChain, CHAIN, login } from "./smoke-chain.mjs";
 
 const HEALTHZ_DEADLINE_MS = 120_000;
 
@@ -31,7 +32,7 @@ const LIST_ENDPOINTS = [
   "/admin/departments",
 ];
 const UNLISTED = {
-  "/approvals": "token-addressed, not a list; needs a submitted document",
+  "/approvals": "token-addressed, not a list; the AC16.7 approval chain approves through it",
   "/healthz": "polled separately before login (AC14.1)",
 };
 
@@ -131,6 +132,7 @@ function hostSmoke() {
     compose(stack, env, ["run", "--rm", "seed"]);
     const origin = appOrigin(stack, env);
     compose(stack, env, ["run", "--rm", "-e", `SMOKE_ORIGIN=${origin}`, "smoke"]);
+    assertNoLlmCall(stack, env);
     console.log("smoke: OK");
   } catch (err) {
     failed = true;
@@ -184,21 +186,11 @@ async function client() {
 
   const anonymous = await fetch(`${API}/desk`);
   if (anonymous.status !== 401) throw new Error(`GET /desk without a cookie: ${anonymous.status}`);
+  console.log("smoke: GET /desk without a cookie 401"); // #64
 
   // A browser would keep the Secure cookie only over HTTPS or localhost; this client is not a
   // browser, so it carries the cookie itself. Origin equals APP_ORIGIN, as a browser's would.
-  const login = await fetch(`${API}/auth/login`, {
-    method: "POST",
-    headers: { "content-type": "application/json", origin },
-    body: JSON.stringify({ email, password }),
-  });
-  const cookie = login.headers
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .join("; ");
-  if (login.status !== 200 || cookie === "") {
-    throw new Error(`login: ${login.status}, cookie ${cookie === "" ? "missing" : "set"}`);
-  }
+  const cookie = await login(API, origin, email, password);
   console.log("smoke: POST /auth/login 200 with a session cookie");
 
   for (const path of LIST_ENDPOINTS) {
@@ -211,6 +203,18 @@ async function client() {
     }
     console.log(`smoke: GET ${path} 200`);
   }
+  await approvalChain(API, origin, cookie);
+}
+
+/**
+ * AC16.7: the LLM provider was never called. The network has no egress (assertNoEgress), and the
+ * API never logged an extraction attempt: the Anthropic adapter logs every failed call, and with
+ * no route out any call would fail.
+ */
+function assertNoLlmCall(stack, env) {
+  const logs = compose(stack, env, ["logs", "--no-color", "api"], { capture: true });
+  if (/llm\.extract/.test(logs)) throw new Error("the API logged an LLM extraction attempt");
+  console.log("smoke: no LLM extraction attempt in the API log");
 }
 
 // ---- live check --------------------------------------------------------------------------------
@@ -238,6 +242,7 @@ async function main(argv) {
       endpoints: LIST_ENDPOINTS,
       unlisted: UNLISTED,
       healthzDeadlineMs: HEALTHZ_DEADLINE_MS,
+      chain: CHAIN,
     };
     console.log(JSON.stringify(plan));
   } else if (argv[0] === "--client") await client();

@@ -13,10 +13,12 @@ import { applyDuplicateGate, validateExtraction } from "../domain/document";
 import type { UnsupportedCause } from "../domain/einvoice-gate";
 import { lockDepartment } from "./department-guard";
 import {
+  type DuplicateKey,
   FILE_SHA_INDEX,
   fileHolder,
   isUniqueViolation,
-  keyTaken,
+  KEY_INDEXES,
+  takenKey,
   withDuplicateFallback,
 } from "./duplicate-key";
 import type { ExtractionResult } from "./llm/extractor";
@@ -65,13 +67,16 @@ export function statusEvent(
   actorId: string | null,
   before: { status: string; quarantineReason: QuarantineReason | null },
   reason: QuarantineReason | null,
+  duplicateKey: DuplicateKey | null = null,
 ) {
+  // E9 (Slice 16): a DUPLICATE_CONFLICT names the key it collided on.
+  const key = reason === "DUPLICATE_CONFLICT" && duplicateKey ? { duplicateKey } : {};
   return {
     documentId,
     actorId,
     event: reason ? ("QUARANTINED" as const) : ("EXTRACTED" as const),
     before,
-    after: { status: reason ? "QUARANTINED" : "EXTRACTED", quarantineReason: reason },
+    after: { status: reason ? "QUARANTINED" : "EXTRACTED", quarantineReason: reason, ...key },
   };
 }
 
@@ -87,6 +92,8 @@ type EinvoiceColumns = {
   einvoiceProfile: string;
   einvoiceType: string;
   supplierName: string | null;
+  /** AC16.1: canonical ETTN, the second duplicate key of an e-Fatura. */
+  ettn: string;
 };
 export type NewDocument = {
   departmentId: string;
@@ -213,31 +220,36 @@ export async function persistExtraction(
   const contentReason = xml && xml.causes.length > 0 ? "UNSUPPORTED_CONTENT" : domainReason;
   const invoiceNoNormalized = normalizeInvoiceNo(data.invoiceNo);
   try {
-    return await withDuplicateFallback((forceDuplicate) =>
-      db.transaction(async (tx): Promise<Persisted> => {
-        if (!(await departmentOpen(tx, base.departmentId))) return ARCHIVED;
-        const holder = await liveFileHolder(tx, base.file);
-        if (holder) return duplicateFile(holder);
-        const taken =
-          forceDuplicate ||
-          (contentReason === null && (await keyTaken(tx, data.supplierTaxId, invoiceNoNormalized)));
-        const reason = applyDuplicateGate(contentReason, taken);
-        const id = await insertDocument(tx, base, {
-          status: reason ? "QUARANTINED" : "EXTRACTED",
-          quarantineReason: reason,
-          supplierTaxId: data.supplierTaxId,
-          invoiceNo: data.invoiceNo,
-          invoiceNoNormalized,
-          invoiceDate: data.invoiceDate,
-          currency: data.currency,
-          ...headerOf(data),
-        });
-        await writeLines(tx, id, data.lines, lines);
-        const event = statusEvent(id, null, UPLOADED, reason);
-        const after = { ...event.after, ...xmlAfter(xml) };
-        await tx.insert(auditEvents).values({ ...event, after });
-        return { ok: true, id };
-      }),
+    return await withDuplicateFallback(
+      (forced) =>
+        db.transaction(async (tx): Promise<Persisted> => {
+          if (!(await departmentOpen(tx, base.departmentId))) return ARCHIVED;
+          const holder = await liveFileHolder(tx, base.file);
+          if (holder) return duplicateFile(holder);
+          const keys = {
+            supplierTaxId: data.supplierTaxId,
+            invoiceNoNormalized,
+            ettn: base.einvoice?.ettn,
+          };
+          const taken = forced ?? (contentReason === null ? await takenKey(tx, keys) : null);
+          const reason = applyDuplicateGate(contentReason, taken !== null);
+          const id = await insertDocument(tx, base, {
+            status: reason ? "QUARANTINED" : "EXTRACTED",
+            quarantineReason: reason,
+            supplierTaxId: data.supplierTaxId,
+            invoiceNo: data.invoiceNo,
+            invoiceNoNormalized,
+            invoiceDate: data.invoiceDate,
+            currency: data.currency,
+            ...headerOf(data),
+          });
+          await writeLines(tx, id, data.lines, lines);
+          const event = statusEvent(id, null, UPLOADED, reason, taken);
+          const after = { ...event.after, ...xmlAfter(xml) };
+          await tx.insert(auditEvents).values({ ...event, after });
+          return { ok: true, id };
+        }),
+      KEY_INDEXES,
     );
   } catch (err) {
     // Defence in depth: the file index is the real guarantee behind the lock (AC9.3).

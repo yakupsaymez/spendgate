@@ -75,6 +75,9 @@ export const documents = pgTable(
     supplierName: text("supplier_name"),
     einvoiceProfile: text("einvoice_profile"),
     einvoiceType: text("einvoice_type"),
+    // AC16.1 (Slice 16): the e-Fatura's ETTN (cbc:UUID), canonical lower case; NULL on the LLM path
+    // and on XML PARSE_FAILED. A second duplicate key, held only by live documents.
+    ettn: uuid("ettn"),
   },
   (t) => [
     index("documents_created_at_idx").on(t.createdAt),
@@ -146,6 +149,20 @@ export const documents = pgTable(
       "documents_supplier_name_bounded",
       sql`char_length(${t.supplierName}) <= ${sql.raw(String(SUPPLIER_NAME_MAX))}`,
     ),
+    // AC16.1 (ADR-0008 §3): only an e-Fatura carries an ETTN.
+    check("documents_ettn_xml_only", sql`${t.source} = 'EINVOICE_XML' OR ${t.ettn} IS NULL`),
+    // Slice 16 E1 (contract): a passed e-Fatura carries its ETTN, as ADR-0010 §12 (2) its header.
+    check(
+      "documents_passed_einvoice_ettn_present",
+      sql`${t.source} <> 'EINVOICE_XML'
+        OR ${t.status} NOT IN ('EXTRACTED', 'RESERVED', 'EXPIRED', 'POSTED', 'REJECTED', 'REVERSED')
+        OR ${t.ettn} IS NOT NULL`,
+    ),
+    // Slice 16 E2 (#72, AC16.5): an e-Fatura's fields are never corrected by hand.
+    check(
+      "documents_xml_not_manually_corrected",
+      sql`${t.source} <> 'EINVOICE_XML' OR ${t.manuallyCorrected} = false`,
+    ),
     // D2: only live documents hold the key; DISCARDED/REJECTED/REVERSED/QUARANTINED free it.
     uniqueIndex("documents_duplicate_key_idx")
       .on(t.supplierTaxId, t.invoiceNoNormalized)
@@ -156,6 +173,10 @@ export const documents = pgTable(
       .where(
         sql`${t.fileSha256} IS NOT NULL AND ${t.status} IN (${sql.raw(LIVE_STATUSES.map((s) => `'${s}'`).join(", "))})`,
       ),
+    // AC16.1 (D2 for the ETTN): a live document holds its ETTN; the others free it.
+    uniqueIndex("documents_ettn_live_idx")
+      .on(t.ettn)
+      .where(sql`${t.status} IN (${sql.raw(LIVE_STATUSES.map((s) => `'${s}'`).join(", "))})`),
   ],
 );
 

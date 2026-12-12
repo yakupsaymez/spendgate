@@ -14,6 +14,7 @@ import { CheckGlyph } from "../../ui/glyphs";
 import { Amount, Code, HandMark } from "../../ui/marks";
 import { ErrorNotice, Loading, ProblemNotice } from "../../ui/notice";
 import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
+import { EinvoiceHead } from "../preview/einvoice-preview";
 import { FileSplit } from "../preview/file-preview";
 import { useNow } from "../use-now";
 import { CorrectionHistory } from "./correction-history";
@@ -92,6 +93,7 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
   return (
     <section className={doc.file ? "approval ap-wide" : "approval"} aria-label={a.title}>
       <FileSplit
+        einvoice={doc.source === "EINVOICE_XML" ? doc : null}
         file={doc.file}
         href={doc.file ? fileHref(doc.documentId, token) : null}
         fileName={doc.fileName}
@@ -104,6 +106,7 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
           <h1 id="ap-h">
             <Code>{doc.invoiceNo}</Code>
           </h1>
+          <EinvoiceHead head={doc} />
           <p className="pn-amt">
             <Amount minor={doc.netMinor} /> <span className="mute">{a.net}</span>
           </p>

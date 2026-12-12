@@ -17,10 +17,11 @@ import { fromDraft, liveGate, sameDraft, toDraft } from "../correction-draft";
 import { modKey } from "../frame";
 import { GateChecks, gateChecks } from "../gate-checks";
 import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
+import { EinvoiceHead } from "../preview/einvoice-preview";
 import { FileSplit } from "../preview/file-preview";
 import { Correction } from "./correction";
 import { stopOf } from "./desk-model";
-import { EinvoiceHead, isXml, XmlCauses, XmlDepartmentFix } from "./einvoice";
+import { detailFacts, isXml, XmlCauses, XmlDepartmentFix } from "./einvoice";
 import { PaneSide } from "./pane-side";
 import { Precheck, StopText } from "./precheck";
 
@@ -62,6 +63,7 @@ export function DocPane({
   };
   const editing = fields !== null && canCorrect(doc);
   const xml = isXml(doc);
+  const facts = detailFacts(doc);
   const saved = useMemo(() => (fields ? toDraft(fields, lang) : null), [fields, lang]);
   const [draft, setDraft] = useState(saved);
   const gate = useMemo(() => (draft ? liveGate(draft, lang) : null), [draft, lang]);
@@ -135,7 +137,7 @@ export function DocPane({
           <h2 id="pn-h" tabIndex={-1}>
             {row.invoiceNo ? <Code>{row.invoiceNo}</Code> : row.fileName}
           </h2>
-          <EinvoiceHead doc={doc} />
+          {facts && <EinvoiceHead head={facts} />}
           <p className="pn-amt">
             {row.netMinor !== null ? (
               <>
@@ -182,6 +184,7 @@ export function DocPane({
       </header>
       <div className="pn-body">
         <FileSplit
+          einvoice={facts}
           file={doc.file}
           href={doc.file ? fileHref(doc.id) : null}
           fileName={doc.fileName}
@@ -194,6 +197,10 @@ export function DocPane({
                 <h3 id="gt-h">{p.gate}</h3>
                 {doc.status === "QUARANTINED" && doc.quarantineReason && !(xml && editing) && (
                   <p>{t.labels.reason[doc.quarantineReason].note}</p>
+                )}
+                {/* Slice 16: an e-Fatura duplicate (D1 or ETTN) cannot be corrected; #84 for ARITHMETIC. */}
+                {xml && editing && doc.quarantineReason === "DUPLICATE_CONFLICT" && (
+                  <p>{t.documents.einvoice.duplicateNote}</p>
                 )}
                 <XmlCauses doc={doc} />
                 {sentence && <p>{sentence}</p>}

@@ -1,7 +1,8 @@
 // ADR-0010 §5, §11: the e-Fatura intake path in its result order: 413/415 (no row) →
 // PARSE_FAILED → mapped (UNSUPPORTED causes or a clean extraction for the domain gate).
 // The LLM adapter is never involved (AC15.1).
-import { type Mapped, mapInvoice, ParseFail, type ParseFailure } from "./map";
+import { type Mapped, mapInvoice } from "./map";
+import { ParseFail, type ParseFailure } from "./reader";
 import { safeParseXml } from "./safe-parse";
 
 export type EinvoiceOutcome =

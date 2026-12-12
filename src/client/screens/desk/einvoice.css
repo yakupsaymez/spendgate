@@ -1,21 +1,6 @@
-/* Slice 15 e-Fatura header, raw causes and the department-only fix (plan rev. 1 B). Tokens only. */
+/* Slice 15 e-Fatura raw causes and the department-only fix (plan rev. 1 B). Tokens only. The
+   header moved to preview/einvoice-preview.css (shared with the approver screen, AC16.5). */
 @layer screens {
-  .ef-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--sp-4) var(--sp-8);
-    margin: 0;
-    font-size: var(--fs-small);
-  }
-
-  .ef-badge {
-    padding: 0 var(--sp-6);
-    border: var(--stroke) solid var(--line);
-    border-radius: var(--r-mark);
-    font-weight: var(--w-medium);
-  }
-
   .ef-causes {
     display: grid;
     gap: var(--sp-4);

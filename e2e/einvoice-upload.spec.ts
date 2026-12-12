@@ -1,9 +1,13 @@
-// Slice 15 (plan rev. 1 B, C): e-Fatura XML in the browser. No XML is ever rendered: no iframe,
-// object or img for it on the desk or the approver screen; the raw file only downloads.
-import { readFileSync } from "node:fs";
+// Slice 15 (plan rev. 1 B, C) and Slice 16 (AC16.3–AC16.5): e-Fatura XML in the browser. No XML
+// is ever rendered: no iframe, object or img for it on the desk or the approver screen; the raw
+// file only downloads. The preview is drawn from the stored fields only (E6).
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
+import { DICTIONARIES } from "../src/client/i18n/dictionary";
+import { freshEttn, withKeys } from "../tests/fixtures/einvoice/keys";
+import { VARIANTS, variantXml } from "../tests/fixtures/einvoice/synthetic";
 import { openDepartment, openEnvelope, resetDocuments } from "./support/db";
 import {
   expectStatus,
@@ -18,6 +22,7 @@ import {
 test.beforeAll(resetDocuments);
 
 const FIXTURES = join(process.cwd(), "tests/fixtures/einvoice");
+const en = DICTIONARIES.en;
 const e = tr.documents.einvoice;
 const xmlFile = (name: string, text = readFileSync(join(FIXTURES, name), "utf8")) => ({
   name: name.split("/").pop() as string,
@@ -27,10 +32,22 @@ const xmlFile = (name: string, text = readFileSync(join(FIXTURES, name), "utf8")
 
 /** XML is never rendered: no iframe, object or img inside the file pane. */
 async function expectNoRendering(scope: Locator) {
-  await expect(scope.getByText(e.noPreview)).toBeVisible();
   await expect(scope.locator(".fp-view iframe, .fp-view object, .fp-view img")).toHaveCount(0);
   await expect(scope.getByRole("link", { name: e.download })).toBeVisible();
 }
+
+/** AC16.3 (E6): the preview lists the stored fields as text, next to the download link. */
+async function expectParsedPreview(scope: Locator, fields: { invoiceNo: string; ettn: string }) {
+  await expectNoRendering(scope);
+  const preview = scope.getByRole("region", { name: e.preview.label });
+  await expect(preview).toContainText(fields.invoiceNo);
+  await expect(preview).toContainText(fields.ettn);
+  for (const label of [e.preview.net, e.preview.vat, e.preview.gross]) {
+    await expect(preview).toContainText(label);
+  }
+}
+
+const ticari = (scope: Locator | Page, text = e.ticari) => scope.getByText(text, { exact: true });
 
 test("XML → EXTRACTED with the e-Fatura badge, no rendering, raw file as an attachment; same on the approver screen", async ({
   page,
@@ -45,7 +62,9 @@ test("XML → EXTRACTED with the e-Fatura badge, no rendering, raw file as an at
   await expect(pane.getByText(e.badge, { exact: true })).toBeVisible();
   await expect(pane).toContainText(e.scenario("TEMELFATURA", "SATIS"));
   await expect(pane).toContainText(e.supplier("AAA Anonim Şirketi", "1288331521"));
-  await expectNoRendering(pane);
+  const temel = { invoiceNo: "SGF2026000000101", ettn: "3b1f6e2a-9c4d-4e7b-8a15-2d6c0f9e7a41" };
+  await expectParsedPreview(pane, temel);
+  await expect(ticari(pane)).toHaveCount(0); // AC16.4: TEMELFATURA carries no warning
 
   const id = openedDocumentId(page);
   const res = await page.request.get(`/documents/${id}/file`);
@@ -57,9 +76,133 @@ test("XML → EXTRACTED with the e-Fatura badge, no rendering, raw file as an at
   const approver = await ctx.newPage();
   await approver.goto(link);
   const approval = approver.getByRole("region", { name: tr.approval.title });
-  await expectNoRendering(approval);
+  await expectParsedPreview(approval, temel);
   await expect(approver.locator("iframe, object, img")).toHaveCount(0);
+  // AC16.5: the approver sees the source and the invoice type; no warning for TEMELFATURA.
+  await expect(approval.getByText(e.badge, { exact: true })).toBeVisible();
+  await expect(approval).toContainText(e.scenario("TEMELFATURA", "SATIS"));
+  await expect(ticari(approval)).toHaveCount(0);
   await ctx.close();
+});
+
+test("AC16.4: a TICARIFATURA shows the fixed warning on the desk and the approver screen, TR and EN", async ({
+  page,
+  context,
+}) => {
+  await login(page, E2E_OPERATOR);
+  const file = xmlFile("ticari-satis-iskonto.xml");
+  await upload(page, file.name, "Operations", file);
+  const pane = sheet(page);
+  await expectStatus(pane, "EXTRACTED");
+  await expect(ticari(pane)).toBeVisible();
+  const link = await submitForApproval(page);
+
+  await page.getByRole("button", { name: tr.common.lang.en }).click();
+  const enPane = page.getByRole("region", { name: en.desk.paneLabel });
+  await expect(ticari(enPane, en.documents.einvoice.ticari)).toBeVisible();
+
+  const approver = await context.newPage(); // same context: opens in EN
+  await approver.goto(link);
+  const enApproval = approver.getByRole("region", { name: en.approval.title });
+  await expect(ticari(enApproval, en.documents.einvoice.ticari)).toBeVisible();
+  await expect(enApproval).toContainText(en.documents.einvoice.scenario("TICARIFATURA", "SATIS"));
+  await approver.getByRole("button", { name: en.common.lang.tr }).click();
+  const trApproval = approver.getByRole("region", { name: tr.approval.title });
+  await expect(ticari(trApproval)).toBeVisible();
+  await expect(trApproval.getByText(e.badge, { exact: true })).toBeVisible();
+});
+
+test("AC16.4: the warning shows on a TICARIFATURA whose fields were not written (UNSUPPORTED_CONTENT)", async ({
+  page,
+}) => {
+  await login(page, E2E_OPERATOR);
+  const v = VARIANTS.find((x) => x.name === "hassasiyet-fiyat") as (typeof VARIANTS)[number];
+  const text = withKeys(variantXml(v), {
+    invoiceNo: "SGF2026000000162",
+    ettn: freshEttn(),
+  }).replace(
+    "<cbc:ProfileID>TEMELFATURA</cbc:ProfileID>",
+    "<cbc:ProfileID>TICARIFATURA</cbc:ProfileID>",
+  );
+  const file = xmlFile("ticari-hassasiyet.xml", text);
+  await upload(page, file.name, "Operations", file);
+  const pane = sheet(page);
+  await expectStatus(pane, "QUARANTINED", "UNSUPPORTED_CONTENT");
+  await expect(ticari(pane)).toBeVisible();
+  await expect(pane.getByText(e.noPreview)).toBeVisible();
+});
+
+test("AC16.3: an xml-stylesheet XML is previewed from its fields; the stylesheet never reaches the DOM", async ({
+  page,
+}) => {
+  await login(page, E2E_OPERATOR);
+  const file = xmlFile("xml-stylesheet.xml");
+  await upload(page, file.name, "Operations", file);
+  const pane = sheet(page);
+  await expectStatus(pane, "EXTRACTED");
+  await expectParsedPreview(pane, {
+    invoiceNo: "SGF2026000000106",
+    ettn: "5f2a9c3e-8b1d-4f7a-a6e2-9c4b0d3f1e85",
+  });
+  await expect(page.locator("iframe, object, img")).toHaveCount(0);
+  expect(await page.content()).not.toContain("example.invalid");
+});
+
+test("AC16.3 (P3): markup in the supplier name is shown as text, never as HTML", async ({
+  page,
+}) => {
+  let dialogs = 0;
+  page.on("dialog", (d) => {
+    dialogs += 1;
+    void d.dismiss();
+  });
+  await login(page, E2E_OPERATOR);
+  const v = VARIANTS.find((x) => x.name === "tedarikci-adi-html") as (typeof VARIANTS)[number];
+  const text = withKeys(variantXml(v), { invoiceNo: "SGF2026000000161", ettn: freshEttn() });
+  const file = xmlFile("tedarikci-adi-html.xml", text);
+  await upload(page, file.name, "Operations", file);
+  const pane = sheet(page);
+  await expectStatus(pane, "EXTRACTED");
+  await expect(pane.getByRole("region", { name: e.preview.label })).toContainText(
+    "<img src=x onerror=alert(1)>",
+  );
+  await expect(page.locator("img, iframe, object")).toHaveCount(0);
+  expect(dialogs).toBe(0);
+});
+
+test("E6: no client source writes raw HTML (dangerouslySetInnerHTML)", () => {
+  const offenders: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (
+        /\.tsx?$/.test(name) &&
+        readFileSync(path, "utf8").includes("dangerouslySetInnerHTML")
+      )
+        offenders.push(path);
+    }
+  };
+  walk(join(process.cwd(), "src/client"));
+  expect(offenders).toEqual([]);
+});
+
+test("AC16.1: an ETTN twin of the live temel-satis is DUPLICATE_CONFLICT with the XML note", async ({
+  page,
+}) => {
+  await login(page, E2E_OPERATOR);
+  // temel-satis.xml (first test) is RESERVED: its ETTN is live; the twin differs only in its number.
+  const file = xmlFile("temel-satis-ettn-ikiz.xml");
+  await upload(page, file.name, "Operations", file);
+  const pane = sheet(page);
+  await expectStatus(pane, "QUARANTINED", "DUPLICATE_CONFLICT");
+  await expect(pane.getByText(e.locked)).toBeVisible();
+  await expect(
+    pane.getByText(
+      "Aynı fatura başka canlı bir belgede: VKN ve fatura no ya da e-Fatura ETTN'i aynı. Gerçek mükerrerse elden çıkarın; diğer belge elden çıkarıldıysa bu belgeyi de elden çıkarıp dosyayı yeniden yükleyin.",
+    ),
+  ).toBeVisible();
+  await expect(pane.getByText(/AI yanlış okuduysa/)).toHaveCount(0);
 });
 
 test("UNSUPPORTED_CONTENT XML shows the raw cause and offers only DISCARD", async ({ page }) => {

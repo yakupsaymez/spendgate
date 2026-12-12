@@ -5,26 +5,29 @@ import { departmentLabel, selectableDepartments } from "../../format/department"
 import { useI18n } from "../../i18n/provider";
 import { useDepartments } from "../../queries/documents";
 import type { Draft } from "../correction-draft";
+import type { EinvoiceFacts } from "../preview/einvoice-preview";
 
 export const isXml = (doc: DocumentDetail) => doc.source === "EINVOICE_XML";
 
-/** Badge, scenario · type and supplier of an e-Fatura (plan rev. 1 B); nothing for the LLM path. */
-export function EinvoiceHead({ doc }: { doc: DocumentDetail }) {
-  const { t } = useI18n();
-  const e = t.documents.einvoice;
+/** The stored fields an e-Fatura preview and header show; null for the LLM path. */
+export function detailFacts(doc: DocumentDetail): EinvoiceFacts | null {
   if (!isXml(doc)) return null;
-  const taxId = doc.fields?.supplierTaxId;
-  return (
-    <p className="ef-head">
-      <span className="ef-badge">{e.badge}</span>
-      {doc.einvoiceProfile && doc.einvoiceType && (
-        <span>{e.scenario(doc.einvoiceProfile, doc.einvoiceType)}</span>
-      )}
-      {doc.supplierName && taxId && (
-        <span className="mute">{e.supplier(doc.supplierName, taxId)}</span>
-      )}
-    </p>
-  );
+  const f = doc.fields;
+  return {
+    source: doc.source,
+    einvoiceProfile: doc.einvoiceProfile,
+    einvoiceType: doc.einvoiceType,
+    supplierName: doc.supplierName,
+    ettn: doc.ettn,
+    supplierTaxId: f?.supplierTaxId ?? null,
+    invoiceNo: f?.invoiceNo ?? null,
+    invoiceDate: f?.invoiceDate ?? null,
+    netMinor: f?.netMinor ?? null,
+    vatMinor: f?.vatMinor ?? null,
+    grossMinor: f?.grossMinor ?? null,
+    withheldVatMinor: f?.withheldVatMinor ?? null,
+    payableMinor: f?.payableMinor ?? null,
+  };
 }
 
 type After = { causes?: { cause: string; value: string }[]; cause?: string; field?: string };

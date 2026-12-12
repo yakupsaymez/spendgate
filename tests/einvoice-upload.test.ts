@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { auditEvents, documentLines, documents } from "../src/db/schema";
+import { freshEttn, withKeys } from "./fixtures/einvoice/keys";
 import {
   byteFixtures,
   EINVOICE_FIXTURES,
@@ -89,7 +90,11 @@ describe("AC15.1 / AC15.2 — XML becomes EXTRACTED without the LLM", () => {
   });
 
   it("AC15.7 a zero charge is ignored and its count audited", async () => {
-    const xml = variant("ek-bedel-sifir").replace("SGF2026000000101", "SGF2026000000901");
+    // Slice 16 E4: its own ETTN, or temel-satis (live since AC15.1 above) holds it.
+    const xml = withKeys(variant("ek-bedel-sifir"), {
+      invoiceNo: "SGF2026000000901",
+      ettn: freshEttn(),
+    });
     const { doc, audit } = await created(xml);
     expect(doc.status).toBe("EXTRACTED");
     expect(audit[0]?.after).toMatchObject({ status: "EXTRACTED", zeroCharges: 1 });
@@ -243,7 +248,11 @@ describe("duplicates on the XML path (AC9.3, D2)", () => {
   });
 
   it("a second file with the same supplier and invoice no → DUPLICATE_CONFLICT", async () => {
-    const xml = variant("hassasiyet-sinirda").replace("SGF2026000000101", "SGF2026000000902");
+    // Slice 16 E4: its own ETTN, or temel-satis (live since AC15.1 above) holds it.
+    const xml = withKeys(variant("hassasiyet-sinirda"), {
+      invoiceNo: "SGF2026000000902",
+      ettn: freshEttn(),
+    });
     const first = await created(xml);
     expect(first.doc.status).toBe("EXTRACTED");
     const second = await created(`${xml}\n`);

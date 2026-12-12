@@ -73,7 +73,25 @@ export const documents = {
     cause: (cause: string, value: string) => `${cause}: ${value}`,
     locked: "XML kaydı düzeltilemez.",
     noPreview: "XML önizlemesi yok.",
+    /** Slice 16: DUPLICATE_CONFLICT on an e-Fatura; its fields cannot be corrected (AC15.11). */
+    duplicateNote:
+      "Aynı fatura başka canlı bir belgede: VKN ve fatura no ya da e-Fatura ETTN'i aynı. Gerçek mükerrerse elden çıkarın; diğer belge elden çıkarıldıysa bu belgeyi de elden çıkarıp dosyayı yeniden yükleyin.",
     download: "Ham XML'i indir",
+    /** AC16.4: fixed, only for TICARIFATURA. */
+    ticari:
+      "SpendGate'teki onay ya da ret GİB'e iletilmez. Ticari faturaya kabul ya da red yanıtı, faturanın alıcıya iletilmesinden itibaren 8 gün içinde entegratörden ya da GİB portalından ayrıca verilmelidir. SpendGate bu süreyi izlemez.",
+    /** AC16.3 (E6): the stored fields, as text. */
+    preview: {
+      label: "e-Fatura alanları",
+      supplier: "Tedarikçi",
+      invoiceNo: "Fatura no",
+      invoiceDate: "Fatura tarihi",
+      ettn: "ETTN",
+      net: "Net (bütçe esası)",
+      vat: "KDV",
+      gross: "Brüt",
+      payable: "Ödenecek",
+    },
   },
   sentences: {
     EXPIRED: "72 saat doldu, bloke çözüldü.",
