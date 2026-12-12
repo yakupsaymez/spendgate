@@ -199,7 +199,7 @@ test("AC16.1: an ETTN twin of the live temel-satis is DUPLICATE_CONFLICT with th
   await expect(pane.getByText(e.locked)).toBeVisible();
   await expect(
     pane.getByText(
-      "Aynı fatura başka canlı bir belgede: VKN ve fatura no ya da e-Fatura ETTN'i aynı. Gerçek mükerrerse elden çıkarın; diğer belge elden çıkarılırsa Kaydet kapıyı yeniden çalıştırır.",
+      "Aynı fatura başka canlı bir belgede: VKN ve fatura no ya da e-Fatura ETTN'i aynı. Gerçek mükerrerse elden çıkarın; diğer belge elden çıkarıldıysa bu belgeyi de elden çıkarıp dosyayı yeniden yükleyin.",
     ),
   ).toBeVisible();
   await expect(pane.getByText(/AI yanlış okuduysa/)).toHaveCount(0);

@@ -187,6 +187,7 @@ smoke: OK
 | `e2e/duplicates.spec.ts` (beklenti sözlükten sabit yeni genel metne) + `e2e/einvoice-upload.spec.ts` (yeni: ETTN ikizi XML metni) | 2 / 14 | `duplicates.spec.ts:8` → `getByText('Aynı fatura başka canlı bir belgede: … AI yanlış okuduysa düzeltin.')` `element(s) not found` |
 
 - Yeşil: aynı iki dosya + `i18n.spec.ts` 16/16.
+- **R3.1 (2026-12-13):** XML metninin ikinci cümlesi ("diğer belge elden çıkarılırsa Kaydet kapıyı yeniden çalıştırır") davranışla uyuşmuyordu: Kaydet yalnız değişiklik varken açılır (`pane.tsx` `canSave` → `dirty`), XML'de yalnız departman değişebilir. Metin değişti, davranış değişmedi: "…diğer belge elden çıkarıldıysa bu belgeyi de elden çıkarıp dosyayı yeniden yükleyin." / EN "…if the other document was discarded, discard this one too and upload the file again." Kırmızı: `e2e/einvoice-upload.spec.ts` 1 / 13 → "AC16.1: an ETTN twin…" `getByText('… dosyayı yeniden yükleyin.')` `element(s) not found`. Canlı kontrolde (c) 3. adım (departman Facilities → EXTRACTED) madde 13'ün kanıtı olarak kalır.
 
 ### Gözlenen tuhaflıklar (PR gövdesine)
 
