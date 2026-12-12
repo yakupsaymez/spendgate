@@ -74,6 +74,19 @@ export const documents: typeof tr = {
     locked: "An XML record cannot be corrected.",
     noPreview: "No preview for XML.",
     download: "Download the raw XML",
+    ticari:
+      "Approving or rejecting in SpendGate is not sent to GİB. A commercial invoice must be accepted or rejected separately, through the integrator or the GİB portal, within 8 days of its delivery to the buyer. SpendGate does not track this deadline.",
+    preview: {
+      label: "e-Invoice fields",
+      supplier: "Supplier",
+      invoiceNo: "Invoice no",
+      invoiceDate: "Invoice date",
+      ettn: "ETTN",
+      net: "Net (budget basis)",
+      vat: "VAT",
+      gross: "Gross",
+      payable: "Payable",
+    },
   },
   sentences: {
     EXPIRED: "72 hours ran out; the hold was released.",

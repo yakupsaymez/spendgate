@@ -9,6 +9,14 @@ type Plan = {
   endpoints: string[];
   unlisted: Record<string, string>;
   healthzDeadlineMs: number;
+  chain: {
+    xmlPath: string;
+    period: string;
+    mailpit: string;
+    mailPollMs: number;
+    mailDeadlineMs: number;
+    requestTimeoutMs: number;
+  };
 };
 
 function plan(env: NodeJS.ProcessEnv = process.env): Plan {
@@ -89,6 +97,23 @@ describe("smoke compose set (docker-compose.smoke.yml)", () => {
       expect.objectContaining({ type: "volume", target: "/app/var/storage" }),
     ]);
   });
+
+  it("mounts the client scripts and the AC16.7 XML read-only into the smoke client only", () => {
+    const mounts = (config.services.smoke?.volumes ?? []).map((v) => ({
+      source: v.source?.replace(`${process.cwd()}/`, ""),
+      target: v.target,
+      read_only: (v as { read_only?: boolean }).read_only,
+    }));
+    expect(mounts).toEqual([
+      { source: "scripts/smoke.mjs", target: "/smoke/smoke.mjs", read_only: true },
+      { source: "scripts/smoke-chain.mjs", target: "/smoke/smoke-chain.mjs", read_only: true },
+      {
+        source: "tests/fixtures/einvoice/temel-satis.xml",
+        target: "/smoke/einvoice.xml",
+        read_only: true,
+      },
+    ]);
+  });
 });
 
 describe("live-check compose set (docker-compose.livecheck.yml)", () => {
@@ -117,6 +142,21 @@ describe("scripts/smoke.mjs plan", () => {
 
   it("gives /healthz a 120 s deadline (AC14.1)", () => {
     expect(plan().healthzDeadlineMs).toBe(120_000);
+  });
+
+  it("runs the AC16.7 chain on the mounted XML, in its envelope month, within stated timeouts", () => {
+    const { chain } = plan();
+    expect(chain).toEqual({
+      xmlPath: "/smoke/einvoice.xml",
+      period: "2026-11",
+      mailpit: "http://mailpit:8025",
+      mailPollMs: 2_000,
+      mailDeadlineMs: 150_000,
+      requestTimeoutMs: 10_000,
+    });
+    const xml = readFileSync("tests/fixtures/einvoice/temel-satis.xml", "utf8");
+    expect(xml).toContain(`<cbc:IssueDate>${chain.period}-`);
+    expect(xml).toContain("<cbc:ProfileID>TEMELFATURA</cbc:ProfileID>");
   });
 
   it("hands docker compose no inherited variable, only PATH, HOME, DOCKER_* and placeholders", () => {

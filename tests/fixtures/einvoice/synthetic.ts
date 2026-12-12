@@ -241,6 +241,12 @@ export const VARIANTS: readonly Variant[] = [
   { name: "uzun-tevkifat-kodu", base: W, edits: [code("TaxTypeCode", "606", "6".repeat(65))] },
   { name: "uzun-tedarikci-adi", base: T, edits: [supplierName("Ş".repeat(257))] },
   { name: "tedarikci-adi-256", base: T, edits: [supplierName("Ş".repeat(256))] },
+  // AC16.3 (E6, P3): markup in the supplier name is text, never HTML.
+  {
+    name: "tedarikci-adi-html",
+    base: T,
+    edits: [supplierName("&lt;img src=x onerror=alert(1)&gt;")],
+  },
   // AC16.1 (K16.1): cbc:UUID is the ETTN, mandatory, GUID format (Common:225-227)
   { name: "ettn-eksik", base: T, edits: [[`\t<cbc:UUID>${TEMEL_ETTN}</cbc:UUID>\n`, ""]] },
   { name: "ettn-bos", base: T, edits: [code("UUID", TEMEL_ETTN, "")] },

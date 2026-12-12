@@ -111,4 +111,59 @@ Kırmızı testler commit'lenmedi (pre-commit tam kapıdır); `src/domain/ettn.t
 - **E9 ayrıntısı:** `after.duplicateKey` değerleri `D1` | `ETTN` | `FILE`. `FILE`, düzeltmede dosyanın canlı ikizi yüzünden karantina (Dilim 9 davranışı) içindir; yükleme yolunda dosya ikizi 409 `DUPLICATE_FILE` olduğu için `FILE` yazılmaz. Birden çok anahtar tutuluyorsa öncelik D1 → ETTN → FILE.
 - **Alt kod alanı:** `field: "UUID"` (mevcut desen yerel adı yazar: `ProfileID`, `TaxTypeCode`). `XML_ETTN_FORMAT` audit'e §11 sınırıyla `head` (ilk 64 karakter) ve `length` yazar.
 - **Şematron:** `ettn-eksik` şematrondan geçer; UUID'nin varlığını yalnız XSD (1..1) arar. `ettn-bosluklu` şematrondan geçmez ama SpendGate kırpar (madde 10); sapma `SOURCE.md`'de yazılı.
-- **Dosya satırları (Pause 1 sonu):** `map.ts` 187, `reader.ts` 149, `document-store.ts` 264, `duplicate-key.ts` 135, `schema-documents.ts` 228, `synthetic.ts` 320, `einvoice-ettn.test.ts` 269.
+- **Dosya satırları (Pause 1 sonu):** bkz. aşağı.
+
+## Revizyon R2 (2026-12-12, ürün sahibi; Pause 1 onayıyla)
+
+- **N7 kabul:** `0022` ETTN'siz geçmiş XML satırında açıkça düşer; dev 0, CI/livecheck boş, v2 yedeğinde XML yok.
+- **P1:** `after.duplicateKey` hiçbir ADR/AC'ye bağlı değil → #79 (idea); davranış PRODUCT §8 ekinde `[#79]`, §5'te değil.
+- **P2:** EF7 normalleştirmeyi söyler (kırpma, küçük harf, harf farkı aynı anahtar, biçim dışı → PARSE_FAILED, N2).
+- **P3:** E6 aynen (DB satırı, Net (bütçe esası) · KDV · Brüt (+ ödenecek), `ui/notice.tsx`, `<img onerror>` düz metin).
+- **P4:** canlı kontrol dört XML dosyasıyla: `temel-satis.xml`, `ticari-satis-iskonto.xml`, `temel-satis-ettn-ikiz.xml` (yeni; yalnız `ID` farklı), `xml-stylesheet.xml`.
+- **P5:** ADR-0006 provası canlı kontrol listesinden önce; PR gövdesinde `Closes #72`, `Closes #64`.
+
+## Kırmızı rapor — Pause 2 (2026-12-12)
+
+| Dosya | Başarısız / toplam | İlk hata |
+|---|---|---|
+| `e2e/einvoice-upload.spec.ts` (ekran + `ui` stash'te, i18n yerinde) | 4 / 11 | "XML → EXTRACTED…" → `getByRole('region', { name: 'e-Fatura alanları' })` `element(s) not found` |
+| aynı, i18n de stash'te (ilk koşu) | 4 / 11 | `TypeError: Cannot read properties of undefined (reading 'label')`; davranışı ölçmediği için ikinci koşu esas |
+| `tests/smoke.test.ts` | 0 / 10 | **Kırmızı koşulmadı:** `smoke-chain.mjs` testten önce yazıldı (sapma). Kanıt gerçek koşudur: `npm run smoke` yeşil, zincir log'u aşağıda |
+| `tests/einvoice-oracle.test.ts` | 0 / 75 | yeni `tedarikci-adi-html` ve `temel-satis-ettn-ikiz.xml` şematrondan geçer; beklenen-başarısız yok |
+
+- Baştan yeşil: e2e'de 7 test (Slice 15 davranışı + `dangerouslySetInnerHTML` bekçisi; kod tabanında zaten yoktu).
+- Yeşil (uygulamadan sonra): e2e dosyası 11/11; `npm run check` 1091 geçti, 1 kayıtlı atlama; `npm run test:e2e` 45 geçti, 1 kayıtlı atlama.
+
+### AC16.7 smoke zinciri (gerçek koşu, `npm run smoke`, exit 0)
+
+```
+smoke: GET /desk without a cookie 401
+smoke: POST /auth/login 200 with a session cookie
+smoke: POST /admin/departments 201
+smoke: POST /admin/users 201 (OPERATOR)
+smoke: PUT /envelopes 200 (2026-11)
+smoke: POST /documents 201 EXTRACTED source=EINVOICE_XML
+smoke: SUBMIT 200 RESERVED
+smoke: approval e-mail in Mailpit after 56213 ms
+smoke: APPROVE 200 POSTED
+smoke: second APPROVE 410
+smoke: no LLM extraction attempt in the API log
+smoke: OK
+```
+
+- LLM çağrılmadı kanıtı iki katmanlı: ağ `internal` (`assertNoEgress`) ve API log'unda `llm.extract` satırı yok (Anthropic adaptörü her başarısız çağrıyı bu adla yazar; dış yol olmadığından her çağrı başarısız olurdu).
+- #64: `GET /desk without a cookie 401` satırı eklendi. #63 park (N4).
+
+### ADR-0006 provası (2026-12-12)
+
+- `createdb spendgate_dev_copy` → `pg_dump --format=custom spendgate_dev | pg_restore` → kopyada `__drizzle_migrations` 21, XML belge 0 → kopyaya `db:migrate` → 23; `documents_ettn_xml_only`, `documents_passed_einvoice_ettn_present`, `documents_xml_not_manually_corrected`, `documents_ettn_live_idx` mevcut.
+- `spendgate_dev`: 21 → `db:migrate` → `db:check` "migration gate: database matches the journal"; son kayıt `23 | 24632423d066…cf3e | 1797104889648`. `dropdb spendgate_dev_copy`.
+
+### Dosya sayısı
+
+- N1 ~32 onaylıydı; dal sonunda 45 dosya (3'ü `drizzle/meta` üretimi). Aşım: Pause 1 bölmeleri (`reader.ts`, `desk-keys.ts`), `keys.ts` (350 sınırı), `einvoice-preview.tsx/.css` (Masa ve onaycı ortak), `smoke-chain.mjs` (`smoke.mjs` 350'ye yaklaşıyordu), `temel-satis-ettn-ikiz.xml` (P4).
+
+### Dosya satırları (Pause 1 sonu)
+
+- `map.ts` 187, `reader.ts` 149, `document-store.ts` 264, `duplicate-key.ts` 135, `schema-documents.ts` 228, `synthetic.ts` 320, `einvoice-ettn.test.ts` 269.
+- Pause 2 sonu: `smoke.mjs` 261, `smoke-chain.mjs` 156, `pane.tsx` 271, `einvoice-preview.tsx` 111, `approval-page.tsx` 184, `synthetic.ts` 333, `e2e/einvoice-upload.spec.ts` 214.

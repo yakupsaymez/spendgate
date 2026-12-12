@@ -1,6 +1,6 @@
 import type { ErrorCode } from "../api-error";
 import { useI18n } from "../i18n/provider";
-import { CheckGlyph, StopGlyph } from "./glyphs";
+import { CheckGlyph, ClockGlyph, StopGlyph } from "./glyphs";
 
 type Problem = { what: string; fix: string };
 
@@ -26,6 +26,16 @@ export function DoneNotice({ children }: { children: string }) {
   return (
     <div className="notice" role="status">
       <CheckGlyph />
+      <p>{children}</p>
+    </div>
+  );
+}
+
+/** A fixed note about a deadline SpendGate does not track; not live, read with the page. */
+export function DeadlineNotice({ children }: { children: string }) {
+  return (
+    <div className="notice" role="note">
+      <ClockGlyph />
       <p>{children}</p>
     </div>
   );

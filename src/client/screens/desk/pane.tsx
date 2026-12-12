@@ -17,10 +17,11 @@ import { fromDraft, liveGate, sameDraft, toDraft } from "../correction-draft";
 import { modKey } from "../frame";
 import { GateChecks, gateChecks } from "../gate-checks";
 import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
+import { EinvoiceHead } from "../preview/einvoice-preview";
 import { FileSplit } from "../preview/file-preview";
 import { Correction } from "./correction";
 import { stopOf } from "./desk-model";
-import { EinvoiceHead, isXml, XmlCauses, XmlDepartmentFix } from "./einvoice";
+import { detailFacts, isXml, XmlCauses, XmlDepartmentFix } from "./einvoice";
 import { PaneSide } from "./pane-side";
 import { Precheck, StopText } from "./precheck";
 
@@ -62,6 +63,7 @@ export function DocPane({
   };
   const editing = fields !== null && canCorrect(doc);
   const xml = isXml(doc);
+  const facts = detailFacts(doc);
   const saved = useMemo(() => (fields ? toDraft(fields, lang) : null), [fields, lang]);
   const [draft, setDraft] = useState(saved);
   const gate = useMemo(() => (draft ? liveGate(draft, lang) : null), [draft, lang]);
@@ -135,7 +137,7 @@ export function DocPane({
           <h2 id="pn-h" tabIndex={-1}>
             {row.invoiceNo ? <Code>{row.invoiceNo}</Code> : row.fileName}
           </h2>
-          <EinvoiceHead doc={doc} />
+          {facts && <EinvoiceHead head={facts} />}
           <p className="pn-amt">
             {row.netMinor !== null ? (
               <>
@@ -182,6 +184,7 @@ export function DocPane({
       </header>
       <div className="pn-body">
         <FileSplit
+          einvoice={doc.fields ? facts : null}
           file={doc.file}
           href={doc.file ? fileHref(doc.id) : null}
           fileName={doc.fileName}

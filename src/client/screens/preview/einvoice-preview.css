@@ -1,0 +1,22 @@
+/* Slice 15 e-Fatura header and Slice 16 field preview (AC16.3, DESIGN §6.12). Tokens only. */
+@layer screens {
+  .ef-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-4) var(--sp-8);
+    margin: 0;
+    font-size: var(--fs-small);
+  }
+
+  .ef-badge {
+    padding: 0 var(--sp-6);
+    border: var(--stroke) solid var(--line);
+    border-radius: var(--r-mark);
+    font-weight: var(--w-medium);
+  }
+
+  .ef-facts {
+    margin: 0;
+  }
+}

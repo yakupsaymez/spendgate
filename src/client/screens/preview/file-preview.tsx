@@ -2,6 +2,7 @@ import "./preview.css";
 import type { ReactNode } from "react";
 import type { DocumentDetail } from "../../api";
 import { useI18n } from "../../i18n/provider";
+import { type EinvoiceFacts, EinvoicePreview } from "./einvoice-preview";
 
 export type StoredFileInfo = DocumentDetail["file"];
 
@@ -32,8 +33,11 @@ export function FileSplit({
   href,
   fileName,
   heading: Heading,
+  einvoice = null,
   children,
 }: {
+  /** AC16.3: an e-Fatura's stored fields, previewed as text; null when none were read. */
+  einvoice?: EinvoiceFacts | null;
   file: StoredFileInfo;
   href: string | null;
   fileName: string;
@@ -51,7 +55,8 @@ export function FileSplit({
     );
   }
   if (file.mime === "application/xml") {
-    // ADR-0010 §13: XML is never rendered here (no iframe/object/img); the raw file only downloads.
+    // ADR-0010 §13 / AC16.3: XML is never rendered here (no iframe/object/img); the preview is the
+    // stored fields as text, and the raw file only downloads.
     const x = t.documents.einvoice;
     return (
       <div className="fp-split">
@@ -59,7 +64,11 @@ export function FileSplit({
           <Heading id="fp-h">
             {v.title} <span className="mute">{fileSummary(file, lang)}</span>
           </Heading>
-          <p className="fp-fallback">{x.noPreview}</p>
+          {einvoice ? (
+            <EinvoicePreview facts={einvoice} />
+          ) : (
+            <p className="fp-fallback">{x.noPreview}</p>
+          )}
           <a className="fp-open" href={href} download={fileName}>
             {x.download} ↓
           </a>
