@@ -12,8 +12,9 @@ import {
   typeCause,
   type UnsupportedCause,
 } from "../../domain/einvoice-gate";
+import { normalizeEttn } from "../../domain/ettn";
 import { vatOf } from "../../domain/invoice-math";
-import { bounded, Reader } from "./reader";
+import { bounded, ParseFail, Reader } from "./reader";
 import type { XmlElement } from "./safe-parse";
 import {
   all,
@@ -26,7 +27,13 @@ import {
   trimXml,
 } from "./ubl-read";
 
-type EinvoiceHeader = { profile: string; type: string; supplierName: string | null };
+type EinvoiceHeader = {
+  profile: string;
+  type: string;
+  supplierName: string | null;
+  /** AC16.1: canonical (trimmed, lower-case) ETTN. */
+  ettn: string;
+};
 export type Mapped = {
   einvoice: EinvoiceHeader;
   causes: UnsupportedCause[];
@@ -41,6 +48,25 @@ export type Mapped = {
 const MAX_LINES = 500;
 const TAX_ID = /^\d{10,11}$/;
 const LMT: Step = "cac:LegalMonetaryTotal";
+const AUDIT_HEAD = 64; // ADR-0010 §11 (E1): only the first 64 characters reach the audit
+
+/**
+ * AC16.1 (K16.1): cbc:UUID is mandatory; absent or empty is a missing field (ADR-0010 §5), a value
+ * that is not a UUID cannot be mapped to the `uuid` column (N2: XML_ETTN_FORMAT).
+ */
+function ettnOf(r: Reader, root: XmlElement): string {
+  const text = trimXml(textAt(root, "cbc:UUID") ?? "");
+  if (text === "") r.fail("XML_MISSING_FIELD", "UUID");
+  const ettn = normalizeEttn(text);
+  if (ettn !== null) return ettn;
+  const chars = [...text];
+  throw new ParseFail({
+    cause: "XML_ETTN_FORMAT",
+    field: "UUID",
+    head: chars.slice(0, AUDIT_HEAD).join(""),
+    length: chars.length,
+  });
+}
 
 function header(r: Reader, root: XmlElement, companyTaxId: string | undefined) {
   const profile = r.code(r.required(root, "ProfileID", "cbc:ProfileID"), "ProfileID");
@@ -48,6 +74,7 @@ function header(r: Reader, root: XmlElement, companyTaxId: string | undefined) {
   const type = r.code(typeText, "InvoiceTypeCode");
   r.unsupported(typeCause(type));
   r.unsupported(profileCause(profile));
+  const ettn = ettnOf(r, root);
   const invoiceNo = trimXml(r.required(root, "ID", "cbc:ID"));
   const invoiceDate = trimXml(r.required(root, "IssueDate", "cbc:IssueDate"));
   const currencyText = r.required(root, "DocumentCurrencyCode", "cbc:DocumentCurrencyCode");
@@ -67,7 +94,7 @@ function header(r: Reader, root: XmlElement, companyTaxId: string | undefined) {
   const supplierName = rawName === null ? null : bounded(boundSupplierName(rawName), "PartyName");
   const recipient = taxIdCandidates(first(root, "cac:AccountingCustomerParty"));
   r.unsupported(recipientCause(recipient, companyTaxId));
-  return { profile, type, supplierName, supplierTaxId, invoiceNo, invoiceDate, currency };
+  return { profile, type, supplierName, ettn, supplierTaxId, invoiceNo, invoiceDate, currency };
 }
 
 function mapLine(
@@ -137,8 +164,8 @@ export function mapInvoice(root: XmlElement, companyTaxId: string | undefined): 
   const doc = { rates: headerTax.rates, withholding: withheld.tenths };
   const lines = invoiceLines.map((line, index) => mapLine(r, line, index, doc));
 
-  const { profile, type, supplierName } = head;
-  const result = { einvoice: { profile, type, supplierName }, causes: orderCauses(r.causes) };
+  const { profile, type, supplierName, ettn } = head;
+  const result = { einvoice: { profile, type, supplierName, ettn }, causes: orderCauses(r.causes) };
   const audited = { zeroCharges: r.zeroCharges, lineTaxMissing: r.lineTaxMissing };
   if (!r.complete || netMinor === null || grossMinor === null || payableMinor === null) {
     return { ...result, ...audited, extraction: null };

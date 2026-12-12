@@ -25,6 +25,7 @@ const M = {
     `Geçersiz cac:TaxCategory/cac:TaxScheme/cbc:TaxTypeCode elemanı : '${code}'. Geçerli değerler için kod listesine bakınız.`,
   withholdingPercent: (code: string, percent: number) =>
     `Uyumsuz vergi tipi yüzdesi: '${code}' vergi tipinin yüzdesi '${percent}' olamaz`,
+  uuid: "Geçersiz cbc:UUID elemanı değeri. cbc:UUID elemanı UUID formatında olmalıdır.",
 };
 
 const SIGNATURE = [
@@ -133,5 +134,17 @@ export const EXPECTED_FAIL: Record<string, { reason: string; messages: string[] 
       M.withholdingCode(""),
       M.withholdingPercent("", 90),
     ],
+  },
+  // AC16.1 (K16.1): UUIDCheck (Common:225-227). A missing cbc:UUID fires no schematron rule (only
+  // the XSD's 1..1 catches it), so `ettn-eksik` passes the oracle and is not listed.
+  "ettn-bos": { reason: "AC16.1: empty cbc:UUID → PARSE_FAILED", messages: [M.uuid] },
+  "ettn-bicim": { reason: "AC16.1 (N2): UUID without dashes → PARSE_FAILED", messages: [M.uuid] },
+  "ettn-bosluklu": {
+    reason: "AC16.1: spaces around a valid UUID; SpendGate trims XML text (ADR-0010 §6), GİB not",
+    messages: [M.uuid],
+  },
+  "parite-usd": {
+    reason: "AC16.6 / AC1.7: USD document currency without an exchange rate",
+    messages: [M.exchangeRate],
   },
 };

@@ -19,7 +19,8 @@ export type ParseFailure = {
     | "XML_TEXT_BOUND"
     | "XML_SUPPLIER_ID"
     | "XML_CHARGE_INDICATOR"
-    | "XML_LINES";
+    | "XML_LINES"
+    | "XML_ETTN_FORMAT";
   field: string;
   /** E1: only the first 64 characters of an over-long value, and its length. */
   head?: string;

@@ -16,8 +16,9 @@ export function persistEinvoice(
 ) {
   // PARSE_FAILED: profile and type columns stay NULL (ADR-0010 §5).
   if (outcome.kind === "PARSE_FAILED") return persistXmlParseFailed(db, base, outcome.failure);
-  const { profile, type, supplierName } = outcome.einvoice;
-  const einvoice = { einvoiceProfile: profile, einvoiceType: type, supplierName };
+  // Slice 16 (item 11): every quarantine but PARSE_FAILED stores the ETTN; only live rows hold it.
+  const { profile, type, supplierName, ettn } = outcome.einvoice;
+  const einvoice = { einvoiceProfile: profile, einvoiceType: type, supplierName, ettn };
   const withHeader = { ...base, einvoice };
   const { causes, zeroCharges, lineTaxMissing } = outcome;
   const verdict = { causes, zeroCharges, lineTaxMissing };

@@ -4,6 +4,7 @@
 // UTF-8 text (UTF-16, invalid UTF-8, zip, size, depth) are generated here too.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { TEMEL_ETTN } from "./keys";
 
 export const EINVOICE_FIXTURES = join(process.cwd(), "tests/fixtures/einvoice");
 
@@ -97,6 +98,16 @@ const qty2 = (to: string): Edit => [
   `<cbc:InvoicedQuantity unitCode="C62">${to}</cbc:InvoicedQuantity>`,
 ];
 const supplierName = (to: string): Edit => code("Name", "AAA Anonim Şirketi", to);
+const amount = (tag: string, from: string, to: string): Edit => [
+  `<cbc:${tag} currencyID="TRY">${from}</cbc:${tag}>`,
+  `<cbc:${tag} currencyID="TRY">${to}</cbc:${tag}>`,
+];
+/** Header net and gross moved together, so net + VAT = gross still holds (M3 line-sum only). */
+const headerNet = (net: string, gross: string): Edit[] => [
+  amount("TaxExclusiveAmount", "1636.50", net),
+  amount("TaxInclusiveAmount", "1950.15", gross),
+  amount("PayableAmount", "1950.15", gross),
+];
 
 export const VARIANTS: readonly Variant[] = [
   // Allow-lists (AC15.3, AC15.4, AC15.5)
@@ -230,6 +241,45 @@ export const VARIANTS: readonly Variant[] = [
   { name: "uzun-tevkifat-kodu", base: W, edits: [code("TaxTypeCode", "606", "6".repeat(65))] },
   { name: "uzun-tedarikci-adi", base: T, edits: [supplierName("Ş".repeat(257))] },
   { name: "tedarikci-adi-256", base: T, edits: [supplierName("Ş".repeat(256))] },
+  // AC16.1 (K16.1): cbc:UUID is the ETTN, mandatory, GUID format (Common:225-227)
+  { name: "ettn-eksik", base: T, edits: [[`\t<cbc:UUID>${TEMEL_ETTN}</cbc:UUID>\n`, ""]] },
+  { name: "ettn-bos", base: T, edits: [code("UUID", TEMEL_ETTN, "")] },
+  {
+    name: "ettn-bicim",
+    base: T,
+    edits: [code("UUID", TEMEL_ETTN, TEMEL_ETTN.replaceAll("-", ""))],
+  },
+  { name: "ettn-bosluklu", base: T, edits: [code("UUID", TEMEL_ETTN, ` ${TEMEL_ETTN} `)] },
+  { name: "ettn-kucuk-harf", base: T, edits: [code("UUID", TEMEL_ETTN, TEMEL_ETTN.toLowerCase())] },
+  // AC16.6: Slice 1–2 and Slice 10 gate scenarios written as e-Fatura (one gate, two sources)
+  { name: "parite-satir-kdv-1", base: T, edits: [[line2Tax, lineTax("136.50", "13.66", 10)]] },
+  { name: "parite-satir-kdv-2", base: T, edits: [[line2Tax, lineTax("136.50", "13.67", 10)]] },
+  { name: "parite-net-2", base: T, edits: headerNet("1636.52", "1950.17") },
+  { name: "parite-net-3", base: T, edits: headerNet("1636.53", "1950.18") },
+  { name: "parite-brut-1", base: T, edits: [amount("TaxInclusiveAmount", "1950.15", "1950.16")] },
+  { name: "parite-usd", base: T, edits: [code("DocumentCurrencyCode", "TRY", "USD")] },
+  {
+    name: "parite-kdv-18",
+    base: T,
+    edits: [[lineTax("1500.00", "300.00", 20), lineTax("1500.00", "300.00", 18)]],
+  },
+  { name: "parite-odenecek-1", base: W, edits: [amount("PayableAmount", "1020.00", "1020.01")] },
+  {
+    name: "parite-iskonto-kdv",
+    base: D,
+    edits: [
+      [
+        '\n\t\t<cbc:TaxAmount currencyID="TRY">82.17<',
+        '\n\t\t<cbc:TaxAmount currencyID="TRY">82.27<',
+      ],
+      [
+        '\t\t\t<cbc:TaxAmount currencyID="TRY">82.17<',
+        '\t\t\t<cbc:TaxAmount currencyID="TRY">82.27<',
+      ],
+      amount("TaxInclusiveAmount", "493.00", "493.10"),
+      amount("PayableAmount", "493.00", "493.10"),
+    ],
+  },
 ];
 
 function applyOnce(text: string, [from, to]: Edit, label: string): string {

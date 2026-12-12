@@ -82,8 +82,33 @@ Kaynak kökü (repo dışı): `~/spendgate-kaynak/gib-20261209/` (aşağıda `GI
 - **E8 (PRODUCT):** Değişen satırlar §4 satır 6, Q1/Q2, F3/F4, X11. Yeni kimlikler: **EF7** ETTN mükerrer [ADR-0008 §3] [AC16.1] [ADR-0010 §5]; **EF8** TICARIFATURA uyarısı [ADR-0008 §6] [AC16.4].
 - **E9:** `DUPLICATE_CONFLICT` audit'i çakışan anahtarı taşır: `after.duplicateKey` = `D1` | `ETTN`.
 
-## Kırmızı rapor
+## Kırmızı rapor — Pause 1 (2026-12-12, uygulamadan önce)
 
-| Dosya | Başarısız | İlk hata |
+Kırmızı testler commit'lenmedi (pre-commit tam kapıdır); `src/domain/ettn.ts` bu koşuda "not implemented" fırlatan bir saplamaydı, böylece dosya yüklenip her test ayrı sayıldı.
+
+| Dosya | Başarısız / toplam | İlk hata |
 |---|---|---|
-| (Pause 1'de doldurulur) | | |
+| `tests/einvoice-ettn.test.ts` (yeni) | 28 / 32 | `normalizeEttn` "3B1F… → canonical lower case" → `Error: normalizeEttn: not implemented` |
+| `tests/einvoice-correct.test.ts` | 2 / 9 | "re-runs the ETTN gate…" → `expected null to be 'DUPLICATE_CONFLICT'` |
+| `tests/einvoice-gate-parity.test.ts` (yeni) | 2 / 20 | "a PDF read first blocks the XML…" → `expected undefined to be 'D1'` (E9 audit alanı yok) |
+| `tests/einvoice-oracle.test.ts` (varyantlar eklenince) | 4 / 73 | `ettn-bos` → `["Geçersiz cbc:UUID elemanı değeri. cbc:UUID elemanı UUID formatında olmalıdır."]`; `oracle-expected.ts`'e `svrl:text` ile girdi |
+
+- Baştan yeşil olanlar ve nedeni: `einvoice-ettn` içindeki 4 "holder DISCARDED/REJECTED/REVERSED/QUARANTINED does not block" testi (ETTN anahtarı yokken engel de yoktu; gerilememe bekçisi). `einvoice-gate-parity` içindeki 18 eşitlik testi: kapı Dilim 15'ten beri tek; AC16.6 bunun kanıtıdır, davranış değişikliği değildir.
+- Yeşil (uygulamadan sonra): üç dosya 61/61; tüm vitest 1085 geçti, 1 kayıtlı atlama; `npm run test:e2e` 41 geçti, 1 kayıtlı atlama.
+
+### E4 — ETTN yüzünden davranışı değişen eski testler
+
+| Dosya:satır | Eski → yeni | Çözüm (test kurgusu; beklenti değişmedi) |
+|---|---|---|
+| `tests/einvoice-map.test.ts:40` | başlık nesnesi `{profile, type, supplierName}` → `+ ettn` | beklentiye yeni alan eklendi (`3b1f…` küçük harf); sonuç aynı |
+| `tests/einvoice-upload.test.ts:92` (`ek-bedel-sifir`) | EXTRACTED → QUARANTINED (DUPLICATE_CONFLICT, ETTN): temel-satis :52'de canlı | varyanta `withKeys(…, { ettn: freshEttn() })` |
+| `tests/einvoice-upload.test.ts:249` (`hassasiyet-sinirda`) | EXTRACTED → QUARANTINED (DUPLICATE_CONFLICT, ETTN) | aynı |
+| `tests/einvoice-correct.test.ts:36` (`temelNo`) | ikinci testin ilk yüklemesi EXTRACTED → DUPLICATE_CONFLICT (ETTN), test bunu doğrulamıyordu | `temelNo` her kopyaya ayrı ETTN verir |
+
+## Pause 1 bulguları
+
+- **N7 — `0022` contract, ETTN'siz geçmiş XML satırı taşıyan veritabanında düşer.** `spendgate_dev`'de 0 satır (ölçüldü, backfill kararı geçerli). `spendgate_test`'te Dilim 15 test koşularından kalan 8 XML satırı (5 EXTRACTED, 3 DISCARDED) vardı; migration `documents_passed_einvoice_ettn_present` ihlaliyle geri alındı (`__drizzle_migrations` 21'de kaldı). Test veritabanı, suite'lerin `truncateTestTables` ile yaptığı gibi `TRUNCATE "documents" CASCADE` ile boşaltıldı (yalnız `spendgate_test`). CI her koşuda boş veritabanıyla başlar. Canlı kontrol öncesi prova `spendgate_dev_copy` üzerinde koşar (ADR-0006).
+- **E9 ayrıntısı:** `after.duplicateKey` değerleri `D1` | `ETTN` | `FILE`. `FILE`, düzeltmede dosyanın canlı ikizi yüzünden karantina (Dilim 9 davranışı) içindir; yükleme yolunda dosya ikizi 409 `DUPLICATE_FILE` olduğu için `FILE` yazılmaz. Birden çok anahtar tutuluyorsa öncelik D1 → ETTN → FILE.
+- **Alt kod alanı:** `field: "UUID"` (mevcut desen yerel adı yazar: `ProfileID`, `TaxTypeCode`). `XML_ETTN_FORMAT` audit'e §11 sınırıyla `head` (ilk 64 karakter) ve `length` yazar.
+- **Şematron:** `ettn-eksik` şematrondan geçer; UUID'nin varlığını yalnız XSD (1..1) arar. `ettn-bosluklu` şematrondan geçmez ama SpendGate kırpar (madde 10); sapma `SOURCE.md`'de yazılı.
+- **Dosya satırları (Pause 1 sonu):** `map.ts` 187, `reader.ts` 149, `document-store.ts` 264, `duplicate-key.ts` 135, `schema-documents.ts` 228, `synthetic.ts` 320, `einvoice-ettn.test.ts` 269.

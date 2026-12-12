@@ -73,6 +73,13 @@ export async function readApproval(db: Db, rawToken: string, now: Date) {
     withheldVatMinor: d.withheldVatMinor,
     payableMinor: d.payableMinor,
     manuallyCorrected: d.manuallyCorrected,
+    // AC16.5: the approver sees the source and, for an e-Fatura, its scenario and type; AC16.3
+    // draws the e-Fatura preview from these stored fields only (E6).
+    source: d.source,
+    einvoiceProfile: d.einvoiceProfile,
+    einvoiceType: d.einvoiceType,
+    supplierName: d.supplierName,
+    ettn: d.ettn,
     expiresAt: t.expiresAt,
     lines,
     corrections,

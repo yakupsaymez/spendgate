@@ -81,6 +81,25 @@ Taban `T` = `temel-satis.xml`, `W` = `tevkifat.xml`. Tutar tutarlılığı yaln�
 - `uzun-tedarikci-adi` — T; tedarikçi adı 257 × `Ş`; pass → PARSE_FAILED (E1; uzunluk Unicode kod noktasıyla).
 - `tedarikci-adi-256` — T; tedarikçi adı 256 × `Ş`; pass → EXTRACTED, sınırda geçer (E1).
 
+### Dilim 16 — ETTN (AC16.1, K16.1) ve kapı eşitliği (AC16.6)
+
+ETTN = `cbc:UUID` (Fatura V1.0 §2.3.7, zorunlu, GUID; şematron Common:225-227 `UUIDCheck`). Bir dosyada canlı kalan iki yükleme farklı ETTN taşımak zorundadır; testler `keys.ts` (`withKeys`, `freshEttn`) ile fatura no ve ETTN'i değiştirir. Bu çalışma zamanı değişikliği yalnız geçerli bir no ve geçerli bir UUID yazar; şematron sonucunu değiştirmez.
+
+- `ettn-eksik` — T; `cbc:UUID` silindi; **pass** (şematronda UUID'nin varlığını arayan kural yok, eksikliği yalnız XSD'nin 1..1'i yakalar) → PARSE_FAILED `XML_MISSING_FIELD` `UUID`.
+- `ettn-bos` — T; `cbc:UUID` boş; expected-fail (`UUIDCheck`) → PARSE_FAILED `XML_MISSING_FIELD`.
+- `ettn-bicim` — T; tiresiz 32 hex; expected-fail (`UUIDCheck`) → PARSE_FAILED `XML_ETTN_FORMAT` (N2).
+- `ettn-bosluklu` — T; geçerli UUID'nin iki yanında boşluk; expected-fail (`UUIDCheck` boşluğa izin vermez) → EXTRACTED, trim + küçük harf (ADR-0010 §6, madde 10). Bilinen sapma: GİB'in reddedeceği biçimi SpendGate kırpıp kabul eder.
+- `ettn-kucuk-harf` — T; aynı UUID küçük harfle; pass → büyük harfli kopyayla aynı anahtar.
+- `parite-satir-kdv-1` — T; satır 2 KDV'si 13.66 (1 kuruş); pass → EXTRACTED (AC1.2).
+- `parite-satir-kdv-2` — T; satır 2 KDV'si 13.67 (2 kuruş); pass → ARITHMETIC_MISMATCH (AC1.3).
+- `parite-net-2` — T; başlık net 1636.52, brüt/ödenecek 1950.17 (satır toplamından 2 kuruş, 2 satır); pass → EXTRACTED (AC1.4).
+- `parite-net-3` — T; başlık net 1636.53, brüt/ödenecek 1950.18; pass → ARITHMETIC_MISMATCH (AC1.4).
+- `parite-brut-1` — T; brüt 1950.16 (net + KDV'den 1 kuruş); pass → ARITHMETIC_MISMATCH (AC1.5).
+- `parite-usd` — T; `DocumentCurrencyCode` USD; expected-fail (kur bilgisi) → UNSUPPORTED CURRENCY (AC1.7).
+- `parite-kdv-18` — T; satır 1 oranı %18; pass → UNSUPPORTED VAT_RATE (AC1.7).
+- `parite-odenecek-1` — W; ödenecek 1020.01; pass → ARITHMETIC_MISMATCH (AC10.1).
+- `parite-iskonto-kdv` — D; başlık KDV 82.27, brüt/ödenecek 493.10 (dağıtılmış KDV'den 10 kuruş); pass → ARITHMETIC_MISMATCH (AC10.2).
+
 ## 415 / 413 — `reject/` ve `byteFixtures()`
 
 - `reject/gib/1_TEMEL_FATURA_ZARF.xml` — `eFatura/` bayt kopyası → 415, kök `StandardBusinessDocument` (AC15.9).

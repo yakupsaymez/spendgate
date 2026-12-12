@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { DocumentFields } from "../src/contracts/documents";
 import { lockedFields } from "../src/domain/document";
+import { freshEttn, withKeys } from "./fixtures/einvoice/keys";
 import { EINVOICE_FIXTURES, VARIANTS, variantXml } from "./fixtures/einvoice/synthetic";
 import { type DocBody, setupDocumentsSuite } from "./harness";
 
@@ -32,8 +33,11 @@ async function uploadXml(xml: string): Promise<DocBody> {
   expect(res.status).toBe(201);
   return (await res.json()) as unknown as DocBody;
 }
-/** A temel-satis copy with its own invoice number, so files and keys stay distinct. */
-const temelNo = (no: string) => temel.replace("SGF2026000000101", no);
+/**
+ * A temel-satis copy with its own invoice number and ETTN, so files and keys stay distinct
+ * (Slice 16 E4: before the ETTN key every copy shared temel-satis' ETTN).
+ */
+const temelNo = (no: string) => withKeys(temel, { invoiceNo: no, ettn: freshEttn() });
 
 describe("AC15.11 CORRECT on an e-Fatura (route)", () => {
   it("DUPLICATE_CONFLICT: a field change → 409 FIELDS_LOCKED, nothing written", async () => {
@@ -109,5 +113,60 @@ describe("AC15.11 CORRECT on an e-Fatura (route)", () => {
     const res = await s.correct(doc.id, { ...fields, departmentId: h.otherDepartmentId });
     expect(res.status).toBe(409);
     expect((await s.discard(doc.id)).status).toBe(200);
+  });
+});
+
+describe("Slice 16: a department-only CORRECT on an e-Fatura (item 13, #72, AC16.5)", () => {
+  it("re-runs the ETTN gate: blocked while the holder is live, EXTRACTED once it is discarded", async () => {
+    const ettn = freshEttn();
+    const holder = await uploadXml(withKeys(temel, { invoiceNo: "SGF2026000001601", ettn }));
+    expect(holder.status).toBe("EXTRACTED");
+    const dup = await uploadXml(withKeys(temel, { invoiceNo: "SGF2026000001602", ettn }));
+    expect(dup.quarantineReason).toBe("DUPLICATE_CONFLICT");
+    const fields = dup.fields as DocumentFields;
+
+    const blocked = await s.correct(dup.id, { ...fields, departmentId: h.otherDepartmentId });
+    expect(blocked.status).toBe(200);
+    expect(((await blocked.json()) as unknown as DocBody).quarantineReason).toBe(
+      "DUPLICATE_CONFLICT",
+    );
+
+    expect((await s.discard(holder.id)).status).toBe(200);
+    const freed = await s.correct(dup.id, { ...fields, departmentId: h.departmentId });
+    expect(freed.status).toBe(200);
+    const body = (await freed.json()) as unknown as DocBody;
+    expect(body).toMatchObject({ status: "EXTRACTED", manuallyCorrected: false });
+  });
+
+  it("#72: EXTRACTED after a department move keeps manually_corrected false; the approver sees source, type and the move (Q2)", async () => {
+    const no = "SGF2026000001603";
+    const holder = await uploadXml(temelNo(no));
+    const twin = await uploadXml(temelNo(no)); // same D1 key, its own ETTN
+    expect(twin.quarantineReason).toBe("DUPLICATE_CONFLICT");
+    expect((await s.discard(holder.id)).status).toBe(200);
+
+    const fields = twin.fields as DocumentFields;
+    const res = await s.correct(twin.id, { ...fields, departmentId: h.otherDepartmentId });
+    const moved = (await res.json()) as unknown as DocBody;
+    expect(moved).toMatchObject({ status: "EXTRACTED", manuallyCorrected: false });
+
+    const envelope = await h.client.envelopes.$put(
+      { json: { departmentId: h.otherDepartmentId, period: "2026-11", limitMinor: 10_000_000 } },
+      { headers: { cookie: h.financeCookie } },
+    );
+    expect(envelope.status).toBe(200);
+    const token = await s.submitOk(twin.id);
+    const view = await s.approval().$get({ param: { token } });
+    expect(view.status).toBe(200);
+    const approval = (await view.json()) as Record<string, unknown> & {
+      corrections: { field: string }[];
+    };
+    expect(approval).toMatchObject({
+      source: "EINVOICE_XML",
+      einvoiceProfile: "TEMELFATURA",
+      einvoiceType: "SATIS",
+      manuallyCorrected: false,
+    });
+    expect(approval.corrections.map((c) => c.field)).toEqual(["departmentId"]);
   });
 });
