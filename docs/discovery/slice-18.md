@@ -101,6 +101,7 @@ Kanıt: `git diff --exit-code main -- <liste>` + yeşil kapı. `tests/schema-evo
 
 - `npm run dev:dead-approval -- <belge kimliği>` (`dev:expiring-approval` deseni, yalnız `spendgate_dev`, `NODE_ENV=production`'da ret): gerçek `deliverOutbox`'ı her zaman başarısız olan bir sender ve ileri alınan saatle 5 kez koşturur. **Plandan sapma:** yardımcı belgeyi kendisi yüklemez; e-Fatura XML'i yükleme ve sunma canlı kontrolde arayüzden yapılır (yükleme yolu zaten canlı kontrolün parçası), yardımcı o RESERVED belgenin kimliğini alır. Böylece yardımcı yalnız outbox'a dokunur.
 - Yarış şöyle kapanır: (a) bu adımda API `WORKER_ENABLED=false` ile çalışır; (b) yardımcı başlamadan önce teslim bekleyen (`sent_at IS NULL AND next_attempt_at IS NOT NULL`) herhangi bir outbox satırı varsa hiçbir şey yazmadan sıfırdan farklı kodla çıkar, böylece başarısız sender başkasının satırına dokunamaz; (c) sonda kendi satırlarında `attempt_count = 5`, `next_attempt_at IS NULL`, `sent_at IS NULL` olduğunu doğrular, değilse sıfırdan farklı kodla çıkar. Yeniden gönderim e-postasını Mailpit'te görmek için API işçi açık yeniden başlatılır.
+- **Sonuç (2026-12-14, ürün sahibi onayı):** dev yığını, `LLM_ADAPTER=fake COMPANY_TAX_ID=1234567890 npm run dev:server` (B'de başına `WORKER_ENABLED=false`), dev Mailpit `docker run … -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit:latest`. Fixture'lar `temel-satis.xml` (Engineering, yedekli), `temel-kdv-sifir.xml` (Facilities, yedeksiz), `tevkifat.xml` (Engineering); canlı anahtar çakışması ve 2026-11 zarf bakiyesi önceden salt okunur sorguyla doğrulandı. A (AC18.8, AC18.4, AC18.5, AC18.7), B (AC18.1, AC18.2, AC18.3) ve C (TR/EN) geçti; ek olarak yedek onaycının kararı ve yedek rol için yeniden gönderim denendi. İlk liste `COMPANY_TAX_ID`'yi ve SMTP 1025'i dinleyen Mailpit'i atlamıştı (Dilim 16 dersi); koşulmadan geri çevrildi.
 - Mailpit chaos yedek yoldur; compose `axllent/mailpit:latest` kullanır, sürüm ve belge doğrulanmadan kullanılmaz. **Sonuç: kullanılmadı.** `npm run dev:dead-approval` yazıldı ve testlendi (`tests/dev-dead-approval.test.ts`), bu yüzden chaos doğrulaması gerekmedi.
 - AC18.7 kanıtı: `git diff --exit-code main -- <yukarıdaki 14 dosya>` → çıkış 0 (2026-12-13).
 
@@ -131,7 +132,8 @@ Toplam: 8 dosyanın 7'si kırmızı (3 modül yokluğu, 2 `beforeAll`'da şema, 
 
 ## Gözlenen tuhaflıklar
 
-PR'ın "Gözlenen tuhaflıklar" listesi: #92, #93, #94, #30.
+PR'ın "Gözlenen tuhaflıklar" listesi: #92, #93, #94, #95, #30.
+- #95: yeniden gönderimden sonraki tek linkli bant linkin kime gittiğini (rol, alıcı) göstermez; iki linkli bant gösterir (`src/client/screens/desk/link-band.tsx:21`, `:64-66`). Canlı kontrolde bulundu, bu dilimde düzeltilmedi.
 - #94: `PUT /departments/:id` gövdesinde `backupApproverEmail` yoksa `.default(null)` yedek onaycıyı sessizce siler (`src/contracts/admin.ts:34`); arayüz alanı her zaman gönderir. Adversarial review'da bulundu, bu dilimde düzeltilmedi.
 - #92: 0025'ten sonra `approval_tokens.reservation_id` üzerinde yalnız kısmi index kalıyor.
 - #93: ana JS paketi Vite'ın 500 kB uyarı sınırını geçti (503,95 kB).
