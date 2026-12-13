@@ -8,7 +8,14 @@ import { AnthropicExtractorAdapter } from "../server/llm/anthropic";
 import { FakeLLMAdapter, type FakeScript, type LLMExtractorPort } from "../server/llm/extractor";
 import { type EvalCase, loadCases, ManifestError, scoreFields } from "./cases";
 import { GeminiExtractorAdapter } from "./gemini";
-import { costOf, loadPricing, type Provider, type RequestUsage } from "./pricing";
+import {
+  costOf,
+  loadPricing,
+  type Provider,
+  pricingFileOf,
+  type RequestUsage,
+  selectPrice,
+} from "./pricing";
 import { buildReport, type CaseResult, NOTICE, type Report, renderMarkdown } from "./report";
 
 // Slice 17 entry point: `npm run eval -- --adapter=<fake|anthropic|gemini> --set=<manifest>
@@ -148,9 +155,7 @@ export async function runEval(
   const cases = loadCases(args.set);
   const declared = requiredFlags(args.adapter, cases, env);
   const { port, model, usage } = adapterOf(args.adapter, cases, env, opts);
-  const pricing = loadPricing(
-    opts.pricingPath ?? new URL("./pricing.json", import.meta.url).pathname,
-  );
+  const pricing = loadPricing(opts.pricingPath ?? pricingFileOf(import.meta.url));
   const now = opts.now();
   const runDay = now.toISOString().slice(0, 10);
   const provider = args.adapter === "fake" ? "fake" : args.adapter;
@@ -180,8 +185,11 @@ export async function runEval(
     ...(cases.some((c) => c.generated) ? [NOTICE.ascii] : []),
     declared.length > 0 ? NOTICE.flags(declared) : NOTICE.noFlags,
   ];
-  const prices =
-    provider === "fake" ? [] : pricing.filter((p) => p.provider === provider && p.model === model);
+  const { entries, valid } =
+    provider === "fake"
+      ? { entries: [], valid: undefined }
+      : selectPrice(pricing, provider, model, runDay);
+  const prices = entries.map((p) => ({ ...p, applied: p === valid }));
   const report = buildReport({
     generatedAt: now.toISOString(),
     adapter: args.adapter,

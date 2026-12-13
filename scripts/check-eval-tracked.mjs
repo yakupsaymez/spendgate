@@ -28,14 +28,48 @@ const ignored = spawnSync("git", ["check-ignore", "-q", "--no-index", "eval/priv
 });
 if (ignored.status !== 0) errors.push(".gitignore: eval/private/ is not ignored");
 
-const dockerignore = join(ROOT, ".dockerignore");
-const entries = existsSync(dockerignore)
-  ? readFileSync(dockerignore, "utf8")
-      .split("\n")
-      .map((l) => l.trim().replace(/^\//, "").replace(/\/$/, ""))
-  : [];
-if (!entries.some((e) => e === "eval" || e === "eval/private")) {
+const linesOf = (name) => {
+  const file = join(ROOT, name);
+  return existsSync(file) ? readFileSync(file, "utf8").split("\n") : [];
+};
+const norm = (p) => p.trim().replace(/^\//, "").replace(/\/$/, "");
+
+const dockerEntries = linesOf(".dockerignore").map(norm);
+if (!dockerEntries.some((e) => e === "eval" || e === "eval/private")) {
   errors.push(".dockerignore: eval/private/ is not excluded from the build context");
+}
+
+// A "!" line re-includes what an earlier line excluded; one that can match eval/, eval/private/
+// or a file in it would undo the exclusion, so it fails whatever git or Docker make of it.
+const PROBES = ["eval", "eval/private", "eval/private/probe.pdf"];
+const globRe = (glob) =>
+  new RegExp(
+    `^${glob
+      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*\*\/?/g, "\u0000")
+      .replace(/\*/g, "[^/]*")
+      .replace(/\?/g, "[^/]")
+      .replaceAll("\u0000", ".*")}$`,
+  );
+const reopens = (pattern) => {
+  if (pattern.startsWith("eval/") && !pattern.startsWith("eval/synthetic/")) {
+    if (pattern !== "eval/synthetic") return true;
+  }
+  const re = globRe(pattern.replace(/\/\*\*$/, ""));
+  // A pattern without a slash matches a name at any depth (gitignore and Docker both).
+  return PROBES.some((p) =>
+    pattern.includes("/")
+      ? re.test(p) || p.startsWith(`${pattern}/`)
+      : p.split("/").some((s) => re.test(s)),
+  );
+};
+for (const name of [".gitignore", ".dockerignore"]) {
+  linesOf(name).forEach((line, i) => {
+    const t = line.trim();
+    if (t.startsWith("!") && reopens(norm(t.slice(1)))) {
+      errors.push(`${name}:${i + 1}: "${t}" re-includes eval/private/`);
+    }
+  });
 }
 
 if (errors.length > 0) {

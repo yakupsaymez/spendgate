@@ -51,6 +51,25 @@ describe("check-eval-tracked (AC17.7)", () => {
     expect(res.output).toContain("eval/notes.md: only eval/synthetic/ may be tracked");
   });
 
+  it('fails on a "!" line that re-includes eval/ or eval/private/, in either file', () => {
+    for (const [file, line] of [
+      [".gitignore", "!eval/private/keep.pdf"],
+      [".gitignore", "!/eval/private/"],
+      [".gitignore", "!*.pdf"],
+      [".dockerignore", "!eval/private"],
+      [".dockerignore", "!eval/**"],
+      [".dockerignore", "!eval/*"],
+      [".dockerignore", "!private"],
+    ] as const) {
+      const files = { ...IGNORES, [file]: `${IGNORES[file]}${line}\n` };
+      const res = run(repo(files, []));
+      expect(res.status, line).toBe(1);
+      expect(res.output).toContain(`${file}:2: "${line}" re-includes eval/private/`);
+    }
+    const synthetic = { ...IGNORES, ".dockerignore": "eval/\n!eval/synthetic/\n!.env.example\n" };
+    expect(run(repo(synthetic, [])).status).toBe(0);
+  });
+
   it("fails when .gitignore or .dockerignore does not cover eval/private/", () => {
     const noGit = run(repo({ ".dockerignore": "eval/\n" }, []));
     expect(noGit.status).toBe(1);

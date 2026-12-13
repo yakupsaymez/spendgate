@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { type Extraction, extractionSchema, normalizeInvoiceNo } from "../contracts/documents";
 import { extractEinvoice } from "../server/einvoice/extract";
@@ -129,14 +130,42 @@ function fakeOf(spec: CaseSpec, oracle: Extraction): FakeScript | undefined {
   return { kind: "output", raw: { ...oracle, ...fake.patch?.fields, lines } };
 }
 
+/** Where real invoices live (AC17.7); ignored by git and Docker. */
+export const PRIVATE_DIR = fileURLToPath(new URL("../../eval/private", import.meta.url));
+
+/** The path with symlinks resolved (and, on macOS, the on-disk letter case). */
+const real = (p: string) => (existsSync(p) ? realpathSync.native(p) : resolve(p));
+
+/**
+ * V8: only a `real` case may read eval/private/. The owner's declarations are asked of `real`
+ * cases, so a case labelled otherwise that reaches a real invoice, directly or through a
+ * symlink, would be sent without them; such a manifest is refused before any call.
+ */
+function guardPrivate(spec: CaseSpec, dir: string, privateDir: string) {
+  if (spec.origin === "real") return;
+  const root = `${real(privateDir)}${sep}`;
+  const paths = [
+    ["oracle", spec.oracle.path],
+    ...(spec.input.kind === "file" ? [["input", spec.input.path]] : []),
+  ];
+  for (const [which, p] of paths) {
+    if (real(resolve(dir, p as string)).startsWith(root)) {
+      throw new ManifestError(
+        `case ${spec.id}: ${which} path is under eval/private/ but origin is ${spec.origin}; only real cases may read it`,
+      );
+    }
+  }
+}
+
 /** Reads and checks a manifest; any problem stops the run before a single model call. */
-export function loadCases(manifestPath: string): EvalCase[] {
+export function loadCases(manifestPath: string, privateDir = PRIVATE_DIR): EvalCase[] {
   const dir = dirname(resolve(manifestPath));
   const parsed = manifestSchema.safeParse(JSON.parse(readFileSync(manifestPath, "utf8")));
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
     throw new ManifestError(`manifest ${manifestPath}: ${issues.join("; ")}`);
   }
+  for (const spec of parsed.data.cases) guardPrivate(spec, dir, privateDir);
   return parsed.data.cases.map((spec) => {
     const { oracle, supplierName } = oracleOf(spec, dir, parsed.data.companyTaxId);
     const expected = gateExtraction({ ok: true, raw: oracle });

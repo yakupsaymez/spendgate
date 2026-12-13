@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 // AC17.4: unit prices come from src/eval/pricing.json, each with its source URL and the date it
@@ -47,6 +48,10 @@ export const pricingSchema = z.array(entrySchema).superRefine((entries, ctx) => 
 
 export const loadPricing = (file: string) =>
   pricingSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+
+/** pricing.json next to the given module; fileURLToPath decodes spaces and non-ASCII letters. */
+export const pricingFileOf = (moduleUrl: string) =>
+  fileURLToPath(new URL("./pricing.json", moduleUrl));
 
 /** The entries of one model, and the one valid on the run's day (UTC YYYY-MM-DD), if any. */
 export function selectPrice(

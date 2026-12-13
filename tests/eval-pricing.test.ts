@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadCases } from "../src/eval/cases";
 import {
@@ -10,6 +11,7 @@ import {
   loadPricing,
   NOT_COSTED,
   type PriceEntry,
+  pricingFileOf,
   pricingSchema,
   selectPrice,
 } from "../src/eval/pricing";
@@ -155,6 +157,48 @@ describe("Slice 17 — AC17.4 prices and cost", () => {
       "kaynak https://platform.claude.com/docs/en/about-claude/pricing, alındığı tarih 2026-12-13",
     );
     expect(text).toContain("$0.00700000");
+  });
+
+  it("the report lists each entry's validity and marks the one applied on the run day", async () => {
+    const interaction = {
+      id: "int_stub",
+      status: "completed",
+      steps: [{ type: "model_output", content: [{ type: "text", text: "{}" }] }],
+      usage: { total_input_tokens: 10, total_output_tokens: 10, total_thought_tokens: 5 },
+    };
+    const fetch = (async () =>
+      new Response(JSON.stringify(interaction), { status: 200 })) as typeof globalThis.fetch;
+    const { report, md } = await runEval({
+      argv: ["--adapter=gemini", "--set=eval/synthetic/manifest.json", `--out=${tmp()}`],
+      env: { GEMINI_API_KEY: "placeholder-no-call", GEMINI_MODEL: "gemini-3.8-flash" },
+      now: () => new Date("2027-01-02T10:00:00.000Z"),
+      clock: () => 0,
+      fetch,
+    });
+    expect(report.prices.map((p) => [p.validFrom, p.validUntil, p.applied])).toEqual([
+      [undefined, "2026-12-31", false],
+      ["2027-01-01", undefined, true],
+    ]);
+    const text = readFileSync(md, "utf8");
+    expect(text).toContain(
+      "- gemini-3.8-flash: girdi $0.75 / çıktı $3.75 (1M token); geçerlilik — → 2026-12-31;",
+    );
+    expect(text).toContain("bu koşuda uygulanmadı");
+    expect(text).toContain(
+      "- gemini-3.8-flash: girdi $1.50 / çıktı $7.50 (1M token); geçerlilik 2027-01-01 → —;",
+    );
+    expect(text).toContain("**bu koşuda uygulanan girdi**");
+    expect(report.cases[0]?.cost).toEqual({ status: "not-computed", reason: NOT_COSTED.thinking });
+  });
+
+  it("pricing.json is found from a module path with spaces and Turkish letters", () => {
+    const dir = join(tmp(), "ş klasör");
+    mkdirSync(dir);
+    copyFileSync("src/eval/pricing.json", join(dir, "pricing.json"));
+    const moduleUrl = pathToFileURL(join(dir, "run.ts")).href;
+    expect(moduleUrl).toContain("%C5%9F%20klas%C3%B6r");
+    expect(pricingFileOf(moduleUrl)).toBe(join(dir, "pricing.json"));
+    expect(loadPricing(pricingFileOf(moduleUrl))).toEqual(PRICING);
   });
 });
 

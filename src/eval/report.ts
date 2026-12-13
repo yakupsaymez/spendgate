@@ -58,7 +58,19 @@ export const reportSchema = z.object({
   manifest: z.string(),
   notices: z.array(z.string()).min(1),
   prices: z.array(
-    z.object({ model: z.string(), sourceUrl: z.url(), retrievedAt: z.iso.date() }).loose(),
+    z
+      .object({
+        model: z.string(),
+        inputUsdCentsPerMTok: z.int(),
+        outputUsdCentsPerMTok: z.int(),
+        validFrom: z.iso.date().optional(),
+        validUntil: z.iso.date().optional(),
+        sourceUrl: z.url(),
+        retrievedAt: z.iso.date(),
+        /** The entry valid on the run's day (AC17.4). */
+        applied: z.boolean(),
+      })
+      .loose(),
   ),
   groups: z.array(group).min(1),
   cases: z.array(caseResult).min(1),
@@ -134,7 +146,7 @@ export function buildReport(input: {
   model: string;
   manifest: string;
   notices: string[];
-  prices: readonly PriceEntry[];
+  prices: readonly (PriceEntry & { applied: boolean })[];
   cases: CaseResult[];
 }): Report {
   const groups = ORIGINS.flatMap((origin) =>
@@ -147,6 +159,9 @@ export function buildReport(input: {
   return reportSchema.parse({ ...input, prices, groups });
 }
 
+/** Integer US cents as dollars, without float arithmetic. */
+const usd = (cents: number) =>
+  `$${(cents - (cents % 100)) / 100}.${String(cents % 100).padStart(2, "0")}`;
 const KIND_LABEL = { digital: "dijital PDF", scan: "tarama-fotoğraf" } as const;
 const ratio = ({ correct, total }: { correct: number; total: number }) =>
   total === 0 ? "—" : `${correct}/${total} (%${Math.round((correct * 1000) / total) / 10})`;
@@ -170,7 +185,11 @@ export function renderMarkdown(r: Report): string {
     ...(r.prices.length === 0
       ? ["Bu model için fiyat girdisi yok."]
       : r.prices.map(
-          (p) => `- ${p.model}: kaynak ${p.sourceUrl}, alındığı tarih ${p.retrievedAt}`,
+          (p) =>
+            `- ${p.model}: girdi ${usd(p.inputUsdCentsPerMTok)} / çıktı ${usd(p.outputUsdCentsPerMTok)} (1M token); ` +
+            `geçerlilik ${p.validFrom ?? "—"} → ${p.validUntil ?? "—"}; ` +
+            `kaynak ${p.sourceUrl}, alındığı tarih ${p.retrievedAt}; ` +
+            (p.applied ? "**bu koşuda uygulanan girdi**" : "bu koşuda uygulanmadı"),
         )),
   ];
   for (const g of r.groups) {

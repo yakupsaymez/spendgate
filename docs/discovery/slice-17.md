@@ -75,3 +75,12 @@ Toplam: toplanabilen 26 testten 5'i başarısız, 3 dosya modül yokluğuyla dü
 - **Dosya ayrımı:** plandaki `report.ts` 350 satır sınırını aşmasın diye fiyat ve maliyet `src/eval/pricing.ts`'e ayrıldı (plana göre +1 dosya).
 - **Sentetik set:** `eval/synthetic/manifest.json` XML kâhini olarak Dilim 15'in şematrondan geçen fixture'larına (`tests/fixtures/einvoice/*.xml`) göreli yolla bakar; XML kopyalanmadı. PDF/PNG commit'lenmez, koşuda bellekte üretilir.
 - **Tuhaflık:** `scripts/check-slice-preconditions.mjs` kalın yazının içinde son ek taşıyan kimlikleri (`**G17.1 (isteğe bağlı)**`) görmüyor; bu dalda 5 kimlikten yalnız 2'si zorlandı (#88).
+
+## Karşıt inceleme sonrası (ürün sahibi kararı, 2026-12-13)
+
+Canlı kontrol onaylanmadı; inceleme bulguları şöyle kapatıldı:
+- **LOW-3 → HIGH (KVKK beyanını delen yol):** girdi ya da kâhin yolu `realpath` ile çözülünce `eval/private/` altına düşen, kökeni `real` olmayan vaka manifest hatası; ret `loadCases`'te, bayrak ve adaptör kurulmadan önce (V8). Test: `tests/eval-private.test.ts` (doğrudan yol, kâhin yolu, sembolik bağ, `..` yolu; fetch 0 çağrı).
+- **LOW-4:** fiyat dosyası yolu `fileURLToPath` ile (`pricingFileOf`); test "ş klasör".
+- **LOW-5:** rapor her fiyat girdisinin `validFrom`/`validUntil` değerini ve koşuda uygulanan girdiyi gösterir (V5).
+- **LOW-2:** `check-eval-tracked`, `.gitignore`/`.dockerignore`'da `eval/` ya da `eval/private/`'ı geri açan `!` satırında düşer (V9).
+- **LOW-1:** #87'ye yorum olarak eklendi.
