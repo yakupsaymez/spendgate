@@ -10,13 +10,11 @@ import { useUrlState } from "../../route";
 import { flipFrom } from "../../ui/flip";
 import { ErrorNotice, Loading } from "../../ui/notice";
 import { Frame } from "../frame";
-import { Help } from "../keys/help";
-import { Palette } from "../keys/palette";
 import { useKeymap } from "../keys/use-keymap";
 import { useNow } from "../use-now";
-import { DiscardDialog, SubmitDialog } from "./confirm";
 import { DeskBar } from "./desk-bar";
 import { deskKeyAction, type Layer } from "./desk-keys";
+import { DeskLayers } from "./desk-layers";
 import { DeskList } from "./desk-list";
 import {
   bucketOf,
@@ -31,7 +29,6 @@ import {
   tabCount,
   visibleRows,
 } from "./desk-model";
-import { deskPaletteItems } from "./desk-palette";
 import { LinkBand } from "./link-band";
 import { DocPane } from "./pane";
 
@@ -174,8 +171,6 @@ export function Desk() {
   const envelope = row
     ? t.desk.envelopeOf(row.departmentName, row.period ? formatPeriod(row.period, lang) : "—")
     : "";
-  const close = () => setLayer(null);
-
   return (
     <div className="app" data-detail={open ? "" : undefined}>
       <Frame onFind={() => setLayer("palette")} onHelp={() => setLayer("help")}>
@@ -247,49 +242,20 @@ export function Desk() {
       <div className="visually-hidden" role="status" aria-live="polite">
         {said}
       </div>
-      {layer === "palette" && (
-        <Palette
-          docGroup={t.keys.palette.groups.documents}
-          items={deskPaletteItems({
-            t,
-            lang,
-            rows,
-            row,
-            submittable,
-            show,
-            setTab: (k) => select(null, { tab: k }),
-            setPeriod: (p) => select(null, { p }),
-            periods: periodsOf(rows),
-            open: (l) => setLayer(l),
-            upload: () => setUploadOpen(true),
-            nextJob: doNextJob,
-          })}
-          onClose={close}
-        />
-      )}
-      {layer === "help" && <Help desk onClose={close} />}
-      {layer === "submit" && row && (
-        <SubmitDialog
-          row={row}
-          envelope={envelope}
-          onClose={close}
-          onSubmitted={(l) => {
-            close();
-            setLink(l);
-            say(t.desk.submitDialog.done);
-          }}
-        />
-      )}
-      {layer === "discard" && row && (
-        <DiscardDialog
-          row={row}
-          onClose={close}
-          onDiscarded={() => {
-            close();
-            say(t.desk.discardDialog.done);
-          }}
-        />
-      )}
+      <DeskLayers
+        layer={layer}
+        setLayer={setLayer}
+        rows={rows}
+        row={row}
+        submittable={submittable}
+        envelope={envelope}
+        show={show}
+        select={select}
+        upload={() => setUploadOpen(true)}
+        nextJob={doNextJob}
+        say={say}
+        onSubmitted={setLink}
+      />
     </div>
   );
 }
