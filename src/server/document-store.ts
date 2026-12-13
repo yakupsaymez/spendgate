@@ -2,14 +2,13 @@ import { eq, sql } from "drizzle-orm";
 import {
   type DocumentFields,
   type DocumentSource,
-  extractionSchema,
   normalizeInvoiceNo,
   type QuarantineReason,
   type UploadMime,
 } from "../contracts/documents";
 import type { Db } from "../db/client";
 import { auditEvents, documentLines, documents } from "../db/schema";
-import { applyDuplicateGate, validateExtraction } from "../domain/document";
+import { applyDuplicateGate } from "../domain/document";
 import type { UnsupportedCause } from "../domain/einvoice-gate";
 import { lockDepartment } from "./department-guard";
 import {
@@ -21,6 +20,7 @@ import {
   takenKey,
   withDuplicateFallback,
 } from "./duplicate-key";
+import { gateExtraction } from "./extraction-gate";
 import type { ExtractionResult } from "./llm/extractor";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -210,14 +210,10 @@ export async function persistExtraction(
   result: ExtractionResult,
   xml?: XmlVerdict,
 ): Promise<Persisted> {
-  const parsed = result.ok ? extractionSchema.safeParse(result.raw) : null;
-  if (!parsed?.success) {
-    return insertParseFailed(db, base, { cause: result.ok ? "SCHEMA_INVALID" : result.reason });
-  }
-  const data = parsed.data;
-  const { reason: domainReason, lines } = validateExtraction(data);
   // ADR-0010 §11: an XML cause is UNSUPPORTED_CONTENT, ahead of the arithmetic gate.
-  const contentReason = xml && xml.causes.length > 0 ? "UNSUPPORTED_CONTENT" : domainReason;
+  const gate = gateExtraction(result, xml?.causes.length ?? 0);
+  if (gate.kind === "PARSE_FAILED") return insertParseFailed(db, base, { cause: gate.cause });
+  const { data, contentReason, lines } = gate;
   const invoiceNoNormalized = normalizeInvoiceNo(data.invoiceNo);
   try {
     return await withDuplicateFallback(

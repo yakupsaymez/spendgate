@@ -19,6 +19,8 @@ design-audit/
 design-lab/
 e2e/
 tests/
+# AC17.7: evaluation sets (real invoices in eval/private/) never enter the image build context.
+eval/
 docs/
 *.log
 .DS_Store

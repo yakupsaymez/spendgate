@@ -11,6 +11,7 @@ const MAX_LINES = 350;
 const SCANNED_DIRS = ["src", "tests", "e2e"];
 const PURE_DIRS = ["src/domain/", "src/contracts/"];
 const CLIENT_DIR = "src/client/";
+const EVAL_DIR = "src/eval/";
 // ADR-0007: built inside Docker, whose context has no tests/ or e2e/ (.dockerignore).
 const BUILD_CONFIGS = ["vite.config.ts", "vite.server.config.ts"];
 const TEST_CODE = /^(tests|e2e)(\/|$)/;
@@ -123,6 +124,15 @@ for (const abs of files) {
   if (rel.startsWith("src/")) {
     for (const m of code.matchAll(TEST_ONLY_LITERAL))
       report(rel, lineAt(code, m.index), `test-only XSLT engine "${m[2]}" referenced from src/`);
+  }
+
+  // AC17.8 / PRODUCT Q5: the evaluation harness (and its second provider adapter) is a separate
+  // entry point; no application code may import it, so it can never reach a server bundle.
+  if (rel.startsWith("src/") && !rel.startsWith(EVAL_DIR)) {
+    for (const { spec, line } of extractImports(code)) {
+      if (inLayer(resolveLocal(spec, abs), ["eval"]))
+        report(rel, line, `import "${spec}" of the evaluation harness (src/eval) from the app`);
+    }
   }
 
   const isPure = PURE_DIRS.some((d) => rel.startsWith(d));
