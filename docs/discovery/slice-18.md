@@ -26,6 +26,7 @@ Keşif 2026-12-13'te `main` (`7dd6e09`) üzerinde, `0 diff` iken yapıldı.
 9. ADR-0005 başlığına iki Durum satırı eklenir: `Kısmen değiştirildi (ADR-0008 §7)` (AC18.3) ve `Kısmen değiştirildi (ADR-0011 §1)`.
 10. 15 dosya sınırı (`.claude/skills/slice-start/SKILL.md`) aşılır (~32 dosya); gerekçe PR gövdesine yazılır (Dilim 17 emsali).
 11. Advisor kapalı kalır. Kapsam dışı: #37, #82'nin kalıcı çözümü, #83, #84.
+12. **İstek sınırı (2026-12-13, uygulamadan sonra kabul edildi):** yeniden gönderim ucu IP başına dakikada 20 istekle sınırlıdır. Sayaç `/approvals/*` sayacından ayrıdır (`resend:<ip>`); aşımda 429 + `Retry-After` döner (ADR-0011 §6, PRODUCT H2). Gerekçe: AC18.2 "uç rate-limit altındadır" der. 6. maddedeki 5'lik sınır (rezervasyon, rol) başına bir kotadır, istek sınırı değildir. Kota yalnız başarılı yenilemeleri sayar; reddedilen ya da başka belgelere giden istekleri sınırlamaz. Bu sınır ilk planda yoktu, uygulamada eklendi ve ürün sahibi sonradan kabul etti.
 
 ## Keşif bulguları (`file:line`)
 
@@ -127,3 +128,10 @@ Toplam: 8 dosyanın 7'si kırmızı (3 modül yokluğu, 2 `beforeAll`'da şema, 
 - **Diyalog verisi:** yeniden gönderim diyaloğunun "token'sız rol pasif" kuralı için Masa satırı `resendTargets` ({rol, güncel adres, kullanılabilir mi}) taşır; token ya da link taşımaz (`src/server/desk-delivery.ts`).
 - **Yönetim etiketi:** "Yedek onaycı (isteğe bağlı)"; "Yedek onaycı e-postası" olsaydı E2E'nin `getByLabel("Onaycı e-postası")` alt dize eşleşmesi iki alana düşerdi.
 - **E2E ölü e-posta:** E2E sunucusu gerçek saatte çalışır; `e2e/support/db.ts` `failApprovalEmail` satırı işçinin beşinci başarısızlıktan sonra bıraktığı duruma getirir. Canlı kontrolde aynı durum `npm run dev:dead-approval` ile gerçek işçi koduyla üretilir.
+
+## Gözlenen tuhaflıklar
+
+PR'ın "Gözlenen tuhaflıklar" listesi: #92, #93, #30.
+- #92: 0025'ten sonra `approval_tokens.reservation_id` üzerinde yalnız kısmi index kalıyor.
+- #93: ana JS paketi Vite'ın 500 kB uyarı sınırını geçti (503,95 kB).
+- #30: E2E'deki `<p> cannot contain a nested <div>` konsol hatası. Main'de açık olan sorundur (#89 onun kopyası olarak kapandı), bu dilimde ortaya çıkmadı; yeni issue açılmadı.
