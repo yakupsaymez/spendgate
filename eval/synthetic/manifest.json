@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "companyTaxId": "1234567890",
+  "cases": [
+    {
+      "id": "temel-satis-pdf",
+      "origin": "synthetic",
+      "kind": "digital",
+      "input": { "kind": "generated-pdf" },
+      "oracle": { "kind": "xml", "path": "../../tests/fixtures/einvoice/temel-satis.xml" },
+      "fake": { "kind": "oracle" }
+    },
+    {
+      "id": "tevkifat-pdf",
+      "origin": "synthetic",
+      "kind": "digital",
+      "input": { "kind": "generated-pdf" },
+      "oracle": { "kind": "xml", "path": "../../tests/fixtures/einvoice/tevkifat.xml" },
+      "fake": { "kind": "oracle" }
+    },
+    {
+      "id": "belge-iskonto-pdf",
+      "origin": "synthetic",
+      "kind": "digital",
+      "input": { "kind": "generated-pdf" },
+      "oracle": { "kind": "xml", "path": "../../tests/fixtures/einvoice/belge-iskonto.xml" },
+      "fake": { "kind": "oracle", "patch": { "lines": { "1": { "vatMinor": 0 } } } }
+    },
+    {
+      "id": "ticari-iskonto-pdf",
+      "origin": "synthetic",
+      "kind": "digital",
+      "input": { "kind": "generated-pdf" },
+      "oracle": { "kind": "xml", "path": "../../tests/fixtures/einvoice/ticari-satis-iskonto.xml" },
+      "fake": { "kind": "fail", "reason": "MAX_TOKENS" }
+    },
+    {
+      "id": "elle-usd-pdf",
+      "origin": "synthetic",
+      "kind": "digital",
+      "input": { "kind": "generated-pdf" },
+      "oracle": { "kind": "labels", "path": "labels/elle-usd.json" },
+      "fake": { "kind": "oracle" }
+    },
+    {
+      "id": "temel-satis-tarama",
+      "origin": "synthetic-degraded",
+      "kind": "scan",
+      "input": { "kind": "generated-png", "seed": 17 },
+      "oracle": { "kind": "xml", "path": "../../tests/fixtures/einvoice/temel-satis.xml" },
+      "fake": { "kind": "oracle", "patch": { "fields": { "invoiceNo": "SGF2026000000181" } } }
+    },
+    {
+      "id": "kdv-sifir-tarama",
+      "origin": "synthetic-degraded",
+      "kind": "scan",
+      "input": { "kind": "generated-png", "seed": 23 },
+      "oracle": { "kind": "xml", "path": "../../tests/fixtures/einvoice/temel-kdv-sifir.xml" },
+      "fake": { "kind": "raw", "raw": { "invoiceNo": "SGF2026000000104" } }
+    }
+  ]
+}

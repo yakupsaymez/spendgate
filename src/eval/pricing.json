@@ -1,0 +1,69 @@
+[
+  {
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "inputUsdCentsPerMTok": 200,
+    "outputUsdCentsPerMTok": 1000,
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "retrievedAt": "2026-12-13"
+  },
+  {
+    "provider": "anthropic",
+    "model": "claude-opus-5-5",
+    "inputUsdCentsPerMTok": 400,
+    "outputUsdCentsPerMTok": 2000,
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "retrievedAt": "2026-12-13"
+  },
+  {
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "inputUsdCentsPerMTok": 10,
+    "outputUsdCentsPerMTok": 50,
+    "maxInputTokensPerRequest": 100000,
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "retrievedAt": "2026-12-13"
+  },
+  {
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "inputUsdCentsPerMTok": 75,
+    "outputUsdCentsPerMTok": 375,
+    "validUntil": "2026-12-31",
+    "sourceUrl": "https://aistudio.google.com/docs/pricing",
+    "retrievedAt": "2026-12-13"
+  },
+  {
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "inputUsdCentsPerMTok": 150,
+    "outputUsdCentsPerMTok": 750,
+    "validFrom": "2027-01-01",
+    "sourceUrl": "https://aistudio.google.com/docs/pricing",
+    "retrievedAt": "2026-12-13"
+  },
+  {
+    "provider": "gemini",
+    "model": "gemini-4-hydrogen",
+    "inputUsdCentsPerMTok": 150,
+    "outputUsdCentsPerMTok": 750,
+    "sourceUrl": "https://aistudio.google.com/docs/pricing",
+    "retrievedAt": "2026-12-13"
+  },
+  {
+    "provider": "gemini",
+    "model": "gemini-4-neon",
+    "inputUsdCentsPerMTok": 300,
+    "outputUsdCentsPerMTok": 1500,
+    "sourceUrl": "https://aistudio.google.com/docs/pricing",
+    "retrievedAt": "2026-12-13"
+  },
+  {
+    "provider": "gemini",
+    "model": "gemini-4-carbon",
+    "inputUsdCentsPerMTok": 400,
+    "outputUsdCentsPerMTok": 2000,
+    "sourceUrl": "https://aistudio.google.com/docs/pricing",
+    "retrievedAt": "2026-12-13"
+  }
+]

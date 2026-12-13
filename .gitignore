@@ -20,3 +20,6 @@ var/
 
 # Slice 12 production server bundle (vite.server.config.ts)
 dist-server/
+
+# Slice 17 (AC17.7): real invoices for the evaluation harness never enter git
+eval/private/

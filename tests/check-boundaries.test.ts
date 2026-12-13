@@ -124,6 +124,22 @@ describe("check-boundaries", () => {
     expect(run(fixture({ "src/server/a.cts": lines(351) })).status).toBe(1);
   });
 
+  it("AC17.8 no application code imports the evaluation harness (src/eval)", () => {
+    const evalFile = { "src/eval/gemini.ts": "export const g = 1;\n" };
+    for (const [file, code] of [
+      ["src/server/llm/config.ts", 'import { g } from "../../eval/gemini";'],
+      ["src/server/app.ts", 'import type { g } from "../eval/gemini";'],
+      ["src/domain/a.ts", 'export { g } from "../eval/gemini";'],
+      ["src/client/a.ts", 'import "../eval/gemini";'],
+    ]) {
+      const res = run(fixture({ ...evalFile, [file as string]: `${code}\n` }));
+      expect(res.status, code).toBe(1);
+      expect(res.output).toContain("of the evaluation harness (src/eval) from the app");
+    }
+    const inside = { ...evalFile, "src/eval/run.ts": 'import { g } from "./gemini";\n' };
+    expect(run(fixture(inside)).status).toBe(0);
+  });
+
   it("allows type-only server imports in src/client but rejects value imports", () => {
     const typeOnly = 'import type { AppType } from "../server/app";\n';
     expect(run(fixture({ "src/client/a.ts": typeOnly })).status).toBe(0);

@@ -56,4 +56,22 @@ Kaynaklar 2026-12-13'te okundu. `ai.google.dev` sayfaları 301 ile `aistudio.goo
 
 ## Önce-kırmızı raporu
 
-(Uygulama commit'inde doldurulur.)
+Yöntem: yeni ve değişen test dosyaları, uygulama olmadan, refactor commit'i `dcc0992` üzerinde ayrı bir `git worktree`'de (scratchpad) koşuldu; sonra worktree silindi. Testler uygulamayla aynı oturumda yazıldığı için "kırmızı" çoğunlukla modülün yokluğudur; davranış düzeyindeki kırmızı `check-boundaries` ve `check-eval-tracked`'tedir.
+
+| Dosya | Test | Başarısız | İlk hata |
+| :--- | ---: | ---: | :--- |
+| `tests/check-boundaries.test.ts` | 22 | 1 | `import { g } from "../../eval/gemini";: expected +0 to be 1` (kural yok) |
+| `tests/check-eval-tracked.test.ts` | 4 | 4 | `expected 1 to be +0` (betik yok) |
+| `tests/eval-harness.test.ts` | — | dosya | `Cannot find module '../src/eval/cases'` |
+| `tests/eval-pricing.test.ts` | — | dosya | `Cannot find module '../src/eval/cases'` |
+| `tests/llm-adapter-contract.test.ts` | — | dosya | `Cannot find module '../src/eval/gemini'` |
+
+Toplam: toplanabilen 26 testten 5'i başarısız, 3 dosya modül yokluğuyla düştü. Uygulamadan sonra aynı beş dosya: 60/60 geçti.
+
+## Uygulama notları
+
+- **Knip:** `package.json` knip'e `entry: ["src/eval/run.ts"]` eklendi; knip "Configuration hints: src/eval/run.ts — Remove redundant pattern from package.json → knip → entry" verip sıfırdan farklı kodla çıktı. Giriş, `eval` betiğindeki `tsx src/eval/run.ts`'ten zaten bulunuyor; açık girdi kaldırıldı. `ignore` yok; Gemini adaptörü `run.ts` → `gemini.ts` zinciriyle kullanılıyor (knip yeşil).
+- **Süre:** `check` içindeki `eval:ci` adımı kendi süresini basar (`eval: 7 case(s), 2 table(s) in N ms`). `time` kullanılmadı: npm betikleri CI'da `sh` ile koşar, `time` orada yerleşik değildir.
+- **Dosya ayrımı:** plandaki `report.ts` 350 satır sınırını aşmasın diye fiyat ve maliyet `src/eval/pricing.ts`'e ayrıldı (plana göre +1 dosya).
+- **Sentetik set:** `eval/synthetic/manifest.json` XML kâhini olarak Dilim 15'in şematrondan geçen fixture'larına (`tests/fixtures/einvoice/*.xml`) göreli yolla bakar; XML kopyalanmadı. PDF/PNG commit'lenmez, koşuda bellekte üretilir.
+- **Tuhaflık:** `scripts/check-slice-preconditions.mjs` kalın yazının içinde son ek taşıyan kimlikleri (`**G17.1 (isteğe bağlı)**`) görmüyor; bu dalda 5 kimlikten yalnız 2'si zorlandı (#88).
