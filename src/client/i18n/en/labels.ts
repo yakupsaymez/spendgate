@@ -96,6 +96,22 @@ export const labels: typeof tr = {
       what: "This request came from another site and was blocked.",
       fix: "Open SpendGate from its own address and try again.",
     },
+    RESERVATION_EXPIRED: {
+      what: "The approval period has run out; the document is now expired.",
+      fix: "A resend never extends the deadline. Submit the document again.",
+    },
+    RECIPIENT_UNAVAILABLE: {
+      what: "There is no link to renew for this approver.",
+      fix: "Check the department's approver addresses in Admin; the other approver's link still works.",
+    },
+    RESEND_LIMIT_REACHED: {
+      what: "A link can be resent to this approver at most 5 times.",
+      fix: "Reach the approver and check the address; once the link expires, submit again.",
+    },
+    BACKUP_SAME_AS_PRIMARY: {
+      what: "The backup approver cannot be the same address as the approver.",
+      fix: "Enter another person's email for the backup, or leave the field empty.",
+    },
     PERIOD_NOT_ENDED: {
       what: "This period has not ended yet; only a past month can be closed.",
       fix: "Try again once the month is over (Istanbul time).",
@@ -162,6 +178,7 @@ export const labels: typeof tr = {
     REJECTED: "Rejected",
     EXPIRED: "Approval expired",
     REVERSED: "Reversed",
+    APPROVAL_RESENT: "Approval link resent",
   },
   actors: { SYSTEM: "System", OPERATOR: "Operator", FINANCE: "Finance", APPROVER: "Approver" },
   fields: {

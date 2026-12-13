@@ -8,7 +8,7 @@ import type { Lang } from "../../i18n/lang";
 import { useI18n } from "../../i18n/provider";
 import { hrefWith } from "../../route";
 import { ClockGlyph, StatusGlyph } from "../../ui/glyphs";
-import { Amount, Code, StatusMark } from "../../ui/marks";
+import { Amount, Code, StatusMark, Stop } from "../../ui/marks";
 import { checkName } from "../gate-checks";
 import { type Group, type GroupKey, type Reason, reasonOf } from "./desk-model";
 import { StopText } from "./precheck";
@@ -49,6 +49,8 @@ function ReasonText({ reason, t, lang }: { reason: Reason; t: Dictionary; lang: 
       );
     case "after":
       return <span className="why">{r.after(formatMinor(reason.afterMinor, lang))}</span>;
+    case "undelivered":
+      return <Stop>{t.desk.delivery.reason}</Stop>;
     case "left":
       return (
         <span className={reason.urgent ? "left urgent" : "left"}>

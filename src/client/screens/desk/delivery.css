@@ -1,0 +1,72 @@
+/* Slice 18 (ADR-0011): undelivered approval email filter, pane notice, resend dialog roles and the
+   multi-link band. Tokens only; the single-link band keeps its screens.css layout. */
+@layer screens {
+  .dl-filter {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--sp-4);
+    padding: var(--sp-3) var(--sp-10);
+    border: var(--stroke) solid var(--line);
+    border-radius: var(--r-btn);
+    background: none;
+    font-size: var(--fs-small);
+    color: var(--stop);
+    cursor: pointer;
+  }
+
+  .dl-filter:hover {
+    background: var(--s1);
+  }
+
+  .dl-filter[aria-pressed="true"] {
+    border-color: var(--stop);
+    background: var(--s2);
+  }
+
+  .dl-list {
+    margin: var(--sp-4) 0;
+    padding-left: var(--sp-16);
+  }
+
+  .notice--problem > div > p {
+    margin: 0;
+  }
+
+  .rs-roles {
+    display: grid;
+    gap: var(--sp-6);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .rs-role {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-8);
+  }
+
+  .rs-role[data-disabled] {
+    color: var(--mute);
+  }
+
+  #link-band.lb-many {
+    flex-wrap: wrap;
+  }
+
+  .lb-many .lb-title {
+    flex-basis: 100%;
+  }
+
+  .lb-row {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: center;
+    gap: var(--sp-8);
+  }
+
+  .lb-who {
+    flex: none;
+  }
+}

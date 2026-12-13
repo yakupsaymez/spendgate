@@ -1,4 +1,4 @@
-import { and, eq, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, isNull, lte } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
   approvalTokens,
@@ -17,7 +17,7 @@ type LockMode = { skipLocked: true } | Record<never, never>;
 export const lockDocument = async (tx: Tx, id: string, mode: LockMode = {}) =>
   (await tx.select().from(documents).where(eq(documents.id, id)).for("update", mode))[0];
 
-const lockEnvelopeById = (tx: Tx, envelopeId: string, mode: LockMode = {}) =>
+export const lockEnvelopeById = (tx: Tx, envelopeId: string, mode: LockMode = {}) =>
   tx
     .select({ id: budgetEnvelopes.id })
     .from(budgetEnvelopes)
@@ -33,18 +33,29 @@ export type TokenPeek = {
 };
 
 /**
- * E3 lock order shared by APPROVE/REJECT/EXPIRE: envelope → document → token. Returns the rows
- * and the guard state re-read under the locks.
+ * Every token of one reservation, locked in id order (ADR-0008 §7: up to one usable token per
+ * role, plus the ones a resend replaced). Always the last step of the E3 chain.
+ */
+export const lockReservationTokens = (tx: Tx, reservationId: string, mode: LockMode = {}) =>
+  tx
+    .select()
+    .from(approvalTokens)
+    .where(eq(approvalTokens.reservationId, reservationId))
+    .orderBy(asc(approvalTokens.id))
+    .for("update", mode);
+
+/**
+ * E3 lock order shared by APPROVE/REJECT/EXPIRE: envelope → document → all of the reservation's
+ * tokens. These paths take no department lock; only SUBMIT and resend start one step earlier, at
+ * the department (`department-guard.ts`). Returns the rows and the guard state re-read under the
+ * locks.
  */
 export async function lockTokenRows(tx: Tx, peek: TokenPeek, mode: LockMode = {}) {
   // With skipLocked, a row held elsewhere comes back missing and the caller skips this peek.
   const [env] = await lockEnvelopeById(tx, peek.envelopeId, mode);
   const doc = await lockDocument(tx, peek.documentId, mode);
-  const [tok] = await tx
-    .select()
-    .from(approvalTokens)
-    .where(eq(approvalTokens.id, peek.tokenId))
-    .for("update", mode);
+  const tokens = await lockReservationTokens(tx, peek.reservationId, mode);
+  const tok = tokens.find((t) => t.id === peek.tokenId);
   const [res] = await tx.select().from(reservations).where(eq(reservations.id, peek.reservationId));
   if (!env || !doc || !tok || !res) return null;
   const state = {
@@ -53,7 +64,7 @@ export async function lockTokenRows(tx: Tx, peek: TokenPeek, mode: LockMode = {}
     reservationActive: res.releasedAt === null,
     documentStatus: doc.status,
   };
-  return { doc, tok, res, state };
+  return { doc, tok, tokens, res, state };
 }
 
 /**
@@ -116,7 +127,11 @@ export async function expireDueReservations(
       ),
     );
   const expired: string[] = [];
+  // ADR-0008 §7: a reservation with a backup approver has two usable tokens; expire it once.
+  const seen = new Set<string>();
   for (const peek of candidates) {
+    if (seen.has(peek.reservationId)) continue;
+    seen.add(peek.reservationId);
     if (await expireByToken(db, peek, now, mode)) expired.push(peek.documentId);
   }
   return expired;

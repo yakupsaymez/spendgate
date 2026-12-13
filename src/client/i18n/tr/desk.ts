@@ -1,3 +1,5 @@
+import type { ApproverRole } from "../../../contracts/budget";
+import type { DeliveryErrorClass } from "../../../contracts/desk";
 import type { TabKey } from "../../screens/desk/desk-model";
 
 /** The operator desk: tabs, list rows, the one-time link band and the confirmation dialogs. */
@@ -45,9 +47,14 @@ export const desk = {
   },
   band: {
     title: "Onay linki hazır, yalnız bir kez gösterilir",
+    titleMany: "Onay linkleri hazır, yalnız bir kez gösterilir",
     linkLabel: "Onay linki",
+    linkOf: (role: string, recipient: string) => `${role} onaycı ${recipient} için onay linki`,
     mustCopy: "Kopyalamadan kapatılamaz",
+    mustCopyAll: "Hepsini kopyalamadan kapatılamaz",
     copyFirst: "Önce linki kopyalayın. Kapatınca bir daha gösterilmez.",
+    copyAllFirst: "Önce bütün linkleri kopyalayın. Kapatınca bir daha gösterilmez.",
+    copiedOne: "Link panoya kopyalandı.",
     copied: "Link panoya kopyalandı. Artık kapatabilirsiniz.",
     copyFailed: "Link panoya kopyalanamadı; alanı seçip elle kopyalayın.",
     closed: "Link kapatıldı.",
@@ -62,6 +69,30 @@ export const desk = {
     title: "Belge elden çıkarılsın mı?",
     note: "Zarfa etkisi yok. Belge kapananlara taşınır ve bu işlem geri alınamaz.",
     done: "Belge elden çıkarıldı.",
+  },
+  delivery: {
+    roles: { PRIMARY: "Asıl", BACKUP: "Yedek" } satisfies Record<ApproverRole, string>,
+    classes: {
+      TIMEOUT: "Zaman aşımı",
+      CONNECTION: "Sunucuya bağlanılamadı",
+      AUTH: "Kimlik doğrulama reddedildi",
+      RECIPIENT_REJECTED: "Alıcı adresi reddedildi",
+      OTHER: "Bilinmeyen hata",
+    } satisfies Record<DeliveryErrorClass, string>,
+    reason: "Onay e-postası teslim edilemedi",
+    title: "Onay e-postası teslim edilemedi",
+    line: (recipient: string, role: string, cls: string) => `${recipient} (${role}) · ${cls}`,
+    note: "Link onaycıya ulaşmadı. Adresi kontrol edip linki yeniden gönderin.",
+    filter: "Teslim edilemedi",
+    filterOf: (n: number) => `Teslim edilemedi, ${n} belge`,
+  },
+  resendDialog: {
+    title: "Onay linki yeniden gönderilsin mi?",
+    recipient: "Alıcı",
+    note: "Eski link geçersiz olur; yeni link yalnız bir kez gösterilir. 72 saatlik süre uzamaz.",
+    to: (recipient: string) => `Alıcı: ${recipient}`,
+    noLink: "bu rolün linki yok",
+    done: "Onay linki yeniden gönderildi. Yeni link üstte; yalnız bir kez gösterilir.",
   },
   nextJobNone: "Düzeltilecek belge kalmadı.",
   envelopeOf: (department: string, period: string) => `${department}, ${period}`,

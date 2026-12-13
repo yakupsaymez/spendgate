@@ -26,6 +26,7 @@ export const common = {
     submit: { label: "Onaya sun", done: "Onaya sunuldu" },
     resubmit: { label: "Yeniden sun", done: "Yeniden sunuldu" },
     copyLink: { label: "Linki kopyala", done: "Kopyalandı" },
+    resend: { label: "Linki yeniden gönder", done: "Yeniden gönderildi" },
     close: { label: "Kapat", done: "Kapatıldı" },
     saveLimit: { label: "Limiti kaydet", done: "Limit kaydedildi" },
     newEnvelope: { label: "Zarf limiti", done: "Zarf limiti açıldı" },

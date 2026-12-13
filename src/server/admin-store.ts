@@ -17,6 +17,7 @@ const departmentColumns = {
   id: departments.id,
   name: departments.name,
   approverEmail: departments.approverEmail,
+  backupApproverEmail: departments.backupApproverEmail,
   archivedAt: departments.archivedAt,
 };
 const EMAIL_UNIQUE = ["users_email_unique"];
@@ -116,7 +117,7 @@ export function disableUser(
   });
 }
 
-type DepartmentInput = { name: string; approverEmail: string };
+type DepartmentInput = { name: string; approverEmail: string; backupApproverEmail: string | null };
 
 export const listDepartments = (db: Db) =>
   db.select(departmentColumns).from(departments).orderBy(asc(departments.name));

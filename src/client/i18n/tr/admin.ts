@@ -6,7 +6,13 @@ export const admin = {
   departments: {
     title: "Departmanlar",
     empty: "Henüz departman yok. İlk departmanı ve onaycısını Yeni departman ile açın.",
-    columns: { name: "Ad", approver: "Onaycı e-postası", status: "Durum", actions: "Eylemler" },
+    columns: {
+      name: "Ad",
+      approver: "Onaycı e-postası",
+      backup: "Yedek onaycı",
+      status: "Durum",
+      actions: "Eylemler",
+    },
   },
   users: {
     title: "Kullanıcılar",
@@ -34,6 +40,8 @@ export const admin = {
     name: "Ad",
     approverEmail: "Onaycı e-postası",
     approverHint: "Onay linkleri bu adrese gider.",
+    backupEmail: "Yedek onaycı (isteğe bağlı)",
+    backupHint: "Doluysa her sunumda bu adrese de ayrı bir link gider; ilk karar geçerlidir.",
     create: "Oluştur",
     save: "Kaydet",
   },

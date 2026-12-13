@@ -1,14 +1,12 @@
-import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import type { ApproverRole } from "../contracts/budget";
 import type { Db } from "../db/client";
 import {
-  approvalTokens,
   auditEvents,
   budgetEnvelopes,
   departments,
   documents,
   ledgerEntries,
-  outboxMessages,
   reservations,
 } from "../db/schema";
 import {
@@ -22,9 +20,9 @@ import {
   periodOf,
   toSafeMinor,
 } from "../domain/budget";
+import { type IssuedLink, issueApprovalLink } from "./approval-link";
 import { lockDepartment } from "./department-guard";
 import type { Tx } from "./document-store";
-import { hashToken } from "./session";
 import { lockDocument } from "./sla-store";
 
 type Envelope = typeof budgetEnvelopes.$inferSelect;
@@ -125,7 +123,9 @@ type SubmitError =
   | "ENVELOPE_NOT_FOUND"
   | "PERIOD_CLOSED"
   | "INSUFFICIENT_BUDGET";
-type SubmitOutcome = { ok: true; approvalLink: string } | { ok: false; error: SubmitError };
+type SubmitOutcome =
+  | { ok: true; approvalLink: string; links: IssuedLink[] }
+  | { ok: false; error: SubmitError };
 
 /**
  * State table rows 9–10. Canonical lock order: department (share) → envelope → document. The
@@ -167,31 +167,33 @@ export async function submitDocument(
       .values({ documentId: id, envelopeId: env.id, amountMinor: doc.netMinor, submittedAt: now })
       .returning({ id: reservations.id });
     if (!reservation) throw new Error("reservation insert returned no row");
-    // A1: 32 random bytes; only the SHA-256 hash is stored.
-    const token = randomBytes(32).toString("base64url");
-    const [approvalToken] = await tx
-      .insert(approvalTokens)
-      .values({
-        tokenHash: hashToken(token),
-        reservationId: reservation.id,
-        expiresAt: new Date(approvalExpiresAt(now)),
-      })
-      .returning({ id: approvalTokens.id });
-    if (!approvalToken) throw new Error("approval token insert returned no row");
     const [dept] = await tx
-      .select({ approverEmail: departments.approverEmail })
+      .select({
+        approverEmail: departments.approverEmail,
+        backupApproverEmail: departments.backupApproverEmail,
+      })
       .from(departments)
       .where(eq(departments.id, doc.departmentId));
-    const approvalLink = `/approve/${token}`;
-    // A2 + ADR-0005: returned to the operator once and emailed by the worker, which only sends
-    // while this token is live and then removes the raw link from the row.
-    await tx.insert(outboxMessages).values({
-      kind: "APPROVAL_LINK",
-      documentId: id,
-      approvalTokenId: approvalToken.id,
-      recipient: dept?.approverEmail ?? "",
-      body: `Onay bekleyen fatura ${doc.invoiceNo}: ${approvalLink}`,
-    });
+    if (!dept) throw new Error("department vanished under its share lock");
+    // ADR-0008 §7 (AC18.4): one reservation, one link per approver; both share the deadline.
+    const recipients: [ApproverRole, string | null][] = [
+      ["PRIMARY", dept.approverEmail],
+      ["BACKUP", dept.backupApproverEmail],
+    ];
+    const links: IssuedLink[] = [];
+    for (const [role, recipient] of recipients) {
+      if (recipient === null) continue;
+      links.push(
+        await issueApprovalLink(tx, {
+          reservationId: reservation.id,
+          documentId: id,
+          invoiceNo: doc.invoiceNo,
+          expiresAt: new Date(approvalExpiresAt(now)),
+          role,
+          recipient,
+        }),
+      );
+    }
     await tx.update(documents).set({ status: "RESERVED" }).where(eq(documents.id, id));
     await tx.insert(auditEvents).values({
       documentId: id,
@@ -200,7 +202,9 @@ export async function submitDocument(
       before: { status: doc.status },
       after: { status: "RESERVED", period, amountMinor: doc.netMinor },
     });
-    return { ok: true, approvalLink };
+    const primary = links.find((l) => l.role === "PRIMARY");
+    if (!primary) throw new Error("submit issued no primary link");
+    return { ok: true, approvalLink: primary.approvalLink, links };
   });
 }
 

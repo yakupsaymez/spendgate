@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { departmentInputSchema } from "../../../contracts/admin";
+import { departmentInputSchema, sameApprovers } from "../../../contracts/admin";
 import type { AdminDepartment } from "../../api";
 import { type ErrorCode, errorCodeOf } from "../../api-error";
 import { useI18n } from "../../i18n/provider";
@@ -13,13 +13,17 @@ import { ConfirmDialog } from "../../ui/dialog";
 
 type Done = (message: string) => void;
 type Props = { onClose: () => void; onDone: Done };
+type Values = { name: string; approverEmail: string; backupApproverEmail: string | null };
 type Save = {
-  mutate: (v: { name: string; approverEmail: string }, o: { onSuccess: () => void }) => void;
+  mutate: (v: Values, o: { onSuccess: () => void }) => void;
   isPending: boolean;
   error: unknown;
 };
 
-/** Name + approver form; the contract schema normalizes and validates before anything is sent. */
+/**
+ * Name + approver (+ optional backup, ADR-0011) form; the contract schema normalizes and validates
+ * before anything is sent. The same address twice is refused here and by the server (AC18.8).
+ */
 function DepartmentForm({
   title,
   ok,
@@ -31,7 +35,7 @@ function DepartmentForm({
 }: Props & {
   title: string;
   ok: string;
-  initial: { name: string; approverEmail: string };
+  initial: Values;
   save: Save;
   done: string;
 }) {
@@ -39,16 +43,19 @@ function DepartmentForm({
   const f = t.admin.departmentForm;
   const [name, setName] = useState(initial.name);
   const [approverEmail, setApproverEmail] = useState(initial.approverEmail);
-  const [invalid, setInvalid] = useState(false);
-  const error: ErrorCode | null = invalid
-    ? "VALIDATION_FAILED"
-    : save.error
-      ? errorCodeOf(save.error)
-      : null;
+  const [backup, setBackup] = useState(initial.backupApproverEmail ?? "");
+  const [invalid, setInvalid] = useState<ErrorCode | null>(null);
+  const error: ErrorCode | null = invalid ?? (save.error ? errorCodeOf(save.error) : null);
   const onConfirm = () => {
-    const parsed = departmentInputSchema.safeParse({ name, approverEmail });
-    setInvalid(!parsed.success);
-    if (parsed.success) save.mutate(parsed.data, { onSuccess: () => onDone(done) });
+    const parsed = departmentInputSchema.safeParse({
+      name,
+      approverEmail,
+      backupApproverEmail: backup.trim() === "" ? null : backup,
+    });
+    if (!parsed.success) return setInvalid("VALIDATION_FAILED");
+    if (sameApprovers(parsed.data)) return setInvalid("BACKUP_SAME_AS_PRIMARY");
+    setInvalid(null);
+    save.mutate(parsed.data, { onSuccess: () => onDone(done) });
   };
   return (
     <ConfirmDialog
@@ -73,6 +80,11 @@ function DepartmentForm({
           />
         )}
       </Field>
+      <Field label={f.backupEmail} hint={f.backupHint}>
+        {(p) => (
+          <input {...p} type="email" value={backup} onChange={(e) => setBackup(e.target.value)} />
+        )}
+      </Field>
     </ConfirmDialog>
   );
 }
@@ -86,7 +98,7 @@ export function NewDepartmentDialog(props: Props) {
       {...props}
       title={f.newTitle}
       ok={f.create}
-      initial={{ name: "", approverEmail: "" }}
+      initial={{ name: "", approverEmail: "", backupApproverEmail: null }}
       save={save}
       done={t.admin.done.departmentCreated}
     />

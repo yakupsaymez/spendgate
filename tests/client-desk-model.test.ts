@@ -39,6 +39,8 @@ function row(overrides: Partial<DeskRow>): DeskRow {
     checkCount: 7,
     duplicateOf: null,
     precheck: null,
+    deliveryFailures: [],
+    resendTargets: [],
     ...overrides,
   };
 }

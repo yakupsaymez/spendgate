@@ -1,8 +1,10 @@
+import "./delivery.css";
 import { useEffect, useRef } from "react";
 import type { DocumentDetail } from "../../api";
 import { formatPeriod } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
 import { Button } from "../../ui/controls";
+import { StopGlyph } from "../../ui/glyphs";
 import { TAB_KEYS, type TabKey } from "./desk-model";
 import { UploadForm } from "./upload-form";
 
@@ -13,8 +15,11 @@ export function DeskBar({
   period,
   periods,
   uploadOpen,
+  undelivered,
+  undeliveredOn,
   onTab,
   onPeriod,
+  onUndelivered,
   onNextJob,
   onUploadToggle,
   onUploaded,
@@ -24,8 +29,12 @@ export function DeskBar({
   period: string | null;
   periods: readonly string[];
   uploadOpen: boolean;
+  /** AC18.1: documents with an undelivered approval email; the toggle hides at 0 unless on. */
+  undelivered: number;
+  undeliveredOn: boolean;
   onTab: (tab: TabKey) => void;
   onPeriod: (period: string | null) => void;
+  onUndelivered: (on: boolean) => void;
   onNextJob: () => void;
   onUploadToggle: (open: boolean) => void;
   onUploaded: (doc: DocumentDetail) => void;
@@ -76,6 +85,19 @@ export function DeskBar({
             </button>
           ))}
         </fieldset>
+      )}
+      {(undelivered > 0 || undeliveredOn) && (
+        <button
+          type="button"
+          className="dl-filter"
+          aria-pressed={undeliveredOn}
+          aria-label={d.delivery.filterOf(undelivered)}
+          onClick={() => onUndelivered(!undeliveredOn)}
+        >
+          <StopGlyph />
+          {d.delivery.filter}
+          <span className="cnt">{undelivered}</span>
+        </button>
       )}
       <Button small kbd="N" onClick={onNextJob}>
         {t.common.actions.nextJob.label}

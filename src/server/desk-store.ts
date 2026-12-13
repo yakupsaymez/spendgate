@@ -7,12 +7,13 @@ import { approvalTokens, departments, documentLines, documents, reservations } f
 import { periodOf, precheck, precheckApplies } from "../domain/budget";
 import { arithmeticChecks } from "../domain/document";
 import { listEnvelopes } from "./budget-store";
+import { deliveryFailures, resendTargets } from "./desk-delivery";
 import { amountsOf, lineFieldsOf } from "./document-read";
 
 type DocRow = typeof documents.$inferSelect;
 type LineRow = typeof documentLines.$inferSelect;
 
-const recentDocuments = (db: Db) =>
+const withDepartment = (db: Db) =>
   db
     .select({
       d: documents,
@@ -20,9 +21,13 @@ const recentDocuments = (db: Db) =>
       departmentArchivedAt: departments.archivedAt,
     })
     .from(documents)
-    .innerJoin(departments, eq(departments.id, documents.departmentId))
-    .orderBy(desc(documents.createdAt), desc(documents.id))
-    .limit(DESK_LIMIT);
+    .innerJoin(departments, eq(departments.id, documents.departmentId));
+
+const recentDocuments = (db: Db) =>
+  withDepartment(db).orderBy(desc(documents.createdAt), desc(documents.id)).limit(DESK_LIMIT);
+
+const documentsById = (db: Db, ids: string[]) =>
+  withDepartment(db).where(inArray(documents.id, ids));
 
 async function linesByDocument(db: Db, ids: string[]) {
   const map = new Map<string, LineRow[]>();
@@ -118,11 +123,21 @@ function gateOf(d: DocRow, lines: LineRow[]) {
   };
 }
 
-/** The operator desk: newest documents with everything the list row says, in 5 queries. */
+/**
+ * The operator desk: newest documents with everything the list row says, plus every RESERVED
+ * document with an undelivered approval email however old it is (AC18.1).
+ */
 export async function listDesk(db: Db): Promise<DeskRow[]> {
-  const docs = await recentDocuments(db);
+  const failures = await deliveryFailures(db);
+  const recent = await recentDocuments(db);
+  const missing = [...failures.keys()].filter((id) => !recent.some((r) => r.d.id === id));
+  const older = missing.length === 0 ? [] : await documentsById(db, missing);
+  const docs = [...recent, ...older].sort(
+    (a, b) => b.d.createdAt.getTime() - a.d.createdAt.getTime() || (a.d.id < b.d.id ? 1 : -1),
+  );
   const ids = docs.map((r) => r.d.id);
-  const [lines, due, holders, envelopes] = await Promise.all([
+  const reserved = docs.filter((r) => r.d.status === "RESERVED").map((r) => r.d.id);
+  const [lines, due, holders, envelopes, targets] = await Promise.all([
     linesByDocument(db, ids),
     deadlines(db, ids),
     duplicateHolders(
@@ -130,6 +145,7 @@ export async function listDesk(db: Db): Promise<DeskRow[]> {
       docs.map((r) => r.d),
     ),
     listEnvelopes(db),
+    resendTargets(db, reserved),
   ]);
   const balances = new Map(envelopes.map((e) => [`${e.departmentId}|${e.period}`, e]));
 
@@ -159,6 +175,8 @@ export async function listDesk(db: Db): Promise<DeskRow[]> {
         precheckApplies(d.status) && d.netMinor !== null
           ? precheck(balance, d.netMinor, balance?.closedAt != null)
           : null,
+      deliveryFailures: failures.get(d.id) ?? [],
+      resendTargets: targets.get(d.id) ?? [],
     });
   });
 }

@@ -77,6 +77,7 @@ export function DepartmentsSection({ onOpen }: { onOpen: Open }) {
           <tr>
             <th scope="col">{c.name}</th>
             <th scope="col">{c.approver}</th>
+            <th scope="col">{c.backup}</th>
             <th scope="col">{c.status}</th>
             <th scope="col">{c.actions}</th>
           </tr>
@@ -86,6 +87,9 @@ export function DepartmentsSection({ onOpen }: { onOpen: Open }) {
             <tr key={d.id}>
               <th scope="row">{d.name}</th>
               <td>{d.approverEmail}</td>
+              <td className={d.backupApproverEmail ? undefined : "mute"}>
+                {d.backupApproverEmail ?? "—"}
+              </td>
               <td className={d.archivedAt ? "mute" : undefined}>
                 {d.archivedAt ? a.status.archived : a.status.active}
               </td>

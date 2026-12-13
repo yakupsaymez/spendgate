@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ROLES } from "./auth";
+import { APPROVER_ROLES } from "./budget";
 import { DOCUMENT_STATUSES, QUARANTINE_REASONS } from "./documents";
 
 /** Pre-submit budget preview outcomes; informational only, SUBMIT decides under lock. */
@@ -44,6 +45,35 @@ const precheckSchema = z.object({
   shortMinor: nullableMinor,
 });
 
+/** AC18.1: what went wrong with an approval email, in words the operator can act on. */
+const DELIVERY_ERROR_CLASSES = [
+  "TIMEOUT",
+  "CONNECTION",
+  "AUTH",
+  "RECIPIENT_REJECTED",
+  "OTHER",
+] as const;
+export type DeliveryErrorClass = (typeof DELIVERY_ERROR_CLASSES)[number];
+
+/** ADR-0011 §1: a usable approval link whose email the worker gave up on. */
+const deliveryFailureSchema = z.object({
+  role: z.enum(APPROVER_ROLES),
+  recipient: z.string(),
+  errorClass: z.enum(DELIVERY_ERROR_CLASSES),
+});
+export type DeliveryFailure = z.output<typeof deliveryFailureSchema>;
+
+/**
+ * ADR-0011 §3: who a resend for `role` would reach (the department's current address), and
+ * whether it can be made (a usable link exists and the department still has that address).
+ */
+const resendTargetSchema = z.object({
+  role: z.enum(APPROVER_ROLES),
+  recipient: z.string(),
+  usable: z.boolean(),
+});
+export type ResendTarget = z.output<typeof resendTargetSchema>;
+
 /** One row of the operator desk: everything the list shows without opening the document. */
 export const deskRowSchema = z.object({
   id: z.uuid(),
@@ -68,10 +98,17 @@ export const deskRowSchema = z.object({
   checkCount: z.int().nonnegative(),
   duplicateOf: z.object({ id: z.uuid(), invoiceDate: z.string().nullable() }).nullable(),
   precheck: precheckSchema.nullable(),
+  /** Empty unless the document is RESERVED and an approval email could not be delivered. */
+  deliveryFailures: z.array(deliveryFailureSchema),
+  /** Empty unless RESERVED; PRIMARY first. Never a token or a link. */
+  resendTargets: z.array(resendTargetSchema),
 });
 export type DeskRow = z.output<typeof deskRowSchema>;
 
-/** Most recent documents shown on the desk; older ones are reachable by id only. */
+/**
+ * Most recent documents shown on the desk; older ones are reachable by id only, except RESERVED
+ * documents with an undelivered approval email, which are always listed (AC18.1).
+ */
 export const DESK_LIMIT = 200;
 
 const postingSchema = z.object({

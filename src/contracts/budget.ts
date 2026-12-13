@@ -3,6 +3,9 @@ import { z } from "zod";
 export const RELEASE_REASONS = ["APPROVED", "REJECTED", "EXPIRED"] as const;
 export const LEDGER_KINDS = ["POSTING", "REVERSAL"] as const;
 export const OUTBOX_KINDS = ["APPROVAL_LINK"] as const;
+/** ADR-0008 §7: the department's approver and its optional backup. */
+export const APPROVER_ROLES = ["PRIMARY", "BACKUP"] as const;
+export type ApproverRole = (typeof APPROVER_ROLES)[number];
 
 /** M1 / ADR-0003: the only currency money tables store; pinned by their `*_currency_try` CHECKs. */
 export const CURRENCY = "TRY" as const;
@@ -25,6 +28,9 @@ export const envelopeIdParamSchema = z.object({ id: z.uuid() });
 export const approvalTokenParamSchema = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "malformed approval token"),
 });
+
+/** ADR-0011 (AC18.2): OPERATOR renews one recipient's approval link. */
+export const resendInputSchema = z.object({ role: z.enum(APPROVER_ROLES) });
 
 /** L4: FINANCE reverses a POSTED entry only with a non-blank reason. */
 export const reverseInputSchema = z.object({

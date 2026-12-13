@@ -10,17 +10,16 @@ import { useUrlState } from "../../route";
 import { flipFrom } from "../../ui/flip";
 import { ErrorNotice, Loading } from "../../ui/notice";
 import { Frame } from "../frame";
-import { Help } from "../keys/help";
-import { Palette } from "../keys/palette";
 import { useKeymap } from "../keys/use-keymap";
 import { useNow } from "../use-now";
-import { DiscardDialog, SubmitDialog } from "./confirm";
 import { DeskBar } from "./desk-bar";
 import { deskKeyAction, type Layer } from "./desk-keys";
+import { DeskLayers } from "./desk-layers";
 import { DeskList } from "./desk-list";
 import {
   bucketOf,
   groupRows,
+  isUndelivered,
   moveSelection,
   nextJob,
   periodsOf,
@@ -31,8 +30,7 @@ import {
   tabCount,
   visibleRows,
 } from "./desk-model";
-import { deskPaletteItems } from "./desk-palette";
-import { LinkBand } from "./link-band";
+import { type BandLink, LinkBand } from "./link-band";
 import { DocPane } from "./pane";
 
 const isTab = (v: string | null): v is TabKey => TAB_KEYS.includes(v as TabKey);
@@ -46,7 +44,7 @@ export function Desk() {
   const [url, setUrl] = useUrlState();
   const [layer, setLayer] = useState<Layer>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [link, setLink] = useState<string | null>(null);
+  const [links, setLinks] = useState<BandLink[] | null>(null);
   const [said, say] = useState("");
   const [focus, setFocus] = useState<"head" | "fix" | null>(null);
   const flip = useRef<{ id: string; rect: DOMRect } | null>(null);
@@ -61,7 +59,8 @@ export function Desk() {
       ? bucketOf(linked.status)
       : "mine";
   const period = url.get("p");
-  const visible = visibleRows(rows, { tab, period });
+  const undeliveredOn = url.get("dl") === "1";
+  const visible = visibleRows(rows, { tab, period, undelivered: undeliveredOn });
   const groups = groupRows(visible);
   const ids = groups.flatMap((g) => g.rows.map((r) => r.id));
   // A document just uploaded is not in the list until the desk refetched: wait, do not settle.
@@ -174,16 +173,14 @@ export function Desk() {
   const envelope = row
     ? t.desk.envelopeOf(row.departmentName, row.period ? formatPeriod(row.period, lang) : "—")
     : "";
-  const close = () => setLayer(null);
-
   return (
     <div className="app" data-detail={open ? "" : undefined}>
       <Frame onFind={() => setLayer("palette")} onHelp={() => setLayer("help")}>
-        {link && (
+        {links && (
           <LinkBand
-            link={link}
+            links={links}
             onClose={() => {
-              setLink(null);
+              setLinks(null);
               say(t.desk.band.closed);
             }}
           />
@@ -194,8 +191,12 @@ export function Desk() {
           period={period}
           periods={periodsOf(rows)}
           uploadOpen={uploadOpen}
+          undelivered={rows.filter(isUndelivered).length}
+          undeliveredOn={undeliveredOn}
           onTab={(k) => select(null, { tab: k })}
           onPeriod={(p) => select(null, { p })}
+          // Undelivered documents are RESERVED, so the filter opens the approval tab.
+          onUndelivered={(on) => select(null, on ? { dl: "1", tab: "approval" } : { dl: null })}
           onNextJob={doNextJob}
           onUploadToggle={setUploadOpen}
           onUploaded={(doc) => {
@@ -238,6 +239,7 @@ export function Desk() {
                 onBack={back}
                 onSubmit={() => setLayer("submit")}
                 onDiscard={() => setLayer("discard")}
+                onResend={() => setLayer("resend")}
                 onSaved={onSaved}
               />
             )}
@@ -247,49 +249,20 @@ export function Desk() {
       <div className="visually-hidden" role="status" aria-live="polite">
         {said}
       </div>
-      {layer === "palette" && (
-        <Palette
-          docGroup={t.keys.palette.groups.documents}
-          items={deskPaletteItems({
-            t,
-            lang,
-            rows,
-            row,
-            submittable,
-            show,
-            setTab: (k) => select(null, { tab: k }),
-            setPeriod: (p) => select(null, { p }),
-            periods: periodsOf(rows),
-            open: (l) => setLayer(l),
-            upload: () => setUploadOpen(true),
-            nextJob: doNextJob,
-          })}
-          onClose={close}
-        />
-      )}
-      {layer === "help" && <Help desk onClose={close} />}
-      {layer === "submit" && row && (
-        <SubmitDialog
-          row={row}
-          envelope={envelope}
-          onClose={close}
-          onSubmitted={(l) => {
-            close();
-            setLink(l);
-            say(t.desk.submitDialog.done);
-          }}
-        />
-      )}
-      {layer === "discard" && row && (
-        <DiscardDialog
-          row={row}
-          onClose={close}
-          onDiscarded={() => {
-            close();
-            say(t.desk.discardDialog.done);
-          }}
-        />
-      )}
+      <DeskLayers
+        layer={layer}
+        setLayer={setLayer}
+        rows={rows}
+        row={row}
+        submittable={submittable}
+        envelope={envelope}
+        show={show}
+        select={select}
+        upload={() => setUploadOpen(true)}
+        nextJob={doNextJob}
+        say={say}
+        onLinks={setLinks}
+      />
     </div>
   );
 }

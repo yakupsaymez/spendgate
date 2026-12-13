@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ApproverRole } from "../../contracts/budget";
 import type { DocumentFields } from "../../contracts/documents";
 import { api, type DocumentDetail } from "../api";
 import { ApiError, call, failure } from "../api-error";
@@ -111,5 +112,34 @@ export function useSubmit(id: string) {
     },
     // 409 under the lock (precheck was only a preview): the desk must show the new balance.
     onError: () => void qc.invalidateQueries({ queryKey: DESK_KEY }),
+  });
+}
+
+/**
+ * ADR-0011 (AC18.2, AC18.3): renews one recipient's link. Same rule as `useSubmit`: the new raw
+ * link lives only in this response, so the caller moves it into state and resets the mutation.
+ */
+export function useResend(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    gcTime: 0,
+    mutationFn: async (role: ApproverRole) => {
+      const res = await call(() =>
+        api.documents[":id"].resend.$post({ param: { id }, json: { role } }),
+      );
+      if (res.status !== 200) throw await failure(res);
+      const body = await res.json();
+      if (!("link" in body)) throw new ApiError(res.status, "UNEXPECTED");
+      return body;
+    },
+    onSuccess: ({ document }) => {
+      qc.setQueryData(detailKey(id), document);
+      void qc.invalidateQueries({ queryKey: DESK_KEY });
+    },
+    // A 409 may have expired the reservation (ADR-0011 §2): refresh what the desk shows.
+    onError: () => {
+      void qc.invalidateQueries({ queryKey: DESK_KEY });
+      void qc.invalidateQueries({ queryKey: detailKey(id) });
+    },
   });
 }

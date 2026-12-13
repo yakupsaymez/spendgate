@@ -56,7 +56,11 @@ export function sortRows(rows: readonly DeskRow[]): DeskRow[] {
   });
 }
 
-export type Filter = { tab: TabKey; period: string | null };
+/** `undelivered`: only documents with an approval email that was not delivered (AC18.1). */
+export type Filter = { tab: TabKey; period: string | null; undelivered?: boolean };
+
+export const isUndelivered = (r: Pick<DeskRow, "deliveryFailures">) =>
+  r.deliveryFailures.length > 0;
 
 /** Rows of one tab and period, in work order. A period filter hides documents with no date. */
 export function visibleRows(all: readonly DeskRow[], f: Filter): DeskRow[] {
@@ -64,7 +68,8 @@ export function visibleRows(all: readonly DeskRow[], f: Filter): DeskRow[] {
     all.filter(
       (r) =>
         (f.tab === "all" || bucketOf(r.status) === f.tab) &&
-        (f.period === null || r.period === f.period),
+        (f.period === null || r.period === f.period) &&
+        (!f.undelivered || isUndelivered(r)),
     ),
   );
 }
@@ -109,6 +114,7 @@ export type Reason =
   | { kind: "unsupported" }
   | { kind: "reading" }
   | { kind: "after"; afterMinor: number }
+  | { kind: "undelivered" }
   | { kind: "left"; hours: number; minutes: number; urgent: boolean }
   | { kind: "toLedger"; amountMinor: number | null }
   | { kind: "reversal"; amountMinor: number | null }
@@ -151,6 +157,8 @@ export function reasonOf(row: DeskRow, now: Date): Reason {
   if (p?.kind === "OK" && p.availableMinor !== null && row.netMinor !== null) {
     return { kind: "after", afterMinor: p.availableMinor - row.netMinor };
   }
+  // ADR-0011 §1: an undelivered approval email outranks the time left (the approver cannot act).
+  if (row.status === "RESERVED" && isUndelivered(row)) return { kind: "undelivered" };
   if (row.status === "RESERVED" && row.expiresAt) {
     const ms = Math.max(0, new Date(row.expiresAt).getTime() - now.getTime());
     const minutes = Math.floor(ms / 60_000);

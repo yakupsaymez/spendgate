@@ -73,6 +73,29 @@ export const expirePendingApproval = (documentId: string) =>
         SELECT id FROM reservations WHERE document_id = ${documentId} AND released_at IS NULL)`),
   );
 
+/** ADR-0011: the seed department's optional backup approver (null removes it). */
+export const setBackupApprover = (departmentName: string, email: string | null) =>
+  withTestDb((db) =>
+    db
+      .update(departments)
+      .set({ backupApproverEmail: email })
+      .where(eq(departments.name, departmentName)),
+  );
+
+/**
+ * AC18.1 without waiting 15 minutes of retries: the role's approval email ends exactly as the
+ * worker leaves it after its fifth failed attempt (closed, unsent, raw SMTP text in last_error).
+ */
+export const failApprovalEmail = (documentId: string, role: "PRIMARY" | "BACKUP") =>
+  withTestDb((db) =>
+    db.execute(sql`UPDATE outbox_messages SET sent_at = NULL, next_attempt_at = NULL,
+        attempt_count = 5, last_error = 'Connection timeout'
+      WHERE approval_token_id IN (
+        SELECT t.id FROM approval_tokens t JOIN reservations r ON r.id = t.reservation_id
+        WHERE r.document_id = ${documentId} AND r.released_at IS NULL
+          AND t.consumed_at IS NULL AND t.approver_role = ${role})`),
+  );
+
 export const pendingApprovalExpiresAt = (documentId: string) =>
   withTestDb(async (db) => {
     const rows = await db.execute<{ expires_at: string }>(sql`SELECT t.expires_at::text

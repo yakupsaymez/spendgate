@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
   approvalTokens,
@@ -9,7 +9,7 @@ import {
   reservations,
 } from "../db/schema";
 import { decideApproval } from "../domain/budget";
-import { approverOf, loadApprovalLines, loadCorrections } from "./approval-view";
+import { loadApprovalLines, loadCorrections } from "./approval-view";
 import { fileOf } from "./document-read";
 import { hashToken } from "./session";
 import { expireByToken, expireLocked, lockTokenRows } from "./sla-store";
@@ -106,7 +106,12 @@ export async function decideToken(db: Db, rawToken: string, decision: Decision, 
 
     const approved = decision === "APPROVE";
     const status = approved ? "POSTED" : "REJECTED";
-    await tx.update(approvalTokens).set({ consumedAt: now }).where(eq(approvalTokens.id, tok.id));
+    // ADR-0008 §7: the first decision uses up every token of the reservation, so the other
+    // approver's link answers 410 (AC18.5). All of them are already locked.
+    await tx
+      .update(approvalTokens)
+      .set({ consumedAt: now })
+      .where(and(eq(approvalTokens.reservationId, res.id), isNull(approvalTokens.consumedAt)));
     await tx
       .update(reservations)
       .set({ releasedAt: now, releaseReason: approved ? "APPROVED" : "REJECTED" })
@@ -127,7 +132,8 @@ export async function decideToken(db: Db, rawToken: string, decision: Decision, 
       actorId: null,
       event: approved ? "APPROVED" : "REJECTED",
       before: { status: doc.status },
-      after: { status, approver: await approverOf(tx, doc.id, doc.departmentId) },
+      // ADR-0008 §7: the address the deciding link was sent to, and that link's role.
+      after: { status, approver: tok.approverEmail, role: tok.approverRole },
     });
     return "OK" as const;
   });

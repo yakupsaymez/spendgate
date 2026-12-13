@@ -4,6 +4,7 @@ import {
   approvalTokenParamSchema,
   envelopeIdParamSchema,
   envelopeInputSchema,
+  resendInputSchema,
   reverseInputSchema,
 } from "../contracts/budget";
 import { documentIdParamSchema } from "../contracts/documents";
@@ -12,6 +13,7 @@ import type { Db } from "../db/client";
 import { decideToken, readApproval } from "./approval-store";
 import { closePeriod, listEnvelopes, setLimit, submitDocument } from "./budget-store";
 import { loadDetail } from "./document-read";
+import { resendApprovalLink } from "./resend-store";
 import type { Auth, Env } from "./session";
 import { reverseDocument } from "./sla-store";
 
@@ -77,11 +79,41 @@ export function budgetRoutes(db: Db, auth: Auth, now: () => Date) {
         if (!outcome.ok && outcome.error === "NOT_FOUND")
           return c.json({ error: outcome.error satisfies ApiErrorCode }, 404);
         if (!outcome.ok) return c.json({ error: outcome.error satisfies ApiErrorCode }, 409);
-        // A2: the raw link leaves the server only in this response.
+        // A2: the raw links leave the server only in this response. `approvalLink` is the
+        // primary's (v2 shape, AC18.7); `links` names every recipient (AC18.4).
         return c.json(
-          { approvalLink: outcome.approvalLink, document: await loadDetail(db, id) },
+          {
+            approvalLink: outcome.approvalLink,
+            links: outcome.links,
+            document: await loadDetail(db, id),
+          },
           200,
         );
+      },
+    )
+    .post(
+      "/documents/:id/resend",
+      requireSession,
+      requireRole("OPERATOR"),
+      zValidator("param", documentIdParamSchema),
+      zValidator("json", resendInputSchema),
+      async (c) => {
+        const { id } = c.req.valid("param");
+        const { role } = c.req.valid("json");
+        const outcome = await resendApprovalLink(db, id, role, c.get("user").id, now());
+        if (outcome.ok) {
+          // ADR-0011 / AC18.3: the new raw link leaves the server only in this response.
+          return c.json({ link: outcome.link, document: await loadDetail(db, id) }, 200);
+        }
+        if (outcome.error === "NOT_FOUND")
+          return c.json({ error: outcome.error satisfies ApiErrorCode }, 404);
+        const code: ApiErrorCode =
+          outcome.error === "EXPIRED"
+            ? "RESERVATION_EXPIRED"
+            : outcome.error === "NOT_RESERVED"
+              ? "INVALID_TRANSITION"
+              : outcome.error;
+        return c.json({ error: code }, 409);
       },
     )
     .post(

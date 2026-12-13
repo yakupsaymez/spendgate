@@ -5,6 +5,7 @@ import { useI18n } from "../../i18n/provider";
 import { useDiscard, useSubmit } from "../../queries/documents";
 import { ConfirmDialog } from "../../ui/dialog";
 import { Code } from "../../ui/marks";
+import type { BandLink } from "./link-band";
 
 const Subject = ({ row }: { row: DeskRow }) => {
   const { lang } = useI18n();
@@ -26,7 +27,7 @@ export function SubmitDialog({
   row: DeskRow;
   envelope: string;
   onClose: () => void;
-  onSubmitted: (link: string) => void;
+  onSubmitted: (links: BandLink[]) => void;
 }) {
   const { t } = useI18n();
   const submit = useSubmit(row.id);
@@ -45,7 +46,7 @@ export function SubmitDialog({
           onSuccess: (res) => {
             // The link leaves the mutation cache at once; only the band keeps it, in memory.
             submit.reset();
-            onSubmitted(res.approvalLink);
+            onSubmitted(res.links);
           },
         })
       }
