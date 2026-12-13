@@ -131,7 +131,8 @@ Toplam: 8 dosyanın 7'si kırmızı (3 modül yokluğu, 2 `beforeAll`'da şema, 
 
 ## Gözlenen tuhaflıklar
 
-PR'ın "Gözlenen tuhaflıklar" listesi: #92, #93, #30.
+PR'ın "Gözlenen tuhaflıklar" listesi: #92, #93, #94, #30.
+- #94: `PUT /departments/:id` gövdesinde `backupApproverEmail` yoksa `.default(null)` yedek onaycıyı sessizce siler (`src/contracts/admin.ts:34`); arayüz alanı her zaman gönderir. Adversarial review'da bulundu, bu dilimde düzeltilmedi.
 - #92: 0025'ten sonra `approval_tokens.reservation_id` üzerinde yalnız kısmi index kalıyor.
 - #93: ana JS paketi Vite'ın 500 kB uyarı sınırını geçti (503,95 kB).
 - #30: E2E'deki `<p> cannot contain a nested <div>` konsol hatası. Main'de açık olan sorundur (#89 onun kopyası olarak kapandı), bu dilimde ortaya çıkmadı; yeni issue açılmadı.
