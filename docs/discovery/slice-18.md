@@ -98,10 +98,32 @@ Kanıt: `git diff --exit-code main -- <liste>` + yeşil kapı. `tests/schema-evo
 
 ## Canlı kontrol: ölü e-posta ve işçi yarışı
 
-- `npm run dev:dead-approval` (`dev:expiring-approval` deseni): yedekli departmanda gerçek route'larla e-Fatura XML'i yükler ve sunar, sonra gerçek `deliverOutbox`'ı her zaman başarısız olan bir sender ve ileri alınan saatle 5 kez koşturur.
+- `npm run dev:dead-approval -- <belge kimliği>` (`dev:expiring-approval` deseni, yalnız `spendgate_dev`, `NODE_ENV=production`'da ret): gerçek `deliverOutbox`'ı her zaman başarısız olan bir sender ve ileri alınan saatle 5 kez koşturur. **Plandan sapma:** yardımcı belgeyi kendisi yüklemez; e-Fatura XML'i yükleme ve sunma canlı kontrolde arayüzden yapılır (yükleme yolu zaten canlı kontrolün parçası), yardımcı o RESERVED belgenin kimliğini alır. Böylece yardımcı yalnız outbox'a dokunur.
 - Yarış şöyle kapanır: (a) bu adımda API `WORKER_ENABLED=false` ile çalışır; (b) yardımcı başlamadan önce teslim bekleyen (`sent_at IS NULL AND next_attempt_at IS NOT NULL`) herhangi bir outbox satırı varsa hiçbir şey yazmadan sıfırdan farklı kodla çıkar, böylece başarısız sender başkasının satırına dokunamaz; (c) sonda kendi satırlarında `attempt_count = 5`, `next_attempt_at IS NULL`, `sent_at IS NULL` olduğunu doğrular, değilse sıfırdan farklı kodla çıkar. Yeniden gönderim e-postasını Mailpit'te görmek için API işçi açık yeniden başlatılır.
-- Mailpit chaos yedek yoldur; compose `axllent/mailpit:latest` kullanır, sürüm ve belge doğrulanmadan kullanılmaz.
+- Mailpit chaos yedek yoldur; compose `axllent/mailpit:latest` kullanır, sürüm ve belge doğrulanmadan kullanılmaz. **Sonuç: kullanılmadı.** `npm run dev:dead-approval` yazıldı ve testlendi (`tests/dev-dead-approval.test.ts`), bu yüzden chaos doğrulaması gerekmedi.
+- AC18.7 kanıtı: `git diff --exit-code main -- <yukarıdaki 14 dosya>` → çıkış 0 (2026-12-13).
 
 ## Kırmızı-önce raporu
 
-Ayrı `git worktree`'de koşulur; sonuç uygulama commit'inden sonra buraya eklenir.
+Yöntem: yeni ve değişen test dosyaları (ve `tests/approvers.ts` yardımcısı), uygulama olmadan, pre-split commit'i `7792194` üzerinde scratchpad'deki ayrı bir `git worktree`'de koşuldu. Koşu, eski şemayla (22 migration) yeni açılan geçici `spendgate_red_test` veritabanına karşı yapıldı; çünkü `spendgate_test` 0025'e taşınmıştı. Sonra worktree silindi, geçici DB düşürüldü; `git worktree list` tek satır.
+
+| Dosya | Test | Başarısız | İlk hata |
+| :--- | ---: | ---: | :--- |
+| `tests/approval-backup.test.ts` | 10 | dosya | `update "departments" set  where …` (yedek kolonu yok; 10 atlandı) |
+| `tests/approval-resend.test.ts` | — | dosya | `Cannot find module '../src/domain/approval-resend'` |
+| `tests/desk-delivery.test.ts` | 5 | dosya | `update "departments" set  where …` (yedek kolonu yok; 5 atlandı) |
+| `tests/dev-dead-approval.test.ts` | — | dosya | `Cannot find module '../src/db/dev-dead-approval'` |
+| `tests/domain-delivery.test.ts` | — | dosya | `Cannot find module '../src/domain/approval-resend'` |
+| `tests/schema-evolution-approvers.test.ts` | 3 | 3 | `migration 0023_approvers_expand exists: expected -1 to be greater than or equal to 0` |
+| `tests/admin-departments.test.ts` | 3 | 1 | AC18.8: `expected undefined to be 'second@test.local'` (eski iki test geçer) |
+| `tests/client-desk-model.test.ts` | — | 0 | yalnız fixture'a `deliveryFailures`/`resendTargets` eklendi; davranış değişmedi |
+
+Toplam: 8 dosyanın 7'si kırmızı (3 modül yokluğu, 2 `beforeAll`'da şema, 2 davranış). Uygulamadan sonra aynı dosyalar yeşil; tam sayım gate-runner raporundadır.
+
+## Uygulama notları
+
+- **Pre-split:** planda `desk-link.ts` yazıyordu; modal katmanları `desk-layers.tsx`'e taşındı (desk.tsx 295 → 261). Link durumu `desk.tsx`'te `links` dizisi olarak kaldı.
+- **AC18.2 rate-limit:** plan bu şartı atlamıştı; uygulamada eklendi. `RESEND_RULE` IP başına 20 / dk, `/approvals/*` sayacından ayrı anahtar (`resend:<ip>`); ADR-0011 §6 ve PRODUCT H2'ye yazıldı. Test: `tests/approval-resend.test.ts` "rate limit".
+- **Diyalog verisi:** yeniden gönderim diyaloğunun "token'sız rol pasif" kuralı için Masa satırı `resendTargets` ({rol, güncel adres, kullanılabilir mi}) taşır; token ya da link taşımaz (`src/server/desk-delivery.ts`).
+- **Yönetim etiketi:** "Yedek onaycı (isteğe bağlı)"; "Yedek onaycı e-postası" olsaydı E2E'nin `getByLabel("Onaycı e-postası")` alt dize eşleşmesi iki alana düşerdi.
+- **E2E ölü e-posta:** E2E sunucusu gerçek saatte çalışır; `e2e/support/db.ts` `failApprovalEmail` satırı işçinin beşinci başarısızlıktan sonra bıraktığı duruma getirir. Canlı kontrolde aynı durum `npm run dev:dead-approval` ile gerçek işçi koduyla üretilir.

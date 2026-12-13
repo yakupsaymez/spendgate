@@ -158,6 +158,7 @@ Ortak: köşe yarıçapı düğme 6 px, alan/çip/operatör 5 px, `kbd` ve "elle
 - İçerik: başlık "Onay linki hazır, yalnız bir kez gösterilir" (600) · tedarikçi + tutar (gri) · link (mono, tek satır, taşarsa üç nokta) · **Linki kopyala** (küçük birincil) · **Kapat** (küçük ikincil) · "Kopyalamadan kapatılamaz" (gri).
 - Davranış: Kapat, kopyalanana kadar `aria-disabled`; tıklanırsa kapanmaz ve nedenini duyurur. Kopyalayınca düğme "Kopyalandı" olur, odak Kapat'a geçer. Kapatınca link bir daha gösterilmez.
 - ≤700 px: sarar, link kendi satırına geçer.
+- Birden çok link (yedek onaycı, ADR-0011): başlık "Onay linkleri hazır, yalnız bir kez gösterilir" tam satır; her alıcı kendi satırında "Asıl · adres" / "Yedek · adres" + link + **Linki kopyala**. Kapat, **bütün** linkler kopyalanana kadar `aria-disabled` ("Hepsini kopyalamadan kapatılamaz"). Tek linkte bant v2 ile aynıdır. Yeniden gönderim yanıtı da bu bantta, tek link olarak gösterilir.
 
 ### 6.3 Sekmeler (süzgeç)
 - Beş sekme: Sizde bekleyen · Onayda · Okunuyor · Kapanan · Tümü. `role="tablist"`.
@@ -169,6 +170,7 @@ Ortak: köşe yarıçapı düğme 6 px, alan/çip/operatör 5 px, `kbd` ve "elle
 - Bölmeli düğme grubu: Tüm dönemler + her dönem. `--line` kenarlık, 13 px; seçili `--s2` zemin + `--ink` metin (`aria-pressed`); hover `--s1`.
 - Sekmelerin sağında, `margin-left: auto`. Kısayol `Shift+D` sıradaki döneme geçer.
 - Yanında: **Sıradaki iş** `N` ve **Belge yükle** `U` (ikincil düğmeler). 1280 px'te hepsi tek satıra sığar.
+- Teslim edilemedi süzgeci (AC18.1): dönem süzgecinin sağında, yalnız teslim edilemeyen onay e-postalı belge varken (ya da süzgeç açıkken) görünen aç/kapa düğmesi: dur glifi + "Teslim edilemedi" + sayaç, `--stop` metin, `--line` kenarlık; açıkken `--stop` kenarlık + `--s2` zemin (`aria-pressed`). Açılınca Onayda sekmesine geçer ve yalnız bu belgeleri gösterir.
 
 ### 6.5 Grup başlığı
 - Liste duruma göre gruplanır; başlık durumu bir kez söyler: glif + ad + `·` + sayı ("Aritmetik tutmuyor · 3").
@@ -181,7 +183,7 @@ Ortak: köşe yarıçapı düğme 6 px, alan/çip/operatör 5 px, `kbd` ve "elle
 - İçerik: durum glifi (sözcük yalnız ekran okuyucuya) · tedarikçi adı (15 px, 500, tek satır, üç nokta) · tutar (15 px, 400, sağa dayalı; yoksa gri "tutar yok") · kısa gerekçe (gri, tek satır, üç nokta).
 - Dar liste (kapsayıcı <720 px; masaüstündeki 440 px'lik sol bölme ve telefon): iki satır, ızgara `14px 1fr auto`; gerekçe adın altında 13 px. İç boşluk 9 px × 16 px (dokunmatikte 11 px dikey). Satır yüksekliği ≈ 62 px.
 - Geniş liste (kapsayıcı ≥720 px; <1280 px ekranlarda tam genişlik liste): tek satır, ızgara `14px minmax(180px,.8fr) minmax(0,1.4fr) 150px`, en az 42 px, gerekçe 14 px.
-- Gerekçe önceliği: engelleyen neden (kırmızı, dur glifli) → kapı gerekçesi / bütçe önizlemesi → kalan onay süresi (saat glifli) → durum sözü.
+- Gerekçe önceliği: engelleyen neden (kırmızı, dur glifli) → kapı gerekçesi / bütçe önizlemesi → teslim edilemeyen onay e-postası (kırmızı, dur glifli "Onay e-postası teslim edilemedi"; ADR-0011 §1) → kalan onay süresi (saat glifli) → durum sözü.
 - Durumlar: varsayılan (zemin yok, üstte `--line`) · hover (`--s1` zemin, başka hiçbir değişiklik) · seçili (§6.7) · klavye odağı (içe dönük 2 px `--acc` halka).
 
 ### 6.7 Seçili satır
@@ -199,7 +201,7 @@ Ortak: köşe yarıçapı düğme 6 px, alan/çip/operatör 5 px, `kbd` ve "elle
 | Tür | Görünüm | Kullanım |
 |---|---|---|
 | Birincil | zemin ve kenarlık `--acc`, metin `--on-acc`; içindeki `kbd` beyaz kenarlıklı | Belgenin bir sonraki adımı: **Kaydet** `⌘ ↵`, **Onaya sun…** `S`; ayrıca Linki kopyala, teyit penceresinin onay düğmesi, Yükle. Bir görünümde en çok bir tane. |
-| İkincil | zemin `--bg`, kenarlık `--ctl`, metin `--ink` | Sıradaki iş, Belge yükle, Kapat, Vazgeç, ← Liste, gezinme okları |
+| İkincil | zemin `--bg`, kenarlık `--ctl`, metin `--ink` | Sıradaki iş, Belge yükle, Kapat, Vazgeç, ← Liste, gezinme okları, Linki yeniden gönder… |
 | Tehlikeli | **İkincil ile aynı görünüm**; kırmızı değil | **Elden çıkar…** `⌫`. Tehlike rengi yok; güvence davranıştadır: etiket `…` ile biter, teyit penceresi açar, pencerede odak Vazgeç'te başlar, tek tuşla tamamlanmaz. |
 
 - Ölçü: en az 32 px yükseklik, iç boşluk 4 px × 14 px, 14 px / 500, yarıçap 6 px. Küçük: 28 px, 2 px × 9 px, 13 px. Dokunmatikte 40 px / 36 px.
@@ -213,7 +215,8 @@ Ortak: köşe yarıçapı düğme 6 px, alan/çip/operatör 5 px, `kbd` ve "elle
 | Karantina, düzeltilemez (okunamadı, desteklenmeyen) | Elden çıkar… |
 | Kapıdan geçti / süresi doldu, bütçe yetiyor | Onaya sun… (birincil; süresi dolmuşsa "Yeniden sun…") · Elden çıkar… |
 | Kapıdan geçti, bütçe yetmiyor ya da zarf yok | kırmızı "Sunulamaz: …" metni · Elden çıkar… |
-| Onayda, deftere işlenmiş, reddedilmiş, ters kayıt, elden çıkarılmış | düğme yok; gri durum sözü |
+| Onayda | **Linki yeniden gönder…** (ikincil; ADR-0011, §6.13) |
+| Deftere işlenmiş, reddedilmiş, ters kayıt, elden çıkarılmış | düğme yok; gri durum sözü |
 
 ### 6.10 Karşılaştırma çipi (imza öğe)
 - Her kapı kararı "sol ⋛ sağ" biçimindedir: `[etiket değer] [operatör] [etiket değer]`.
@@ -240,6 +243,7 @@ Ortak: köşe yarıçapı düğme 6 px, alan/çip/operatör 5 px, `kbd` ve "elle
 - İç boşluk 4 px üst, 32 px yan, 72 px alt (≤900 px: 16 px yan). Bölümler arası 28 px.
 - Kapsayıcı ≥880 px: iki sütun, `minmax(0,1fr) 300px`, aralık 56 px. Daha darsa tek sütun.
 - Ana sütun sırası: Kapı karşılaştırması → Yerinde düzeltme → AI okudu ↔ insan yazdı. Yan sütun: Geçmiş → Belge bilgisi.
+- Teslim edilemeyen onay e-postası (AC18.1): kapı bölümünün mevcut notlarının altında `notice--problem` kutusu, başlık "Onay e-postası teslim edilemedi", altında alıcı başına "adres (rol) · hata sınıfı" ve ne yapılacağı cümlesi. Ham SMTP metni gösterilmez. Mevcut notların yeri değişmez.
 - Kapı karşılaştırması: gerekçe cümlesi; tutmayan kontroller (etiket + çipler); "N/M kontrol geçti" açılır listesi (`<details>`, tıklamayla açılır); sunulabilir belgelerde bütçe ön kontrolü (büyük çip + cümle + "Limit − bloke − defter = kullanılabilir" satırı).
 - Geçmiş: her olay iki satır (olay; altında gri 13 px "tarih saat · kim"). Belge bilgisi: iki sütunlu tanım listesi, 14 px; VKN, fatura no, dosya adı mono.
 - Tarih saat İstanbul saatiyle; TR `gg.aa.yyyy ss:dd`, EN `yyyy-aa-gg ss:dd`.
@@ -248,6 +252,7 @@ Ortak: köşe yarıçapı düğme 6 px, alan/çip/operatör 5 px, `kbd` ve "elle
 - Yerel `<dialog>`, kip. Genişlik `min(500px, 94vw)`, iç boşluk 22 px, `--ctl` kenarlık, yarıçap 10 px.
 - İçerik: başlık · tedarikçi + tutar · (sunmada) büyük bütçe çipi + cümle · gri sonuç notu · sağ altta **Vazgeç** `Esc` (ikincil, ilk odak) ve onay düğmesi (birincil).
 - Onaya sun ve Elden çıkar her zaman buradan geçer.
+- **Linki yeniden gönder…** (ADR-0011, ikincil düğme, onaydaki belgenin başlığında): yedek onaycı varsa alıcı seçimi radyo grubudur ("Asıl · adres", "Yedek · adres"); teslim edilemeyen rol önseçilidir, kullanılabilir linki olmayan rol pasif ve "bu rolün linki yok" notludur. Yedek yoksa seçim yoktur, yalnız "Alıcı: adres" yazar. Not: eski link geçersiz olur, 72 saatlik süre uzamaz.
 
 ### 6.14 Komut paleti
 - `⌘K` / `Ctrl+K` ya da arama düğmesi. Yerel `<dialog>`, genişlik `min(640px, 94vw)`, üstten %12.

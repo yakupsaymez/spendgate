@@ -1,6 +1,8 @@
 # ADR 0005 — Arka Plan İşçisi, E-posta Teslimatı ve Güvenlik Sertleştirmesi
 
 - Durum: Accepted
+- Durum: Kısmen değiştirildi (ADR-0008 §7)
+- Durum: Kısmen değiştirildi (ADR-0011 §1)
 - Tarih: 2026-12-08
 
 ## Bağlam

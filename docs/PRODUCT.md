@@ -17,7 +17,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 |---|---|---|---|
 | OPERATOR | Yerel oturum (HTTP-only cookie) | Belge yükler, karantinayı düzeltir, DISCARD eder, onaya sunar | [AC0.1] [AC1.11] |
 | FINANCE | Yerel oturum | Zarf limiti, dönem kapatma, REVERSE, defter/CSV, kullanıcı ve departman yönetimi | [AC4.8] [AC8.1] [AC10.3] |
-| APPROVER | Hesap yok; e-postayla gelen tek kullanımlık, süreli link | Departmanın tek onaycısı; yalnız APPROVE / REJECT | [AC4.4] [AC11.4] |
+| APPROVER | Hesap yok; e-postayla gelen tek kullanımlık, süreli link | Departmanın onaycısı ya da isteğe bağlı yedek onaycısı; ikisinden ilk karar veren geçerlidir; yalnız APPROVE / REJECT | [AC4.4] [AC11.4] [ADR-0008 §7] [AC18.5] |
 | SYSTEM | Ayrıştırma: OPERATOR'ün yükleme isteği içinde senkron çalışır; arka plan işçisi API süreci içindedir | Yükleme isteğinde LLM ayrıştırmasını doğrulayıp sonucu kaydeder; e-Fatura XML'ini aynı istek içinde LLM çağırmadan ayrıştırır; işçide süre aşımı, outbox teslimatı, oturum temizliği | [AC9.1] [ADR-0005 §7] [ADR-0007 §2] [ADR-0008 §3] [AC15.1] |
 | LLM | `LLMExtractorPort` arkasında | Güvenilmeyen veri üretir; hiçbir karar vermez | [ADR-0002 §7] [ADR-0002 §8] |
 
@@ -31,12 +31,12 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 |---|---|---|
 | `users` | email (tekil), `password_hash` (scrypt), `role`, `disabled_at` (silinmez) | [ADR-0004 §4] [AC8.2] |
 | `sessions` | sunucu tarafı oturum kaydı, `user_id`, `expires_at` | [AC0.5] [AC6.1] |
-| `departments` | ad, `approver_email` (tek onaycı), `archived_at` | [AC8.1] [AC8.4] |
+| `departments` | ad, `approver_email` (asıl onaycı), `backup_approver_email` (isteğe bağlı, asıldan farklı), `archived_at` | [AC8.1] [AC8.4] [AC18.8] |
 | `budget_envelopes` | (`department_id`, `period` = `YYYY-MM`) tekil, `limit_minor`, `currency = 'TRY'`, `closed_at` / `closed_by` | [ADR-0003 §3] [AC10.4] |
 | `documents` | `status`, `quarantine_reason`, `supplier_tax_id`, `invoice_no_normalized`, `invoice_date`, `department_id`, `currency`, başlık `net/vat/gross_minor`, `document_discount_minor`, `withheld_vat_minor`, `payable_minor`, `manually_corrected`, `uploaded_by`, `file_sha256` / `file_mime` / `file_size_bytes` / `file_storage_key`, `source` (`LLM` \| `EINVOICE_XML`), `supplier_name`, `einvoice_profile`, `einvoice_type` | [ADR-0004 §4] [ADR-0004 §5] [AC9.1] [ADR-0010 §12] |
 | `document_lines` | `quantity_milli`, `unit_price_minor`, `discount_minor`, `vat_rate`, `withholding_tenths`, hesaplanan ve AI'ın okuduğu `net` / `vat` | [AC10.1] [AC10.2] |
 | `reservations` | `document_id`, `envelope_id`, `amount_minor`, `currency`, `released_at`, `release_reason` (APPROVED \| REJECTED \| EXPIRED) | [AC4.1] [ADR-0003 §3] |
-| `approval_tokens` | `token_hash`, `reservation_id`, `expires_at`, `consumed_at` | [AC4.4] [AC5.4] |
+| `approval_tokens` | `token_hash`, `reservation_id`, `approver_role` (`PRIMARY` \| `BACKUP`), `approver_email`, `expires_at`, `consumed_at` ("kullanılamaz": karar, yenilenme ya da süre dolumu); rezervasyon ve rol başına en çok bir kullanılabilir token | [AC4.4] [AC5.4] [AC18.4] [ADR-0011 §7] |
 | `outbox_messages` | `kind = APPROVAL_LINK`, alıcı, gövde, `approval_token_id`, `sent_at`, `attempt_count`, `next_attempt_at`, `last_error` | [ADR-0005 §1] [ADR-0005 §4] |
 | `ledger_entries` | `envelope_id`, `document_id`, `amount_minor` (±), `currency`, `kind` (POSTING \| REVERSAL), `reverses_entry_id` (tekil), `actor_id`, `reason` | [ADR-0002 §5] [ADR-0003 §3] |
 | `audit_events` | yalnız ekleme: belge, aktör (SYSTEM için boş), olay, `before` / `after` | [ADR-0002 §5] [AC1.8] |
@@ -125,10 +125,15 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 
 ### Onay ve SLA (A)
 - **A1** Token 32 bayt rastgeledir [ADR-0005 §9]; tek kullanımlıktır, ikinci tıklama 410 alır [AC4.4]; geçerlilik `submitted_at + 72 saat`'tir. [AC5.1] [AC5.3]
-- **A2** Link onaycıya e-postayla (outbox → SMTP) gider; ham link sunucudan yalnız SUBMIT yanıtında operatöre bir kez çıkar. [ADR-0005 §4] [AC11.2]
+- **A2** Link onaycıya e-postayla (outbox → SMTP) gider; ham link sunucudan yalnız token'ı üreten yanıtta (SUBMIT ya da yeniden gönderim) operatöre bir kez çıkar. [ADR-0005 §4] [AC11.2] [ADR-0008 §7] [AC18.3]
 - **A3** Tıklamada süre kontrol edilir; süresi geçmiş token karar üretemez (410) ve belge aynı transaction'da EXPIRED olur. [AC5.2]
 - **A4** Arka plan işçisi süresi dolan RESERVED belgeleri kendiliğinden EXPIRED yapar ve bütçeyi iade eder; idempotenttir. [AC5.7] [AC11.1] [ADR-0005 §6]
 - **A5** Domain fonksiyonları zamanı (`now`) ve rastgeleliği parametre olarak alır; saat ve rastgele kaynak okumaz. [ADR-0004 §2] [AC13B.10]
+- **A6** Yedek onaycısı olan departmanda SUBMIT tek rezervasyon, rol başına bir token ve bir outbox mesajı üretir; iki ham link alıcılarıyla bir kez gösterilir. Yedeksiz departmanda davranış v2 ile aynıdır. [AC18.4] [AC18.7]
+- **A7** İlk karar (APPROVE ya da REJECT) rezervasyonun bütün kullanılabilir token'larını tüketir; diğer link 410 alır; audit kararı veren adresi ve rolü yazar. Eşzamanlı iki kararda E3 kilit zinciri altında tam olarak biri kazanır. Süresi dolmuş linkte A3 aynen çalışır ve iki token da geçersiz olur. [AC18.5] [AC18.6] [AC18.9] [ADR-0011 §4]
+- **A8** OPERATOR RESERVED belgenin bir alıcısına linki yeniden gönderebilir: o rolün eski token'ı 410 olur, yeni token ve outbox mesajı departmanın güncel adresine gider, `expires_at` değişmez, diğer rolün token'ı geçerli kalır. Arşivli departmanda da çalışır. Süre dolmuşsa A3 yolu: belge EXPIRED, 409 `RESERVATION_EXPIRED`, token yok. O rolün kullanılabilir token'ı ya da adresi yoksa 409 `RECIPIENT_UNAVAILABLE`. [AC18.2] [ADR-0011 §2] [ADR-0011 §3] [ADR-0011 §4]
+- **A9** Yeniden gönderim rezervasyon ve rol başına en çok 5 kezdir (DB'den sayılır; aşımda 409 `RESEND_LIMIT_REACHED`) ve audit'e `APPROVAL_RESENT` olarak aktör, rol, adres ve zamanla yazılır; ham link ya da token yazılmaz. [ADR-0011 §5] [ADR-0011 §6]
+- **A10** Kilit sırası: `departments FOR SHARE` → zarf → belge → rezervasyonun bütün token'ları (`ORDER BY id`). Departman adımı yalnız SUBMIT ve yeniden gönderimdedir; karar ve SLA zarftan başlar. [ADR-0011 §2] [AC18.6]
 
 ### Defter (L)
 - **L1** `ledger_entries` ve `audit_events` yalnız ekleme alır; UPDATE/DELETE DB trigger'ıyla reddedilir. [ADR-0002 §5] [AC4.6]
@@ -147,20 +152,21 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **U3** Son aktif FINANCE hesabı pasife alınamaz: 409 `LAST_FINANCE_ADMIN`. [ADR-0004 §4] [AC8.3]
 - **U4** Arşivli departmana belge yüklenemez (409 `DEPARTMENT_ARCHIVED`); geçmiş defter ve audit okunabilir kalır. [AC8.4]
 - **U5** Şifre yenilenince eski şifre ve eski oturumlar 401 alır. [AC8.5]
+- **U6** Departmana isteğe bağlı yedek onaycı tanımlanır; asıl onaycıyla aynı adres (harf duyarsız) 422 `BACKUP_SAME_AS_PRIMARY` alır. [AC18.8]
 
 ### Outbox ve işçi (O)
 - **O1** Teslimat lease ile üç adımdır: TX1 `FOR UPDATE SKIP LOCKED` ile satırı alıp lease yazar; SMTP transaction dışında çağrılır; TX2 sonucu `attempt_count` fencing'iyle yazar. [ADR-0005 §1] [AC11.2]
 - **O2** Garanti at-least-once'tır; tekrarlar deterministik `Message-ID: <outbox-id@spendgate>` ile tanınır. [ADR-0005 §2]
 - **O3** SMTP zaman aşımları toplamı lease süresinden küçüktür. [ADR-0005 §3]
 - **O4** Token tüketilmiş/süresi geçmişse satır gönderilmeden kapanır (`TOKEN_INACTIVE`); gönderim, kapanış ya da son denemede gövdedeki link silinir; token'sız v1 satırları `LEGACY_PRE_V2` olarak kapanır. [ADR-0005 §4]
-- **O5** Hata sonrası bekleme 1, 2, 4… dakika, en fazla 1 saattir; 5 denemeden sonra satır kalıcı kapanır; operatöre otomatik uyarı yoktur. [ADR-0005 §5]
+- **O5** Hata sonrası bekleme 1, 2, 4… dakika, en fazla 1 saattir; 5 denemeden sonra satır kalıcı kapanır. Kullanılabilir token'ın kapanmış e-postası (`TOKEN_INACTIVE` ve `LEGACY_PRE_V2` dışında) Masa'da alıcı, rol ve hata sınıfıyla görünür ve süzülebilir; ham SMTP metni gösterilmez, itme bildirimi yoktur. [ADR-0005 §5] [ADR-0011 §1] [AC18.1]
 - **O6** SLA taraması E3 kilit zincirini `SKIP LOCKED` ile kullanır; kilitli aday sonraki tura kalır. [ADR-0005 §6]
 - **O7** Tur yeniden girilmez; expire, deliver ve purge adımları birbirinden bağımsız hata yakalar. [ADR-0005 §7]
 - **O8** İşçi API süreci içindedir; `WORKER_ENABLED=false` onu kapatır. [ADR-0007 §2]
 
 ### Güvenlik (H)
 - **H1** Güvenli olmayan metotlarda `Origin` varsa ve `APP_ORIGIN`'e eşit değilse ya da `Sec-Fetch-Site: cross-site` ise 403 `FORBIDDEN_ORIGIN`; e-postadaki onay linki kesintisiz çalışır. [ADR-0005 §8] [AC11.4]
-- **H2** Rate-limit: giriş için e-posta + IP başına 5 başarısız deneme / 5 dk; `/approvals/*` için IP başına 60 / dk; aşımda 429 + `Retry-After`. `X-Forwarded-For` yalnız `TRUST_PROXY=true` iken okunur. [ADR-0005 §9] [AC11.3]
+- **H2** Rate-limit: giriş için e-posta + IP başına 5 başarısız deneme / 5 dk; `/approvals/*` için IP başına 60 / dk; yeniden gönderim ucu için ayrı sayaçla IP başına 20 / dk; aşımda 429 + `Retry-After`. `X-Forwarded-For` yalnız `TRUST_PROXY=true` iken okunur. [ADR-0005 §9] [AC11.3] [ADR-0011 §6] [AC18.2]
 - **H3** Sayaçlar süreç belleğindedir; dağıtım başına tek API süreci varsayılır. [ADR-0005 §10]
 - **H4** API'nin yapılandırması tek Zod modülündedir (değerlendirme düzeneğininki ayrıdır, V1); production'da `SMTP_HOST`, `APP_ORIGIN`, `DATABASE_URL`, `FILE_STORAGE_DIR`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `COMPANY_TAX_ID` zorunludur ve eksikler tek mesajda adıyla verilir. [ADR-0005 §11] [ADR-0007 §3] [ADR-0007 §7] [ADR-0008 §3] [AC15.10]
 
@@ -200,7 +206,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - Multi-tenant ve SSO. [ADR-0004 §1]
 - Döviz, stopaj, ÖTV/ÖİV (bu içerik UNSUPPORTED_CONTENT olur). [ADR-0004 §1] [AC1.7]
 - Kısmi ters kayıt. [ADR-0002 §5]
-- SMS ve operatöre otomatik teslimat uyarısı. [ADR-0005 §5]
+- SMS ve operatöre itme bildirimi (e-posta, SMS); teslim edilemeyen onay e-postası yalnız Masa'da görünür (O5). [ADR-0005 §5] [ADR-0011 §1]
 
 ## 7. v1'den Farklar
 
