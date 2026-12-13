@@ -1,11 +1,12 @@
 import { zValidator } from "@hono/zod-validator";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { deleteCookie } from "hono/cookie";
 import {
   adminIdParamSchema,
   createUserSchema,
   departmentInputSchema,
   resetPasswordSchema,
+  sameApprovers,
 } from "../contracts/admin";
 import type { ApiErrorCode } from "../contracts/errors";
 import type { Db } from "../db/client";
@@ -24,6 +25,10 @@ import { type Auth, type Env, SESSION_COOKIE } from "./session";
 /** FINANCE administration of departments, approvers and accounts (Slice 8, ADR-0004 §4). */
 export function adminRoutes(db: Db, auth: Auth) {
   const idParam = zValidator("param", adminIdParamSchema);
+  const departmentBody = zValidator("json", departmentInputSchema);
+  // AC18.8: a well-formed body that breaks a business rule is unprocessable, not malformed.
+  const sameApproverError = (c: Context) =>
+    c.json({ error: "BACKUP_SAME_AS_PRIMARY" satisfies ApiErrorCode }, 422);
 
   return new Hono<Env>()
     .use("*", auth.requireSession, auth.requireRole("FINANCE"))
@@ -53,13 +58,17 @@ export function adminRoutes(db: Db, auth: Auth) {
       return c.json({ user: outcome.user, endedOwnSession: outcome.endedOwnSession }, 200);
     })
     .get("/departments", async (c) => c.json(await listDepartments(db), 200))
-    .post("/departments", zValidator("json", departmentInputSchema), async (c) => {
-      const outcome = await createDepartment(db, c.req.valid("json"));
+    .post("/departments", departmentBody, async (c) => {
+      const input = c.req.valid("json");
+      if (sameApprovers(input)) return sameApproverError(c);
+      const outcome = await createDepartment(db, input);
       if (!outcome.ok) return c.json({ error: outcome.error satisfies ApiErrorCode }, 409);
       return c.json(outcome.department, 201);
     })
-    .put("/departments/:id", idParam, zValidator("json", departmentInputSchema), async (c) => {
-      const outcome = await updateDepartment(db, c.req.valid("param").id, c.req.valid("json"));
+    .put("/departments/:id", idParam, departmentBody, async (c) => {
+      const input = c.req.valid("json");
+      if (sameApprovers(input)) return sameApproverError(c);
+      const outcome = await updateDepartment(db, c.req.valid("param").id, input);
       if (!outcome.ok && outcome.error === "NOT_FOUND")
         return c.json({ error: outcome.error satisfies ApiErrorCode }, 404);
       if (!outcome.ok) return c.json({ error: outcome.error satisfies ApiErrorCode }, 409);

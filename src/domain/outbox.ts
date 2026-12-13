@@ -1,3 +1,5 @@
+import type { DeliveryErrorClass } from "../contracts/desk";
+
 /**
  * ADR-0005: outbox delivery rules. A worker leases a row for `OUTBOX_LEASE_MS` before calling SMTP
  * outside any transaction; every SMTP timeout together stays inside one lease, so a slow send can
@@ -43,6 +45,42 @@ export function absoluteApprovalText(body: string, appOrigin: string): string {
 /** R4: once a row is sent or closed, the raw token must not stay in the database. */
 export function redactApprovalLink(body: string): string {
   return body.replace(APPROVAL_PATH, REDACTED_PATH);
+}
+
+/** Terminal `last_error` of rows written before Slice 11 (drizzle/0016). */
+const OUTBOX_LEGACY = "LEGACY_PRE_V2";
+
+/**
+ * ADR-0011 §1 / AC18.1: a row the worker gave up on. `attempt_count` alone cannot say it: the
+ * lease raises it before SMTP is called, so a fifth attempt still in flight looks the same.
+ * Only a closed row (no next attempt, never sent) that did not close for a dead token counts.
+ */
+export function isDeadLetter(row: {
+  sentAt: Date | null;
+  nextAttemptAt: Date | null;
+  lastError: string | null;
+}): boolean {
+  return (
+    row.sentAt === null &&
+    row.nextAttemptAt === null &&
+    row.lastError !== OUTBOX_TOKEN_INACTIVE &&
+    row.lastError !== OUTBOX_LEGACY
+  );
+}
+
+/**
+ * AC18.1: the class shown to the operator. The raw SMTP text stays in the database; it may quote
+ * server internals and is not a stable vocabulary.
+ */
+export function deliveryErrorClass(lastError: string | null): DeliveryErrorClass {
+  const e = lastError ?? "";
+  if (/time(d)?\s?out|ETIMEDOUT|greeting never received/i.test(e)) return "TIMEOUT";
+  if (/invalid login|auth(entication)?\b|EAUTH|\b53[05]\b/i.test(e)) return "AUTH";
+  if (/recipient|EENVELOPE|\b55[0-4]\b/i.test(e)) return "RECIPIENT_REJECTED";
+  if (/ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ECONNRESET|EAI_AGAIN|ECONNECTION|connect/i.test(e)) {
+    return "CONNECTION";
+  }
+  return "OTHER";
 }
 
 /** Deterministic per row, so a re-send after a crash is recognisable as the same message. */

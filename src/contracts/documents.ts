@@ -35,6 +35,8 @@ export const AUDIT_EVENTS = [
   "REJECTED",
   "EXPIRED",
   "REVERSED",
+  /** ADR-0011 §5: an operator renewed one recipient's approval link. */
+  "APPROVAL_RESENT",
 ] as const;
 
 export const SUPPORTED_VAT_RATES: readonly number[] = [0, 1, 10, 20];

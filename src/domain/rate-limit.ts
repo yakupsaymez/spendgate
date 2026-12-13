@@ -9,6 +9,8 @@ export type Bucket = { count: number; windowStartMs: number; windowMs: number };
 export const LOGIN_RULE: RateRule = { limit: 5, windowMs: 300_000 };
 /** Every request to `/approvals/*` per client IP. */
 export const APPROVAL_RULE: RateRule = { limit: 60, windowMs: 60_000 };
+/** ADR-0011 §6 (AC18.2): every `POST /documents/:id/resend` per client IP. */
+export const RESEND_RULE: RateRule = { limit: 20, windowMs: 60_000 };
 
 const isLive = (b: Bucket, nowMs: number) =>
   nowMs >= b.windowStartMs && nowMs < b.windowStartMs + b.windowMs;

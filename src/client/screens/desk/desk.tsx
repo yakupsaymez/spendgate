@@ -19,6 +19,7 @@ import { DeskList } from "./desk-list";
 import {
   bucketOf,
   groupRows,
+  isUndelivered,
   moveSelection,
   nextJob,
   periodsOf,
@@ -29,7 +30,7 @@ import {
   tabCount,
   visibleRows,
 } from "./desk-model";
-import { LinkBand } from "./link-band";
+import { type BandLink, LinkBand } from "./link-band";
 import { DocPane } from "./pane";
 
 const isTab = (v: string | null): v is TabKey => TAB_KEYS.includes(v as TabKey);
@@ -43,7 +44,7 @@ export function Desk() {
   const [url, setUrl] = useUrlState();
   const [layer, setLayer] = useState<Layer>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [link, setLink] = useState<string | null>(null);
+  const [links, setLinks] = useState<BandLink[] | null>(null);
   const [said, say] = useState("");
   const [focus, setFocus] = useState<"head" | "fix" | null>(null);
   const flip = useRef<{ id: string; rect: DOMRect } | null>(null);
@@ -58,7 +59,8 @@ export function Desk() {
       ? bucketOf(linked.status)
       : "mine";
   const period = url.get("p");
-  const visible = visibleRows(rows, { tab, period });
+  const undeliveredOn = url.get("dl") === "1";
+  const visible = visibleRows(rows, { tab, period, undelivered: undeliveredOn });
   const groups = groupRows(visible);
   const ids = groups.flatMap((g) => g.rows.map((r) => r.id));
   // A document just uploaded is not in the list until the desk refetched: wait, do not settle.
@@ -174,11 +176,11 @@ export function Desk() {
   return (
     <div className="app" data-detail={open ? "" : undefined}>
       <Frame onFind={() => setLayer("palette")} onHelp={() => setLayer("help")}>
-        {link && (
+        {links && (
           <LinkBand
-            link={link}
+            links={links}
             onClose={() => {
-              setLink(null);
+              setLinks(null);
               say(t.desk.band.closed);
             }}
           />
@@ -189,8 +191,12 @@ export function Desk() {
           period={period}
           periods={periodsOf(rows)}
           uploadOpen={uploadOpen}
+          undelivered={rows.filter(isUndelivered).length}
+          undeliveredOn={undeliveredOn}
           onTab={(k) => select(null, { tab: k })}
           onPeriod={(p) => select(null, { p })}
+          // Undelivered documents are RESERVED, so the filter opens the approval tab.
+          onUndelivered={(on) => select(null, on ? { dl: "1", tab: "approval" } : { dl: null })}
           onNextJob={doNextJob}
           onUploadToggle={setUploadOpen}
           onUploaded={(doc) => {
@@ -233,6 +239,7 @@ export function Desk() {
                 onBack={back}
                 onSubmit={() => setLayer("submit")}
                 onDiscard={() => setLayer("discard")}
+                onResend={() => setLayer("resend")}
                 onSaved={onSaved}
               />
             )}
@@ -254,7 +261,7 @@ export function Desk() {
         upload={() => setUploadOpen(true)}
         nextJob={doNextJob}
         say={say}
-        onSubmitted={setLink}
+        onLinks={setLinks}
       />
     </div>
   );

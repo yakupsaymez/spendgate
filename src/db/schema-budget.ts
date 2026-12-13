@@ -11,7 +11,13 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { CURRENCY, LEDGER_KINDS, OUTBOX_KINDS, RELEASE_REASONS } from "../contracts/budget";
+import {
+  APPROVER_ROLES,
+  CURRENCY,
+  LEDGER_KINDS,
+  OUTBOX_KINDS,
+  RELEASE_REASONS,
+} from "../contracts/budget";
 import { departments, minor, users } from "./schema-core";
 import { documents } from "./schema-documents";
 
@@ -76,17 +82,31 @@ export const reservations = pgTable(
   ],
 );
 
-/** A1: only the SHA-256 hex of the raw token is stored; single use via `consumed_at`. */
-export const approvalTokens = pgTable("approval_tokens", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  tokenHash: text("token_hash").notNull().unique(),
-  reservationId: uuid("reservation_id")
-    .notNull()
-    .unique()
-    .references(() => reservations.id),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  consumedAt: timestamp("consumed_at", { withTimezone: true }),
-});
+/**
+ * A1: only the SHA-256 hex of the raw token is stored. `consumed_at` means "no longer usable"
+ * (decided, or replaced by a resend), not "decided" (ADR-0011 §7). ADR-0008 §7: one reservation
+ * holds at most one usable token per role.
+ */
+export const approvalTokens = pgTable(
+  "approval_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tokenHash: text("token_hash").notNull().unique(),
+    reservationId: uuid("reservation_id")
+      .notNull()
+      .references(() => reservations.id),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    approverRole: text("approver_role", { enum: APPROVER_ROLES }).notNull().default("PRIMARY"),
+    approverEmail: text("approver_email").notNull(),
+  },
+  (t) => [
+    uniqueIndex("approval_tokens_usable_role_idx")
+      .on(t.reservationId, t.approverRole)
+      .where(sql`${t.consumedAt} IS NULL`),
+    check("approval_tokens_role_known", sql`${t.approverRole} IN ('PRIMARY', 'BACKUP')`),
+  ],
+);
 
 /** A2 + ADR-0005: leased delivery; `next_attempt_at` NULL = no further attempt (sent or closed). */
 export const outboxMessages = pgTable(

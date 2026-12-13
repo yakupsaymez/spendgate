@@ -55,6 +55,51 @@ describe("department management", () => {
   });
 });
 
+describe("AC18.8 — the backup approver is a second person", () => {
+  type Input = { name: string; approverEmail: string; backupApproverEmail?: string | null };
+  const createWith = (json: Input) => h.client.admin.departments.$post({ json }, fin());
+  const updateWith = (id: string, json: Input) =>
+    h.client.admin.departments[":id"].$put({ param: { id }, json }, fin());
+
+  it("saves an optional backup; the same address as the approver (any case) → 422", async () => {
+    const res = await createWith({
+      name: "Backup Ops",
+      approverEmail: "lead@test.local",
+      backupApproverEmail: " Second@Test.local ",
+    });
+    expect(res.status).toBe(201);
+    const d = (await res.json()) as { id: string; backupApproverEmail: string | null };
+    expect(d.backupApproverEmail).toBe("second@test.local");
+
+    for (const backupApproverEmail of ["lead@test.local", "LEAD@Test.Local"]) {
+      const created = await createWith({
+        name: `Same ${backupApproverEmail}`,
+        approverEmail: "lead@test.local",
+        backupApproverEmail,
+      });
+      expect(created.status).toBe(422);
+      expect(await created.json()).toEqual({ error: "BACKUP_SAME_AS_PRIMARY" });
+
+      const updated = await updateWith(d.id, {
+        name: "Backup Ops",
+        approverEmail: "lead@test.local",
+        backupApproverEmail,
+      });
+      expect(updated.status).toBe(422);
+      expect(await updated.json()).toEqual({ error: "BACKUP_SAME_AS_PRIMARY" });
+    }
+
+    // Clearing the backup goes back to one approver (v2 behaviour, AC18.7).
+    const cleared = await updateWith(d.id, {
+      name: "Backup Ops",
+      approverEmail: "lead@test.local",
+      backupApproverEmail: null,
+    });
+    expect(cleared.status).toBe(200);
+    expect(await cleared.json()).toMatchObject({ backupApproverEmail: null });
+  });
+});
+
 describe("AC8.4 — an archived department takes no new money; its history stays readable", () => {
   it("runs the whole lifecycle matrix", async () => {
     expect((await s.setEnvelope(100_000_000, PERIOD)).status).toBe(200);

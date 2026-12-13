@@ -62,6 +62,7 @@ export function actorOf(event: AuditEvent, actorId: string | null): Actor {
     case "FIELD_CORRECTED":
     case "DISCARDED":
     case "SUBMITTED":
+    case "APPROVAL_RESENT":
       return "OPERATOR";
     case "APPROVED":
     case "REJECTED":

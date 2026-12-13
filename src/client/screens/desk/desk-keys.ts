@@ -3,7 +3,7 @@ import { canDiscard } from "../../../domain/document";
 import type { KeyAction } from "../keys/keymap";
 import { moveSelection, nextPeriod, periodsOf, TAB_KEYS } from "./desk-model";
 
-export type Layer = "palette" | "help" | "submit" | "discard" | null;
+export type Layer = "palette" | "help" | "submit" | "discard" | "resend" | null;
 
 type DeskKeyContext = {
   layer: Layer;

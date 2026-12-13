@@ -27,6 +27,7 @@ export const common: typeof tr = {
     submit: { label: "Submit", done: "Submitted" },
     resubmit: { label: "Submit again", done: "Submitted again" },
     copyLink: { label: "Copy link", done: "Copied" },
+    resend: { label: "Resend link", done: "Resent" },
     close: { label: "Close", done: "Closed" },
     saveLimit: { label: "Save limit", done: "Limit saved" },
     newEnvelope: { label: "Envelope limit", done: "Envelope limit opened" },

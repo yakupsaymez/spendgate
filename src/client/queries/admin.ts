@@ -6,7 +6,7 @@ import { signOutLocally } from "../session";
 
 const USERS_KEY = ["admin", "users"] as const;
 const DEPARTMENTS_KEY = ["admin", "departments"] as const;
-type DepartmentInput = { name: string; approverEmail: string };
+type DepartmentInput = { name: string; approverEmail: string; backupApproverEmail: string | null };
 
 export function useAdminUsers() {
   return useQuery({

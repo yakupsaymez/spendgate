@@ -20,6 +20,7 @@ import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
 import { EinvoiceHead } from "../preview/einvoice-preview";
 import { FileSplit } from "../preview/file-preview";
 import { Correction } from "./correction";
+import { DeliveryNotice } from "./delivery";
 import { stopOf } from "./desk-model";
 import { detailFacts, isXml, XmlCauses, XmlDepartmentFix } from "./einvoice";
 import { PaneSide } from "./pane-side";
@@ -38,6 +39,7 @@ export function DocPane({
   onBack,
   onSubmit,
   onDiscard,
+  onResend,
   onSaved,
 }: {
   row: DeskRow;
@@ -46,6 +48,7 @@ export function DocPane({
   onBack: () => void;
   onSubmit: () => void;
   onDiscard: () => void;
+  onResend: () => void;
   onSaved: (doc: DocumentDetail) => void;
 }) {
   const { t, lang } = useI18n();
@@ -172,6 +175,9 @@ export function DocPane({
                 : t.common.actions.submit.label}
             </Button>
           )}
+          {row.resendTargets.length > 0 && (
+            <Button onClick={onResend}>{`${t.common.actions.resend.label}…`}</Button>
+          )}
           {canDiscard(doc) && (
             <Button kbd="⌫" onClick={onDiscard}>
               {t.common.actions.discard.label}
@@ -204,6 +210,7 @@ export function DocPane({
                 )}
                 <XmlCauses doc={doc} />
                 {sentence && <p>{sentence}</p>}
+                <DeliveryNotice row={row} />
                 {!fields && doc.status === "QUARANTINED" && <p className="mute">{p.noFields}</p>}
                 {fields && !editing && savedGate && (
                   <details className="passed">

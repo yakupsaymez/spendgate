@@ -6,6 +6,8 @@ import { DiscardDialog, SubmitDialog } from "./confirm";
 import type { Layer } from "./desk-keys";
 import { periodsOf, type TabKey } from "./desk-model";
 import { deskPaletteItems } from "./desk-palette";
+import type { BandLink } from "./link-band";
+import { ResendDialog } from "./resend-dialog";
 
 type DeskLayersProps = {
   layer: Layer;
@@ -19,10 +21,10 @@ type DeskLayersProps = {
   upload: () => void;
   nextJob: () => void;
   say: (text: string) => void;
-  onSubmitted: (link: string) => void;
+  onLinks: (links: BandLink[]) => void;
 };
 
-/** The desk's modal layers: palette, shortcut help and the two confirmation dialogs. */
+/** The desk's modal layers: palette, shortcut help and the confirmation dialogs. */
 export function DeskLayers(p: DeskLayersProps) {
   const { t, lang } = useI18n();
   const close = () => p.setLayer(null);
@@ -55,10 +57,21 @@ export function DeskLayers(p: DeskLayersProps) {
           row={row}
           envelope={p.envelope}
           onClose={close}
-          onSubmitted={(l) => {
+          onSubmitted={(links) => {
             close();
-            p.onSubmitted(l);
+            p.onLinks(links);
             p.say(t.desk.submitDialog.done);
+          }}
+        />
+      )}
+      {layer === "resend" && row && (
+        <ResendDialog
+          row={row}
+          onClose={close}
+          onResent={(link) => {
+            close();
+            p.onLinks([link]);
+            p.say(t.desk.resendDialog.done);
           }}
         />
       )}

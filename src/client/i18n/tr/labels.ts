@@ -106,6 +106,22 @@ export const labels = {
       what: "Bu istek başka bir siteden geldiği için engellendi.",
       fix: "SpendGate'i kendi adresinden açıp yeniden deneyin.",
     },
+    RESERVATION_EXPIRED: {
+      what: "Onay süresi dolmuş; belge süresi doldu durumuna geçti.",
+      fix: "Yeniden gönderim süreyi uzatmaz. Belgeyi yeniden onaya sunun.",
+    },
+    RECIPIENT_UNAVAILABLE: {
+      what: "Bu onaycı için yenilenebilecek bir link yok.",
+      fix: "Departmanın onaycı adreslerini Yönetim'de kontrol edin; diğer onaycının linki geçerlidir.",
+    },
+    RESEND_LIMIT_REACHED: {
+      what: "Bu onaycıya en fazla 5 kez yeniden gönderilebilir.",
+      fix: "Onaycıya ulaşıp adresi kontrol edin; link süresi dolunca belgeyi yeniden sunun.",
+    },
+    BACKUP_SAME_AS_PRIMARY: {
+      what: "Yedek onaycı, asıl onaycıyla aynı adres olamaz.",
+      fix: "Yedek onaycı için başka bir kişinin e-postasını girin ya da alanı boş bırakın.",
+    },
     PERIOD_NOT_ENDED: {
       what: "Bu dönem henüz bitmedi; yalnız geçmiş ay kapatılabilir.",
       fix: "Ay bittikten sonra (İstanbul saatiyle) yeniden deneyin.",
@@ -172,6 +188,7 @@ export const labels = {
     REJECTED: "Reddedildi",
     EXPIRED: "Onay süresi doldu",
     REVERSED: "Ters kayıt atıldı",
+    APPROVAL_RESENT: "Onay linki yeniden gönderildi",
   } satisfies Record<AuditEvent, string>,
   actors: { SYSTEM: "Sistem", OPERATOR: "Operatör", FINANCE: "Finans", APPROVER: "Onaycı" },
   fields: {

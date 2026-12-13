@@ -7,7 +7,13 @@ export const admin: typeof tr = {
   departments: {
     title: "Departments",
     empty: "No departments yet. Add the first one and its approver with New department.",
-    columns: { name: "Name", approver: "Approver email", status: "Status", actions: "Actions" },
+    columns: {
+      name: "Name",
+      approver: "Approver email",
+      backup: "Backup approver",
+      status: "Status",
+      actions: "Actions",
+    },
   },
   users: {
     title: "Users",
@@ -35,6 +41,9 @@ export const admin: typeof tr = {
     name: "Name",
     approverEmail: "Approver email",
     approverHint: "Approval links go to this address.",
+    backupEmail: "Backup approver (optional)",
+    backupHint:
+      "If set, each submission also sends a separate link here; the first decision counts.",
     create: "Create",
     save: "Save",
   },

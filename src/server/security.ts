@@ -86,15 +86,19 @@ export function originGuard(appOrigin: string | null): MiddlewareHandler {
   };
 }
 
-/** AC11.3: every `/approvals/*` request counts against the client IP. */
+/**
+ * AC11.3: every `/approvals/*` request counts against the client IP. AC18.2: the resend route
+ * uses its own bucket (`scope`), so approver clicks and operator resends never share a count.
+ */
 export function ipRateLimit(
   limiter: RateLimiter,
   rule: RateRule,
   now: () => Date,
   trustProxy: boolean,
+  scope: "approval" | "resend" = "approval",
 ): MiddlewareHandler {
   return async (c, next) => {
-    const key = `approval:${clientIp(c, trustProxy)}`;
+    const key = `${scope}:${clientIp(c, trustProxy)}`;
     const nowMs = now().getTime();
     const wait = limiter.check(key, rule, nowMs);
     if (wait > 0) return rateLimited(c, wait);

@@ -32,6 +32,14 @@ export const API_ERROR_CODES = [
   "PERIOD_NOT_ENDED",
   "RATE_LIMITED",
   "FORBIDDEN_ORIGIN",
+  /** ADR-0011 §2: the reservation ran out; it is expired now, no link is issued. */
+  "RESERVATION_EXPIRED",
+  /** ADR-0011 §3: no usable link for that role, or the department has no address for it. */
+  "RECIPIENT_UNAVAILABLE",
+  /** ADR-0011 §6: five renewals per reservation and role. */
+  "RESEND_LIMIT_REACHED",
+  /** AC18.8: the backup approver must be a different address. */
+  "BACKUP_SAME_AS_PRIMARY",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

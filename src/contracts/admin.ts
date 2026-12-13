@@ -30,6 +30,12 @@ const departmentName = z
 export const departmentInputSchema = z.object({
   name: departmentName,
   approverEmail: emailSchema,
+  /** ADR-0008 §7: optional; null (or absent) means the department has one approver. */
+  backupApproverEmail: emailSchema.nullable().default(null),
 });
+
+/** AC18.8: both addresses are already trimmed and lower-cased by `emailSchema`. */
+export const sameApprovers = (d: { approverEmail: string; backupApproverEmail: string | null }) =>
+  d.backupApproverEmail !== null && d.backupApproverEmail === d.approverEmail;
 
 export const adminIdParamSchema = z.object({ id: z.uuid() });

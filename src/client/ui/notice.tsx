@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ErrorCode } from "../api-error";
 import { useI18n } from "../i18n/provider";
 import { CheckGlyph, ClockGlyph, StopGlyph } from "./glyphs";
@@ -37,6 +38,19 @@ export function DeadlineNotice({ children }: { children: string }) {
     <div className="notice" role="note">
       <ClockGlyph />
       <p>{children}</p>
+    </div>
+  );
+}
+
+/** A standing problem of the document (not of the user's last action); read with the page. */
+export function StopNotice({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="notice notice--problem" role="note">
+      <StopGlyph />
+      <div>
+        <strong>{title}</strong>
+        {children}
+      </div>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { loginInputSchema } from "../contracts/auth";
 import type { ApiErrorCode } from "../contracts/errors";
 import type { Db } from "../db/client";
 import { sessions, users } from "../db/schema";
-import { APPROVAL_RULE, LOGIN_RULE } from "../domain/rate-limit";
+import { APPROVAL_RULE, LOGIN_RULE, RESEND_RULE } from "../domain/rate-limit";
 import { adminRoutes } from "./admin";
 import type { BlobStore } from "./blob-store";
 import { budgetRoutes } from "./budget";
@@ -50,6 +50,7 @@ export function createApp(
   const routes = new Hono<Env>()
     .use("*", originGuard(appOrigin))
     .use("/approvals/*", ipRateLimit(limiter, APPROVAL_RULE, now, trustProxy))
+    .use("/documents/:id/resend", ipRateLimit(limiter, RESEND_RULE, now, trustProxy, "resend"))
     .post("/auth/login", zValidator("json", loginInputSchema), async (c) => {
       const { email, password } = c.req.valid("json");
       // AC11.3 / R2: failures count per email + IP, so one attacker cannot lock others out.
