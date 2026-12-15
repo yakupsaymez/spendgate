@@ -57,3 +57,25 @@ Kanıt `backups/20261215T201655Z/drill-report.txt`:
 - `:56` `npm run check: PASS`, `:57` `npm run test:e2e: PASS` (raporun son satırı)
 
 Fixture testi drill'in ilk adımında koşar (`scripts/restore-drill.sh:213`); başarısız olsaydı drill `source fixture failed` ile dururdu ve rapor Phase A/B'ye ulaşmazdı.
+
+## ADR-0006 provası (`/slice-finish` adım 4a, 2026-12-15)
+
+`spendgate_dev_copy` (`pg_dump --format=custom spendgate_dev | pg_restore`): `__drizzle_migrations` 26 → `db:migrate` → 27; `admin_events_append_only` trigger'ı var; `db:check` "migration gate: database matches the journal". `spendgate_dev`: 26 → `db:migrate` → `db:check` aynı çıktı; son kayıt `27 | f82044dac4377280408992bf48fcd84499ad63c4114e8f0d7aee0e4ead463c9c | 1797364738085`. `dropdb spendgate_dev_copy`.
+
+## Canlı kontrol (onay 2026-12-16 00:02)
+
+Yığın `LLM_ADAPTER=fake COMPANY_TAX_ID=1234567890 npm run dev:server` + `npm run dev:client`, `spendgate.localhost:5175`, `spendgate_dev`. UI adımlarını eleştirmen yerleşik tarayıcıda, terminal ve `psql`'i ürün sahibi yürüttü.
+
+- `admin_events` 0'dan başladı; 9 satır, sırayla: `DEPARTMENT_CREATED`, `DEPARTMENT_UPDATED` (yedek `null` → `canli19-yedek@…`), `DEPARTMENT_UPDATED` (`before` = `after`), `DEPARTMENT_ARCHIVED`, `DEPARTMENT_UNARCHIVED`, `USER_CREATED`, `USER_PASSWORD_RESET` (`before`/`after` NULL), `USER_DISABLED`, `USER_ENABLED` (`role` iki tarafta `OPERATOR`). Hepsinde `actor_id` dolu.
+- Sır sorgusu (`scrypt|hash|password|sifre`) = 0.
+- Yeniden açmada boş şifreyle gönderim engellendi; eski şifre "eşleşmedi", yeni şifreyle giriş 200.
+- AC19.5: geri alınan departman yükleme seçicisinde göründü; `POST /documents` 201, `tevkifat.xml` `EINVOICE_XML` `EXTRACTED`; sonra elden çıkarıldı (`psql`: `DISCARDED | tevkifat.xml | Canli Kontrol 19`).
+- Listeden sapma: `temel-kdv-sifir.xml` Dilim 18'de POSTED olduğu için (`docs/discovery/slice-18.md:106`) F2 gereği 409 `DUPLICATE_FILE` alırdı; yerine `tests/fixtures/einvoice/tevkifat.xml` kullanıldı. Ön sorguda (ettn / invoice_no / file_sha256) yalnız `REJECTED | 1` vardı.
+- OPERATOR: Yönetim bağlantısı yok; `GET /admin/events` 403 `FORBIDDEN`.
+- Süzgeçler: Yeniden açıldı 1, Departman 5, Tümü 9; yeniden eskiye; Önceki/Sonraki pasif. Teyit pencerelerinde ilk odak Vazgeç, yeniden açmada şifre alanı.
+- EN: başlık, süzgeçler, olay adları, "No change", "Password only", "Re-enable…", "Restore…"; ham anahtar yok. "Sistem"/"System" bu veride görünmez (dev seed olay yazmaz); `tests/seed-production.test.ts` kapsar.
+- Gözlenen tuhaflıklar: #101 (süzgeç seçicilerinin erişilebilir adı "Tümü"), #102 (TR → EN'de DoneNotice önceki dilde kalır). Elden çıkarma sonrası seçimin sıradakine atlaması #95'te kayıtlı.
+
+## #93: `vite build` ana chunk
+
+`main` (`9f525f2`) `index-*.js` 503,95 kB (gzip 152,05 kB) → HEAD 512,53 kB (gzip 153,87 kB), +8,58 kB; karar 10 gereği bu dilimde düzeltilmez.
