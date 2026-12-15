@@ -13,13 +13,10 @@ import type { Db } from "../db/client";
 import {
   archiveDepartment,
   createDepartment,
-  createUser,
-  disableUser,
   listDepartments,
-  listUsers,
-  resetPassword,
   updateDepartment,
-} from "./admin-store";
+} from "./admin-departments-store";
+import { createUser, disableUser, listUsers, resetPassword } from "./admin-users-store";
 import { type Auth, type Env, SESSION_COOKIE } from "./session";
 
 /** FINANCE administration of departments, approvers and accounts (Slice 8, ADR-0004 §4). */

@@ -1,7 +1,8 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Role } from "../contracts/auth";
 import type { Db } from "../db/client";
-import { departments, sessions, users } from "../db/schema";
+import { sessions, users } from "../db/schema";
+import type { Tx } from "./document-store";
 import { isUniqueViolation } from "./duplicate-key";
 import { hashPassword } from "./password";
 
@@ -13,15 +14,7 @@ const userColumns = {
   disabledAt: users.disabledAt,
   createdAt: users.createdAt,
 };
-const departmentColumns = {
-  id: departments.id,
-  name: departments.name,
-  approverEmail: departments.approverEmail,
-  backupApproverEmail: departments.backupApproverEmail,
-  archivedAt: departments.archivedAt,
-};
 const EMAIL_UNIQUE = ["users_email_unique"];
-const DEPARTMENT_UNIQUE = ["departments_name_unique", "departments_name_ci_idx"];
 
 type AdminUserRow = {
   id: string;
@@ -30,7 +23,6 @@ type AdminUserRow = {
   disabledAt: Date | null;
   createdAt: Date;
 };
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Fail<E extends string> = { ok: false; error: E };
 
 const lockUser = async (tx: Tx, id: string) =>
@@ -83,7 +75,7 @@ export async function resetPassword(
 type DisableError = "NOT_FOUND" | "USER_DISABLED" | "LAST_FINANCE_ADMIN";
 
 /**
- * AC8.2/AC8.3: one-way disable. Every active FINANCE row is locked first, in id order (no
+ * AC8.2/AC8.3: disable. Every active FINANCE row is locked first, in id order (no
  * deadlock); a concurrent disable waits, and on wake-up PostgreSQL re-checks `disabled_at IS
  * NULL`, so the row the winner disabled drops out of the loser's set. Roles never change, so this
  * is the only path that lowers the number of active FINANCE accounts.
@@ -114,73 +106,5 @@ export function disableUser(
     if (!user) throw new Error("user update returned no row");
     await tx.delete(sessions).where(eq(sessions.userId, targetId));
     return { ok: true, user, endedOwnSession: targetId === actorId };
-  });
-}
-
-type DepartmentInput = { name: string; approverEmail: string; backupApproverEmail: string | null };
-
-export const listDepartments = (db: Db) =>
-  db.select(departmentColumns).from(departments).orderBy(asc(departments.name));
-
-const duplicateName = (err: unknown) => {
-  if (isUniqueViolation(err, DEPARTMENT_UNIQUE))
-    return { ok: false as const, error: "DEPARTMENT_ALREADY_EXISTS" as const };
-  throw err;
-};
-
-export async function createDepartment(db: Db, input: DepartmentInput) {
-  try {
-    const [department] = await db.insert(departments).values(input).returning(departmentColumns);
-    if (!department) throw new Error("department insert returned no row");
-    return { ok: true as const, department };
-  } catch (err) {
-    return duplicateName(err);
-  }
-}
-
-const lockDepartmentRow = async (tx: Tx, id: string) =>
-  (
-    await tx
-      .select({ archivedAt: departments.archivedAt })
-      .from(departments)
-      .where(eq(departments.id, id))
-      .for("update")
-  )[0];
-
-/** Name and approver of an active department; an archived one is frozen (AC8.4). */
-export async function updateDepartment(db: Db, id: string, input: DepartmentInput) {
-  try {
-    return await db.transaction(async (tx) => {
-      const row = await lockDepartmentRow(tx, id);
-      if (!row) return { ok: false as const, error: "NOT_FOUND" as const };
-      if (row.archivedAt !== null)
-        return { ok: false as const, error: "DEPARTMENT_ARCHIVED" as const };
-      const [department] = await tx
-        .update(departments)
-        .set(input)
-        .where(eq(departments.id, id))
-        .returning(departmentColumns);
-      if (!department) throw new Error("department update returned no row");
-      return { ok: true as const, department };
-    });
-  } catch (err) {
-    return duplicateName(err);
-  }
-}
-
-/** One-way archive; the UPDATE lock waits for writers holding the department FOR SHARE. */
-export function archiveDepartment(db: Db, id: string) {
-  return db.transaction(async (tx) => {
-    const row = await lockDepartmentRow(tx, id);
-    if (!row) return { ok: false as const, error: "NOT_FOUND" as const };
-    if (row.archivedAt !== null)
-      return { ok: false as const, error: "DEPARTMENT_ARCHIVED" as const };
-    const [department] = await tx
-      .update(departments)
-      .set({ archivedAt: new Date() })
-      .where(eq(departments.id, id))
-      .returning(departmentColumns);
-    if (!department) throw new Error("department update returned no row");
-    return { ok: true as const, department };
   });
 }
