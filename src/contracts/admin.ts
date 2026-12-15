@@ -54,6 +54,7 @@ export const ADMIN_EVENTS = [
 ] as const;
 export type AdminEvent = (typeof ADMIN_EVENTS)[number];
 export const ADMIN_SUBJECT_KINDS = ["USER", "DEPARTMENT"] as const;
+export type AdminSubjectKind = (typeof ADMIN_SUBJECT_KINDS)[number];
 
 /**
  * ADR-0012 §5: the only shapes `before`/`after` ever take. No password or hash field exists, and

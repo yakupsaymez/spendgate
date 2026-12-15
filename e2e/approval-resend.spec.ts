@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { E2E_FINANCE, E2E_OPERATOR } from "../playwright.config";
 import { failApprovalEmail, openEnvelope, resetDocuments, setBackupApprover } from "./support/db";
 import {
+  adminRow,
   announced,
   list,
   login,
@@ -45,7 +46,7 @@ test("AC18.8: FINANCE sets a backup approver; the same address twice is refused"
 }) => {
   await login(page, E2E_FINANCE);
   await page.getByRole("link", { name: tr.common.screens.admin }).click();
-  const row = page.getByRole("row").filter({ hasText: "Operations" });
+  const row = adminRow(page, "Operations");
   await row.getByRole("button", { name: tr.admin.actions.edit }).click();
   const dialog = page.getByRole("dialog", {
     name: tr.admin.departmentForm.editTitle("Operations"),

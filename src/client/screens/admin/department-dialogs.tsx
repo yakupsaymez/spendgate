@@ -6,6 +6,7 @@ import { useI18n } from "../../i18n/provider";
 import {
   useArchiveDepartment,
   useCreateDepartment,
+  useUnarchiveDepartment,
   useUpdateDepartment,
 } from "../../queries/admin";
 import { Field } from "../../ui/controls";
@@ -124,7 +125,32 @@ export function EditDepartmentDialog({
   );
 }
 
-/** One-way archive (AC8.4); confirmation like every irreversible action (DESIGN §8.5). */
+/** AC19.5: restore an archived department; a plain confirmation (DESIGN §8.8). */
+export function UnarchiveDepartmentDialog({
+  department,
+  onClose,
+  onDone,
+}: Props & { department: AdminDepartment }) {
+  const { t } = useI18n();
+  const f = t.admin.unarchiveForm;
+  const restore = useUnarchiveDepartment(department.id);
+  return (
+    <ConfirmDialog
+      title={f.title(department.name)}
+      ok={f.ok}
+      onConfirm={() =>
+        restore.mutate(undefined, { onSuccess: () => onDone(t.admin.done.departmentUnarchived) })
+      }
+      onClose={onClose}
+      pending={restore.isPending}
+      error={restore.isError ? errorCodeOf(restore.error) : null}
+    >
+      <p>{f.body}</p>
+    </ConfirmDialog>
+  );
+}
+
+/** Archive (AC8.4); confirmation like every money-stopping action (DESIGN §8.5). */
 export function ArchiveDepartmentDialog({
   department,
   onClose,

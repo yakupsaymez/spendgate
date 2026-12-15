@@ -38,7 +38,8 @@ test.beforeAll(async () => {
     // CASCADE (tests/db-guard.ts:24) also empties every table that references these.
     await truncateTestTables(db, ["users", "departments", "documents", "budget_envelopes"]);
     await seedFirstFinance(db, FINANCE);
-    // K2: every public table is empty except the one FINANCE account; drizzle's own schema stays.
+    // K2: every public table is empty except the one FINANCE account and its SYSTEM USER_CREATED
+    // event (ADR-0012 §2); drizzle's own schema stays.
     const tables = await db.execute<{ name: string }>(sql`SELECT table_name AS name
       FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`);
     expect(tables.length).toBeGreaterThan(5);
@@ -46,7 +47,7 @@ test.beforeAll(async () => {
       const [row] = await db.execute<{ n: number }>(
         sql.raw(`SELECT count(*)::int AS n FROM "${name}"`),
       );
-      expect(row?.n, name).toBe(name === "users" ? 1 : 0);
+      expect(row?.n, name).toBe(name === "users" || name === "admin_events" ? 1 : 0);
     }
     const [fin] = await db.execute<{ role: string }>(sql`SELECT role FROM users`);
     expect(fin?.role).toBe("FINANCE");

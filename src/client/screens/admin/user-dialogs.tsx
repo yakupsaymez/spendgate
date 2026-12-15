@@ -4,7 +4,12 @@ import { ROLES, type Role } from "../../../contracts/auth";
 import type { AdminUser } from "../../api";
 import { type ErrorCode, errorCodeOf } from "../../api-error";
 import { useI18n } from "../../i18n/provider";
-import { useCreateUser, useDisableUser, useResetPassword } from "../../queries/admin";
+import {
+  useCreateUser,
+  useDisableUser,
+  useEnableUser,
+  useResetPassword,
+} from "../../queries/admin";
 import { Field } from "../../ui/controls";
 import { ConfirmDialog } from "../../ui/dialog";
 
@@ -121,7 +126,36 @@ export function ResetPasswordDialog({ user, onClose, onDone }: Props & { user: A
   );
 }
 
-/** AC8.2/AC8.3: one-way disable; the last active FINANCE account answers 409 here. */
+/** AC19.4: a disabled account comes back only with a new password (ADR-0012 §7). */
+export function EnableUserDialog({ user, onClose, onDone }: Props & { user: AdminUser }) {
+  const { t } = useI18n();
+  const f = t.admin.enableForm;
+  const enable = useEnableUser(user.id);
+  const [password, setPassword] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const onConfirm = () => {
+    const parsed = resetPasswordSchema.safeParse({ password });
+    setInvalid(!parsed.success);
+    if (parsed.success) {
+      enable.mutate(parsed.data.password, { onSuccess: () => onDone(t.admin.done.userEnabled) });
+    }
+  };
+  return (
+    <ConfirmDialog
+      title={f.title(user.email)}
+      ok={f.ok}
+      onConfirm={onConfirm}
+      onClose={onClose}
+      pending={enable.isPending}
+      error={problem(invalid, enable.error)}
+    >
+      <p>{f.body}</p>
+      <PasswordField label={f.password} value={password} onChange={setPassword} />
+    </ConfirmDialog>
+  );
+}
+
+/** AC8.2/AC8.3: disable; the last active FINANCE account answers 409 here. */
 export function DisableUserDialog({ user, onClose, onDone }: Props & { user: AdminUser }) {
   const { t } = useI18n();
   const f = t.admin.disableForm;
