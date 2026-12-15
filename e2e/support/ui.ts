@@ -36,7 +36,6 @@ export const list = (page: Page) => page.getByRole("tabpanel", { name: tr.desk.l
 export const history = (page: Page) =>
   sheet(page).getByRole("region", { name: tr.documents.pane.history });
 
-/** Something the screen said in a polite live region. */
 /**
  * A row of the Admin screen's Departments or Users table. Slice 19's event log repeats names and
  * e-mails, so a page-wide row search would match its rows too.
@@ -45,6 +44,7 @@ const MANAGED = new RegExp(`^(${tr.admin.departments.title}|${tr.admin.users.tit
 export const adminRow = (page: Page, text: string) =>
   page.getByRole("region", { name: MANAGED }).getByRole("row").filter({ hasText: text });
 
+/** Something the screen said in a polite live region. */
 export const announced = (page: Page, text: string) =>
   expect(page.getByRole("status").filter({ hasText: text })).toHaveCount(1);
 

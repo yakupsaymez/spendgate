@@ -36,3 +36,24 @@ Keşif 2026-12-15'te `main` (`9f525f2`) üzerinde, `0 diff` iken yapıldı.
 8. `POST /admin/departments/:id/unarchive`: aktif 409 `DEPARTMENT_ACTIVE`, yok 404; geçmiş satırlara dokunulmaz.
 9. `GET /admin/events?page&pageSize&event&subjectKind` (1–100, varsayılan 25; yeniden eskiye); yanıt Zod kontratından geçer, `before`/`after` yalnız anlık görüntü alanlarını taşır.
 10. `src/domain/` değişmez. #93 düzeltilmez; PR gövdesine `vite build` ana chunk boyutu önce/sonra yazılır. 15 dosya sınırı aşılır (Dilim 17–18 emsali).
+
+## Kapanış kanıtı (`/slice-finish` adım 1a, 2026-12-15)
+
+`node scripts/check-skips.mjs --changed main` çıktısı:
+
+```
+check-skips: 1 problem(s)
+  tests/restore-drill-fixture.test.ts: geçen=0 atlanan=1 başarısız=0
+```
+
+Test `ci: skip` ile allowlist'te (#47) ve yalnız `SPENDGATE_DRILL_FIXTURE=1` ile, yani `npm run drill:restore` içinde koşar. Ürün sahibi kararı: adım 1a aşağıdaki drill raporuyla geçer; `check-skips` ve allowlist değişmez, `--changed`'ın drill kanıtını tanımaması #47'ye yorum olarak yazıldı.
+
+Kanıt `backups/20261215T201655Z/drill-report.txt`:
+
+- `:3` `commit: f3b624d2f5818ba36f1efd257177d10ab943cadc` (bu kapanıştaki düzeltmeden önceki HEAD)
+- `:4` `mode: fixture (spendgate_drill_src_test -> spendgate_restore_drill_test)`
+- `:10` `rows public.admin_events = 1`
+- `:51` `rejected: UPDATE admin_events`, `:52` `rejected: DELETE FROM admin_events`
+- `:56` `npm run check: PASS`, `:57` `npm run test:e2e: PASS` (raporun son satırı)
+
+Fixture testi drill'in ilk adımında koşar (`scripts/restore-drill.sh:213`); başarısız olsaydı drill `source fixture failed` ile dururdu ve rapor Phase A/B'ye ulaşmazdı.
