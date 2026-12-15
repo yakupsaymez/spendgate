@@ -215,7 +215,7 @@ for state in POSTED REVERSED QUARANTINED EXPIRED RESERVED; do
   [ "$(q "$SRC_URL" "SELECT count(*) FROM documents WHERE status = '$state'")" -gt 0 ] ||
     fail "source has no $state document"
 done
-for table in reservations ledger_entries audit_events; do
+for table in reservations ledger_entries audit_events admin_events; do
   [ "$(q "$SRC_URL" "SELECT count(*) FROM $table")" -gt 0 ] || fail "source $table is empty"
 done
 [ "$(q "$SRC_URL" "SELECT count(*) FROM documents WHERE file_storage_key IS NOT NULL")" -gt 0 ] ||
@@ -253,6 +253,8 @@ USD_ID="$(q "$DST_URL" "SELECT id FROM documents WHERE status = 'QUARANTINED' AN
   expect_rejected "DELETE FROM ledger_entries" "DELETE FROM ledger_entries" "ledger_entries is append-only"
   expect_rejected "UPDATE audit_events" "UPDATE audit_events SET event = event" "audit_events is append-only"
   expect_rejected "DELETE FROM audit_events" "DELETE FROM audit_events" "audit_events is append-only"
+  expect_rejected "UPDATE admin_events" "UPDATE admin_events SET event = event" "admin_events is append-only"
+  expect_rejected "DELETE FROM admin_events" "DELETE FROM admin_events" "admin_events is append-only"
   expect_rejected "USD document promoted to EXTRACTED" \
     "UPDATE documents SET status = 'EXTRACTED', quarantine_reason = NULL WHERE id = '$USD_ID'" \
     "documents_passed_currency_try"
