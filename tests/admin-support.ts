@@ -40,6 +40,10 @@ export const disable = (id: string, cookie = ctx.financeCookie) =>
   ctx.client.admin.users[":id"].disable.$post({ param: { id } }, as(cookie));
 export const resetPassword = (id: string, password: string, cookie = ctx.financeCookie) =>
   ctx.client.admin.users[":id"].password.$post({ param: { id }, json: { password } }, as(cookie));
+export const enable = (id: string, password: string, cookie = ctx.financeCookie) =>
+  ctx.client.admin.users[":id"].enable.$post({ param: { id }, json: { password } }, as(cookie));
+export const events = (query: Record<string, string>, cookie = ctx.financeCookie) =>
+  ctx.client.admin.events.$get({ query }, as(cookie));
 export const createUser = (json: {
   email: string;
   role: "OPERATOR" | "FINANCE";

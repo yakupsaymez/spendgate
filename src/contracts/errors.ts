@@ -40,6 +40,10 @@ export const API_ERROR_CODES = [
   "RESEND_LIMIT_REACHED",
   /** AC18.8: the backup approver must be a different address. */
   "BACKUP_SAME_AS_PRIMARY",
+  /** ADR-0012 §7: only a disabled account can be re-enabled. */
+  "USER_ACTIVE",
+  /** ADR-0012 §8: only an archived department can be restored. */
+  "DEPARTMENT_ACTIVE",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   check,
+  index,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -9,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { ADMIN_EVENTS, ADMIN_SUBJECT_KINDS } from "../contracts/admin";
 import { ROLES } from "../contracts/auth";
 
 /** Identity tables (users, sessions, departments); re-exported by `schema.ts`. */
@@ -52,6 +55,38 @@ export const departments = pgTable(
     check(
       "departments_backup_differs",
       sql`${t.backupApproverEmail} IS NULL OR lower(${t.backupApproverEmail} COLLATE "C") <> lower(${t.approverEmail} COLLATE "C")`,
+    ),
+  ],
+);
+
+export const adminEvent = pgEnum("admin_event", ADMIN_EVENTS);
+export const adminSubjectKind = pgEnum("admin_subject_kind", ADMIN_SUBJECT_KINDS);
+
+/**
+ * ADR-0012 §1: append-only trail of user and department administration (UPDATE/DELETE rejected by
+ * the `admin_events_append_only` trigger). `before`/`after` hold only the snapshot shapes of
+ * `src/contracts/admin.ts`, never password material (§5).
+ */
+export const adminEvents = pgTable(
+  "admin_events",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    // NULL = SYSTEM: only the production seed's first FINANCE account (§2).
+    actorId: uuid("actor_id").references(() => users.id),
+    subjectKind: adminSubjectKind("subject_kind").notNull(),
+    // No foreign key: the subject is a user or a department.
+    subjectId: uuid("subject_id").notNull(),
+    event: adminEvent("event").notNull(),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("admin_events_created_idx").on(t.createdAt, t.id),
+    index("admin_events_subject_idx").on(t.subjectId, t.id),
+    check(
+      "admin_events_actor_required",
+      sql`${t.actorId} IS NOT NULL OR ${t.event} = 'USER_CREATED'`,
     ),
   ],
 );

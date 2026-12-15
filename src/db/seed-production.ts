@@ -2,6 +2,7 @@ import { count, sql } from "drizzle-orm";
 import { z } from "zod";
 import { newPasswordSchema } from "../contracts/admin";
 import { emailSchema } from "../contracts/auth";
+import { recordAdminEvent, userSnapshot } from "../server/admin-events";
 import { hashPassword } from "../server/password";
 import { createDb, type Db } from "./client";
 import { users } from "./schema";
@@ -53,7 +54,25 @@ export async function seedFirstFinance(
     if (existing > 0) {
       throw new Error(`refusing to seed: the database already has ${existing} user(s)`);
     }
-    await tx.insert(users).values({ email: email.toLowerCase(), passwordHash, role: "FINANCE" });
+    const [user] = await tx
+      .insert(users)
+      .values({ email: email.toLowerCase(), passwordHash, role: "FINANCE" })
+      .returning({
+        id: users.id,
+        email: users.email,
+        role: users.role,
+        disabledAt: users.disabledAt,
+      });
+    if (!user) throw new Error("user insert returned no row");
+    // ADR-0012 §2: the only event with no actor (SYSTEM); the snapshot carries no password.
+    await recordAdminEvent(tx, {
+      actorId: null,
+      subjectKind: "USER",
+      subjectId: user.id,
+      event: "USER_CREATED",
+      before: null,
+      after: userSnapshot(user),
+    });
   });
 }
 
