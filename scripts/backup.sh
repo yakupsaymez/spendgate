@@ -59,6 +59,7 @@ for entry in \
   "TABLE DATA drizzle __drizzle_migrations" \
   "TRIGGER public ledger_entries ledger_entries_append_only" \
   "TRIGGER public audit_events audit_events_append_only" \
+  "TRIGGER public admin_events admin_events_append_only" \
   "FUNCTION public reject_append_only_mutation"; do
   printf '%s\n' "$TOC" | grep -q -- "$entry" || fail "dump is missing: $entry"
 done

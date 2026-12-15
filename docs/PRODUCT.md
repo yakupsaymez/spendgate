@@ -16,7 +16,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 | Aktör | Kimlik | Yetki | Ref |
 |---|---|---|---|
 | OPERATOR | Yerel oturum (HTTP-only cookie) | Belge yükler, karantinayı düzeltir, DISCARD eder, onaya sunar | [AC0.1] [AC1.11] |
-| FINANCE | Yerel oturum | Zarf limiti, dönem kapatma, REVERSE, defter/CSV, kullanıcı ve departman yönetimi | [AC4.8] [AC8.1] [AC10.3] |
+| FINANCE | Yerel oturum | Zarf limiti, dönem kapatma, REVERSE, defter/CSV, kullanıcı ve departman yönetimi (yeniden açma ve geri alma dahil), yönetim olay kaydı | [AC4.8] [AC8.1] [AC10.3] [AC19.4] [AC19.5] [AC19.6] |
 | APPROVER | Hesap yok; e-postayla gelen tek kullanımlık, süreli link | Departmanın onaycısı ya da isteğe bağlı yedek onaycısı; ikisinden ilk karar veren geçerlidir; yalnız APPROVE / REJECT | [AC4.4] [AC11.4] [ADR-0008 §7] [AC18.5] |
 | SYSTEM | Ayrıştırma: OPERATOR'ün yükleme isteği içinde senkron çalışır; arka plan işçisi API süreci içindedir | Yükleme isteğinde LLM ayrıştırmasını doğrulayıp sonucu kaydeder; e-Fatura XML'ini aynı istek içinde LLM çağırmadan ayrıştırır; işçide süre aşımı, outbox teslimatı, oturum temizliği | [AC9.1] [ADR-0005 §7] [ADR-0007 §2] [ADR-0008 §3] [AC15.1] |
 | LLM | `LLMExtractorPort` arkasında | Güvenilmeyen veri üretir; hiçbir karar vermez | [ADR-0002 §7] [ADR-0002 §8] |
@@ -40,6 +40,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 | `outbox_messages` | `kind = APPROVAL_LINK`, alıcı, gövde, `approval_token_id`, `sent_at`, `attempt_count`, `next_attempt_at`, `last_error` | [ADR-0005 §1] [ADR-0005 §4] |
 | `ledger_entries` | `envelope_id`, `document_id`, `amount_minor` (±), `currency`, `kind` (POSTING \| REVERSAL), `reverses_entry_id` (tekil), `actor_id`, `reason` | [ADR-0002 §5] [ADR-0003 §3] |
 | `audit_events` | yalnız ekleme: belge, aktör (SYSTEM için boş), olay, `before` / `after` | [ADR-0002 §5] [AC1.8] |
+| `admin_events` | yalnız ekleme: aktör (SYSTEM için boş, yalnız `USER_CREATED`'da), hedef türü (`USER` \| `DEPARTMENT`) ve kimliği, olay, `before` / `after` anlık görüntüsü (şifre ve hash yok) | [ADR-0012 §1] [ADR-0012 §5] [AC19.1] [AC19.2] |
 
 ## 4. Durum Makinesi
 
@@ -136,7 +137,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **A10** Kilit sırası: `departments FOR SHARE` → zarf → belge → rezervasyonun bütün token'ları (`ORDER BY id`). Departman adımı yalnız SUBMIT ve yeniden gönderimdedir; karar ve SLA zarftan başlar. [ADR-0011 §2] [AC18.6]
 
 ### Defter (L)
-- **L1** `ledger_entries` ve `audit_events` yalnız ekleme alır; UPDATE/DELETE DB trigger'ıyla reddedilir. [ADR-0002 §5] [AC4.6]
+- **L1** `ledger_entries`, `audit_events` ve `admin_events` yalnız ekleme alır; UPDATE/DELETE DB trigger'ıyla reddedilir. [ADR-0002 §5] [AC4.6] [ADR-0012 §1] [AC19.2]
 - **L2** POSTING `+net_minor`'dır; REVERSAL orijinalin birebir negatifidir ve orijinalle aynı zarfa yazılır. [ADR-0002 §5] [AC5.5]
 - **L3** Bir kayda en fazla bir ters kayıt atılır (`reverses_entry_id` tekil); kısmi ters kayıt yoktur. [ADR-0002 §5] [AC5.6]
 - **L4** REVERSE yalnız FINANCE ve boş olmayan gerekçeyle yapılır: OPERATOR 403, boş gerekçe 422, ikinci ters kayıt 409. [AC5.6]
@@ -153,6 +154,9 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **U4** Arşivli departmana belge yüklenemez (409 `DEPARTMENT_ARCHIVED`); geçmiş defter ve audit okunabilir kalır. [AC8.4]
 - **U5** Şifre yenilenince eski şifre ve eski oturumlar 401 alır. [AC8.5]
 - **U6** Departmana isteğe bağlı yedek onaycı tanımlanır; asıl onaycıyla aynı adres (harf duyarsız) 422 `BACKUP_SAME_AS_PRIMARY` alır. [AC18.8]
+- **U7** FINANCE pasif kullanıcıyı yalnız yeni şifreyle yeniden açar; eski şifre ve eski oturumlar 401 alır, rol değişmez. Aktif hesap 409 `USER_ACTIVE` alır. [AC19.4] [ADR-0012 §7]
+- **U8** FINANCE arşivli departmanı geri alır; departmana yeniden belge yüklenebilir, geçmiş kayıtlar değişmez. Aktif departman 409 `DEPARTMENT_ACTIVE` alır. [AC19.5] [ADR-0012 §8]
+- **U9** Her yönetim işlemi (kullanıcı açma, şifre yenileme, pasife alma, yeniden açma; departman açma, güncelleme, arşivleme, geri alma) olayıyla aynı transaction'da `admin_events`'e aktör, hedef ve önce/sonra anlık görüntüsüyle yazılır; olay yazılamazsa işlem geri alınır. Onaycı ve yedek onaycı değişikliği departman güncellemesidir; değişiklik içermeyen güncelleme de yazılır. Yedek onaycı alanını göndermeyen güncelleme yedeği siler ve bu `x → null` olarak kaydedilir (#94 bilinçli kabul). Production seed ilk FINANCE için aktörsüz (SYSTEM) `USER_CREATED` yazar. FINANCE olay kaydını sayfalı (1–100, varsayılan 25, yeniden eskiye) ve olay ya da hedef türüne göre süzülmüş okur; `before`/`after` yalnız anlık görüntü alanlarını taşır; OPERATOR 403 alır. [AC19.1] [AC19.3] [AC19.6] [ADR-0012 §2] [ADR-0012 §3] [ADR-0012 §4] [ADR-0012 §6] [ADR-0012 §9]
 
 ### Outbox ve işçi (O)
 - **O1** Teslimat lease ile üç adımdır: TX1 `FOR UPDATE SKIP LOCKED` ile satırı alıp lease yazar; SMTP transaction dışında çağrılır; TX2 sonucu `attempt_count` fencing'iyle yazar. [ADR-0005 §1] [AC11.2]
@@ -249,7 +253,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 | Oturum ömrü 12 saattir. | [#42] |
 | Onay token'ının DB'de yalnız SHA-256 hash'i saklanır. | [#42] |
 | FINANCE'in belirlediği yeni şifre 12–256 karakterdir. | [#42] |
-| Pasif kullanıcıya pasifleştirme/şifre yenileme 409 `USER_DISABLED`; pasifleştirme tek yönlüdür. | [#42] |
+| Pasif kullanıcıya pasifleştirme/şifre yenileme 409 `USER_DISABLED`. | [#42] |
 | Departman adı büyük/küçük harfe duyarsız tekildir (409 `DEPARTMENT_ALREADY_EXISTS`); e-posta tekildir (409 `EMAIL_ALREADY_EXISTS`). | [#42] |
 | İşçi turu 60 sn'dir; outbox partisi 20 satırdır. | [#43] |
 | Zaman damgaları UTC `timestamptz` saklanır, Europe/Istanbul gösterilir. | [#43] |

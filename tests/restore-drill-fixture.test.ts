@@ -67,13 +67,21 @@ describe.skipIf(!enabled)("restore drill source fixture", () => {
     expect((await s.detail(expired.id)).status).toBe("EXPIRED");
     expect((await s.detail(open.id)).status).toBe("RESERVED");
 
+    // Slice 19: an administration action, so the drill sees admin_events rows and its trigger.
+    const dept = await h.client.admin.departments.$post(
+      { json: { name: "Restore drill", approverEmail: "drill-approver@test.local" } },
+      { headers: { cookie: h.financeCookie } },
+    );
+    expect(dept.status).toBe(201);
+
     const [counts] = (await h.conn.db.execute(sql`
       SELECT
         (SELECT count(*) FROM reservations)::int AS reservations,
         (SELECT count(*) FROM ledger_entries)::int AS ledger,
-        (SELECT count(*) FROM audit_events)::int AS audit
-    `)) as unknown as { reservations: number; ledger: number; audit: number }[];
-    expect(counts).toMatchObject({ reservations: 4, ledger: 3 });
+        (SELECT count(*) FROM audit_events)::int AS audit,
+        (SELECT count(*) FROM admin_events)::int AS admin
+    `)) as unknown as { reservations: number; ledger: number; audit: number; admin: number }[];
+    expect(counts).toMatchObject({ reservations: 4, ledger: 3, admin: 1 });
     expect(counts?.audit).toBeGreaterThan(0);
 
     // Every upload with a PDF signature is stored since Slice 9 (src/server/documents.ts), the

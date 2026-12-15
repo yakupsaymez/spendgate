@@ -152,6 +152,8 @@ export const labels = {
       fix: "Önce başka bir Finans hesabı açın.",
     },
     USER_DISABLED: { what: "Hesap pasif.", fix: "Listeyi yenileyin." },
+    USER_ACTIVE: { what: "Hesap zaten aktif.", fix: "Listeyi yenileyin." },
+    DEPARTMENT_ACTIVE: { what: "Departman zaten aktif.", fix: "Listeyi yenileyin." },
     FILE_TOO_LARGE: {
       what: "Dosya çok büyük.",
       fix: "PDF en çok 10 MB, PNG/JPEG ve e-Fatura XML en çok 5 MB olabilir.",

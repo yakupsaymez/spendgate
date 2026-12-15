@@ -1,4 +1,11 @@
-import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import type { AdminEvent, AdminSubjectKind } from "../../contracts/admin";
 import type { Role } from "../../contracts/auth";
 import { api } from "../api";
 import { call, failure } from "../api-error";
@@ -6,6 +13,8 @@ import { signOutLocally } from "../session";
 
 const USERS_KEY = ["admin", "users"] as const;
 const DEPARTMENTS_KEY = ["admin", "departments"] as const;
+// Every administration action adds a row to the trail (ADR-0012), so each one refreshes it.
+const EVENTS_KEY = ["admin", "events"] as const;
 type DepartmentInput = { name: string; approverEmail: string; backupApproverEmail: string | null };
 
 export function useAdminUsers() {
@@ -32,7 +41,7 @@ export function useAdminDepartments() {
 
 /** A department change shows up in every selector and read model that names departments. */
 const refreshDepartments = (qc: QueryClient) => {
-  for (const key of [DEPARTMENTS_KEY, ["departments"], ["envelopes"], ["desk"]]) {
+  for (const key of [DEPARTMENTS_KEY, EVENTS_KEY, ["departments"], ["envelopes"], ["desk"]]) {
     void qc.invalidateQueries({ queryKey: key });
   }
 };
@@ -73,6 +82,23 @@ export function useArchiveDepartment(id: string) {
   });
 }
 
+/** AC19.5: an archived department takes documents again. */
+export function useUnarchiveDepartment(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await call(() => api.admin.departments[":id"].unarchive.$post({ param: { id } }));
+      if (res.status !== 200) throw await failure(res);
+      return res.json();
+    },
+    onSuccess: () => refreshDepartments(qc),
+  });
+}
+
+const refreshUsers = (qc: QueryClient) => {
+  for (const key of [USERS_KEY, EVENTS_KEY]) void qc.invalidateQueries({ queryKey: key });
+};
+
 export function useCreateUser() {
   const qc = useQueryClient();
   return useMutation({
@@ -81,15 +107,52 @@ export function useCreateUser() {
       if (res.status !== 201) throw await failure(res);
       return res.json();
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: USERS_KEY }),
+    onSuccess: () => refreshUsers(qc),
+  });
+}
+
+/** AC19.4: a disabled account comes back only with a new password. */
+export function useEnableUser(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (password: string) => {
+      const res = await call(() =>
+        api.admin.users[":id"].enable.$post({ param: { id }, json: { password } }),
+      );
+      if (res.status !== 200) throw await failure(res);
+      return res.json();
+    },
+    onSuccess: () => refreshUsers(qc),
   });
 }
 
 /** An admin action that ended the caller's own session signs the browser out at once. */
 const afterAccountChange = (qc: QueryClient, ended: boolean, passwordChanged: boolean) => {
   if (ended) signOutLocally(qc, passwordChanged);
-  else void qc.invalidateQueries({ queryKey: USERS_KEY });
+  else refreshUsers(qc);
 };
+
+type EventQuery = {
+  page: string;
+  pageSize: string;
+  event?: AdminEvent;
+  subjectKind?: AdminSubjectKind;
+};
+
+/** AC19.6: one page of the administration trail, newest first. */
+export function useAdminEvents(query: EventQuery) {
+  return useQuery({
+    queryKey: [...EVENTS_KEY, query],
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const res = await call(() => api.admin.events.$get({ query }));
+      if (res.status !== 200) throw await failure(res);
+      const body = await res.json();
+      if (!("rows" in body)) throw await failure(res);
+      return body;
+    },
+  });
+}
 
 export function useResetPassword(id: string) {
   const qc = useQueryClient();

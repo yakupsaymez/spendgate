@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { E2E_FINANCE, E2E_OPERATOR } from "../playwright.config";
 import { isolateAdminFixtures, resetDocuments } from "./support/db";
 import {
+  adminRow,
   announced,
   login,
   logout,
@@ -23,7 +24,7 @@ test.beforeAll(async () => {
   await isolateAdminFixtures();
 });
 
-const rowOf = (page: Page, text: string) => page.getByRole("row").filter({ hasText: text });
+const rowOf = adminRow;
 
 /**
  * Opens a row action's dialog; returns it and its confirm click. A pure confirmation starts on

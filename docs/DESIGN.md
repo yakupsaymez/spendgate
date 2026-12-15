@@ -365,7 +365,7 @@ Kurallar:
 - Renk yalnız `var(--…)`; boşluk yalnız `var(--…)`, `0`, `auto`; `calc()` içinde yalnız `var()`. TSX'te `style` niteliği yok (Faz B'de `check-boundaries` ile kilitlenir).
 
 ### 8.5 Teyit ve hover
-- Teyit penceresi yalnız SUBMIT, DISCARD, APPROVE, REJECT, REVERSE ve yönetimde ARCHIVE, DISABLE için; ilk odak Vazgeç; tek tuşla tamamlanmaz. Limit kaydetme modalsızdır (yeni "kullanılabilir" satır içinde görünür). Yönetim formları (yeni departman, düzenle, yeni kullanıcı, şifre yenile) aynı pencere iskeletini kullanır (§8.8).
+- Teyit penceresi yalnız SUBMIT, DISCARD, APPROVE, REJECT, REVERSE ve yönetimde ARCHIVE, DISABLE ve geri alma (UNARCHIVE) için; ilk odak Vazgeç; tek tuşla tamamlanmaz. Limit kaydetme modalsızdır (yeni "kullanılabilir" satır içinde görünür). Yönetim formları (yeni departman, düzenle, yeni kullanıcı, şifre yenile, yeniden aç) aynı pencere iskeletini kullanır (§8.8).
 - Dönem kapatma (Dilim 10, AC10.3) geri alınamaz; bu yüzden ConfirmDialog ister: ilk odak Vazgeç, onay düğmesi "Dönemi kapat".
 - Hover yalnız zemin tonunu değiştirir; hover'la açılan içerik ve `title` niteliği yoktur.
 
@@ -388,7 +388,7 @@ Kurallar:
 - Yalnız linkle açılır; klavye kısayolu yok. Kalan süre düz metindir. Onayla/Reddet teyit penceresiyle.
 - Karar sonrası makbuz; süresi dolmuş/kullanılmış link (410) ve geçersiz link (404) ayrı ekranlar. Kimlik yerine yalnız rol gösterilir.
 
-### 8.8 Yönetim (FINANCE, Dilim 8)
+### 8.8 Yönetim (FINANCE, Dilim 8; geri alma ve olay kaydı Dilim 19)
 - Adres `/?view=admin`; üst çubukta "Bütçe · Yönetim" sekmeleri. Düz sol tık sayfayı yenilemeden geçer (`pushState`), değiştirici tuşlu tık tarayıcıya bırakılır; F5 görünümü korur. OPERATOR bu adresi açarsa URL köke döner.
 - Tek kaydırmalı sütun (24 px üst, 32 px yan, 72 px alt; ≤900 px'te 16 px), iki bölüm arası 40 px. Bölüm başlığı 16 px / 600 + gri "· N" sayısı; sağında tek ikincil küçük düğme.
 ```
@@ -396,16 +396,23 @@ Kurallar:
 │ Departmanlar · 3                                           [Yeni departman…]       │
 │  Ad          Onaycı e-postası          Durum     Eylemler                          │
 │  Operations  approver@…                Aktif     [Düzenle…] [Arşivle…]             │
-│  Facilities  facilities-approver@…     Arşivli                                     │
+│  Facilities  facilities-approver@…     Arşivli   [Geri al…]                        │
 │ Kullanıcılar · 3                                            [Yeni kullanıcı…]       │
 │  E-posta              Rol       Durum   Açılış             Eylemler                │
 │  finance@… (siz)      Finans    Aktif   07.12.2026 10:00   [Şifre yenile…] [Pasife al…] │
-│  eski@…               Operatör  Pasif   01.12.2026 09:00                           │
+│  eski@…               Operatör  Pasif   01.12.2026 09:00   [Yeniden aç…]           │
+│ Olay kaydı · 42                     Olay [Tümü ▾]  Hedef [Tümü ▾]                   │
+│  Zaman             Aktör        Olay                Hedef        Değişiklik          │
+│  15.12.2026 10:02  finance@…    Departman güncel.   Operations   Yedek: b@… → —      │
+│  15.12.2026 10:01  finance@…    Yeniden açıldı      eski@…       Durum: Pasif → Aktif│
+│  07.12.2026 09:00  Sistem       Kullanıcı açıldı    finance@…    Rol: Finans         │
+│  ‹ Önceki   1 / 2   Sonraki ›                                                       │
 └────────────────────────────────────────────────────────────────────────────────────┘
 ```
-- Tablolar `.tbl` ilkelidir. Rol ve durum düz metindir; "Arşivli" ve "Pasif" gri (`.mute`), rozet ya da renk yoktur. Arşivli/pasif satırda eylem düğmesi yoktur (işlemler tek yönlüdür).
-- Bütün formlar `ConfirmDialog` + `Field` ile açılır; değerler göndermeden önce `src/contracts/admin.ts` şemasıyla doğrulanır. Şifre alanları `type="password"`, `autocomplete="new-password"`; pencere her açılışta boş başlar. Form penceresinde ilk odak ilk alandadır; yalnız teyit olan ARCHIVE ve DISABLE pencerelerinde Vazgeç'tedir.
-- Hatalar pencere içinde `ErrorNotice` ile (kırmızı yalnız engelleyen bilgi, §5): `LAST_FINANCE_ADMIN`, `EMAIL_ALREADY_EXISTS`, `DEPARTMENT_ALREADY_EXISTS`, `DEPARTMENT_ARCHIVED`, `USER_DISABLED`. Başarı, sayfa başında `DoneNotice` canlı bölgesinde duyurulur.
+- Tablolar `.tbl` ilkelidir. Rol ve durum düz metindir; "Arşivli" ve "Pasif" gri (`.mute`), rozet ya da renk yoktur. Arşivli satırın tek eylemi "Geri al…", pasif satırın tek eylemi "Yeniden aç…"tır (Dilim 19, ADR-0012 §7–§8).
+- Bütün formlar `ConfirmDialog` + `Field` ile açılır; değerler göndermeden önce `src/contracts/admin.ts` şemasıyla doğrulanır. Şifre alanları `type="password"`, `autocomplete="new-password"`; pencere her açılışta boş başlar. Form penceresinde (yeniden açma dahil: yeni şifre zorunludur) ilk odak ilk alandadır; yalnız teyit olan ARCHIVE, DISABLE ve geri alma pencerelerinde Vazgeç'tedir.
+- Hatalar pencere içinde `ErrorNotice` ile (kırmızı yalnız engelleyen bilgi, §5): `LAST_FINANCE_ADMIN`, `EMAIL_ALREADY_EXISTS`, `DEPARTMENT_ALREADY_EXISTS`, `DEPARTMENT_ARCHIVED`, `USER_DISABLED`, `USER_ACTIVE`, `DEPARTMENT_ACTIVE`. Başarı, sayfa başında `DoneNotice` canlı bölgesinde duyurulur.
+- **Olay kaydı** (AC19.6) üçüncü bölümdür: başlık satırında iki seçici (Olay, Hedef; "Tümü" varsayılan), sayfa başına 25 satır, yeniden eskiye; altında Önceki / Sonraki. Süzgeç değişince sayfa 1'e döner. Aktör yoksa gri "Sistem" yazar. Değişiklik sütunu gri tek satırdır: değişen her alan `Alan: önce → sonra`; durum alanları "Aktif / Pasif / Arşivli" diye okunur; açılış olayı yalnız rolü ya da onaycıyı, şifre olayı "Yalnız şifre", değişmeyen güncelleme "Değişiklik yok" der. Ham jsonb gösterilmez. Olay kaydı ad ve e-postaları tekrarladığı için testler satırları Departmanlar/Kullanıcılar bölgelerinden arar.
 - Kendi hesabını pasife alma ya da kendi şifresini yenileme oturumu bitirir: önbellek temizlenir, URL köke döner, giriş formu görünür (şifre yenilemede "Şifreniz değişti" notu).
 - Arşivli departman her yerde adıyla okunur, yanına gri "(arşivli)" yazılır (liste, detay, bütçe, onay sayfası). Yükleme ve zarf seçicileri yalnız aktif departmanları listeler; karantina düzeltmesindeki seçici, belgenin mevcut arşivli departmanını "(arşivli)" etiketiyle tutar.
 

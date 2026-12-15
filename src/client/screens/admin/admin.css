@@ -39,6 +39,23 @@
     gap: var(--sp-6);
   }
 
+  /* Slice 19 event log: two filter selects on the heading line, a pager under the table. */
+  .admin-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--sp-12);
+    margin-left: auto;
+  }
+
+  .admin-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-8);
+    padding-top: var(--sp-8);
+  }
+
   .admin .tbl td,
   .admin .tbl th {
     vertical-align: middle;

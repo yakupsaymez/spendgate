@@ -11,9 +11,16 @@ import {
   ArchiveDepartmentDialog,
   EditDepartmentDialog,
   NewDepartmentDialog,
+  UnarchiveDepartmentDialog,
 } from "./department-dialogs";
+import { EventsSection } from "./events-section";
 import { type AdminDialog, DepartmentsSection, UsersSection } from "./sections";
-import { DisableUserDialog, NewUserDialog, ResetPasswordDialog } from "./user-dialogs";
+import {
+  DisableUserDialog,
+  EnableUserDialog,
+  NewUserDialog,
+  ResetPasswordDialog,
+} from "./user-dialogs";
 
 function DialogView({
   dialog,
@@ -32,16 +39,23 @@ function DialogView({
       return <EditDepartmentDialog {...props} department={dialog.department} />;
     case "archiveDepartment":
       return <ArchiveDepartmentDialog {...props} department={dialog.department} />;
+    case "unarchiveDepartment":
+      return <UnarchiveDepartmentDialog {...props} department={dialog.department} />;
     case "newUser":
       return <NewUserDialog {...props} />;
     case "resetPassword":
       return <ResetPasswordDialog {...props} user={dialog.user} />;
     case "disableUser":
       return <DisableUserDialog {...props} user={dialog.user} />;
+    case "enableUser":
+      return <EnableUserDialog {...props} user={dialog.user} />;
   }
 }
 
-/** FINANCE `?view=admin`: departments and approvers, then accounts (DESIGN §8.8, Slice 8). */
+/**
+ * FINANCE `?view=admin`: departments and approvers, accounts, then the event log (DESIGN §8.8,
+ * Slices 8 and 19).
+ */
 export function Admin() {
   const { t } = useI18n();
   const [layer, setLayer] = useState<"palette" | "help" | null>(null);
@@ -92,6 +106,7 @@ export function Admin() {
           {done && <DoneNotice>{done}</DoneNotice>}
           <DepartmentsSection onOpen={open} />
           <UsersSection onOpen={open} />
+          <EventsSection />
         </div>
       </Frame>
       {dialog && (

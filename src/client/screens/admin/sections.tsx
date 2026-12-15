@@ -13,9 +13,11 @@ export type AdminDialog =
   | { kind: "newDepartment" }
   | { kind: "editDepartment"; department: AdminDepartment }
   | { kind: "archiveDepartment"; department: AdminDepartment }
+  | { kind: "unarchiveDepartment"; department: AdminDepartment }
   | { kind: "newUser" }
   | { kind: "resetPassword"; user: AdminUser }
-  | { kind: "disableUser"; user: AdminUser };
+  | { kind: "disableUser"; user: AdminUser }
+  | { kind: "enableUser"; user: AdminUser };
 type Open = (dialog: AdminDialog) => void;
 
 /** Heading with its count, the section's one action, and the table states (DESIGN §8.8). */
@@ -94,7 +96,14 @@ export function DepartmentsSection({ onOpen }: { onOpen: Open }) {
                 {d.archivedAt ? a.status.archived : a.status.active}
               </td>
               <td>
-                {!d.archivedAt && (
+                {d.archivedAt ? (
+                  <Button
+                    small
+                    onClick={() => onOpen({ kind: "unarchiveDepartment", department: d })}
+                  >
+                    {a.actions.unarchive}
+                  </Button>
+                ) : (
                   <div className="admin-acts">
                     <Button small onClick={() => onOpen({ kind: "editDepartment", department: d })}>
                       {a.actions.edit}
@@ -157,7 +166,11 @@ export function UsersSection({ onOpen }: { onOpen: Open }) {
               </td>
               <td>{formatInstant(u.createdAt, lang)}</td>
               <td>
-                {!u.disabledAt && (
+                {u.disabledAt ? (
+                  <Button small onClick={() => onOpen({ kind: "enableUser", user: u })}>
+                    {a.actions.enable}
+                  </Button>
+                ) : (
                   <div className="admin-acts">
                     <Button small onClick={() => onOpen({ kind: "resetPassword", user: u })}>
                       {a.actions.resetPassword}

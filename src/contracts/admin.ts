@@ -10,6 +10,7 @@ export const createUserSchema = z.object({
   password: newPasswordSchema,
 });
 
+/** Password reset, and re-enabling a disabled account (always with a new password, ADR-0012 §7). */
 export const resetPasswordSchema = z.object({ password: newPasswordSchema });
 
 /**
@@ -39,3 +40,59 @@ export const sameApprovers = (d: { approverEmail: string; backupApproverEmail: s
   d.backupApproverEmail !== null && d.backupApproverEmail === d.approverEmail;
 
 export const adminIdParamSchema = z.object({ id: z.uuid() });
+
+/** ADR-0012 §1: the administration events, in the order of `admin_event`. */
+export const ADMIN_EVENTS = [
+  "USER_CREATED",
+  "USER_PASSWORD_RESET",
+  "USER_DISABLED",
+  "USER_ENABLED",
+  "DEPARTMENT_CREATED",
+  "DEPARTMENT_UPDATED",
+  "DEPARTMENT_ARCHIVED",
+  "DEPARTMENT_UNARCHIVED",
+] as const;
+export type AdminEvent = (typeof ADMIN_EVENTS)[number];
+export const ADMIN_SUBJECT_KINDS = ["USER", "DEPARTMENT"] as const;
+export type AdminSubjectKind = (typeof ADMIN_SUBJECT_KINDS)[number];
+
+/**
+ * ADR-0012 §5: the only shapes `before`/`after` ever take. No password or hash field exists, and
+ * parsing strips any other key, so the list never hands out raw jsonb (§9).
+ */
+const userSnapshotSchema = z.object({
+  email: z.string(),
+  role: roleSchema,
+  disabledAt: z.string().nullable(),
+});
+const departmentSnapshotSchema = z.object({
+  name: z.string(),
+  approverEmail: z.string(),
+  backupApproverEmail: z.string().nullable(),
+  archivedAt: z.string().nullable(),
+});
+export type UserSnapshot = z.infer<typeof userSnapshotSchema>;
+export type DepartmentSnapshot = z.infer<typeof departmentSnapshotSchema>;
+
+export const adminEventPageSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  event: z.enum(ADMIN_EVENTS).optional(),
+  subjectKind: z.enum(ADMIN_SUBJECT_KINDS).optional(),
+});
+
+const snapshotSchema = z.union([userSnapshotSchema, departmentSnapshotSchema]).nullable();
+export const adminEventRowSchema = z.object({
+  id: z.number().int(),
+  createdAt: z.string(),
+  /** NULL = SYSTEM (the production seed's first FINANCE account, ADR-0012 §2). */
+  actorEmail: z.string().nullable(),
+  event: z.enum(ADMIN_EVENTS),
+  subjectKind: z.enum(ADMIN_SUBJECT_KINDS),
+  subjectId: z.uuid(),
+  /** Current e-mail or department name; null if the subject row is gone. */
+  subjectLabel: z.string().nullable(),
+  before: snapshotSchema,
+  after: snapshotSchema,
+});
+export type AdminEventRow = z.infer<typeof adminEventRowSchema>;

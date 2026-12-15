@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
 import { runMigrations } from "../src/db/migrate";
-import { departments, users } from "../src/db/schema";
+import { adminEvents, departments, users } from "../src/db/schema";
 import { seedFirstFinance } from "../src/db/seed-production";
 import { verifyPassword } from "../src/server/password";
 import { truncateTestTables } from "./db-guard";
@@ -24,6 +24,25 @@ describe("production seed: exactly one FINANCE, only into an empty user table", 
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ email: "admin@example.com", role: "FINANCE" });
     expect(await verifyPassword(ADMIN.password, rows[0]?.passwordHash as string)).toBe(true);
+  });
+
+  it("ADR-0012 §2 writes one USER_CREATED event with a NULL (SYSTEM) actor and no password", async () => {
+    await seedFirstFinance(conn.db, ADMIN);
+    const [user] = await conn.db.select().from(users);
+    const events = await conn.db.select().from(adminEvents);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      actorId: null,
+      subjectKind: "USER",
+      subjectId: user?.id,
+      event: "USER_CREATED",
+      before: null,
+      after: { email: "admin@example.com", role: "FINANCE", disabledAt: null },
+    });
+    const text = JSON.stringify(events);
+    expect(text).not.toContain(ADMIN.password);
+    expect(text).not.toContain("scrypt$");
+    expect(text).not.toContain(user?.passwordHash as string);
   });
 
   it("creates no OPERATOR, no demo department and no known-password account", async () => {

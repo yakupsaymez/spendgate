@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
 import { users } from "../src/db/schema";
-import { disableUser } from "../src/server/admin-store";
+import { disableUser } from "../src/server/admin-users-store";
 import { startSession } from "../src/server/session";
 import {
   activeFinance,
