@@ -79,3 +79,22 @@ Keşif 2026-12-16'da `main` (`75be85f`) üzerinde, `0 diff` iken yapıldı. Plan
 
 ## Kalan ölçümler
 - OrbStack'in **yerel ağdaki** bir istemcinin IP'sini koruyup korumadığı ikinci cihaz olmadan ölçülemez | KALAN: canlı kontrol (AC21.4 adımı).
+
+## Uygulama notları
+
+- **Rota şablonu ölçüldü:** SPA geri dönüşü (`serveUi` `app.get("*")`), eşleşmeyen yol ve global ara katmanın kestiği istek (403) `routePath(c)` ile `"/*"` döner (`"*"` değil); `tests/request-log.test.ts` bu değeri sabitler.
+- **Test uygulaması:** paylaşılan suite uygulaması ilk istekten sonra rota kabul etmez (Hono "matcher is already built"); istek logu testi aynı veritabanında, UI bağlı kendi uygulamasını kurar.
+- **Log biçimi:** `log()` tek JSON metnini `console.log`/`console.error`'a tek argüman olarak verir; `captureOutput` ve konsol casusları değişmeden çalışır. İstek satırları Vitest çıktısından `onConsoleLog` ile süzülür (`vitest.config.ts`); log okuyan testler süreç akışını kendisi yakalar.
+- **Giriş sayacı:** var olmayan e-posta da sayılır (`app.ts:66-67`); canlı AC21.4 için ayrı hesap açılmaz.
+- **Compose iç içe interpolasyon** (`${SPENDGATE_APP_ORIGIN:-http://localhost:${SPENDGATE_HTTP_PORT:-3200}}`) `docker compose config` ile doğrulandı: değişkensiz `http://localhost:3201`, verilince `https://yakup-macbook-pro-3.local`.
+- **AC21.6 testi** her koşuda openssl ile kök + yaprak üretir ve `node:tls` sunucusuna karşı `checkCertificate`'i çalıştırır (OK / FAIL başka kök / WARN 20 günlük kök).
+
+## TLS ön koşusu (2026-12-16, ajan, Mac üzerinden)
+
+Eski `spendgate` yığını 3200/8125'i tuttuğu için (#106, dokunulmadı) `--port 3201 --mail-port 8126` ile:
+
+- `npm run smoke -- --livecheck up --tls --port 3201 --mail-port 8126` → çıkış 0. Kendi denetimi: `http://` → `308 https://yakup-macbook-pro-3.local/approve/livecheck`; HTTPS `/healthz` 200 ve `X-Request-Id`; HTTPS giriş 200, çerez `Secure; HttpOnly; SameSite=Strict`.
+- `npm run cert:check -- --url https://yakup-macbook-pro-3.local --ca var/livecheck/root.crt` (mDNS ile, `--address`'siz) → `OK root 3599 days left, leaf 11 hours left, chain verified`, çıkış 0.
+- Vekil üzerinden, her denemede farklı sahte `X-Forwarded-For` ile aynı e-postaya 6 hatalı giriş → `401 401 401 401 401 429`: istemcinin yazdığı değer sayacı seçemedi.
+- Rastgele bir token'la `GET /approvals/<t>?approval=<t>` (400), sonra api durdurulup `GET /approve/<t>?approval=<t>` (502). `--livecheck logs --tls`: token 0, e-posta 0 eşleşme; api'nin 13 satırının 13'ü JSON (11 istek satırı); vekilin 24 satırının hiçbiri hata günlüğü değil.
+- `--livecheck down` → bütün hacimler (`caddy_data` dahil) silindi; `docker volume ls` boş.

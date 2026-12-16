@@ -5,7 +5,7 @@
 //   node scripts/smoke.mjs                       build, start, seed, run the client, always `down -v`
 //   node scripts/smoke.mjs --client              inside the compose network (docker-compose.smoke.yml)
 //   node scripts/smoke.mjs --healthz             inside the network: only the /healthz poll
-//   node scripts/smoke.mjs --livecheck up|down [--port N]
+//   node scripts/smoke.mjs --livecheck up|down|retention|logs [--port N] [--tls [--host H]]
 //   node scripts/smoke.mjs --plan                print the plan as JSON (tests/smoke.test.ts)
 //
 // docker compose never inherits this process's environment: it gets PATH, HOME, DOCKER_* and the
@@ -70,7 +70,10 @@ function composeEnv(stack, inherited, httpPort) {
 
 function compose(stack, env, args, { capture = false } = {}) {
   const base = ["compose", "-p", stack.project, "--env-file", "/dev/null"];
-  base.push("-f", "docker-compose.yml", "-f", stack.override);
+  base.push("-f", "docker-compose.yml");
+  // A stack may stack several override files and enable profiles (the TLS live check, ADR-0014).
+  for (const file of [stack.override].flat()) base.push("-f", file);
+  for (const profile of stack.profiles ?? []) base.push("--profile", profile);
   const res = spawnSync("docker", [...base, ...args], {
     env,
     encoding: "utf8",
@@ -252,7 +255,7 @@ async function main(argv) {
     const { livecheck } = await import("./smoke-livecheck.mjs");
     const portAt = argv.indexOf("--port");
     const port = portAt === -1 ? undefined : Number(argv[portAt + 1]);
-    livecheck(argv.slice(1), port, { STACKS, composeEnv, compose, appOrigin });
+    await livecheck(argv.slice(1), port, { STACKS, composeEnv, compose, appOrigin });
   } else if (argv.length === 0) hostSmoke();
   else throw new Error(`unknown arguments: ${argv.join(" ")}`);
 }

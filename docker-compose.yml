@@ -1,7 +1,8 @@
 # ADR-0007: postgres → migrate (one-shot) → api (one process, one replica; worker inside, ADR-0005).
-# Every port is published on loopback only. Host ports avoid local dev (3000, 5175, 5432) and E2E
-# (3100, 5174). APP_ORIGIN is built from the same SPENDGATE_HTTP_PORT that is published, so
-# emailed /approve links and the Origin guard match.
+# Every port is published on loopback only, except the `tls` profile's proxy (80/443, ADR-0014).
+# Host ports avoid local dev (3000, 5175, 5432) and E2E (3100, 5174). APP_ORIGIN is built from
+# the same SPENDGATE_HTTP_PORT that is published, so emailed /approve links and the Origin guard
+# match.
 name: spendgate
 
 x-app-env: &app-env
@@ -46,13 +47,15 @@ services:
     environment:
       <<: *app-env
       PORT: "3000"
-      APP_ORIGIN: http://localhost:${SPENDGATE_HTTP_PORT:-3200}
+      # ADR-0014: behind the `tls` proxy, SPENDGATE_APP_ORIGIN is https://<host> (lower case).
+      APP_ORIGIN: ${SPENDGATE_APP_ORIGIN:-http://localhost:${SPENDGATE_HTTP_PORT:-3200}}
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       SMTP_USER: ""
       SMTP_PASS: ""
       SMTP_FROM: ${SMTP_FROM:-SpendGate <no-reply@spendgate.local>}
-      TRUST_PROXY: "false"
+      # "true" only behind the `tls` proxy: the rightmost X-Forwarded-For counts (ADR-0014 §4).
+      TRUST_PROXY: ${SPENDGATE_TRUST_PROXY:-false}
       WORKER_ENABLED: "true"
       # ADR-0002 §8: production always uses the real adapter; the API refuses to start without these.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -104,5 +107,25 @@ services:
       - "127.0.0.1:${SPENDGATE_MAILPIT_PORT:-8125}:8025"
     restart: unless-stopped
 
+  # ADR-0014 / AC14.5: the only service whose ports (80, 443) may leave loopback, and only in the
+  # `tls` profile. Pinned by version and digest. The local CA's private keys stay in caddy_data:
+  # never in git, never in a plain backup (scripts/backup.sh reads no volume).
+  proxy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    profiles: ["tls"]
+    environment:
+      SPENDGATE_TLS_HOST: ${SPENDGATE_TLS_HOST:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  caddy_data:

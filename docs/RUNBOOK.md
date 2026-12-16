@@ -30,3 +30,32 @@ Sıra ve kurallar:
 4. İşaretli belgenin önizlemesi 410 döner. Aynı dosya yeniden yüklenebilir.
 
 Çıkış kodları: 0 başarılı, 1 kullanım ya da ayar hatası, 2 geliştirici verisinde `--apply` reddi.
+
+## Yerel ağdan HTTPS: `tls` profili (ADR-0014)
+
+Vekil (Caddy) yalnız TLS sonlandırır; arayüzü yine API sunar. Yalnız vekilin 80 ve 443 portları ağa açılır; API, PostgreSQL ve Mailpit loopback'te kalır.
+
+Kurulumun `.env`'ine (ana makine adı **küçük harf**; `APP_ORIGIN` birebir karşılaştırılır):
+
+```sh
+SPENDGATE_TLS_HOST=sunucu.local
+SPENDGATE_APP_ORIGIN=https://sunucu.local
+SPENDGATE_TRUST_PROXY=true
+```
+
+Sonra `docker compose --profile tls up -d`. Önce 80 ve 443'ün boş olduğu denetlenir (`nc -z 127.0.0.1 80`, `nc -z 127.0.0.1 443`; ikisi de 1 dönmeli).
+
+Sertifika yerel sertifika makamındandır:
+
+- Kök sertifika ikinci cihaza elle kurulur: `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./root.crt`. iPhone'da profil kurulur, sonra Ayarlar → Genel → Hakkında → Sertifika Güven Ayarları'nda tam güven açılır.
+- Kökün ve aranın **özel anahtarı** yalnız `caddy_data` hacmindedir. Kopyalanmaz, git'e ve düz yedeğe girmez. Hacim silinirse Caddy yeni kök üretir; bütün cihazlar yeni kökü yeniden kurar.
+- Ömürler: kök 3600 gün, ara 7 gün, yaprak 12 saat. Ara ve yaprak kendiliğinden yenilenir.
+
+Denetim: `npm run cert:check -- --url https://sunucu.local --ca ./root.crt` (aynı makinede `--address 127.0.0.1` eklenebilir). Kökün kalan günü 30 ve altındaysa `WARN` (çıkış 1); zincir doğrulanmıyorsa `FAIL` (çıkış 2). Uyarının gönderilmesi Dilim 22'dedir.
+
+Sınırlar:
+
+- `TRUST_PROXY=true` iken API `127.0.0.1`'den de yayınlıdır. Aynı makinedeki, vekile uğramayan bir istek `X-Forwarded-For`'u kendisi yazabilir. Ağdan gelen istek için bu yol yoktur.
+- Docker çalışma zamanının port yönlendirmesi istemci adresini ağ geçidine çeviriyorsa, ağdaki bütün istemciler tek rate-limit sayacını paylaşır.
+
+Canlı kontrol yığını: `npm run smoke -- --livecheck up --tls [--host <ad>] [--port N] [--mail-port N]`. FINANCE şifresi her kalkışta rastgele üretilir ve yalnız terminale basılır. `root.crt` `var/livecheck/`'e çıkarılır. `--livecheck logs --tls` API ve vekil loglarını basar. `--livecheck down` CA'yı da siler; ikinci cihazdaki profil kaldırılır.

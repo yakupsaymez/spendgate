@@ -16,6 +16,9 @@ export default mergeConfig(
         DATABASE_URL: testDatabaseUrl,
       },
       fileParallelism: false,
+      // ADR-0014: every in-process request writes a JSON line; keep them out of the run's output.
+      // Tests that read logs capture the process streams themselves (tests/log-capture.ts).
+      onConsoleLog: (log) => !log.includes('"msg":"request"'),
     },
   }),
 );
