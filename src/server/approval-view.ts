@@ -1,12 +1,20 @@
 import { and, asc, eq } from "drizzle-orm";
+import { listedTaxIdSchema } from "../contracts/desk";
 import type { Db } from "../db/client";
 import { auditEvents, documentLines, users } from "../db/schema";
+import { maskTaxId } from "../domain/tax-id";
 
 /** "{field, value}" payload that `correctDocument` writes on every FIELD_CORRECTED row. */
 const fieldValue = (payload: unknown): { field: string | null; value: unknown } => {
   const p = (payload ?? {}) as { field?: unknown; value?: unknown };
   return { field: typeof p.field === "string" ? p.field : null, value: p.value ?? null };
 };
+
+/** AC20.1: a corrected tax id reaches the link holder masked, like every other approver field. */
+function approverValue(field: string, value: unknown): unknown {
+  if (field !== "supplierTaxId" || typeof value !== "string") return value;
+  return listedTaxIdSchema.parse({ supplierTaxId: maskTaxId(value) }).supplierTaxId;
+}
 
 /**
  * Q2 read-model for the account-less APPROVER. Lines carry the domain-computed net/VAT (M4), not
@@ -46,11 +54,12 @@ export async function loadCorrections(db: Db, documentId: string) {
     .orderBy(asc(auditEvents.id));
   return rows.map((r) => {
     const before = fieldValue(r.before);
+    const field = before.field ?? fieldValue(r.after).field ?? "";
     return {
       id: r.id,
-      field: before.field ?? fieldValue(r.after).field ?? "",
-      before: before.value,
-      after: fieldValue(r.after).value,
+      field,
+      before: approverValue(field, before.value),
+      after: approverValue(field, fieldValue(r.after).value),
       actorRole: r.actorRole,
       at: r.at,
     };

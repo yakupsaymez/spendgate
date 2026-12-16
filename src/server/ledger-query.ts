@@ -1,9 +1,11 @@
 import { and, asc, count, eq, type SQL, sql } from "drizzle-orm";
 import type { LedgerFilter } from "../contracts/budget";
+import { listedTaxIdSchema } from "../contracts/desk";
 import type { Db } from "../db/client";
 import { budgetEnvelopes, departments, documents, ledgerEntries, users } from "../db/schema";
 import { toSafeMinor } from "../domain/budget";
 import { toCsv } from "../domain/ledger-csv";
+import { maskTaxIdOrNull } from "../domain/tax-id";
 
 /** AC10.5: the filter runs on the envelope (period, department), so a later REVERSAL stays in its month. */
 function whereOf(f: LedgerFilter): SQL | undefined {
@@ -58,7 +60,12 @@ export async function listLedgerPage(db: Db, q: LedgerFilter & { page: number; p
     pageSize: q.pageSize,
     total: totals?.total ?? 0,
     totalMinor: toSafeMinor(totals?.totalMinor),
-    rows: rows.map((r) => ({ ...r, reason: r.reason ?? "" })),
+    rows: rows.map((r) => {
+      // AC20.1: the ledger page is a list; the row is checked against the masked-id contract.
+      const supplierTaxId = maskTaxIdOrNull(r.supplierTaxId);
+      listedTaxIdSchema.parse({ supplierTaxId });
+      return { ...r, supplierTaxId, reason: r.reason ?? "" };
+    }),
   };
 }
 
@@ -85,7 +92,8 @@ export async function ledgerCsv(db: Db, f: LedgerFilter): Promise<string> {
       { text: r.departmentName },
       { text: r.kind },
       { text: r.invoiceNo ?? "" },
-      { text: r.supplierTaxId ?? "" },
+      // AC20.1 (owner decision): the CSV leaves the system, so it carries the masked TCKN too.
+      { text: maskTaxIdOrNull(r.supplierTaxId) ?? "" },
       { int: r.amountMinor },
       { text: r.reason ?? "" },
       { text: r.actorRole ?? "" },

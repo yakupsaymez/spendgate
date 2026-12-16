@@ -1,4 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
+import { listedTaxIdSchema } from "../contracts/desk";
 import type { Db } from "../db/client";
 import {
   approvalTokens,
@@ -9,6 +10,7 @@ import {
   reservations,
 } from "../db/schema";
 import { decideApproval } from "../domain/budget";
+import { maskTaxIdOrNull } from "../domain/tax-id";
 import { loadApprovalLines, loadCorrections } from "./approval-view";
 import { fileOf } from "./document-read";
 import { hashToken } from "./session";
@@ -63,7 +65,9 @@ export async function readApproval(db: Db, rawToken: string, now: Date) {
     fileName: d.fileName,
     departmentName: doc.departmentName,
     departmentArchived: doc.departmentArchivedAt !== null,
-    supplierTaxId: d.supplierTaxId,
+    // AC20.1: the approver header and the e-Fatura text preview are drawn from this field.
+    supplierTaxId: listedTaxIdSchema.parse({ supplierTaxId: maskTaxIdOrNull(d.supplierTaxId) })
+      .supplierTaxId,
     invoiceNo: d.invoiceNo,
     invoiceDate: d.invoiceDate,
     netMinor: d.netMinor,
