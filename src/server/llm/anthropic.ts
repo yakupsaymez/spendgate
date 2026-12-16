@@ -1,6 +1,7 @@
 import Anthropic, { APIConnectionTimeoutError, APIError } from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { extractionSchema } from "../../contracts/documents";
+import { type LogField, log } from "../log";
 import type {
   ExtractionFailed,
   ExtractionRequest,
@@ -29,8 +30,8 @@ const OUTPUT_FORMAT = { type, schema };
  * Every failure is logged with diagnostics only (never invoice content or credentials), so a broken
  * key, unknown model or a live schema rejection is distinguishable from a transient outage.
  */
-function fail(reason: ExtractionFailed["reason"], detail: Record<string, unknown> = {}) {
-  console.error("llm.extract.failed", { reason, ...detail });
+function fail(reason: ExtractionFailed["reason"], detail: Record<string, LogField> = {}) {
+  log("error", "llm.extract.failed", { reason, ...detail });
   return { ok: false, reason } satisfies ExtractionFailed;
 }
 

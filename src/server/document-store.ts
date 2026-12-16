@@ -23,6 +23,7 @@ import {
 import { gateExtraction } from "./extraction-gate";
 import { lockStoredFile } from "./file-lock";
 import type { ExtractionResult } from "./llm/extractor";
+import { log } from "./log";
 import { describeError } from "./log-safe";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -266,9 +267,9 @@ export async function persistExtraction(
     }
     // Schema-valid output that the database still rejects is unparseable (Q3, ADR-0002 §7).
     // AC20.2: a constraint error's `detail` quotes the failing row (tax id included).
-    console.error(
-      `extraction persist rejected; quarantining as PARSE_FAILED: ${describeError(err)}`,
-    );
+    log("error", "extraction persist rejected; quarantining as PARSE_FAILED", {
+      err: describeError(err),
+    });
     return insertParseFailed(db, base, { cause: "PERSIST_REJECTED" });
   }
 }

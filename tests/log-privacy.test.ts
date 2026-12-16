@@ -12,7 +12,7 @@ import { seed } from "../src/db/seed";
 import { assertTestDatabaseName, truncateTestTables } from "./db-guard";
 import { startRejectingSmtp } from "./fake-smtp";
 import { EINVOICE_FIXTURES } from "./fixtures/einvoice/synthetic";
-import { type ApiProcess, startApiProcess, waitFor } from "./log-capture";
+import { type ApiProcess, jsonLines, startApiProcess, waitFor } from "./log-capture";
 
 // AC20.2 / ADR-0013 §8: the whole flow (failed logins up to the rate limit, upload, quarantine,
 // discard, submit, a refused delivery, approve, reverse) runs against the real API process; its
@@ -62,7 +62,7 @@ beforeAll(async () => {
     COMPANY_TAX_ID: "1234567890",
     TRUST_PROXY: "false",
   });
-  await waitFor(() => api.output().includes("SpendGate API listening"), "the API", api);
+  await waitFor(() => api.output().includes('"msg":"SpendGate API listening"'), "the API", api);
 }, 60_000);
 
 afterAll(async () => {
@@ -147,7 +147,7 @@ describe("no personal value or secret in the API and worker logs (AC20.2)", () =
     );
     const [message] = await conn.db.select().from(outboxMessages);
     expect(message?.lastError).toContain(APPROVER);
-    await waitFor(() => api.output().includes("failed"), "the worker's outbox report", api);
+    await waitFor(() => api.output().includes('"failed":1'), "the worker's outbox report", api);
 
     expect((await post(`/approvals/${token}/approve`)).status).toBe(200);
     const reversed = await call(`/documents/${doc.id}/reverse`, {
@@ -159,9 +159,17 @@ describe("no personal value or secret in the API and worker logs (AC20.2)", () =
     await api.stop();
 
     const logs = api.output();
-    // Positive control: the capture really holds the process output.
-    expect(logs).toContain("SpendGate API listening");
-    expect(logs).toMatch(/outbox: 0 sent, 1 failed/);
+    // ADR-0014: every line is JSON (throws on the first that is not).
+    const lines = jsonLines(logs);
+    // Positive control: the capture really holds the process output, request log included.
+    expect(lines).toContainEqual(expect.objectContaining({ msg: "SpendGate API listening" }));
+    expect(lines).toContainEqual(expect.objectContaining({ msg: "outbox", sent: 0, failed: 1 }));
+    const requests = lines.filter((l) => l.msg === "request");
+    expect(requests.length).toBeGreaterThanOrEqual(15);
+    expect(requests).toContainEqual(
+      expect.objectContaining({ path: "/approvals/:token/approve", status: 200 }),
+    );
+    expect(requests).toContainEqual(expect.objectContaining({ path: "/auth/login", status: 429 }));
     for (const secret of [TCKN, OPERATOR.email, FINANCE.email, APPROVER, token, "/approve/"]) {
       expect(logs, secret).not.toContain(secret);
     }

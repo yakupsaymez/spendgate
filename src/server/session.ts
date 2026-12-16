@@ -10,8 +10,9 @@ import { sessions, users } from "../db/schema";
 export const SESSION_COOKIE = "sg_session";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
-type SessionUser = { id: string; email: string; role: Role };
-export type Env = { Variables: { user: SessionUser; sessionId: string } };
+export type SessionUser = { id: string; email: string; role: Role };
+/** `requestId`: set first by `requestLog` (ADR-0014), so every handler and `onError` can read it. */
+export type Env = { Variables: { user: SessionUser; sessionId: string; requestId: string } };
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 

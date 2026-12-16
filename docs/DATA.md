@@ -39,4 +39,4 @@ Yurt dışına veri aktarımı (LLM sağlayıcısı, olası yedek deposu): **huk
 
 ## 3. Loglar
 
-API ve işçi loglarına kişisel veri ve gizli değer yazılmaz: hata yalnız sınıf adı ve kısa kodla basılır, istek logu yoktur (ADR-0013 §8). Bunu `tests/log-privacy.test.ts` API'yi ayrı süreç olarak çalıştırıp akışın tamamında denetler.
+API ve işçi loglarına kişisel veri ve gizli değer yazılmaz: hata yalnız sınıf adı ve kısa kodla basılır (ADR-0013 §8). Süreç satır başına tek JSON nesnesi yazar; istek satırı rota şablonunu, durum kodunu, süreyi, sunucunun ürettiği istek kimliğini ve oturum varsa yalnız kullanıcı id'sini taşır. URL, sorgu dizesi, e-posta ve IP yazılmaz (ADR-0014 §5–§7). TLS vekilinin erişim logu yoktur, hata logu kapalıdır (ADR-0014 §8). Bunu `tests/log-privacy.test.ts` API'yi ayrı süreç olarak çalıştırıp akışın tamamında denetler; her satırın JSON olduğunu da doğrular.

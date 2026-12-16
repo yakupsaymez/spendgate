@@ -212,9 +212,25 @@ async function client() {
  * no route out any call would fail.
  */
 function assertNoLlmCall(stack, env) {
-  const logs = compose(stack, env, ["logs", "--no-color", "api"], { capture: true });
-  if (/llm\.extract/.test(logs)) throw new Error("the API logged an LLM extraction attempt");
-  console.log("smoke: no LLM extraction attempt in the API log");
+  const logs = compose(stack, env, ["logs", "--no-color", "--no-log-prefix", "api"], {
+    capture: true,
+  });
+  // ADR-0014: every API line is JSON; a line that is not would hide from the `msg` check.
+  const lines = logs
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      try {
+        return JSON.parse(line);
+      } catch {
+        throw new Error(`the API wrote a non-JSON log line: ${line.slice(0, 120)}`);
+      }
+    });
+  if (!lines.some((l) => l.msg === "request")) throw new Error("the API logged no request line");
+  if (lines.some((l) => String(l.msg).startsWith("llm.extract"))) {
+    throw new Error("the API logged an LLM extraction attempt");
+  }
+  console.log(`smoke: ${lines.length} JSON log lines, no LLM extraction attempt`);
 }
 
 async function main(argv) {

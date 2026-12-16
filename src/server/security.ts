@@ -50,7 +50,9 @@ export type SecurityOptions = {
 /** R2: X-Forwarded-For only behind a trusted proxy; otherwise the socket's peer address. */
 export function clientIp(c: Context, trustProxy: boolean): string {
   if (trustProxy) {
-    const forwarded = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
+    // AC21.4 (ADR-0014): the rightmost address is the one the single trusted proxy appended;
+    // anything to its left was written by the client and never picks the rate-limit bucket.
+    const forwarded = c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim();
     if (forwarded) return forwarded;
   }
   try {

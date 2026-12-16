@@ -33,6 +33,24 @@ export async function captureOutput<T>(
   }
 }
 
+/**
+ * ADR-0014: every line the API process writes is one JSON object. Parses all non-blank lines and
+ * fails on the first one that is not JSON, so a plain-text line can never slip past a negative
+ * grep unnoticed (the format change would otherwise make "not.toContain" pass vacuously).
+ */
+export function jsonLines(text: string): Record<string, unknown>[] {
+  return text
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      try {
+        return JSON.parse(line) as Record<string, unknown>;
+      } catch {
+        throw new Error(`not a JSON log line: ${line.slice(0, 200)}`);
+      }
+    });
+}
+
 export type ApiProcess = {
   child: ChildProcess;
   /** Everything the process wrote to stdout and stderr so far. */

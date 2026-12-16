@@ -6,7 +6,7 @@ import { persistExtraction } from "../src/server/document-store";
 import { createWorker } from "../src/server/worker";
 import { twoLineInvoice } from "./fixtures";
 import { output, setupDocumentsSuite } from "./harness";
-import { captureOutput, startApiProcess } from "./log-capture";
+import { captureOutput, jsonLines, startApiProcess } from "./log-capture";
 
 // AC20.2 / ADR-0013 §8: the three log lines that printed a raw error. Each test feeds an error
 // that carries a personal value and shows the logged line names the error but not the value.
@@ -64,8 +64,13 @@ describe("error log lines carry no personal value (AC20.2)", () => {
       persistExtraction(failingFirstTransaction(h.conn.db, err), base, { ok: true, raw }),
     );
     expect(result.ok).toBe(true);
-    expect(text).toContain("extraction persist rejected");
-    expect(text).toContain("PostgresError code=23514");
+    expect(jsonLines(text)).toContainEqual(
+      expect.objectContaining({
+        level: "error",
+        msg: "extraction persist rejected; quarantining as PARSE_FAILED",
+        err: expect.stringContaining("PostgresError code=23514"),
+      }),
+    );
     expect(text).not.toContain(TCKN);
   });
 
@@ -83,7 +88,9 @@ describe("error log lines carry no personal value (AC20.2)", () => {
     });
     const { result, text } = await captureOutput(() => worker.tick());
     expect(result?.errors.length).toBeGreaterThan(0);
-    expect(text).toContain("worker step expire failed: Error");
+    expect(jsonLines(text)).toContainEqual(
+      expect.objectContaining({ msg: "worker step failed", step: "expire", err: "Error" }),
+    );
     expect(text).not.toContain(ADDRESS);
     expect(text).not.toContain("550");
   });
@@ -107,7 +114,9 @@ describe("error log lines carry no personal value (AC20.2)", () => {
     });
     expect(await api.exited).toBe(1);
     const text = api.output();
-    expect(text).toContain("migration gate failed: PostgresError code=3D000");
+    expect(jsonLines(text)).toContainEqual(
+      expect.objectContaining({ msg: "migration gate failed", err: "PostgresError code=3D000" }),
+    );
     expect(text).not.toContain(TCKN);
   }, 30_000);
 });

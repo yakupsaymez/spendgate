@@ -9,6 +9,7 @@ import { documents } from "../db/schema";
 import { decideApproval } from "../domain/budget";
 import { findToken } from "./approval-store";
 import type { BlobStore } from "./blob-store";
+import { log } from "./log";
 import { findSessionUser, SESSION_COOKIE } from "./session";
 
 export type FileDeps = { db: Db; blobs: BlobStore; now: () => Date };
@@ -88,7 +89,7 @@ export async function serveDocumentFile(deps: FileDeps, c: Context, id: string) 
   const mime = doc.mime as UploadMime;
   const bytes = await deps.blobs.read(doc.key);
   if (!bytes) {
-    console.error("blob.missing", { documentId: id });
+    log("error", "blob.missing", { documentId: id });
     return c.body(null, 500);
   }
   // ADR-0010 §13: XML is never handed to the browser as XML (no XSLT, no render): download only.
