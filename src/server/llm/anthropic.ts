@@ -37,7 +37,7 @@ function fail(reason: ExtractionFailed["reason"], detail: Record<string, LogFiel
 
 const errorDetail = (error: unknown) =>
   error instanceof APIError
-    ? { error: error.constructor.name, status: error.status, requestId: error.requestID }
+    ? { error: error.constructor.name, status: error.status, providerRequestId: error.requestID }
     : { error: error instanceof Error ? error.constructor.name : typeof error };
 
 function documentBlock(request: ExtractionRequest): Anthropic.ContentBlockParam | null {

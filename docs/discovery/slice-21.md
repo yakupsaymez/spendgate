@@ -89,6 +89,16 @@ Keşif 2026-12-16'da `main` (`75be85f`) üzerinde, `0 diff` iken yapıldı. Plan
 - **Compose iç içe interpolasyon** (`${SPENDGATE_APP_ORIGIN:-http://localhost:${SPENDGATE_HTTP_PORT:-3200}}`) `docker compose config` ile doğrulandı: değişkensiz `http://localhost:3201`, verilince `https://yakup-macbook-pro-3.local`.
 - **AC21.6 testi** her koşuda openssl ile kök + yaprak üretir ve `node:tls` sunucusuna karşı `checkCertificate`'i çalıştırır (OK / FAIL başka kök / WARN 20 günlük kök).
 
+## İnceleme (adversarial-reviewer, kapılardan sonra)
+
+Sonuç CLEAN (BLOCKER/HIGH yok). LOW bulgular:
+1. LLM hata satırı Anthropic'in kimliğini `requestId` anahtarıyla yazıyordu; sunucunun istek kimliğiyle karışır → `providerRequestId` (düzeltildi).
+2. Error olmayan bir değer fırlatılırsa `compose` onu `onError`'a vermez; istek satırı varsayılan 200'ü yazardı → 500 yazar (düzeltildi; `tests/request-log.test.ts` düzeltmesiz kırmızı, düzeltmeyle yeşil).
+3. TLS `up`'ta seed'in her başarısızlığı "hesap zaten var" sayılıyordu → mesaj genelleştirildi (düzeltildi).
+4. Production `.env`'de `SPENDGATE_TLS_HOST` verilip `SPENDGATE_TRUST_PROXY=true` verilmezse bütün istemciler tek kovaya düşer → #108 (kapsam dışı).
+
+Gözlenen tuhaflık: `mailpit` imajı `latest` → #109.
+
 ## TLS ön koşusu (2026-12-16, ajan, Mac üzerinden)
 
 Eski `spendgate` yığını 3200/8125'i tuttuğu için (#106, dokunulmadı) `--port 3201 --mail-port 8126` ile:

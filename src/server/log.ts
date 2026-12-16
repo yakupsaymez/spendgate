@@ -31,10 +31,14 @@ export const requestLog = createMiddleware<Env>(async (c, next) => {
   const requestId = randomUUID();
   c.set("requestId", requestId);
   const started = performance.now();
+  // compose() turns every thrown Error into onError's 500; only a non-Error value escapes next(),
+  // and node-server answers that with 500 while c.res still holds the default 200.
+  let escaped = true;
   try {
     await next();
+    escaped = false;
   } finally {
-    const status = c.res.status;
+    const status = escaped ? 500 : c.res.status;
     c.header("X-Request-Id", requestId);
     const user = c.get("user") as SessionUser | undefined;
     log(status >= 500 ? "error" : "info", "request", {

@@ -8,7 +8,7 @@ import { createBlobStore } from "../src/server/blob-store";
 import { FakeLLMAdapter } from "../src/server/llm/extractor";
 import { serveUi } from "../src/server/ops";
 import { OPERATOR, setupDocumentsSuite, TEST_ORIGIN } from "./harness";
-import { captureOutput } from "./log-capture";
+import { captureOutput, jsonLines } from "./log-capture";
 
 // AC21.5 (ADR-0014): every request writes one JSON line {time, level, msg: "request", requestId,
 // method, path, status, durationMs[, userId]}. `path` is the matched route template, never the
@@ -155,5 +155,27 @@ describe("request log (AC21.5)", () => {
     expect(line).toMatchObject({ level: "error", status: 500, path: "/auth/login" });
     const error = lines.find((l) => l.msg === "request.failed");
     expect(error).toMatchObject({ level: "error", requestId: line.requestId, err: "Error" });
+  });
+
+  it("a thrown non-Error value (which escapes onError) is still logged as 500", async () => {
+    const odd = new Proxy({} as Db, {
+      get: () => () => {
+        throw { odd: true };
+      },
+    });
+    const oddApp = createApp(odd, new FakeLLMAdapter(new Map()), undefined, createBlobStore(dist), {
+      appOrigin: TEST_ORIGIN,
+    });
+    const { text } = await captureOutput(async () =>
+      Promise.resolve(
+        oddApp.request("/auth/login", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email: "x@test.local", password: "some-password-1" }),
+        }),
+      ).catch(() => null),
+    );
+    const requests = jsonLines(text).filter((l) => l.msg === "request");
+    expect(requests).toEqual([expect.objectContaining({ level: "error", status: 500 })]);
   });
 });

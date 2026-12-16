@@ -206,7 +206,10 @@ async function upTls(argv, stack, env, tools) {
   console.log(`livecheck: ${tools.appOrigin(tls, tenv)} (TLS, local CA)`);
   if (seeded) {
     console.log(`livecheck: FINANCE ${tls.admin.email} / ${tls.admin.password} (this run only)`);
-  } else console.log("livecheck: FINANCE password is the one printed by the first `up`");
+  } else {
+    console.log("livecheck: the seed did not create FINANCE (see its output above); no password");
+    console.log("livecheck: if an account already existed, its password is the earlier run's");
+  }
   console.log(`livecheck: root certificate for the second device: ${ROOT_ON_HOST}`);
   console.log(`livecheck: Mailpit http://127.0.0.1:${mailPort} (this machine only)`);
   console.log(

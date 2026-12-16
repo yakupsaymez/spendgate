@@ -48,7 +48,8 @@ describe("Slice 3 — Anthropic adapter", () => {
           reason: "PROVIDER_ERROR",
           error: "NotFoundError",
           status: 404,
-          requestId: "req_replay",
+          // The provider's id; `requestId` is the server's own (ADR-0014 §6).
+          providerRequestId: "req_replay",
         }),
       );
       const logged = JSON.stringify(spy.mock.calls);
