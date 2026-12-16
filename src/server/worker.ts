@@ -1,5 +1,6 @@
 import type { Db } from "../db/client";
 import type { EmailSenderPort } from "./email";
+import { describeError } from "./log-safe";
 import { type DeliveryReport, deliverOutbox } from "./outbox-store";
 import type { RateLimiter } from "./security";
 import { purgeExpiredSessions } from "./session";
@@ -35,7 +36,8 @@ export function createWorker(deps: WorkerDeps) {
       return await run();
     } catch (err) {
       errors.push(name);
-      console.error(`worker step ${name} failed`, err);
+      // AC20.2: an SMTP or SQL error can quote an address or a row; name and code only.
+      console.error(`worker step ${name} failed: ${describeError(err)}`);
       return null;
     }
   }

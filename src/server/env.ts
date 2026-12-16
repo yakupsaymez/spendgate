@@ -32,6 +32,8 @@ export type AppEnv = {
   smtp: SmtpConfig | null;
   /** The in-process SLA/outbox worker (ADR-0005); `WORKER_ENABLED=false` for restore drills. */
   workerEnabled: boolean;
+  /** Milliseconds between worker rounds; 60 s unless a test needs a faster round (AC20.2). */
+  workerIntervalMs: number;
   /** Production only: the built UI the API serves (ADR-0007); null = API only. */
   uiDistDir: string | null;
   llm: LlmConfig;
@@ -74,6 +76,10 @@ const schema = z.object({
   DATABASE_URL: optional,
   FILE_STORAGE_DIR: optional,
   WORKER_ENABLED: z.preprocess(blankToUndefined, z.enum(["true", "false"]).default("true")),
+  WORKER_INTERVAL_MS: z.preprocess(
+    blankToUndefined,
+    z.coerce.number().int().min(100).max(3_600_000).default(60_000),
+  ),
   LLM_ADAPTER: z.preprocess(blankToUndefined, z.enum(["fake", "anthropic"]).optional()),
   ANTHROPIC_API_KEY: optional,
   ANTHROPIC_MODEL: optional,
@@ -129,6 +135,7 @@ export function loadEnv(raw: Record<string, string | undefined>): AppEnv {
     nodeEnv: e.NODE_ENV,
     trustProxy: e.TRUST_PROXY === "true",
     workerEnabled: e.WORKER_ENABLED === "true",
+    workerIntervalMs: e.WORKER_INTERVAL_MS,
     // An explicit empty UI_DIST_DIR means API only; unset means the image's dist/.
     uiDistDir: production ? (raw.UI_DIST_DIR ?? PRODUCTION_UI_DIST_DIR) || null : null,
     companyTaxId: e.COMPANY_TAX_ID,
