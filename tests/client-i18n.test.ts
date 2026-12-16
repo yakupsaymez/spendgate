@@ -49,6 +49,15 @@ describe("TR/EN dictionaries (AC7.2)", () => {
     }
   });
 
+  it("label FILE_PURGE_MARKED as a marking, never as a removal (ADR-0013 §5, AC20.4)", () => {
+    expect(tr.labels.events.FILE_PURGE_MARKED).toBe(
+      "Saklama süresi doldu; dosya silinmek üzere işaretlendi",
+    );
+    expect(en.labels.events.FILE_PURGE_MARKED).toBe(
+      "Retention period ended; file marked for removal",
+    );
+  });
+
   it("explain every error as what happened plus how to fix it", () => {
     for (const dict of [tr, en]) {
       for (const code of [...API_ERROR_CODES, ...CLIENT_ERROR_CODES]) {

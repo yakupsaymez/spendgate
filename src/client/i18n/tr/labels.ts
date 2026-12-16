@@ -195,7 +195,7 @@ export const labels = {
     EXPIRED: "Onay süresi doldu",
     REVERSED: "Ters kayıt atıldı",
     APPROVAL_RESENT: "Onay linki yeniden gönderildi",
-    FILE_PURGE_MARKED: "Saklama süresi doldu, dosya kaldırıldı",
+    FILE_PURGE_MARKED: "Saklama süresi doldu; dosya silinmek üzere işaretlendi",
   } satisfies Record<AuditEvent, string>,
   actors: { SYSTEM: "Sistem", OPERATOR: "Operatör", FINANCE: "Finans", APPROVER: "Onaycı" },
   fields: {

@@ -185,7 +185,7 @@ export const labels: typeof tr = {
     EXPIRED: "Approval expired",
     REVERSED: "Reversed",
     APPROVAL_RESENT: "Approval link resent",
-    FILE_PURGE_MARKED: "File removed after the retention period",
+    FILE_PURGE_MARKED: "Retention period ended; file marked for removal",
   },
   actors: { SYSTEM: "System", OPERATOR: "Operator", FINANCE: "Finance", APPROVER: "Approver" },
   fields: {
