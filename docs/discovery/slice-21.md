@@ -7,7 +7,7 @@ Keşif 2026-12-16'da `main` (`75be85f`) üzerinde, `0 diff` iken yapıldı. Plan
 ## Ön koşullar
 
 - **G21.1** KARŞILANDI: yerel sertifika makamı (Caddy `tls internal`), ana makine adı `yakup-MacBook-Pro-3.local` (Mac'in Bonjour adı, `scutil --get LocalHostName`; 2026-12-16 oturum mesajı). URL host'u küçültür: `new URL("https://yakup-MacBook-Pro-3.local").origin` → `https://yakup-macbook-pro-3.local` (ölçüldü). `env.ts:57` `new URL(u).origin === u` ister, `originGuard` (`src/server/security.ts:82`) katı `!==` karşılaştırır: `APP_ORIGIN`, Caddyfile ve canlı kontrol listesi her yerde **küçük harf** yazılır.
-- **G21.2** KARŞILANDI: ikinci cihaz iPhone, aynı Wi-Fi (misafir ağı değil; 2026-12-16 oturum mesajı) | KALAN: canlı kontrol (AC21.1).
+- **G21.2** KARŞILANDI: ikinci cihaz iPhone, aynı Wi-Fi (misafir ağı değil; 2026-12-16 oturum mesajı). Canlı kontrolde iPhone `192.168.0.147` ile AC21.1 geçti (2026-12-16).
 
 `docs/ROADMAP.md` Dilim 21 bölümünde (`:264-278`) başka `G…` ya da `K…` kimliği yoktur. Not (#104, #88): `scripts/check-slice-preconditions.mjs` `**G21.1 (isteğe bağlı)**` biçimini yakalamayabilir; satır yine yazıldı.
 
@@ -78,7 +78,10 @@ Keşif 2026-12-16'da `main` (`75be85f`) üzerinde, `0 diff` iken yapıldı. Plan
 - Erişim logu yok (`log` yönergesi yok). **Ancak** upstream düşükken 502'de `http.log.error` tam isteği basar: `"uri":"/approve/SECRETTOKEN?approval=QSECRET"` + başlıklar. Global `log default { exclude http.log.error }` ile aynı deneme 0 eşleşme; çalışma logları (sertifika vb.) sürer.
 
 ## Kalan ölçümler
-- OrbStack'in **yerel ağdaki** bir istemcinin IP'sini koruyup korumadığı ikinci cihaz olmadan ölçülemez | KALAN: canlı kontrol (AC21.4 adımı).
+- OrbStack'in **yerel ağdaki** bir istemcinin IP'sini koruyup korumadığı: canlı kontrolde ölçüldü (2026-12-16, iPhone `192.168.0.147`). **Maskeliyor:** vekil her bağlantıyı `192.168.97.1` görür; iPhone'dan ayrı e-postayla 5 hatalı girişten sonra Mac aynı e-postayla 429 aldı. Bütün yerel ağ istemcileri tek kovayı paylaşır → #110 (ADR-0014 §4). AC21.4'ün kanıtı `tests/rate-limit.test.ts`.
+
+## Canlı kontrol (ürün sahibi, 2026-12-16)
+`spendgate-livecheck` + `tls` profili, iPhone `192.168.0.147`. AC21.1, AC21.2, AC21.3, AC21.5, AC21.6 canlıda geçti; 502 sonrası API ve vekil loglarında token/e-posta/sorgu 0 eşleşme. AC21.4: yukarıda (#110). #106 canlı kontrol sonrası elle kapatıldı.
 
 ## Uygulama notları
 
