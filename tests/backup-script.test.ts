@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { BackupManifest } from "../src/contracts/backup-manifest";
+import { markExpiredFiles } from "../src/server/file-retention";
 import { netInvoice } from "./fixtures";
 import { asFile, demoPdf } from "./fixtures/files";
 import { output, setupDocumentsSuite } from "./harness";
@@ -115,6 +116,30 @@ describe("scripts/backup.sh (AC12.2): INCOMPLETE source store, passwords off the
     const out = run.stdout.trim().split("\n").pop() as string;
     expect(existsSync(join(out, "INCOMPLETE"))).toBe(false);
     const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8")) as BackupManifest;
+    expect(manifest.incomplete).toEqual([]);
+  }, 120_000);
+
+  it("a purged row's missing file is expected: complete backup, exit 0", async (ctx) => {
+    if (!pgDumpMatchesServer) ctx.skip();
+    const res = await s.uploadFile(
+      asFile(demoPdf("backup script purged"), "backup script purged.pdf"),
+      output({ ...netInvoice(10_000, "2031-06-16"), invoiceNo: "BACKUP-PURGED" }),
+    );
+    const doc = (await res.json()) as { id: string; file: { sha256: string } };
+    expect((await s.discard(doc.id)).status).toBe(200);
+    const future = new Date(Date.now() + 365 * 86_400_000);
+    await markExpiredFiles(h.conn.db, { now: future, days: 90, apply: true });
+    const store = join(work, "purged-store");
+    cpSync(h.blobRoot, store, { recursive: true });
+    const purgedKey = `${doc.file.sha256.slice(0, 2)}/${doc.file.sha256}`;
+    unlinkSync(join(store, purgedKey));
+
+    const run = runBackup(DB_URL, store);
+    expect(run.status, run.stderr).toBe(0);
+    const out = run.stdout.trim().split("\n").pop() as string;
+    expect(existsSync(join(out, "INCOMPLETE"))).toBe(false);
+    const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8")) as BackupManifest;
+    expect(manifest.blobs.map((b) => b.key)).not.toContain(purgedKey);
     expect(manifest.incomplete).toEqual([]);
   }, 120_000);
 });

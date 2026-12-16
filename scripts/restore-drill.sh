@@ -211,7 +211,7 @@ fresh_db "$SRC"
 fresh_storage "$SRC_STORAGE"
 SPENDGATE_DRILL_FIXTURE=1 SPENDGATE_DRILL_STORAGE="$SRC_STORAGE" TEST_DATABASE_URL="$SRC_URL" \
   npx vitest run tests/restore-drill-fixture.test.ts >&2 || fail "source fixture failed"
-for state in POSTED REVERSED QUARANTINED EXPIRED RESERVED; do
+for state in POSTED REVERSED QUARANTINED EXPIRED RESERVED DISCARDED; do
   [ "$(q "$SRC_URL" "SELECT count(*) FROM documents WHERE status = '$state'")" -gt 0 ] ||
     fail "source has no $state document"
 done
@@ -220,6 +220,9 @@ for table in reservations ledger_entries audit_events admin_events; do
 done
 [ "$(q "$SRC_URL" "SELECT count(*) FROM documents WHERE file_storage_key IS NOT NULL")" -gt 0 ] ||
   fail "source has no stored PDF"
+# AC20.7: a marked row whose file is gone; the backup must still be complete (exit 0).
+[ "$(q "$SRC_URL" "SELECT count(*) FROM documents WHERE file_purged_at IS NOT NULL")" -gt 0 ] ||
+  fail "source has no purged file"
 
 step "2/6 backing up $SRC + $SRC_STORAGE"
 OUT_DIR="$(bash scripts/backup.sh "$SRC_URL" "$OUT_ROOT" "$SRC_STORAGE")"

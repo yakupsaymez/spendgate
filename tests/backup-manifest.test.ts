@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { BackupManifest } from "../src/contracts/backup-manifest";
 import { collectManifest, verifyRestore } from "../src/db/backup-manifest";
+import { markExpiredFiles } from "../src/server/file-retention";
 import { netInvoice } from "./fixtures";
 import { asFile, demoPdf } from "./fixtures/files";
 import { output, setupDocumentsSuite } from "./harness";
@@ -79,5 +80,28 @@ describe("AC12.2/12.3 backup manifest: restore is verified against what the back
     };
     const kinds = (await verifyRestore(expected, URL_, restoredCopy("counts"))).map((p) => p.kind);
     expect(kinds).toEqual(["ROW_COUNT", "LEDGER"]);
+  });
+
+  it("AC20.7: a marked row's file is expected missing; an unmarked one is still MISSING_BLOB", async () => {
+    const res = await s.uploadFile(
+      asFile(demoPdf("manifest purged invoice"), "manifest-purged.pdf"),
+      output({ ...netInvoice(25_000, "2031-05-16"), invoiceNo: "MANIFEST-PURGED" }),
+    );
+    const doc = (await res.json()) as { id: string; file: { sha256: string } };
+    const key = `${doc.file.sha256.slice(0, 2)}/${doc.file.sha256}`;
+    expect((await s.discard(doc.id)).status).toBe(200);
+    expect((await collectManifest(URL_)).blobs.map((b) => b.key)).toContain(key);
+
+    const future = new Date(Date.now() + 365 * 86_400_000);
+    await markExpiredFiles(h.conn.db, { now: future, days: 90, apply: true });
+    const after = await collectManifest(URL_);
+    expect(after.blobs.map((b) => b.key)).toEqual([blobKey]);
+    const dir = restoredCopy("purged");
+    unlinkSync(join(dir, key));
+    expect(await verifyRestore(after, URL_, dir)).toEqual([]);
+    unlinkSync(join(dir, blobKey));
+    expect(await verifyRestore(after, URL_, dir)).toEqual([
+      { kind: "MISSING_BLOB", detail: blobKey },
+    ]);
   });
 });

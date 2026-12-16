@@ -3,6 +3,7 @@ import { cpSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { cleanOrphanFiles, markExpiredFiles } from "../src/server/file-retention";
 import { expireDueReservations } from "../src/server/sla-store";
 import { netInvoice, threeLineInvoice, twoLineInvoice } from "./fixtures";
 import { asFile, demoPdf } from "./fixtures/files";
@@ -38,7 +39,7 @@ describe.skipIf(!enabled)("restore drill source fixture", () => {
   };
 
   // Single block on purpose: every state must coexist in the database when the drill dumps it.
-  it("creates POSTED, REVERSED, EXPIRED, RESERVED and both QUARANTINED kinds", async () => {
+  it("creates POSTED, REVERSED, EXPIRED, RESERVED, a purged DISCARDED and both QUARANTINED kinds", async () => {
     // POSTED with a real stored PDF: the restore must bring back its preview byte for byte.
     const posted = await reserve(250_000, "2029-01", null, "restore drill posted invoice");
     expect((await s.approval().approve.$post({ param: { token: posted.token } })).status).toBe(200);
@@ -67,6 +68,27 @@ describe.skipIf(!enabled)("restore drill source fixture", () => {
     expect((await s.detail(expired.id)).status).toBe("EXPIRED");
     expect((await s.detail(open.id)).status).toBe("RESERVED");
 
+    // Slice 20 (AC20.7): a DISCARDED row whose file was marked and then deleted; the backup and
+    // the restore must treat that missing file as expected, not as MISSING_BLOB.
+    const purgedRes = await s.uploadFile(
+      asFile(demoPdf("restore drill purged invoice"), "restore drill purged invoice.pdf"),
+      output({ ...netInvoice(30_000, "2029-05-15"), invoiceNo: "DRILL-PURGED" }),
+    );
+    const purged = (await purgedRes.json()) as { id: string; file: { sha256: string } };
+    expect((await s.discard(purged.id)).status).toBe(200);
+    const future = new Date(Date.now() + 365 * 86_400_000);
+    const marked = await markExpiredFiles(h.conn.db, { now: future, days: 90, apply: true });
+    expect(marked.due).toEqual([purged.id]);
+    const purgedKey = `${purged.file.sha256.slice(0, 2)}/${purged.file.sha256}`;
+    const cleaned = await cleanOrphanFiles(h.conn.db, {
+      root: h.blobRoot,
+      now: future,
+      graceHours: 0,
+      apply: true,
+    });
+    expect(cleaned.orphans).toEqual([purgedKey]);
+    expect(existsSync(join(h.blobRoot, purgedKey))).toBe(false);
+
     // Slice 19: an administration action, so the drill sees admin_events rows and its trigger.
     const dept = await h.client.admin.departments.$post(
       { json: { name: "Restore drill", approverEmail: "drill-approver@test.local" } },
@@ -89,7 +111,7 @@ describe.skipIf(!enabled)("restore drill source fixture", () => {
     // and each referenced file present in the store with the bytes its file_sha256 records.
     const stored = (await h.conn.db.execute(sql`
       SELECT file_storage_key AS key, file_sha256 AS sha256
-      FROM documents WHERE file_storage_key IS NOT NULL
+      FROM documents WHERE file_storage_key IS NOT NULL AND file_purged_at IS NULL
     `)) as unknown as { key: string; sha256: string }[];
     expect(stored.length).toBeGreaterThanOrEqual(1);
     for (const { key, sha256 } of stored) {
