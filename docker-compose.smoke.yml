@@ -18,6 +18,9 @@ services:
     image: spendgate:smoke
   mailpit:
     ports: !reset []
+  # Never started here (profile `tls`); reset so the smoke set publishes no port in any profile.
+  proxy:
+    ports: !reset []
   # One-off: `docker compose run --rm smoke`. The scripts are not in the runtime image (ADR-0007 §6),
   # so they are mounted read-only; the image already holds Node, so nothing is pulled. AC16.7: the
   # schematron-valid temel-satis.xml is the e-Fatura the approval chain uploads.

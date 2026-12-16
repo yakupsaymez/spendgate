@@ -14,6 +14,7 @@ import { budgetRoutes } from "./budget";
 import { readModelRoutes } from "./desk";
 import { documentRoutes } from "./documents";
 import type { LLMExtractorPort } from "./llm/extractor";
+import { log, requestLog } from "./log";
 import { describeError } from "./log-safe";
 import { healthRoutes } from "./ops";
 import { verifyPassword } from "./password";
@@ -50,6 +51,8 @@ export function createApp(
   const { appOrigin = null, trustProxy = false, limiter = createRateLimiter() } = security;
 
   const routes = new Hono<Env>()
+    // First, so refusals (403, 429) and errors are logged too (AC21.5).
+    .use("*", requestLog)
     .use("*", originGuard(appOrigin))
     .use("/approvals/*", ipRateLimit(limiter, APPROVAL_RULE, now, trustProxy))
     .use("/documents/:id/resend", ipRateLimit(limiter, RESEND_RULE, now, trustProxy, "resend"))
@@ -97,7 +100,7 @@ export function createApp(
   // carries the query parameters (e-mail, TCKN). Log class and code only; the answer stays 500.
   routes.onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse();
-    console.error(`unhandled request error: ${describeError(err)}`);
+    log("error", "request.failed", { requestId: c.get("requestId"), err: describeError(err) });
     return c.text("Internal Server Error", 500);
   });
 

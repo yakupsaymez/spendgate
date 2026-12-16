@@ -7,7 +7,7 @@ import type { Db } from "../src/db/client";
 import { createApp } from "../src/server/app";
 import { createBlobStore } from "../src/server/blob-store";
 import { FakeLLMAdapter } from "../src/server/llm/extractor";
-import { captureOutput } from "./log-capture";
+import { captureOutput, jsonLines } from "./log-capture";
 
 // AC20.2 / ADR-0013 §8: an error no route handles reaches the app's error handler. Hono's default
 // prints the whole error; Drizzle's message is "Failed query: … params: …", so the query
@@ -57,8 +57,11 @@ describe("unhandled route errors are logged without their values (AC20.2)", () =
     ]);
     expect(result.map((r) => r.status)).toEqual([500, 500]);
     // Positive control: both failures were logged.
-    const line = /unhandled request error: DrizzleQueryError <- PostgresError code=40P01/g;
-    expect(text.match(line)).toHaveLength(2);
+    const failed = jsonLines(text).filter((l) => l.msg === "request.failed");
+    expect(failed.map((l) => l.err)).toEqual([
+      "DrizzleQueryError <- PostgresError code=40P01",
+      "DrizzleQueryError <- PostgresError code=40P01",
+    ]);
     expect(text).not.toContain(EMAIL);
     expect(text).not.toContain(TCKN);
     expect(text).not.toContain("Failed query");

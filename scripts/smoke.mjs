@@ -5,7 +5,7 @@
 //   node scripts/smoke.mjs                       build, start, seed, run the client, always `down -v`
 //   node scripts/smoke.mjs --client              inside the compose network (docker-compose.smoke.yml)
 //   node scripts/smoke.mjs --healthz             inside the network: only the /healthz poll
-//   node scripts/smoke.mjs --livecheck up|down [--port N]
+//   node scripts/smoke.mjs --livecheck up|down|retention|logs [--port N] [--tls [--host H]]
 //   node scripts/smoke.mjs --plan                print the plan as JSON (tests/smoke.test.ts)
 //
 // docker compose never inherits this process's environment: it gets PATH, HOME, DOCKER_* and the
@@ -70,7 +70,10 @@ function composeEnv(stack, inherited, httpPort) {
 
 function compose(stack, env, args, { capture = false } = {}) {
   const base = ["compose", "-p", stack.project, "--env-file", "/dev/null"];
-  base.push("-f", "docker-compose.yml", "-f", stack.override);
+  base.push("-f", "docker-compose.yml");
+  // A stack may stack several override files and enable profiles (the TLS live check, ADR-0014).
+  for (const file of [stack.override].flat()) base.push("-f", file);
+  for (const profile of stack.profiles ?? []) base.push("--profile", profile);
   const res = spawnSync("docker", [...base, ...args], {
     env,
     encoding: "utf8",
@@ -212,61 +215,25 @@ async function client() {
  * no route out any call would fail.
  */
 function assertNoLlmCall(stack, env) {
-  const logs = compose(stack, env, ["logs", "--no-color", "api"], { capture: true });
-  if (/llm\.extract/.test(logs)) throw new Error("the API logged an LLM extraction attempt");
-  console.log("smoke: no LLM extraction attempt in the API log");
-}
-
-// ---- live check --------------------------------------------------------------------------------
-
-/**
- * ADR-0013 §3 (Slice 20): `--livecheck retention <mark|clean> [--apply] [--days N]
- * [--grace-hours N]` runs the job in a one-off `api` container: same image, same interpolated
- * environment (composeEnv) and the same `storage` volume as the running API.
- */
-function retentionArgs(argv) {
-  const [job, ...rest] = argv;
-  if (job !== "mark" && job !== "clean") throw new Error("--livecheck retention <mark|clean>");
-  const run = ["run", "--rm", "--no-deps"];
-  const tail = [job];
-  for (let i = 0; i < rest.length; i += 1) {
-    const flag = rest[i];
-    if (flag === "--apply") tail.push("--apply");
-    else if (flag === "--days" || flag === "--grace-hours") {
-      i += 1;
-      const value = rest[i];
-      if (!/^\d+$/.test(value ?? "")) throw new Error(`${flag} needs a whole number`);
-      const name = flag === "--days" ? "DISCARDED_RETENTION_DAYS" : "FILE_CLEANUP_GRACE_HOURS";
-      run.push("-e", `${name}=${value}`);
-    } else if (flag === "--port") i += 1;
-    else throw new Error(`unknown retention argument: ${flag}`);
+  const logs = compose(stack, env, ["logs", "--no-color", "--no-log-prefix", "api"], {
+    capture: true,
+  });
+  // ADR-0014: every API line is JSON; a line that is not would hide from the `msg` check.
+  const lines = logs
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      try {
+        return JSON.parse(line);
+      } catch {
+        throw new Error(`the API wrote a non-JSON log line: ${line.slice(0, 120)}`);
+      }
+    });
+  if (!lines.some((l) => l.msg === "request")) throw new Error("the API logged no request line");
+  if (lines.some((l) => String(l.msg).startsWith("llm.extract"))) {
+    throw new Error("the API logged an LLM extraction attempt");
   }
-  return [...run, "api", "node", "dist-server/file-retention.mjs", ...tail];
-}
-
-function livecheck(argv, port) {
-  const [action] = argv;
-  const stack = STACKS.livecheck;
-  const env = composeEnv(stack, process.env, port);
-  if (action === "down") {
-    compose(stack, env, ["down", "-v", "--remove-orphans"]);
-    return;
-  }
-  if (action === "retention") {
-    compose(stack, env, retentionArgs(argv.slice(1)));
-    return;
-  }
-  // AC20.2 live check: the API's whole log, for a grep on the host (same compose files and env).
-  if (action === "logs") {
-    process.stdout.write(compose(stack, env, ["logs", "--no-color", "api"], { capture: true }));
-    return;
-  }
-  if (action !== "up") throw new Error("--livecheck up|down|retention|logs");
-  compose(stack, env, ["up", "--build", "-d"]);
-  compose(stack, env, ["run", "--rm", "seed"]);
-  console.log(`livecheck: ${appOrigin(stack, env)}`);
-  console.log(`livecheck: FINANCE ${stack.admin.email} / ${stack.admin.password} (placeholder)`);
-  console.log("livecheck: stop with `npm run smoke -- --livecheck down`");
+  console.log(`smoke: ${lines.length} JSON log lines, no LLM extraction attempt`);
 }
 
 async function main(argv) {
@@ -284,8 +251,11 @@ async function main(argv) {
   else if (argv[0] === "--healthz") {
     console.log(`smoke: /healthz 200 after ${await waitForHealthz()} ms (client clock)`);
   } else if (argv[0] === "--livecheck") {
+    // Host only: the in-network client never loads smoke-livecheck.mjs (it is not mounted there).
+    const { livecheck } = await import("./smoke-livecheck.mjs");
     const portAt = argv.indexOf("--port");
-    livecheck(argv.slice(1), portAt === -1 ? undefined : Number(argv[portAt + 1]));
+    const port = portAt === -1 ? undefined : Number(argv[portAt + 1]);
+    await livecheck(argv.slice(1), port, { STACKS, composeEnv, compose, appOrigin });
   } else if (argv.length === 0) hostSmoke();
   else throw new Error(`unknown arguments: ${argv.join(" ")}`);
 }

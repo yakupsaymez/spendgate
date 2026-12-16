@@ -1,0 +1,18 @@
+# ADR-0014: the `proxy` service of the `tls` compose profile. It terminates TLS and nothing else:
+# the API still serves the UI (ADR-0007 §4). SPENDGATE_TLS_HOST is the lower-case host name
+# (APP_ORIGIN must equal https://<it>, AC21.3).
+{
+	admin off
+	# The CA lives in the caddy_data volume; devices trust root.crt by hand (ADR-0014 §2).
+	skip_install_trust
+	# ADR-0014 §8: no access log (no `log` directive below). The error log prints the full URI and
+	# headers on an upstream failure (/approve/<token>, ?approval=<token>), so it is excluded.
+	log default {
+		exclude http.log.error
+	}
+}
+
+{$SPENDGATE_TLS_HOST} {
+	tls internal
+	reverse_proxy api:3000
+}

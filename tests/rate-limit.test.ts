@@ -76,4 +76,20 @@ describe("rate limits (AC11.3, R2)", () => {
     expect(post.status).toBe(429);
     expect((await view("10.0.1.2")).status).toBe(404);
   });
+
+  it("AC21.4 behind the proxy the rightmost X-Forwarded-For counts: a client-written prefix cannot pick the bucket", async () => {
+    s.setNow(T);
+    // The single trusted proxy appends the address it saw; whatever the client wrote comes first.
+    const real = "203.0.113.7";
+    for (let i = 0; i < LOGIN_RULE.limit; i += 1) {
+      const spoofed = `198.51.100.${i}, ${real}`;
+      expect((await login(spoofed, "wrong-password", "xff@test.local")).status).toBe(401);
+    }
+    expect((await login(`1.1.1.1, ${real}`, "wrong-password", "xff@test.local")).status).toBe(429);
+    expect((await login(`9.9.9.9, ${real}`, "wrong-password", "xff@test.local")).status).toBe(429);
+    // Another real client (another rightmost address) is a separate bucket.
+    expect((await login(`1.1.1.1, 203.0.113.8`, "wrong-password", "xff@test.local")).status).toBe(
+      401,
+    );
+  });
 });

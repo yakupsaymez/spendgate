@@ -10,8 +10,10 @@ const tpl = (text: string) => text.replaceAll("#{", "${");
 
 describe("docker-compose.yml (ADR-0007)", () => {
   // The loopback-only rule for every published port lives in scripts/check-ports.mjs (AC14.5).
-  it("builds APP_ORIGIN from the same port the API publishes", () => {
-    expect(compose).toContain(tpl("APP_ORIGIN: http://localhost:#{SPENDGATE_HTTP_PORT:-3200}"));
+  it("builds APP_ORIGIN from the same port the API publishes, unless the TLS origin is given", () => {
+    expect(compose).toContain(
+      tpl("APP_ORIGIN: #{SPENDGATE_APP_ORIGIN:-http://localhost:#{SPENDGATE_HTTP_PORT:-3200}}"),
+    );
   });
 });
 

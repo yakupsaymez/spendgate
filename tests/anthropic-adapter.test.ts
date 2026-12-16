@@ -39,12 +39,19 @@ describe("Slice 3 — Anthropic adapter", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       await extractWith({ kind: "status", status: 404 }).result;
-      expect(spy).toHaveBeenCalledWith("llm.extract.failed", {
-        reason: "PROVIDER_ERROR",
-        error: "NotFoundError",
-        status: 404,
-        requestId: "req_replay",
-      });
+      // ADR-0014: one JSON line per call.
+      const lines = spy.mock.calls.map(([line]) => JSON.parse(String(line)));
+      expect(lines).toContainEqual(
+        expect.objectContaining({
+          level: "error",
+          msg: "llm.extract.failed",
+          reason: "PROVIDER_ERROR",
+          error: "NotFoundError",
+          status: 404,
+          // The provider's id; `requestId` is the server's own (ADR-0014 §6).
+          providerRequestId: "req_replay",
+        }),
+      );
       const logged = JSON.stringify(spy.mock.calls);
       expect(logged).not.toContain("test-key");
       expect(logged).not.toContain("toplami");

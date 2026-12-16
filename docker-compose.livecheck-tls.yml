@@ -1,0 +1,9 @@
+# ADR-0014 (Slice 21): `npm run smoke -- --livecheck up --tls` merges this over
+# docker-compose.yml + docker-compose.livecheck.yml with the `tls` profile. The proxy publishes
+# 80/443 on every interface (the only exception, AC14.5); the API stays on loopback. Mailpit is
+# published on loopback only, so the emailed https:// approval link can be read on this machine
+# (AC21.3). APP_ORIGIN, TRUST_PROXY and the host name come from scripts/smoke-livecheck.mjs.
+services:
+  mailpit:
+    ports: !override
+      - "127.0.0.1:${SPENDGATE_MAILPIT_PORT:-8125}:8025"

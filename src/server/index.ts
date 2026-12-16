@@ -7,6 +7,7 @@ import { createBlobStore, defaultStorageRoot } from "./blob-store";
 import { createEmailSender } from "./email";
 import { loadEnv } from "./env";
 import { createExtractor } from "./llm/config";
+import { log } from "./log";
 import { describeError } from "./log-safe";
 import { serveUi } from "./ops";
 import { createRateLimiter } from "./security";
@@ -21,7 +22,7 @@ try {
   await assertMigrationsApplied(databaseUrl());
 } catch (err) {
   // AC20.2: a connection error can quote the database name or a value; drift names tags only.
-  console.error(`migration gate failed: ${describeError(err)}`);
+  log("error", "migration gate failed", { err: describeError(err) });
   process.exit(1);
 }
 const extractor = createExtractor(env.llm);
@@ -42,9 +43,12 @@ const app = createApp(
 );
 if (env.uiDistDir) serveUi(app, env.uiDistDir);
 serve({ fetch: app.fetch, port }, (info) => {
-  console.log(
-    `SpendGate API listening on http://localhost:${info.port} (origin: ${env.appOrigin}, files: ${storageRoot}, worker: ${env.workerEnabled ? "on" : "off"})`,
-  );
+  log("info", "SpendGate API listening", {
+    port: info.port,
+    origin: env.appOrigin,
+    files: storageRoot,
+    worker: env.workerEnabled,
+  });
 });
 
 // SYSTEM worker: SLA expiry, outbox email and session purge. The timer never keeps the process
@@ -55,10 +59,10 @@ if (env.workerEnabled) {
   const timer = setInterval(async () => {
     const report = await worker.tick();
     if (report && report.expired.length > 0) {
-      console.log(`SLA sweep expired ${report.expired.length} reservation(s)`);
+      log("info", "SLA sweep", { expired: report.expired.length });
     }
     if (report?.delivery && report.delivery.sent + report.delivery.failed > 0) {
-      console.log(`outbox: ${report.delivery.sent} sent, ${report.delivery.failed} failed`);
+      log("info", "outbox", { sent: report.delivery.sent, failed: report.delivery.failed });
     }
   }, env.workerIntervalMs);
   timer.unref();
