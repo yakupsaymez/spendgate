@@ -92,7 +92,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **F1** Yalnız PDF, PNG, JPEG ve UBL-TR e-Fatura XML'i kabul edilir; tür içerikten belirlenir (uzantı ve istemci Content-Type okunmaz). XML'in sihirli baytı yoktur: kök eleman (`Invoice`) ve ad alanı kesin karardır; zarf, zip ve başka kök 415'tir. Sahte tür 415, sınır aşımı 413 döner (PDF 10 MiB, PNG/JPEG ve XML 5 MiB); ikisinde de LLM çağrılmaz. [AC9.1] [AC9.2] [ADR-0010 §2] [ADR-0010 §4] [AC15.9]
 - **F2** Aynı `file_sha256` canlı durumdaki (`EXTRACTED, RESERVED, EXPIRED, POSTED`) bir belgede varsa yükleme LLM'den önce 409 `DUPLICATE_FILE` (mevcut `documentId` ile) alır; yalnız terminal ya da karantinadaki belgelerde varsa engellenmez. XML için de geçerlidir. [ADR-0004 §4] [AC9.3] [AC9.4] [ADR-0008 §3]
 - **F3** Dosya içerik adresli depoya kaydedilir ve arayüzde belge ile kalemler yan yana gösterilir. e-Fatura XML'i işlenmez ve gösterilmez; yerine saklanan alanlardan düz metin önizleme çizilir (tedarikçi, VKN/TCKN, fatura no, tarih, ETTN, Net (bütçe esası) · KDV · Brüt, tevkifatta ödenecek). XML'deki biçimlendirme ve `xml-stylesheet`/XSLT hiçbir yerde çalışmaz. [AC9.1] [ADR-0008 §4] [AC16.3]
-- **F5** Restore sonrası dosya önizlemeleri kayıpsız döner. [AC12.3]
+- **F5** Restore sonrası dosya önizlemeleri kayıpsız döner; saklama işinin işaretlediği satırın önizlemesi restore sonrası da 410 `FILE_PURGED`'dur. [AC12.3] [ADR-0013 §7]
 - **F4** Ham dosyaya erişim: oturum (OPERATOR/FINANCE) ya da o belgeye ait geçerli onay token'ı. Oturumsuz 401, başka belgenin token'ı 403, tüketilmiş/süresi geçmiş token 410. XML dosyası için de geçerlidir; XML yalnız `Content-Disposition: attachment` ve `nosniff` ile iner. [AC9.5] [AC16.3]
 
 ### Karantina ve AI sınırı (Q)
@@ -174,6 +174,15 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **H3** Sayaçlar süreç belleğindedir; dağıtım başına tek API süreci varsayılır. [ADR-0005 §10]
 - **H4** API'nin yapılandırması tek Zod modülündedir (değerlendirme düzeneğininki ayrıdır, V1); production'da `SMTP_HOST`, `APP_ORIGIN`, `DATABASE_URL`, `FILE_STORAGE_DIR`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `COMPANY_TAX_ID` zorunludur ve eksikler tek mesajda adıyla verilir. [ADR-0005 §11] [ADR-0007 §3] [ADR-0007 §7] [ADR-0008 §3] [AC15.10]
 
+### Veri koruma (R)
+- **R1** 11 haneli tedarikçi kimliği (TCKN) Masa listesinde, zarf kayıtlarında, defter sayfasında, defter CSV'sinde, onaycı ekranında (e-Fatura önizlemesi dahil) ve onaycının gördüğü düzeltme geçmişinde `123******45` biçiminde maskelenir; 10 haneli VKN maskelenmez. Tam değer yalnız oturumlu `GET /documents/:id`'dedir; onay token'ı bu rotayı açmaz (401). Onaycının indirdiği ham dosyada TCKN tamdır. [ADR-0013 §2] [AC20.1]
+- **R2** API ve işçi loglarına kişisel veri ve gizli değer yazılmaz: hata yalnız sınıf adı ve kısa koduyla basılır, istek logu yoktur. [ADR-0013 §8] [AC20.2]
+- **R3** `docs/DATA.md` kişisel veri taşıyan her sütunu, saklama süresini ve sistem dışına çıkan her akışı listeler; yurt dışına aktarım ve yalnız ekleme alan tabloların süresi "hukukçuya sorulacak"tır. `audit_events`, `admin_events`, `outbox_messages` ve `ledger_entries` süresiz tutulur. [ADR-0013 §1] [AC20.3]
+- **R4** Saklama işi (`retention:mark`) yalnız işaretler: dosyası saklı `DISCARDED` ya da `QUARANTINED`/`PARSE_FAILED` belge, onu oraya getiren audit olayından `DISCARDED_RETENTION_DAYS` (varsayılan 90) gün sonra `file_purged_at` ve SYSTEM aktörlü `FILE_PURGE_MARKED` alır. Başlangıç olayı olmayan satır hiç işaretlenmez. Başka durum DB CHECK ile işaretlenemez. [ADR-0013 §5] [AC20.4]
+- **R5** Temizlik işi (`retention:clean`) yalnız siler: `ab/<sha256>` dosyası, işaretsiz hiçbir satır onu göstermiyorsa ve `FILE_CLEANUP_GRACE_HOURS` (varsayılan 24) saatten eskiyse silinir; `.tmp/` ve biçim dışı dosyalar atlanır. Yükleme dosyayı ve satırı aynı dosya kilidi altında yazar, temizlik aynı kilidi alır; paylaşılan dosya silinmez. [ADR-0013 §6] [AC20.5] [AC20.6]
+- **R6** İki iş de `--apply` verilmezse kuru çalışır, elle çalıştırılır ve işçiye bağlı değildir; `spendgate_dev` ya da gerçek yolu `var/storage/spendgate_dev` olan depo üzerinde `--apply` 2 koduyla reddedilir. Temizlik yedek alınırken çalıştırılmaz. [ADR-0013 §3] [ADR-0013 §4]
+- **R7** İşaretli belgenin önizlemesi, dosya henüz silinmemiş olsa da 410 `FILE_PURGED`'dur; arayüz dosyayı istemez ve gün sayısı vermeyen bir boş durum gösterir. Aynı dosya yeniden yüklenebilir. [ADR-0013 §7] [AC20.8]
+
 ### Arayüz (I)
 - **I1** Arayüz TR/EN'dir; seçili dil yenileme ve ekran geçişinde korunur, ham çeviri anahtarı görünmez. [ADR-0004 §3] [AC7.2]
 - **I2** Tasarım token + primitif kilidi altındadır; ham renk ve inline `style` `npm run check`'i düşürür. [ADR-0004 §3] [AC7.3]
@@ -185,7 +194,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **X3** `GET /healthz` oturumsuzdur; DB ve depo kontrolüyle 200 ya da 503 döner. [ADR-0007 §5] [AC12.1]
 - **X4** Production'da API arayüzü `UI_DIST_DIR`'den sunar; API önekleri tek kaynaktan (`src/contracts/api-prefixes.ts`) gelir. [ADR-0007 §4]
 - **X5** Dağıtım çok aşamalı imaj + compose'dur (postgres → migrate → api → mailpit), portlar yalnız loopback'e açılır. [ADR-0007 §6] [AC12.1]
-- **X6** Yedek: `pg_dump`, manifest, dosya arşivi, `git bundle`, `SHA256SUMS`; yedek uygulama sessizken alınır. Kaynak depoda eksik ya da bozuk dosya varsa yedek yine yazılır ama `INCOMPLETE` işaretlenir ve betik 3 koduyla çıkar; restore tatbikatı INCOMPLETE yedeği reddeder. [ADR-0007 §9] [AC12.2]
+- **X6** Yedek: `pg_dump`, manifest, dosya arşivi, `git bundle`, `SHA256SUMS`; yedek uygulama sessizken alınır. Kaynak depoda eksik ya da bozuk dosya varsa yedek yine yazılır ama `INCOMPLETE` işaretlenir ve betik 3 koduyla çıkar; restore tatbikatı INCOMPLETE yedeği reddeder. Manifestin dosya kümesi yalnız `file_purged_at` boş satırların dosyalarıdır: işaretli satırın dosyası beklenen eksiktir, yedeği `INCOMPLETE` yapmaz ve restore doğrulamasını düşürmez. [ADR-0007 §9] [AC12.2] [ADR-0013 §6] [AC20.7]
 - **X7** Restore yalnız ayrı bir hedefe yapılır ve manifest'e karşı doğrulanır; `spendgate_dev` hiçbir koşulda hedef değildir. [ADR-0007 §10] [AC12.3]
 - **X8** Canlı geliştirme verisi (`spendgate_dev`) testlerden yalıtılmıştır ve sıfırlanmaz. [ADR-0004 §6] [AC6.4]
 - **X9** Production seed `SPENDGATE_ADMIN_EMAIL` ya da `SPENDGATE_ADMIN_PASSWORD` eksik ya da geçersizken (şifre 12 karakterden kısa) değişkenin adını ve kuralı söyler, değeri basmaz, sıfırdan farklı kodla çıkar ve kullanıcı oluşturmaz. [ADR-0007 §8] [AC14.6]
@@ -255,7 +264,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 | FINANCE'in belirlediği yeni şifre 12–256 karakterdir. | [#42] |
 | Pasif kullanıcıya pasifleştirme/şifre yenileme 409 `USER_DISABLED`. | [#42] |
 | Departman adı büyük/küçük harfe duyarsız tekildir (409 `DEPARTMENT_ALREADY_EXISTS`); e-posta tekildir (409 `EMAIL_ALREADY_EXISTS`). | [#42] |
-| İşçi turu 60 sn'dir; outbox partisi 20 satırdır. | [#43] |
+| İşçi turu varsayılan 60 sn'dir (`WORKER_INTERVAL_MS`, 100 ms – 1 saat); outbox partisi 20 satırdır. | [#43] |
 | Zaman damgaları UTC `timestamptz` saklanır, Europe/Istanbul gösterilir. | [#43] |
 | Onaycının gördüğü düzeltme geçmişi aktörün yalnız rolünü gösterir, e-postasını göstermez. | [#43] |
 | Belge listesi ve masa en fazla 200 satır; defter sayfası 1–100, varsayılan 25. | [#43] |

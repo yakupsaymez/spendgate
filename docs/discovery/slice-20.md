@@ -74,3 +74,11 @@ Keşif 2026-12-16'da `main` (`79d3769`) üzerinde, `0 diff` iken yapıldı. Plan
 5. Canlı kontrol listesindeki her komut ajanın denediği haliyle verilir; livecheck yığını için sarmalayıcı (`--livecheck retention …`, `--livecheck logs`).
 6. Onaycı ekranının e-Fatura önizlemesi de maskelenir (aynı yanıt); `GET /documents/:id` oturumsuz ve yalnız token'la 401 döner (testli).
 7. 15 dosya sınırı aşılır; commit'ler AC grubuna göre ayrılır (maskeleme, log, saklama+temizlik, yedek, belge).
+
+## Uygulama notları
+
+- **Saklama CLI'sinin ortamı (#52):** `src/db/file-retention.ts` `loadEnv`'i çağırmaz. dev'de `LLM_ADAPTER` vb. olmadan çalışır; yalnız `DATABASE_URL` (yoksa `databaseUrl()` varsayılanı `spendgate_dev`), `FILE_STORAGE_DIR` (yoksa `var/storage/<db>`), `DISCARDED_RETENTION_DAYS`, `FILE_CLEANUP_GRACE_HOURS` okunur. `.env` hiçbir yerde yüklenmez.
+- **`put` taşındı:** `src/server/documents.ts` artık `storeFile` thunk'ı verir; `liveFileHolder` (`src/server/document-store.ts`) kilit → canlı sahip denetimi → sahip yoksa `storeFile()` sırasıyla çalışır. Yarış testi (`tests/file-retention-race.test.ts`) eski yerleşimde beş yolun beşinde düştü, yenisinde geçti.
+- **Log testi süreç düzeyindedir:** API `tsx src/server/index.ts` olarak sıfırdan kurulan ortamla açılır (`tests/log-capture.ts`); `WORKER_INTERVAL_MS` bu test için `env.ts`'e eklendi (varsayılan 60000). Üç yol testi eski log satırlarıyla düştü.
+- **Sınıflandırıcı engeli:** dev korumasını `spendgate_dev` adıyla gerçekten süreç başlatarak sınayan ilk test, auto mode sınıflandırıcısınca engellendi. Test yeniden kuruldu: hiçbir test süreci `spendgate_dev`'e ya da dev deposuna yöneltilmez; ret yolu geçici bir "dev deposu" verilerek süreç içinde (`runRetention(..., devRoot)`) sınanır, `spendgate_dev` adı yalnız `devGuard`'a saf değer olarak verilir.
+- **Gözlenen tuhaflık:** #104 — `scripts/check-slice-preconditions.mjs:42` `**G20.1 (isteğe bağlı)**` biçimini yakalamaz; bu dilim için "answers 0 precondition(s)" basar.
