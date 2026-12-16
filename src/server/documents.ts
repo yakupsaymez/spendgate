@@ -119,10 +119,17 @@ export function documentRoutes(
           if (department === "DEPARTMENT_ARCHIVED") {
             return c.json({ error: department satisfies ApiErrorCode }, 409);
           }
-          // Stored before the row that points at it is committed (content-addressed, idempotent).
-          await files.blobs.put(intake.file.sha256, intake.bytes);
           const uploadedBy = c.get("user").id;
-          const base = { departmentId, uploadedBy, fileName: file.name, file: intake.file };
+          // ADR-0013 §6: the bytes are written under the file lock, in the transaction that
+          // inserts the row (document-store `liveFileHolder`), never before it.
+          const storeFile = () => files.blobs.put(intake.file.sha256, intake.bytes);
+          const base = {
+            departmentId,
+            uploadedBy,
+            fileName: file.name,
+            file: intake.file,
+            storeFile,
+          };
           let persisted: Awaited<ReturnType<typeof persistExtraction>>;
           if (xml) {
             // AC15.1: the e-Fatura path never calls the LLM adapter.

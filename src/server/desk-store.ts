@@ -6,6 +6,7 @@ import type { Db } from "../db/client";
 import { approvalTokens, departments, documentLines, documents, reservations } from "../db/schema";
 import { periodOf, precheck, precheckApplies } from "../domain/budget";
 import { arithmeticChecks } from "../domain/document";
+import { maskTaxIdOrNull } from "../domain/tax-id";
 import { listEnvelopes } from "./budget-store";
 import { deliveryFailures, resendTargets } from "./desk-delivery";
 import { amountsOf, lineFieldsOf } from "./document-read";
@@ -160,7 +161,7 @@ export async function listDesk(db: Db): Promise<DeskRow[]> {
       manuallyCorrected: d.manuallyCorrected,
       createdAt: d.createdAt,
       invoiceNo: d.invoiceNo,
-      supplierTaxId: d.supplierTaxId,
+      supplierTaxId: maskTaxIdOrNull(d.supplierTaxId),
       invoiceDate: d.invoiceDate,
       period,
       departmentId: d.departmentId,

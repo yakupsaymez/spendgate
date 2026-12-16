@@ -27,6 +27,8 @@
     "db:check": "tsx src/db/check-migrations.ts",
     "db:seed": "tsx src/db/seed.ts",
     "db:seed:demo": "tsx src/db/seed-demo.ts",
+    "retention:mark": "tsx src/db/file-retention.ts mark",
+    "retention:clean": "tsx src/db/file-retention.ts clean",
     "dev:expiring-approval": "tsx src/db/dev-expiring-approval.ts",
     "dev:dead-approval": "tsx src/db/dev-dead-approval.ts",
     "handoff": "node scripts/handoff.mjs",

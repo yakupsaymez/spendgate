@@ -2,6 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
+import { HTTPException } from "hono/http-exception";
 import { loginInputSchema } from "../contracts/auth";
 import type { ApiErrorCode } from "../contracts/errors";
 import type { Db } from "../db/client";
@@ -13,6 +14,7 @@ import { budgetRoutes } from "./budget";
 import { readModelRoutes } from "./desk";
 import { documentRoutes } from "./documents";
 import type { LLMExtractorPort } from "./llm/extractor";
+import { describeError } from "./log-safe";
 import { healthRoutes } from "./ops";
 import { verifyPassword } from "./password";
 import {
@@ -90,6 +92,14 @@ export function createApp(
     .route("/", readModelRoutes(db, auth))
     .route("/", healthRoutes(db, blobs))
     .route("/admin", adminRoutes(db, auth));
+
+  // ADR-0013 §8: Hono's default handler prints the whole error, and a Drizzle error's message
+  // carries the query parameters (e-mail, TCKN). Log class and code only; the answer stays 500.
+  routes.onError((err, c) => {
+    if (err instanceof HTTPException) return err.getResponse();
+    console.error(`unhandled request error: ${describeError(err)}`);
+    return c.text("Internal Server Error", 500);
+  });
 
   return routes;
 }

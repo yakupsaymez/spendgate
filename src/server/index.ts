@@ -7,12 +7,12 @@ import { createBlobStore, defaultStorageRoot } from "./blob-store";
 import { createEmailSender } from "./email";
 import { loadEnv } from "./env";
 import { createExtractor } from "./llm/config";
+import { describeError } from "./log-safe";
 import { serveUi } from "./ops";
 import { createRateLimiter } from "./security";
 import { createWorker } from "./worker";
 
 const port = Number(process.env.PORT ?? 3000);
-const WORKER_INTERVAL_MS = 60_000;
 // Validated before the DB pool opens so a misconfiguration fails fast (R1).
 const env = loadEnv(process.env);
 // AC12.4 / ADR-0006: never serve, and never start the worker, on a database out of step with
@@ -20,7 +20,8 @@ const env = loadEnv(process.env);
 try {
   await assertMigrationsApplied(databaseUrl());
 } catch (err) {
-  console.error((err as Error).message);
+  // AC20.2: a connection error can quote the database name or a value; drift names tags only.
+  console.error(`migration gate failed: ${describeError(err)}`);
   process.exit(1);
 }
 const extractor = createExtractor(env.llm);
@@ -59,6 +60,6 @@ if (env.workerEnabled) {
     if (report?.delivery && report.delivery.sent + report.delivery.failed > 0) {
       console.log(`outbox: ${report.delivery.sent} sent, ${report.delivery.failed} failed`);
     }
-  }, WORKER_INTERVAL_MS);
+  }, env.workerIntervalMs);
   timer.unref();
 }

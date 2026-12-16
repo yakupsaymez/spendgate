@@ -24,6 +24,14 @@
     "ci": "run"
   },
   {
+    "file": "tests/backup-script.test.ts",
+    "test": "a purged row's missing file is expected: complete backup, exit 0",
+    "count": 1,
+    "reason": "Needs a pg_dump whose major version matches the server; CI installs postgresql-client-18.",
+    "issue": 48,
+    "ci": "run"
+  },
+  {
     "file": "tests/healthz.test.ts",
     "test": "answers 503 when the store is not readable",
     "count": 1,

@@ -46,10 +46,11 @@ export function FileSplit({
 }) {
   const { t, lang } = useI18n();
   const v = t.documents.preview;
-  if (!file || !href) {
+  if (!file || !href || file.purged) {
+    // ADR-0013 §7: same empty state, own text; no day count (the period is a setting).
     return (
       <>
-        <p className="fp-missing mute">{v.missing}</p>
+        <p className="fp-missing mute">{file?.purged ? v.purged : v.missing}</p>
         {children}
       </>
     );

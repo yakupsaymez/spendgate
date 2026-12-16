@@ -40,9 +40,11 @@ export async function collectManifest(url: string): Promise<BackupManifest> {
         SELECT e.id, COALESCE(SUM(l.amount_minor), 0)::text AS net
         FROM budget_envelopes e LEFT JOIN ledger_entries l ON l.envelope_id = e.id
         GROUP BY e.id ORDER BY e.id`;
+      // AC20.7 (ADR-0013 §6): a marked row's file is expected missing; a key still counts while
+      // any unmarked row points at it.
       const blobs = await tx<{ key: string; sha256: string }[]>`
         SELECT DISTINCT file_storage_key AS key, file_sha256 AS sha256 FROM documents
-        WHERE file_storage_key IS NOT NULL ORDER BY 1`;
+        WHERE file_storage_key IS NOT NULL AND file_purged_at IS NULL ORDER BY 1`;
       return backupManifestSchema.parse({
         version: 1,
         database: db?.name ?? "",

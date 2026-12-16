@@ -106,6 +106,12 @@ export const pendingApprovalExpiresAt = (documentId: string) =>
     return new Date(value);
   });
 
+/** ADR-0013 §5: what `retention:mark --apply` sets on a due row (the DB CHECK still applies). */
+export const markFilePurged = (documentId: string) =>
+  withTestDb((db) =>
+    db.execute(sql`UPDATE documents SET file_purged_at = now() WHERE id = ${documentId}`),
+  );
+
 /** A document from before file storage (Slice 9): its four file columns stay NULL. */
 export const insertFilelessDocument = (fileName: string) =>
   withTestDb(async (db) => {

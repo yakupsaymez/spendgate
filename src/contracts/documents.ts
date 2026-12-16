@@ -37,6 +37,8 @@ export const AUDIT_EVENTS = [
   "REVERSED",
   /** ADR-0011 §5: an operator renewed one recipient's approval link. */
   "APPROVAL_RESENT",
+  /** ADR-0013 §5: the retention job marked the document's file as expected missing (SYSTEM). */
+  "FILE_PURGE_MARKED",
 ] as const;
 
 export const SUPPORTED_VAT_RATES: readonly number[] = [0, 1, 10, 20];

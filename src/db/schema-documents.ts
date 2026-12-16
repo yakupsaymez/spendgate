@@ -78,6 +78,9 @@ export const documents = pgTable(
     // AC16.1 (Slice 16): the e-Fatura's ETTN (cbc:UUID), canonical lower case; NULL on the LLM path
     // and on XML PARSE_FAILED. A second duplicate key, held only by live documents.
     ettn: uuid("ettn"),
+    // AC20.4 (Slice 20, ADR-0013 §5): set once by the retention job; the file is then "expected
+    // missing" for previews (410), backups and restores. Only the cleanup job deletes files.
+    filePurgedAt: timestamp("file_purged_at", { withTimezone: true }),
   },
   (t) => [
     index("documents_created_at_idx").on(t.createdAt),
@@ -95,6 +98,12 @@ export const documents = pgTable(
     check(
       "documents_file_key_derived",
       sql`${t.fileStorageKey} = substr(${t.fileSha256}, 1, 2) || '/' || ${t.fileSha256}`,
+    ),
+    // AC20.4: only a discarded or an unparseable document with a stored file is ever marked.
+    check(
+      "documents_file_purge_allowed",
+      sql`${t.filePurgedAt} IS NULL OR (${t.fileStorageKey} IS NOT NULL AND (${t.status} = 'DISCARDED'
+        OR (${t.status} = 'QUARANTINED' AND ${t.quarantineReason} = 'PARSE_FAILED')))`,
     ),
     // Any status that passed extraction must carry a complete header (defence in depth for M4).
     check(

@@ -44,6 +44,8 @@ export const API_ERROR_CODES = [
   "USER_ACTIVE",
   /** ADR-0012 §8: only an archived department can be restored. */
   "DEPARTMENT_ACTIVE",
+  /** ADR-0013 §7: the retention job marked the file; the preview is gone for good (410). */
+  "FILE_PURGED",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

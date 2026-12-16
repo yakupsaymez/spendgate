@@ -12,7 +12,9 @@ type LineRow = typeof documentLines.$inferSelect;
 export function fileOf(doc: DocumentRow) {
   const { fileSha256, fileMime, fileSizeBytes } = doc;
   if (fileSha256 === null || fileMime === null || fileSizeBytes === null) return null;
-  return { mime: fileMime as UploadMime, sizeBytes: fileSizeBytes, sha256: fileSha256 };
+  // ADR-0013 §7: a marked file is never previewed again (GET …/file answers 410 FILE_PURGED).
+  const purged = doc.filePurgedAt !== null;
+  return { mime: fileMime as UploadMime, sizeBytes: fileSizeBytes, sha256: fileSha256, purged };
 }
 
 /** Rebuilds the editable fields from stored rows; `null` when extraction never produced them. */

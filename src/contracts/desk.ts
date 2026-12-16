@@ -74,6 +74,15 @@ const resendTargetSchema = z.object({
 });
 export type ResendTarget = z.output<typeof resendTargetSchema>;
 
+/**
+ * AC20.1 / ADR-0013 §2: a tax id in a list or on the approver screen is a 10-digit VKN or a masked
+ * 11-digit TCKN (`123******45`); a full TCKN fails the response contract.
+ */
+const listTaxIdSchema = z
+  .string()
+  .regex(/^(\d{10}|\d{3}\*{6}\d{2})$/, "VKN or masked TCKN")
+  .nullable();
+
 /** One row of the operator desk: everything the list shows without opening the document. */
 export const deskRowSchema = z.object({
   id: z.uuid(),
@@ -83,7 +92,7 @@ export const deskRowSchema = z.object({
   manuallyCorrected: z.boolean(),
   createdAt: instant,
   invoiceNo: z.string().nullable(),
-  supplierTaxId: z.string().nullable(),
+  supplierTaxId: listTaxIdSchema,
   invoiceDate: z.string().nullable(),
   period: z.string().nullable(),
   departmentId: z.uuid(),
@@ -115,7 +124,7 @@ const postingSchema = z.object({
   documentId: z.uuid(),
   invoiceNo: z.string().nullable(),
   invoiceDate: z.string().nullable(),
-  supplierTaxId: z.string().nullable(),
+  supplierTaxId: listTaxIdSchema,
   netMinor: minor,
   status: z.enum(DOCUMENT_STATUSES),
   reversible: z.boolean(),
@@ -138,3 +147,9 @@ export const envelopeLedgerSchema = z.object({
   reversals: z.array(reversalSchema),
 });
 export type EnvelopeLedger = z.output<typeof envelopeLedgerSchema>;
+
+/**
+ * AC20.1: the tax-id part of the responses that had no Zod contract (ledger page row, approver
+ * view and each of its supplierTaxId corrections). The server parses them before answering.
+ */
+export const listedTaxIdSchema = z.object({ supplierTaxId: listTaxIdSchema });

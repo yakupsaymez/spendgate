@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
 import { demoPng } from "../src/db/demo-files";
-import { insertFilelessDocument, openEnvelope, resetDocuments } from "./support/db";
+import { insertFilelessDocument, markFilePurged, openEnvelope, resetDocuments } from "./support/db";
 import {
   correctAndSave,
   decide,
@@ -155,6 +155,31 @@ test("AC9.5: the approver sees the invoice beside the decision; after it the fil
   expect((await approver.request.get(href)).status()).toBe(410);
   expect(errors).toEqual([]);
   await ctx.close();
+});
+
+test("AC20.8: a discarded document whose file was marked says so, asks for nothing, and the file uploads again", async ({
+  page,
+}) => {
+  await login(page, E2E_OPERATOR);
+  const file = freshPdf("saklama-suresi.pdf");
+  await upload(page, file.name, "Operations", file);
+  await discardOpen(page);
+  const id = openedDocumentId(page);
+  await markFilePurged(id);
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes(`/documents/${id}/file`)) asked.push(r.url());
+  });
+  await openDocument(page, id);
+  await page.reload();
+  await expect(sheet(page)).toContainText(tr.documents.preview.purged);
+  await expect(sheet(page).locator("object, .fp-frame img")).toHaveCount(0);
+  expect(asked).toEqual([]);
+  expect((await page.request.get(`/documents/${id}/file`)).status()).toBe(410);
+
+  await upload(page, file.name, "Operations", file);
+  expect(openedDocumentId(page)).not.toBe(id);
+  await expect(preview(sheet(page))).toBeVisible();
 });
 
 test("a document from before file storage says so and never asks for a file", async ({ page }) => {

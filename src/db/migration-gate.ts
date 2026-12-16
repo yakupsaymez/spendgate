@@ -10,6 +10,7 @@ import {
   type JournalMigration,
   type MigrationDrift,
 } from "../domain/migration-gate";
+import { SafeMessageError } from "../server/log-safe";
 import { databaseUrl } from "./client";
 
 const MIGRATIONS_FOLDER = "drizzle";
@@ -56,5 +57,6 @@ export async function checkMigrations(
 /** AC12.4: throws a message naming every out-of-step migration by its journal tag. */
 export async function assertMigrationsApplied(url: string = databaseUrl()): Promise<void> {
   const { drift, database } = await checkMigrations(url);
-  if (!inSync(drift)) throw new Error(describeDrift(drift, database));
+  // AC20.2: journal tags and the configured database name only, so the message may be logged.
+  if (!inSync(drift)) throw new SafeMessageError(describeDrift(drift, database));
 }

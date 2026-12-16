@@ -4,6 +4,7 @@ import { type EnvelopeLedger, envelopeLedgerSchema } from "../contracts/desk";
 import type { Db } from "../db/client";
 import { budgetEnvelopes, documents, ledgerEntries, users } from "../db/schema";
 import { canReverse } from "../domain/budget";
+import { maskTaxIdOrNull } from "../domain/tax-id";
 
 const reversal = alias(ledgerEntries, "reversal");
 
@@ -56,8 +57,10 @@ export async function listEnvelopeLedgers(db: Db): Promise<EnvelopeLedger[]> {
       envelopeId: id,
       postings: postings
         .filter((p) => p.envelopeId === id)
-        .map(({ envelopeId: _, reversalId, ...p }) => ({
+        .map(({ envelopeId: _, reversalId, supplierTaxId, ...p }) => ({
           ...p,
+          // AC20.1: a FINANCE list too; the full TCKN stays in the document detail.
+          supplierTaxId: maskTaxIdOrNull(supplierTaxId),
           reversible: reversalId === null && canReverse(p),
         })),
       reversals: reversals
