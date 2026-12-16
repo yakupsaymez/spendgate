@@ -75,10 +75,16 @@ export async function serveDocumentFile(deps: FileDeps, c: Context, id: string) 
   if (denied) return c.json({ error: denied satisfies ApiErrorCode }, STATUS[denied]);
 
   const [doc] = await deps.db
-    .select({ key: documents.fileStorageKey, mime: documents.fileMime })
+    .select({
+      key: documents.fileStorageKey,
+      mime: documents.fileMime,
+      purgedAt: documents.filePurgedAt,
+    })
     .from(documents)
     .where(eq(documents.id, id));
   if (!doc?.key || !doc.mime) return notFound();
+  // ADR-0013 §7: a marked file is gone for the reader even while the bytes still exist.
+  if (doc.purgedAt) return c.json({ error: "FILE_PURGED" satisfies ApiErrorCode }, 410);
   const mime = doc.mime as UploadMime;
   const bytes = await deps.blobs.read(doc.key);
   if (!bytes) {

@@ -27,8 +27,8 @@ const exists = (path: string) =>
 
 /**
  * Writes go to `.tmp/` first and are renamed into place (atomic on one file system), so a reader
- * never sees half a file. Files are created 0444 and never rewritten. Nothing is ever deleted
- * here: an orphan (a file whose upload was then refused) is harmless and content-addressed.
+ * never sees half a file. Files are created 0444 and never rewritten. Nothing is deleted here;
+ * only `retention:clean` removes a file no unmarked row points at (ADR-0013 §6, file-retention.ts).
  */
 export function createBlobStore(root: string): BlobStore {
   return {

@@ -68,6 +68,7 @@ export function actorOf(event: AuditEvent, actorId: string | null): Actor {
     case "REJECTED":
       return "APPROVER";
     case "EXPIRED":
+    case "FILE_PURGE_MARKED":
       return "SYSTEM";
     case "REVERSED":
       return "FINANCE";

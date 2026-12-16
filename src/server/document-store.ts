@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   type DocumentFields,
   type DocumentSource,
@@ -21,6 +21,7 @@ import {
   withDuplicateFallback,
 } from "./duplicate-key";
 import { gateExtraction } from "./extraction-gate";
+import { lockStoredFile } from "./file-lock";
 import type { ExtractionResult } from "./llm/extractor";
 import { describeError } from "./log-safe";
 
@@ -103,6 +104,12 @@ export type NewDocument = {
   /** ADR-0010 §12: required, the column has no default. */
   source: DocumentSource;
   file?: StoredFile;
+  /**
+   * ADR-0013 §6: writes the upload's bytes to the store. Called under the file lock, after the
+   * live-holder check, in the transaction that inserts the row, so cleanup never sees the file
+   * unreferenced between the write and the COMMIT.
+   */
+  storeFile?: () => Promise<unknown>;
   einvoice?: EinvoiceColumns;
 };
 /** ADR-0010 §10, §11: what the XML gate found; written to the outcome's audit `after`. */
@@ -122,7 +129,7 @@ const xmlAfter = (xml: XmlVerdict | undefined) => ({
 
 async function insertDocument(
   tx: Tx,
-  { file, einvoice, ...base }: NewDocument,
+  { file, einvoice, storeFile: _, ...base }: NewDocument,
   values: Omit<typeof documents.$inferInsert, keyof NewDocument>,
 ): Promise<string> {
   const [row] = await tx
@@ -153,12 +160,15 @@ const duplicateFile = (documentId: string) =>
  * AC9.3 race: persists of the same file are serialized on a namespaced advisory lock, and the live
  * holder is re-read under it. A loser of two identical concurrent uploads waits for the winner's
  * commit and then sees it, so the answer is a deterministic 409, never a 500 or a second row.
+ * ADR-0013 §6: with no live holder the file is written here, under the same lock the cleanup job
+ * takes, and the lock is held until this transaction's row commits.
  */
-async function liveFileHolder(tx: Tx, file: StoredFile | undefined): Promise<string | null> {
-  if (!file) return null;
-  const lockKey = `doc_sha:${file.sha256}`;
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
-  return fileHolder(tx, file.sha256);
+async function liveFileHolder(tx: Tx, base: NewDocument): Promise<string | null> {
+  if (!base.file) return null;
+  await lockStoredFile(tx, base.file.sha256);
+  const holder = await fileHolder(tx, base.file.sha256);
+  if (holder === null) await base.storeFile?.();
+  return holder;
 }
 
 /** AC8.4: the authoritative department check, in the transaction that inserts the document. */
@@ -177,7 +187,7 @@ function insertWithoutFields(
 ): Promise<Persisted> {
   return db.transaction(async (tx): Promise<Persisted> => {
     if (!(await departmentOpen(tx, base.departmentId))) return ARCHIVED;
-    const holder = await liveFileHolder(tx, base.file);
+    const holder = await liveFileHolder(tx, base);
     if (holder) return duplicateFile(holder);
     const id = await insertDocument(tx, base, { status: "QUARANTINED", quarantineReason: reason });
     const event = statusEvent(id, null, UPLOADED, reason);
@@ -221,7 +231,7 @@ export async function persistExtraction(
       (forced) =>
         db.transaction(async (tx): Promise<Persisted> => {
           if (!(await departmentOpen(tx, base.departmentId))) return ARCHIVED;
-          const holder = await liveFileHolder(tx, base.file);
+          const holder = await liveFileHolder(tx, base);
           if (holder) return duplicateFile(holder);
           const keys = {
             supplierTaxId: data.supplierTaxId,

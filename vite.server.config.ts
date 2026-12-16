@@ -14,6 +14,8 @@ export default defineConfig({
         server: "src/server/index.ts",
         migrate: "src/db/migrate.ts",
         seed: "src/db/seed-production.ts",
+        // ADR-0013 §3: run by hand (RUNBOOK); dry run unless --apply.
+        "file-retention": "src/db/file-retention.ts",
       },
       output: {
         format: "esm",

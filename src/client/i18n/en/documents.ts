@@ -64,6 +64,8 @@ export const documents: typeof tr = {
     imageAlt: (name: string) => `Invoice image: ${name}`,
     missing:
       "No file was stored for this document. Documents uploaded before file storage carry only their extracted fields, shown below.",
+    purged:
+      "The file was removed, or is about to be, because its retention period ended. You can upload the same file again.",
   },
   einvoice: {
     badge: "e-Invoice XML",

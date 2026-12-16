@@ -144,6 +144,10 @@ export const labels: typeof tr = {
     USER_DISABLED: { what: "The account is disabled.", fix: "Refresh the list." },
     USER_ACTIVE: { what: "The account is already active.", fix: "Refresh the list." },
     DEPARTMENT_ACTIVE: { what: "The department is already active.", fix: "Refresh the list." },
+    FILE_PURGED: {
+      what: "The file was removed, or is about to be, because its retention period ended.",
+      fix: "You can upload the same file again.",
+    },
     FILE_TOO_LARGE: {
       what: "The file is too large.",
       fix: "A PDF may be up to 10 MB, a PNG/JPEG or an e-Invoice XML up to 5 MB.",
@@ -181,6 +185,7 @@ export const labels: typeof tr = {
     EXPIRED: "Approval expired",
     REVERSED: "Reversed",
     APPROVAL_RESENT: "Approval link resent",
+    FILE_PURGE_MARKED: "File removed after the retention period",
   },
   actors: { SYSTEM: "System", OPERATOR: "Operator", FINANCE: "Finance", APPROVER: "Approver" },
   fields: {

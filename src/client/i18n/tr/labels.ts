@@ -154,6 +154,10 @@ export const labels = {
     USER_DISABLED: { what: "Hesap pasif.", fix: "Listeyi yenileyin." },
     USER_ACTIVE: { what: "Hesap zaten aktif.", fix: "Listeyi yenileyin." },
     DEPARTMENT_ACTIVE: { what: "Departman zaten aktif.", fix: "Listeyi yenileyin." },
+    FILE_PURGED: {
+      what: "Saklama süresi dolduğu için dosya kaldırıldı ya da kaldırılmak üzere.",
+      fix: "Aynı dosyayı yeniden yükleyebilirsiniz.",
+    },
     FILE_TOO_LARGE: {
       what: "Dosya çok büyük.",
       fix: "PDF en çok 10 MB, PNG/JPEG ve e-Fatura XML en çok 5 MB olabilir.",
@@ -191,6 +195,7 @@ export const labels = {
     EXPIRED: "Onay süresi doldu",
     REVERSED: "Ters kayıt atıldı",
     APPROVAL_RESENT: "Onay linki yeniden gönderildi",
+    FILE_PURGE_MARKED: "Saklama süresi doldu, dosya kaldırıldı",
   } satisfies Record<AuditEvent, string>,
   actors: { SYSTEM: "Sistem", OPERATOR: "Operatör", FINANCE: "Finans", APPROVER: "Onaycı" },
   fields: {

@@ -63,6 +63,9 @@ export const documents = {
     imageAlt: (name: string) => `Fatura görüntüsü: ${name}`,
     missing:
       "Bu belgenin dosyası saklanmadı. Dosya saklama, bu sürümden önce yüklenen belgelerde yoktur; ayrıştırılan alanlar aşağıdadır.",
+    /** ADR-0013 §7: no day count; the period is a setting (DISCARDED_RETENTION_DAYS). */
+    purged:
+      "Saklama süresi dolduğu için dosya kaldırıldı ya da kaldırılmak üzere. Aynı dosyayı yeniden yükleyebilirsiniz.",
   },
   /** Slice 15 (ADR-0010): an e-Fatura read from its UBL-TR XML, never rendered. */
   einvoice: {

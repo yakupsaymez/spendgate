@@ -219,14 +219,49 @@ function assertNoLlmCall(stack, env) {
 
 // ---- live check --------------------------------------------------------------------------------
 
-function livecheck(action, port) {
+/**
+ * ADR-0013 §3 (Slice 20): `--livecheck retention <mark|clean> [--apply] [--days N]
+ * [--grace-hours N]` runs the job in a one-off `api` container: same image, same interpolated
+ * environment (composeEnv) and the same `storage` volume as the running API.
+ */
+function retentionArgs(argv) {
+  const [job, ...rest] = argv;
+  if (job !== "mark" && job !== "clean") throw new Error("--livecheck retention <mark|clean>");
+  const run = ["run", "--rm", "--no-deps"];
+  const tail = [job];
+  for (let i = 0; i < rest.length; i += 1) {
+    const flag = rest[i];
+    if (flag === "--apply") tail.push("--apply");
+    else if (flag === "--days" || flag === "--grace-hours") {
+      i += 1;
+      const value = rest[i];
+      if (!/^\d+$/.test(value ?? "")) throw new Error(`${flag} needs a whole number`);
+      const name = flag === "--days" ? "DISCARDED_RETENTION_DAYS" : "FILE_CLEANUP_GRACE_HOURS";
+      run.push("-e", `${name}=${value}`);
+    } else if (flag === "--port") i += 1;
+    else throw new Error(`unknown retention argument: ${flag}`);
+  }
+  return [...run, "api", "node", "dist-server/file-retention.mjs", ...tail];
+}
+
+function livecheck(argv, port) {
+  const [action] = argv;
   const stack = STACKS.livecheck;
   const env = composeEnv(stack, process.env, port);
   if (action === "down") {
     compose(stack, env, ["down", "-v", "--remove-orphans"]);
     return;
   }
-  if (action !== "up") throw new Error("--livecheck up|down");
+  if (action === "retention") {
+    compose(stack, env, retentionArgs(argv.slice(1)));
+    return;
+  }
+  // AC20.2 live check: the API's whole log, for a grep on the host (same compose files and env).
+  if (action === "logs") {
+    process.stdout.write(compose(stack, env, ["logs", "--no-color", "api"], { capture: true }));
+    return;
+  }
+  if (action !== "up") throw new Error("--livecheck up|down|retention|logs");
   compose(stack, env, ["up", "--build", "-d"]);
   compose(stack, env, ["run", "--rm", "seed"]);
   console.log(`livecheck: ${appOrigin(stack, env)}`);
@@ -250,7 +285,7 @@ async function main(argv) {
     console.log(`smoke: /healthz 200 after ${await waitForHealthz()} ms (client clock)`);
   } else if (argv[0] === "--livecheck") {
     const portAt = argv.indexOf("--port");
-    livecheck(argv[1], portAt === -1 ? undefined : Number(argv[portAt + 1]));
+    livecheck(argv.slice(1), portAt === -1 ? undefined : Number(argv[portAt + 1]));
   } else if (argv.length === 0) hostSmoke();
   else throw new Error(`unknown arguments: ${argv.join(" ")}`);
 }
