@@ -12,6 +12,15 @@ services:
   api:
     image: spendgate:smoke
     ports: !reset []
+    # ADR-0015 §5 (B11): alerts go to Mailpit, which has no TLS and no credentials (PRODUCT S16).
+    environment:
+      ALERT_SMTP_HOST: mailpit
+      ALERT_SMTP_PORT: "1025"
+      ALERT_SMTP_USER: ""
+      ALERT_SMTP_PASS: ""
+      ALERT_SMTP_ALLOW_PLAINTEXT: "true"
+      ALERT_SMTP_FROM: SpendGate Ops <ops-sender@smoke.local>
+      ALERT_EMAIL_TO: ops@smoke.local
     volumes: !override
       - storage:/app/var/storage
       - ops_state:/app/var/ops:ro

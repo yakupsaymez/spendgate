@@ -235,6 +235,25 @@ Her parça tam kapıdan tek başına geçer ve temiz bir devir durağıdır. Her
 
 Parça 1 ile 2 birbirinden bağımsızdır; 3, 2'nin `restore-check`'ini ister; 4, 3'ün MinIO'suna bağlı değildir.
 
+## C7 — sapma
+
+- **Parça 1: Mailpit uyarı kanalı smoke override'ında.** Plan, kanalı `scripts/smoke.mjs` `composeEnv`'e koyuyordu. Ancak varsayılan compose `ALERT_SMTP_ALLOW_PLAINTEXT`'i api'ye geçirmiyor ve Mailpit bu adı ister. Varsayılan yığına yeni bir ayar eklememek için değerler `docker-compose.smoke.yml`'de api ortamına sabit yazıldı. Bu dosya C7 listesinde var ve parça 1'e çekildi. Mailpit'in `SMTP_ALLOW_PLAINTEXT`'i de varsayılan compose'da aynı biçimde sabittir. `composeEnv` yalnız yığının `env` alanını ekler: livecheck `ALERT_CHANNEL=disabled`, smoke hiçbir `ALERT_*` almaz. Testte livecheck ortamı görülebilsin diye `scripts/smoke.mjs --plan [smoke|livecheck]` eklendi.
+
+## C7 — durum
+
+**Parça 1 (2026-12-17).**
+- `74bd7f6`: yalnız taşıma. Kabuk testleri bayt bayt aynı biçimde `tests/monitor-shell.test.ts`'e geçti; saf 11, kabuk 6 test.
+- `e41e2d3`: izleme logu. Kırmızı `expected … to have a length of 1 but got 3`. Kural e-postayla aynıdır (`planAlerts`); log kümesi `monitor_state/logged.json`'da, `alerts.json`'dan ayrı tutulur, böylece yalnız loglanmış bir koşul kanal açılınca yine e-postalanır. Mutasyonlar (geri alındı): `logged.json` yazılmayınca test düştü (`got 3`); kapanan koşul unutulmayınca test düştü (`expected … length of 2 but got 1`).
+- Smoke kanalı:
+  - Önce kırmızı (`tests/smoke.test.ts`): K3 allowlist'inden `ALERT_CHANNEL` çıktı; smoke planında `ALERT_*` yok, livecheck planında yalnız `ALERT_CHANNEL=disabled`; smoke'un birleşik config'inde api Mailpit'e düz metin ve kimliksiz gönderir. Livecheck override'ının kanal taşımadığını denetleyen test baştan yeşildi; bu bir koruma testidir.
+  - Smoke istemcisi artık `/healthz`'te `alerts:"configured"` ve `heartbeat:"none"` ister. Bu denetim önce gerçek koşuda kırmızı oldu: `smoke: /healthz alerts=disabled heartbeat=none`.
+  - Mutasyon (geri alındı): `composeEnv` yığının `env`'ini eklemeyince livecheck testi düştü.
+- Durak:
+  - Tam kapı yeşil: 1366 geçti, 1 atlandı.
+  - `npm run smoke` `smoke: OK`; çıktıda `/healthz alerts configured, heartbeat none`.
+  - `--livecheck up` 0, `/healthz` `{"status":"ok","db":true,"storage":true,"heartbeat":"none","alerts":"disabled","offsite":"invalid"}`.
+  - `--livecheck down` 0; proje konteyneri ve hacmi kalmadı.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.

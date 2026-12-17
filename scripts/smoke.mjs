@@ -46,6 +46,7 @@ const STACKS = {
     project: "spendgate-livecheck",
     override: "docker-compose.livecheck.yml",
     admin: { email: "finance@livecheck.local", password: "livecheck-pass-1234" },
+    env: { ALERT_CHANNEL: "disabled" },
   },
 };
 
@@ -61,11 +62,12 @@ function composeEnv(stack, inherited, httpPort) {
     ANTHROPIC_MODEL: "smoke-placeholder-model",
     // AC15.10: production-required; the G15.3 test recipient (N2), shared by smoke and livecheck.
     COMPANY_TAX_ID: "1234567890",
-    // ADR-0015 §5 (E3): production-required; Slice 22 C7 replaces it with the Mailpit channel.
-    ALERT_CHANNEL: "disabled",
     SPENDGATE_ADMIN_EMAIL: stack.admin.email,
     SPENDGATE_ADMIN_PASSWORD: stack.admin.password,
   });
+  // ADR-0015 §5 (E3, B11): production needs an alert channel. Smoke's is Mailpit, set in its
+  // override; the live check without --ops disables it here.
+  Object.assign(env, stack.env);
   if (httpPort !== undefined) env.SPENDGATE_HTTP_PORT = String(httpPort);
   return env;
 }
@@ -186,6 +188,12 @@ async function client() {
   if (!origin || !email || !password) throw new Error("SMOKE_ORIGIN, SMOKE_EMAIL, SMOKE_PASSWORD");
   const ms = await waitForHealthz();
   console.log(`smoke: /healthz 200 after ${ms} ms (limit ${HEALTHZ_DEADLINE_MS} ms)`);
+  // ADR-0015 §6, B11: alerts go to Mailpit; smoke has no heartbeat.
+  const health = await (await fetch(`${API}/healthz`)).json();
+  if (health.alerts !== "configured" || health.heartbeat !== "none") {
+    throw new Error(`/healthz alerts=${health.alerts} heartbeat=${health.heartbeat}`);
+  }
+  console.log("smoke: /healthz alerts configured, heartbeat none");
   await assertNoEgress();
   console.log("smoke: no egress from the compose network");
 
@@ -240,7 +248,9 @@ function assertNoLlmCall(stack, env) {
 
 async function main(argv) {
   if (argv[0] === "--plan") {
-    const env = composeEnv(STACKS.smoke, process.env);
+    const stack = STACKS[argv[1] ?? "smoke"];
+    if (!stack) throw new Error(`unknown stack: ${argv[1]}`);
+    const env = composeEnv(stack, process.env);
     const plan = {
       env,
       endpoints: LIST_ENDPOINTS,

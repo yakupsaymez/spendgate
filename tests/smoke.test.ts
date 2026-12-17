@@ -19,8 +19,8 @@ type Plan = {
   };
 };
 
-function plan(env: NodeJS.ProcessEnv = process.env): Plan {
-  const res = spawnSync(process.execPath, ["scripts/smoke.mjs", "--plan"], {
+function plan(env: NodeJS.ProcessEnv = process.env, stack = "smoke"): Plan {
+  const res = spawnSync(process.execPath, ["scripts/smoke.mjs", "--plan", stack], {
     encoding: "utf8",
     env,
   });
@@ -37,6 +37,7 @@ type Merged = {
       network_mode?: string;
       networks?: Record<string, unknown>;
       volumes?: { type: string; source?: string; target: string; read_only?: boolean }[];
+      environment?: string[] | Record<string, string>;
     }
   >;
   networks?: Record<string, { internal?: boolean }>;
@@ -221,9 +222,52 @@ describe("scripts/smoke.mjs plan", () => {
     expect(env.COMPANY_TAX_ID).toBe("1234567890");
     for (const key of Object.keys(env)) {
       expect(key, key).toMatch(
-        /^(PATH|HOME|DOCKER_\w+|POSTGRES_PASSWORD|ANTHROPIC_API_KEY|ANTHROPIC_MODEL|COMPANY_TAX_ID|ALERT_CHANNEL|SPENDGATE_ADMIN_EMAIL|SPENDGATE_ADMIN_PASSWORD|SPENDGATE_HTTP_PORT)$/,
+        /^(PATH|HOME|DOCKER_\w+|POSTGRES_PASSWORD|ANTHROPIC_API_KEY|ANTHROPIC_MODEL|COMPANY_TAX_ID|SPENDGATE_ADMIN_EMAIL|SPENDGATE_ADMIN_PASSWORD|SPENDGATE_HTTP_PORT)$/,
       );
     }
+  });
+
+  // ADR-0015 §5, B11: smoke mails alerts to Mailpit (in its override); the live check without
+  // --ops runs with the channel disabled, set by the script.
+  it("gives the live check ALERT_CHANNEL=disabled and the smoke stack no ALERT_* at all", () => {
+    expect(Object.keys(plan().env).filter((k) => k.startsWith("ALERT_"))).toEqual([]);
+    const live = plan(process.env, "livecheck").env;
+    expect(Object.keys(live).filter((k) => k.startsWith("ALERT_"))).toEqual(["ALERT_CHANNEL"]);
+    expect(live.ALERT_CHANNEL).toBe("disabled");
+  });
+});
+
+describe("alert channel (ADR-0015 §5, B11)", () => {
+  /** `config --format json` gives a map, or KEY=VALUE lines once an override merges a map in. */
+  const apiEnv = (override: string): Record<string, string> => {
+    const env = merged(override).services.api?.environment ?? {};
+    if (!Array.isArray(env)) return env;
+    return Object.fromEntries(
+      env.map((line) => {
+        const at = line.indexOf("=");
+        return [line.slice(0, at), line.slice(at + 1)];
+      }),
+    );
+  };
+
+  it("smoke: the API mails alerts to Mailpit, in plain text, with no credentials", () => {
+    const env = apiEnv("docker-compose.smoke.yml");
+    expect(env).toMatchObject({
+      ALERT_SMTP_HOST: "mailpit",
+      ALERT_SMTP_PORT: "1025",
+      ALERT_EMAIL_TO: "ops@smoke.local",
+      ALERT_SMTP_ALLOW_PLAINTEXT: "true",
+      ALERT_SMTP_USER: "",
+      ALERT_SMTP_PASS: "",
+    });
+    expect(env.ALERT_SMTP_FROM).toMatch(/@smoke\.local>?$/);
+    expect(env.ALERT_CHANNEL).toBe("${ALERT_CHANNEL:-}");
+  });
+
+  it("livecheck: the override sets no alert channel; the script disables it", () => {
+    const env = apiEnv("docker-compose.livecheck.yml");
+    expect(env.ALERT_SMTP_HOST).toBe("${ALERT_SMTP_HOST:-}");
+    expect(env.ALERT_SMTP_ALLOW_PLAINTEXT).toBeUndefined();
   });
 });
 
