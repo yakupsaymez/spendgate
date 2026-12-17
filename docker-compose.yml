@@ -136,11 +136,16 @@ services:
       CERT_CHECK_URL: ${CERT_CHECK_URL:-}
       CERT_CHECK_ADDRESS: proxy
       CERT_CHECK_CA: /app/var/tls/root.crt
+      # AC22.7 (C8b): after a successful run ops beats too, only when the monitor's last tour
+      # (monitor_state/health.json, read only) is healthy and at most 15 min old. A secret.
+      HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+      MONITOR_STATE_DIR: /app/var/monitor
     volumes:
       - ./var/compose/storage:/app/var/storage:ro
       - ./backups:/app/backups
       - ops_state:/app/var/ops
       - ./var/compose/tls:/app/var/tls:ro
+      - monitor_state:/app/var/monitor:ro
     depends_on:
       migrate:
         condition: service_completed_successfully

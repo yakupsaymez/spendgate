@@ -1,10 +1,8 @@
-import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
-import { backupManifestSchema } from "../contracts/backup-manifest";
-import { isDue, selectLocalPrune } from "../domain/backup-policy";
+import { isDue } from "../domain/backup-policy";
 import { checkCertificate } from "../server/cert-check";
 import { cleanOrphanFiles, markExpiredFiles } from "../server/file-retention";
 import { log as defaultLog } from "../server/log";
@@ -12,8 +10,9 @@ import { describeError } from "../server/log-safe";
 import { takeBackup } from "./backup-snapshot";
 import { createDb } from "./client";
 import { devGuard, retentionConfig } from "./file-retention";
-import { readJournal } from "./migration-gate";
-import { BACKUP_FILES, encryptBackup, type OffsiteStore, s3Store, uploadBackup } from "./offsite";
+import { encryptBackup, type OffsiteStore, s3Store, uploadBackup } from "./offsite";
+import { opsHeartbeat } from "./ops-heartbeat";
+import { addBuildInfo, pruneLocal, verifyBackup } from "./ops-local";
 import { acquireOpsLock } from "./ops-lock";
 
 /**
@@ -50,6 +49,9 @@ const schema = z.object({
   CERT_CHECK_URL: z.preprocess(blankIsUnset, z.string().optional()),
   CERT_CHECK_CA: z.preprocess(blankIsUnset, z.string().default("var/tls/root.crt")),
   CERT_CHECK_ADDRESS: z.preprocess(blankIsUnset, z.string().optional()),
+  // AC22.7 (C8b): a secret; an invalid value is a configuration error reported by name only.
+  HEARTBEAT_URL: z.preprocess(blankIsUnset, z.url({ protocol: /^https?$/ }).optional()),
+  MONITOR_STATE_DIR: z.preprocess(blankIsUnset, z.string().default("var/monitor")),
 });
 type Env = Record<string, string | undefined>;
 type Config = z.infer<typeof schema> & { s3: Record<(typeof S3_NAMES)[number], string> };
@@ -99,51 +101,6 @@ async function writeJson(dir: string, name: string, value: unknown): Promise<voi
 
 const stampOf = (now: Date) => now.toISOString().replace(/[-:]|\.\d{3}/g, "");
 const errField = (err: unknown) => ({ err: describeError(err) });
-const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
-
-/** build-info.json, then SHA256SUMS over the five data files (`shasum -a 256 -c` compatible). */
-async function addBuildInfo(dir: string): Promise<void> {
-  const pkg = JSON.parse(await readFile("package.json", "utf8")) as { version: string };
-  const migration = (await readJournal()).at(-1)?.tag ?? null;
-  await writeFile(
-    join(dir, "build-info.json"),
-    `${JSON.stringify({ appVersion: pkg.version, migration })}\n`,
-  );
-  const lines = await Promise.all(
-    BACKUP_FILES.filter((f) => f !== "SHA256SUMS").map(
-      async (f) => `${sha256(await readFile(join(dir, f)))}  ${f}\n`,
-    ),
-  );
-  await writeFile(join(dir, "SHA256SUMS"), lines.join(""), { flag: "wx" });
-}
-
-/** Re-reads every file against SHA256SUMS and parses the manifest before anything leaves. */
-async function verifyBackup(dir: string): Promise<void> {
-  const lines = (await readFile(join(dir, "SHA256SUMS"), "utf8")).split("\n").filter(Boolean);
-  for (const line of lines) {
-    const [sum, name] = line.split("  ") as [string, string];
-    if (sha256(await readFile(join(dir, name))) !== sum) throw new Error(`verify: ${name} changed`);
-  }
-  backupManifestSchema.parse(JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")));
-}
-
-const STAMP = /^\d{8}T\d{6}Z$/;
-/** AC22.9: a local backup counts as successful when it has SHA256SUMS and no INCOMPLETE. */
-async function pruneLocal(outRoot: string, keep: number): Promise<string[]> {
-  const entries = (await readdir(outRoot, { withFileTypes: true })).filter(
-    (e) => e.isDirectory() && STAMP.test(e.name),
-  );
-  const has = (d: string, f: string) => stat(join(outRoot, d, f)).then(Boolean, () => false);
-  const list = await Promise.all(
-    entries.map(async (e) => ({
-      stamp: e.name,
-      ok: (await has(e.name, "SHA256SUMS")) && !(await has(e.name, "INCOMPLETE")),
-    })),
-  );
-  const doomed = selectLocalPrune(list, keep);
-  for (const s of doomed) await rm(join(outRoot, s), { recursive: true, force: true });
-  return doomed;
-}
 
 /** ADR-0015 §8: mark --apply, then a dry clean whose counts go to one JSON line only. */
 async function retention(cfg: Config, now: Date, log: Log, step: (s: string) => void) {
@@ -273,6 +230,8 @@ export async function runOnce(env: Env, deps: OpsDeps): Promise<RunState> {
     status: state.status,
     reason: state.reason,
   });
+  const beat = { runOk: state.status === "ok", url: cfg.HEARTBEAT_URL, now: deps.now(), log };
+  await opsHeartbeat({ ...beat, monitorDir: cfg.MONITOR_STATE_DIR });
   return state;
 }
 

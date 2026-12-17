@@ -10,7 +10,7 @@ import { loadEnv } from "./env";
 import { createExtractor } from "./llm/config";
 import { log } from "./log";
 import { describeError } from "./log-safe";
-import { createMonitor } from "./monitor";
+import { createMonitor, startMonitor } from "./monitor";
 import { healthDetail, serveUi } from "./ops";
 import { createRateLimiter } from "./security";
 import { createWorker } from "./worker";
@@ -84,16 +84,9 @@ if (env.workerEnabled) {
       deadLetters: async () =>
         [...(await deliveryFailures(db)).values()].reduce((n, list) => n + list.length, 0),
     });
-    let touring = false;
-    const tour = async () => {
-      if (touring) return;
-      touring = true;
-      await monitor.tour();
-      touring = false;
-    };
-    void monitor.probe().then(tour);
-    setInterval(tour, env.monitor.intervalMs).unref();
-    // B7: retries come 30 s apart, so the probe timer is finer than the tour.
-    setInterval(() => void monitor.probe(), 30_000).unref();
+    void startMonitor(monitor, {
+      intervalMs: env.monitor.intervalMs,
+      every: (ms, fn) => void setInterval(fn, ms).unref(),
+    });
   }
 }

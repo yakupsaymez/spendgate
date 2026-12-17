@@ -171,6 +171,13 @@ describe.each(["docker-compose.smoke.yml", "docker-compose.livecheck.yml"])(
         }),
         expect.objectContaining({ type: "volume", source: "ops_state", target: "/app/var/ops" }),
         expect.objectContaining({ type: "volume", source: "backups", target: "/app/backups" }),
+        // C8b (AC22.7): the monitor's health record, read only.
+        expect.objectContaining({
+          type: "volume",
+          source: "monitor_state",
+          target: "/app/var/monitor",
+          read_only: true,
+        }),
       ]);
     });
   },

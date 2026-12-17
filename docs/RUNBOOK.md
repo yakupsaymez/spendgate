@@ -119,11 +119,17 @@ Koşul açıkken nabız atılmaz. Koşul açıkken makine çökerse ayrıca habe
 
 ### Dış nabız (AC22.7, AC22.8)
 
-`HEARTBEAT_URL` gizlidir; `.env`'e girer, loglanmaz, `/healthz` yalnız `heartbeat:"configured"` ya da `"none"` der. Nabzı `ops` değil, API'deki izleme turu atar: her 5 dakikada bir, gövdesiz GET (zaman aşımı 10 sn). Şu koşullardan biri varsa nabız atılmaz:
+`HEARTBEAT_URL` gizlidir; `.env`'e girer, loglanmaz, `/healthz` yalnız `heartbeat:"configured"` ya da `"none"` der. Compose onu hem `api`'ye hem `ops`'a verir. Nabzın iki kaynağı vardır.
 
-- tur hata verdiyse;
-- bir koşul açıksa;
-- uyarı kanalı açık ama son 2 saatte başarılı yoklama ya da gönderim yoksa.
+1. **İzleme turu (API):** her 5 dakikada bir, gövdesiz GET atar (zaman aşımı 10 sn). Şu koşullardan biri varsa nabız atılmaz:
+   - tur hata verdiyse;
+   - bir koşul açıksa;
+   - uyarı kanalı açık ama son 2 saatte başarılı yoklama ya da gönderim yoksa.
+
+   Tur bu kararı her seferinde `monitor_state/health.json`'a yazar (`at`, `beat`); dosya önce yanına yazılır, sonra yeniden adlandırılır.
+2. **Başarılı `ops` koşusu:** koşunun sonunda `health.json`'ı salt okunur okur. Kayıt `beat:true` diyorsa ve en çok 15 dakika eskiyse tek bir GET atar. Koşu başarısızsa ya da kayıt yok, bozuk, bayat (15 dakikadan eski ya da 1 dakikadan fazla ileri tarihli) veya sağlıksızsa nabız atmaz. Karar `ops` logunda tek satırdır: `ops.heartbeat` ve `record` (`healthy`, `unhealthy`, `stale`, `corrupt`, `missing`, `unreadable`) ile `sent`. `unreadable`, `ops`'un (uid 999) dosyayı okuyamadığını gösterir: `monitor_state` hacminin sahibini ve izinlerini denetleyin (`/app/var/monitor` 1000, dosya 0644 olmalı).
+
+`ops` kaydı yalnız okur; K3'ü ve uyarı SMTP'si koşulunu atlayamaz. API yeniden başlarken yoklama ilk turdan önce koşar, nabız kesilmez. Açılış yoklaması geçici olarak düşerse 30 sn arayla 3 deneme yapılır, sonra 5 dakika beklenir; nabız ilk sağlıklı turda döner (en kötü durumda yaklaşık 10 dakika). `WORKER_ENABLED=false` iken (ör. restore tatbikatı) izleme kapalıdır: uyarı gitmez, turdan nabız atılmaz, sağlık kaydı yazılmaz. Kayıt 15 dakikada bayatladığı için `ops`'un nabzı da durur.
 
 Healthchecks.io'da kontrolün süresi 5 dk, toleransı 30 dk'dır; alarm kişisel adrese gider. Uyarı SMTP'si gerçekten bozulursa nabız en geç yaklaşık 2 saat 35 dakika içinde kesilir: 2 saatlik pencere, 5 dakikalık tur ve 30 dakikalık tolerans.
 

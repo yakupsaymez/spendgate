@@ -42,6 +42,7 @@ services:
       - storage:/app/var/storage:ro
       - ops_state:/app/var/ops
       - backups:/app/backups
+      - monitor_state:/app/var/monitor:ro
   mailpit:
     ports: !reset []
   # B14: MinIO, versioned bucket with Object Lock, default GOVERNANCE retention; data in memory.

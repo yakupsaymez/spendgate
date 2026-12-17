@@ -1,6 +1,7 @@
 import { link, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import nodemailer from "nodemailer";
+import { HEALTH_FILE } from "../db/ops-heartbeat";
 import {
   activeConditions,
   type Condition,
@@ -123,6 +124,16 @@ async function writeIds(dir: string, set: IdSet, ids: ConditionId[]): Promise<vo
   await rename(tmp, join(dir, set.file));
 }
 
+/**
+ * C8b (AC22.7): this tour's beat decision for ops (`ops-heartbeat.ts`, read only, uid 999). Written
+ * beside and renamed, so ops never reads half a record; 0644 so another uid can read it.
+ */
+async function writeHealth(dir: string, now: Date, beat: boolean): Promise<void> {
+  const tmp = tmpPath(dir, HEALTH_FILE);
+  await writeFile(tmp, `${JSON.stringify({ at: now.toISOString(), beat })}\n`, { mode: 0o644 });
+  await rename(tmp, join(dir, HEALTH_FILE));
+}
+
 async function readBackup(dir: string): Promise<MonitorInput["backup"]> {
   const run = await readJson(join(dir, "run.json"));
   if (run === null) return { lastSuccessAt: null, runningSince: null };
@@ -219,20 +230,21 @@ export function createMonitor(deps: MonitorDeps) {
       for (const c of plan.send) if (await send(c, now)) sent.push(c.id);
       const next = [...plan.notified, ...sent];
       if (next.join() !== notified.join()) await writeIds(deps.stateDir, NOTIFIED, next);
-      const beat =
-        deps.heartbeatUrl !== undefined &&
-        shouldBeat({
-          now,
-          active,
-          tourFailed: false,
-          alerts: channel ? "configured" : "disabled",
-          lastProbeOkAt: probeState.lastOkAt,
-        });
+      const healthy = shouldBeat({
+        now,
+        active,
+        tourFailed: false,
+        alerts: channel ? "configured" : "disabled",
+        lastProbeOkAt: probeState.lastOkAt,
+      });
+      await writeHealth(deps.stateDir, now, healthy);
+      const beat = healthy && deps.heartbeatUrl !== undefined;
       if (beat && deps.heartbeatUrl) await heartbeat(deps.heartbeatUrl);
       return { failed: false, active: ids, sent, beat };
     } catch (err) {
       // AC20.2: a state file or SQL error can quote a path or a row; class and code only.
       log("error", "monitor tour failed", { err: describeError(err) });
+      await writeHealth(deps.stateDir, now, false).catch(() => {});
       return { failed: true, active: [], sent: [], beat: false };
     }
   }
@@ -251,4 +263,28 @@ export function createMonitor(deps: MonitorDeps) {
   }
 
   return { tour, probe };
+}
+
+/** B7: retries come 30 s apart, so the probe timer is finer than the tour. */
+const PROBE_TIMER_MS = 30_000;
+
+/**
+ * C8b: the probe runs before the first tour, so a restart does not cut the heartbeat for a whole
+ * probe period (Healthchecks: 5 min + 30 min). Tours never overlap. Resolves after the first tour.
+ */
+export function startMonitor(
+  m: ReturnType<typeof createMonitor>,
+  opts: { intervalMs: number; every: (ms: number, fn: () => Promise<unknown>) => void },
+): Promise<void> {
+  let touring = false;
+  const tour = async () => {
+    if (touring) return;
+    touring = true;
+    await m.tour().finally(() => {
+      touring = false;
+    });
+  };
+  opts.every(opts.intervalMs, tour);
+  opts.every(PROBE_TIMER_MS, () => m.probe());
+  return m.probe().then(tour);
 }

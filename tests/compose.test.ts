@@ -121,17 +121,29 @@ describe("ops service in docker-compose.yml (ADR-0015 §3)", () => {
         target: "/app/var/tls",
         read_only: true,
       }),
+      // C8b (AC22.7): the monitor's health record, read only.
+      expect.objectContaining({
+        type: "volume",
+        source: "monitor_state",
+        target: "/app/var/monitor",
+        read_only: true,
+      }),
     ]);
     expect(ops.volumes?.[1]?.read_only).toBeFalsy();
     expect(volumes).toHaveProperty("ops_state");
     expect(ops.environment?.BACKUP_OUT_DIR).toBe("/app/backups");
     expect(ops.environment?.OPS_STATE_DIR).toBe("/app/var/ops");
+    expect(ops.environment?.MONITOR_STATE_DIR).toBe("/app/var/monitor");
     expect(ops.environment?.FILE_STORAGE_DIR).toBe("/app/var/storage");
+  });
+
+  it("reads HEARTBEAT_URL from .env with an empty default, the API's one (C8b)", () => {
+    expect(ops.environment?.HEARTBEAT_URL).toBe(tpl("#{HEARTBEAT_URL:-}"));
   });
 
   it("gets only the names it needs (least privilege): no LLM, SMTP, admin or alert secret", () => {
     const allowed =
-      /^(NODE_ENV|DATABASE_URL|FILE_STORAGE_DIR|OPS_STATE_DIR|BACKUP_\w+|CERT_CHECK_\w+)$/;
+      /^(NODE_ENV|DATABASE_URL|FILE_STORAGE_DIR|OPS_STATE_DIR|MONITOR_STATE_DIR|HEARTBEAT_URL|BACKUP_\w+|CERT_CHECK_\w+)$/;
     const names = Object.keys(ops.environment ?? {});
     expect(names.filter((n) => !allowed.test(n))).toEqual([]);
     for (const banned of [/^ANTHROPIC_/, /^GEMINI_/, /^SMTP_/, /^ALERT_/, /^SPENDGATE_ADMIN_/])

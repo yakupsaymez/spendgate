@@ -38,10 +38,11 @@ COPY drizzle ./drizzle
 COPY package.json ./
 # ops_state and backups are written; named volumes take this ownership when first created. The
 # store keeps the API's owner (node, uid 1000): a shared named volume may be filled from either
-# image first, and the API must still write to it (ops mounts it read-only).
-RUN mkdir -p /app/var/storage /app/var/ops /app/var/tls /app/backups \
+# image first, and the API must still write to it (ops mounts it read-only). The same holds for
+# monitor_state (C8b): the API writes it, ops only reads the health record.
+RUN mkdir -p /app/var/storage /app/var/ops /app/var/tls /app/backups /app/var/monitor \
  && chown 999:999 /app/var/ops /app/backups \
- && chown 1000:1000 /app/var/storage
+ && chown 1000:1000 /app/var/storage /app/var/monitor
 USER 999:999
 ENTRYPOINT []
 CMD ["node", "dist-server/ops-run.mjs"]

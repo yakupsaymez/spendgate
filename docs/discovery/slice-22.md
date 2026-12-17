@@ -457,6 +457,21 @@ C8'in "koddan doğrulanan" 1. ve 2. noktası incelemeye bırakılmaz. `gate-runn
    - `WORKER_ENABLED=false` iken izleme kapalıdır: uyarı yok, turdan nabız yok. `ops`'un nabzı da sağlık kaydı bayatladığı için durur. Bu, X16'da ve RUNBOOK'ta açıkça yazılır.
    - `check-product-refs` ve `product-sync` yeşil kalır.
 
+## C8b — sapma (ürün sahibi onayı, 2026-12-18)
+
+- **Tazelik eşiği 15 dk.** `ops`, sağlık kaydının `at` değeri en çok 15 dk eskiyse nabız atar (5 dk'lık turla üç tur; Healthchecks'in 35 dk'sının içinde). 1 dk'dan fazla ileri tarihli kayıt da bayat sayılır (B6, saat geri sıçraması). Kayıt `monitor_state/health.json` = `{at, beat}`; `beat` turun `shouldBeat` kararıdır ve URL'den bağımsızdır. Böylece smoke ve livecheck'te `HEARTBEAT_URL` olmadan da `ops`'un kaydı okuduğu görülür. Hatalı tur `beat:false` yazar; böylece son sağlıklı kayıt 15 dk boyunca taze görünmez.
+- **Önce bölme (Pre-Feature).** `src/db/ops-run.ts` 331 satırdı. Yerel yedek yardımcıları (`addBuildInfo`, `verifyBackup`, `pruneLocal`) içerik değişmeden yeni `src/db/ops-local.ts`'e taşındı, `ops-run.ts` 284 satıra indi. Taşıma, `tests/ops-run.test.ts` yeşilken yapıldı.
+- **Yeni dosyalar.**
+  - `src/db/ops-heartbeat.ts`: kayıt okuma ve karar. `ops-run.ts`'e yalnız çağrı satırı girdi.
+  - `tests/ops-heartbeat.test.ts`: `tests/ops-run.test.ts` 270 satırdı, beş test onu 350'nin üstüne taşırdı.
+  - `tests/env-example.test.ts`: `compose.test.ts` 285 satırdı.
+- **`ops` logu.** Her koşunun sonunda tek satır yazılır: `ops.heartbeat {record, sent}`. `record` şu değerlerden biridir: `healthy`, `unhealthy`, `stale`, `corrupt`, `missing`, `unreadable`. URL hiçbir yerde yoktur. `HEARTBEAT_URL`, API ile aynı kuralla doğrulanır (`http(s)` URL); geçersizse E3 `config_error`'dur ve yalnız adı basılır.
+- **Ürün sahibinin ek 1–3'ü.**
+  - `ops` aşaması `/app/var/monitor`'u `1000:1000` yaratır; sahiplik kapısı üç yığında da önce kırmızıydı: `monitor_state in ops: expected null not to be null`.
+  - İzleme kaydı geçici dosyaya yazar, sonra `rename` eder; mod `0644`.
+  - 999'un okuyabildiği canlıda gösterilir (C8b durumu).
+- **Madde 2'nin sınanabilir hali.** Açılış sırası (`index.ts`'te satır içindeydi) `src/server/monitor.ts` `startMonitor`'a taşındı. Zamanlayıcı parametredir (`every`); `index.ts` onu `setInterval(...).unref()` ile çağırır. Davranış değişmedi: önce yoklama, sonra tur; 30 sn'lik yoklama zamanlayıcısı; turlar üst üste binmez.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.

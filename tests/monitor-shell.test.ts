@@ -1,10 +1,18 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer as createHttpServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, connect, createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createMonitor } from "../src/server/monitor";
+import { createMonitor, startMonitor } from "../src/server/monitor";
 import { startPlaintextAuthSmtp } from "./fake-smtp";
 
 // ADR-0015 §5 (AC22.6, AC22.7, B9): the monitor shell, with a fake SMTP and a local HTTP receiver.
@@ -42,22 +50,20 @@ describe("monitor shell (AC22.6, AC22.7, persistent start)", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  const smtpOpts = () => ({
+    host: "127.0.0.1",
+    port: smtp.port,
+    user: undefined,
+    pass: undefined,
+    from: "SpendGate Ops <ops@monitor.test>",
+    allowPlaintext: false,
+  });
   const monitor = (over: Partial<Parameters<typeof createMonitor>[0]> = {}) =>
     createMonitor({
       now: () => clock,
       stateDir: monitorDir(),
       opsStateDir: opsDir(),
-      alerts: {
-        to: "ops@monitor.test",
-        smtp: {
-          host: "127.0.0.1",
-          port: smtp.port,
-          user: undefined,
-          pass: undefined,
-          from: "SpendGate Ops <ops@monitor.test>",
-          allowPlaintext: false,
-        },
-      },
+      alerts: { to: "ops@monitor.test", smtp: smtpOpts() },
       heartbeatUrl: `${beats.origin}/ping/heartbeat-secret`,
       maxBackupAgeMs: 26 * HOUR,
       workerFailedToursLimit: 3,
@@ -221,6 +227,65 @@ describe("monitor shell (AC22.6, AC22.7, persistent start)", () => {
     clock = new Date(T0 + 2 * HOUR + 1);
     expect(await m.tour()).toMatchObject({ beat: false });
     expect(JSON.stringify(logs)).not.toContain("heartbeat-secret");
+  });
+
+  it("writes the health record for ops every tour, whole, with or without a URL (C8b)", async () => {
+    writeRun({ status: "ok", lastSuccessAt: ago(HOUR).toISOString(), lastAttemptAt: null });
+    const health = () => JSON.parse(readFileSync(join(monitorDir(), "health.json"), "utf8"));
+    const inode = () => statSync(join(monitorDir(), "health.json")).ino;
+    const m = monitor({ heartbeatUrl: undefined });
+    await m.tour();
+    expect(health()).toEqual({ at: NOW.toISOString(), beat: false });
+    const first = inode();
+    await m.probe();
+    clock = new Date(T0 + 5 * MIN);
+    expect(await m.tour()).toMatchObject({ beat: false });
+    // The record is the pure decision; the URL decides only whether the monitor itself sends.
+    expect(health()).toEqual({ at: clock.toISOString(), beat: true });
+    // Written beside and renamed: a reader never sees half a file, and no temp file stays.
+    expect(inode()).not.toBe(first);
+    expect(readdirSync(monitorDir()).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+    // A failed tour says "do not beat"; the last healthy record is not left to look fresh.
+    writeFileSync(join(monitorDir(), "started.json"), "{not json");
+    clock = new Date(T0 + 10 * MIN);
+    expect(await m.tour()).toMatchObject({ failed: true });
+    expect(health()).toEqual({ at: clock.toISOString(), beat: false });
+  });
+
+  /** C8b item 2: drives startMonitor's timers by hand; returns the minute of the first beat. */
+  async function firstBeatMinute(refusedProbes: number): Promise<number | null> {
+    writeRun({ status: "ok", lastSuccessAt: ago(HOUR).toISOString(), lastAttemptAt: null });
+    let refused = 0;
+    const gate = createNetServer((socket) => {
+      if (refused++ < refusedProbes) return void socket.destroy();
+      socket.pipe(connect(smtp.port, "127.0.0.1")).pipe(socket);
+    });
+    await new Promise<void>((resolve) => gate.listen(0, "127.0.0.1", resolve));
+    const port = (gate.address() as AddressInfo).port;
+    const timers = new Map<number, () => unknown>();
+    try {
+      const m = monitor({ alerts: { to: "ops@monitor.test", smtp: { ...smtpOpts(), port } } });
+      await startMonitor(m, { intervalMs: 5 * MIN, every: (ms, fn) => void timers.set(ms, fn) });
+      if (beats.count() > 0) return 0;
+      for (let s = 30; s <= 35 * 60; s += 30) {
+        clock = new Date(T0 + s * 1_000);
+        await timers.get(30_000)?.();
+        if (s % 300 === 0) await timers.get(5 * MIN)?.();
+        if (beats.count() > 0) return s / 60;
+      }
+      return null;
+    } finally {
+      gate.close();
+    }
+  }
+
+  it("beats on the first tour after a start: the probe runs first (C8b, guard)", async () => {
+    expect(await firstBeatMinute(0)).toBe(0);
+  });
+
+  it("a failing start probe retries 30 s apart; the beat is back well inside 35 min", async () => {
+    // Attempts at 0, 0:30, 1:00 refused; the 5 min back-off probes at 6:00; the 10 min tour beats.
+    expect(await firstBeatMinute(3)).toBe(10);
   });
 });
 
