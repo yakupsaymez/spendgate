@@ -1,0 +1,166 @@
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { generateX25519Identity, identityToRecipient } from "age-encryption";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { BACKUP_FILES, encryptBackup } from "../src/db/offsite";
+
+// B4, C5 open item: the machine-loss path. A read-only key downloads one version, the bytes are
+// checked against the server-written sha256 and against the one OFFSITE-SHA256SUMS line of their
+// stamp (the other lines' files are gone with the machine), stock `age -d` decrypts, and the five
+// files are verified before restore-drill.sh --from is named. No network but a loopback S3.
+const STAMP = "20261217T030000Z";
+const sha256 = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+
+describe("scripts/restore-offsite.sh (B4)", () => {
+  let work = "";
+  let identityFile = "";
+  let shimDir = "";
+  let container = Buffer.alloc(0);
+  let n = 0;
+  const server = createServer((req, res) => {
+    res
+      .writeHead(200, {
+        "x-amz-version-id": "ver-9",
+        "x-amz-meta-sha256": sha256(container),
+        "x-amz-meta-stamp": STAMP,
+        "content-length": String(container.length),
+        etag: '"e"',
+      })
+      .end(req.method === "GET" ? container : undefined);
+  });
+  let endpoint = "";
+
+  beforeAll(async () => {
+    work = mkdtempSync(join(tmpdir(), "spendgate-restore-offsite-"));
+    const identity = await generateX25519Identity();
+    identityFile = join(work, "identity.txt");
+    writeFileSync(identityFile, `${identity}\n`, { mode: 0o600 });
+    const plain = join(work, "plain");
+    mkdirSync(plain);
+    for (const f of BACKUP_FILES.filter((x) => x !== "SHA256SUMS")) {
+      writeFileSync(join(plain, f), `${f} of ${STAMP}\n`);
+    }
+    const sums = BACKUP_FILES.filter((f) => f !== "SHA256SUMS").map(
+      (f) => `${sha256(readFileSync(join(plain, f)))}  ${f}\n`,
+    );
+    writeFileSync(join(plain, "SHA256SUMS"), sums.join(""));
+    await encryptBackup(plain, await identityToRecipient(identity), join(work, "c.age"));
+    container = readFileSync(join(work, "c.age"));
+    // Stock `age` is not on this machine or in CI; a stand-in with the same -d -i -o interface.
+    shimDir = join(work, "bin");
+    mkdirSync(shimDir);
+    const lib = resolve("node_modules/age-encryption/dist/index.js");
+    writeFileSync(
+      join(shimDir, "age"),
+      [
+        "#!/usr/bin/env node",
+        `import { Decrypter } from ${JSON.stringify(lib)};`,
+        'import { readFileSync, writeFileSync } from "node:fs";',
+        "const a = process.argv.slice(2);",
+        "const at = (f) => a[a.indexOf(f) + 1];",
+        'if (a[0] !== "-d") process.exit(2);',
+        "const d = new Decrypter();",
+        'd.addIdentity(readFileSync(at("-i"), "utf8").trim());',
+        'writeFileSync(at("-o"), await d.decrypt(readFileSync(a.at(-1))), { flag: "wx" });',
+        "",
+      ].join("\n"),
+    );
+    chmodSync(join(shimDir, "age"), 0o755);
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  afterAll(() => {
+    server.close();
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  async function run(sumsLines: string[] | null, env: Record<string, string> = {}) {
+    const dir = join(work, `case-${++n}`);
+    const backups = join(dir, "backups");
+    mkdirSync(backups, { recursive: true });
+    if (sumsLines) writeFileSync(join(backups, "OFFSITE-SHA256SUMS"), sumsLines.join(""));
+    const out = join(dir, "restore-offsite");
+    // Async: a spawnSync would block the loopback S3 server living in this same process.
+    const child = spawn("bash", ["scripts/restore-offsite.sh", "--identity", identityFile], {
+      env: {
+        PATH: `${shimDir}:${process.env.PATH}`,
+        HOME: process.env.HOME,
+        RESTORE_S3_ENDPOINT: endpoint,
+        RESTORE_S3_REGION: "eu-central-003",
+        RESTORE_S3_BUCKET: "spendgate-test",
+        RESTORE_S3_ACCESS_KEY_ID: "placeholder-read-id",
+        RESTORE_S3_SECRET_ACCESS_KEY: "placeholder-read-secret",
+        RESTORE_OFFSITE_DIR: out,
+        RESTORE_OFFSITE_BACKUPS: backups,
+        ...env,
+      },
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (d) => {
+      stdout += d;
+    });
+    child.stderr.on("data", (d) => {
+      stderr += d;
+    });
+    const [status] = (await once(child, "close")) as [number | null];
+    return { res: { status }, out, text: `${stdout}\n${stderr}` };
+  }
+  const line = (sum: string, stamp: string) => `${sum}  ${stamp}.tar.age\n`;
+
+  it("checks only its own line of a multi-line OFFSITE-SHA256SUMS, decrypts and names the drill", async () => {
+    const { res, out, text } = await run([
+      line("a".repeat(64), "20261215T030000Z"),
+      line(sha256(container), STAMP),
+      line("b".repeat(64), "20261216T030000Z"),
+    ]);
+    expect(res.status, text).toBe(0);
+    expect(text).toContain(`${STAMP}.tar.age: OK`);
+    expect(readdirSync(join(out, STAMP)).sort()).toEqual([...BACKUP_FILES].sort());
+    expect(text).toContain(`bash scripts/restore-drill.sh --from ${join(out, STAMP)}`);
+    expect(text).not.toContain("placeholder-read-secret");
+  });
+
+  it("runs without a local OFFSITE-SHA256SUMS (the machine is gone) on the metadata check", async () => {
+    const { res, out, text } = await run(null);
+    expect(res.status, text).toBe(0);
+    expect(text).toContain("no local OFFSITE-SHA256SUMS");
+    expect(existsSync(join(out, STAMP, "manifest.json"))).toBe(true);
+  });
+
+  it("fails with no plain output when the stamp has no line", async () => {
+    const { res, out, text } = await run([line(sha256(container), "20261216T030000Z")]);
+    expect(res.status, text).not.toBe(0);
+    expect(text).toContain(`no line for ${STAMP}.tar.age`);
+    expect(existsSync(join(out, STAMP))).toBe(false);
+  });
+
+  it("fails with no plain output when the line's sum differs", async () => {
+    const { res, out, text } = await run([line("c".repeat(64), STAMP)]);
+    expect(res.status, text).not.toBe(0);
+    expect(existsSync(join(out, STAMP))).toBe(false);
+  });
+
+  it("names a missing read-key variable without printing any value", async () => {
+    const { res, text } = await run(null, { RESTORE_S3_SECRET_ACCESS_KEY: "" });
+    expect(res.status).not.toBe(0);
+    expect(text).toContain("RESTORE_S3_SECRET_ACCESS_KEY");
+    expect(text).not.toContain("placeholder-read-id");
+  });
+});

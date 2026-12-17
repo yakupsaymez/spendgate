@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Machine-loss restore (ADR-0015 §4, B4): fetch one off-site version, verify it, decrypt it.
+#
+#   RESTORE_S3_ENDPOINT=… RESTORE_S3_REGION=… RESTORE_S3_BUCKET=… \
+#   RESTORE_S3_ACCESS_KEY_ID=… RESTORE_S3_SECRET_ACCESS_KEY=… \
+#     bash scripts/restore-offsite.sh --identity /Volumes/<USB>/spendgate-backup-identity.txt \
+#       [--version-id <id>]
+#
+# The read-only restore key (Apple Passwords) is set in this shell only, never in .env. The
+# private key is read from the USB where it lies; it is never copied. Steps:
+#   1. download the current version (or --version-id); size and sha256 must match the metadata
+#   2. if backups/OFFSITE-SHA256SUMS exists, its one line for <stamp>.tar.age must verify (the
+#      other lines' containers are not here, so only that line is checked)
+#   3. stock `age -d` into a temporary file, then unpack exactly the five files
+#   4. the inner SHA256SUMS verifies; the manifest is verified by the drill this script names
+# Output: var/restore-offsite/<stamp>/ (RESTORE_OFFSITE_DIR). It then prints the
+# restore-drill.sh --from command; run that next (it reads PGPASSWORD or .env, RUNBOOK).
+# Bash 3.2 compatible (macOS /bin/bash).
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+OUT="${RESTORE_OFFSITE_DIR:-var/restore-offsite}"
+BACKUPS="${RESTORE_OFFSITE_BACKUPS:-backups}"
+FILES="SHA256SUMS build-info.json db.dump files.tar.gz manifest.json"
+
+fail() {
+  echo "restore-offsite: FAIL: $*" >&2
+  exit 1
+}
+say() { echo "restore-offsite: $*" >&2; }
+
+IDENTITY=""
+VERSION_ID=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --identity) IDENTITY="${2:?--identity needs a file}" && shift 2 ;;
+    --version-id) VERSION_ID="${2:?--version-id needs a value}" && shift 2 ;;
+    *) fail "unknown argument: $1" ;;
+  esac
+done
+[ -n "$IDENTITY" ] || fail "usage: restore-offsite.sh --identity <file> [--version-id <id>]"
+[ -f "$IDENTITY" ] || fail "identity file not found (is the USB mounted?)"
+command -v age >/dev/null || fail "stock age is not installed (brew install age)"
+
+say "1/4 download and metadata check"
+mkdir -p "$OUT"
+STAMP="$(npm run --silent offsite:fetch -- "$OUT" ${VERSION_ID:+"$VERSION_ID"})" ||
+  fail "download did not verify"
+case "$STAMP" in
+  [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z) ;;
+  *) fail "no valid stamp from the download" ;;
+esac
+CONTAINER="$OUT/$STAMP.tar.age"
+DEST="$OUT/$STAMP"
+[ ! -e "$DEST" ] || fail "$DEST exists already; move it away first"
+
+say "2/4 local summary"
+if [ -f "$BACKUPS/OFFSITE-SHA256SUMS" ]; then
+  LINE="$(grep -E "^[0-9a-f]{64}  $STAMP\.tar\.age\$" "$BACKUPS/OFFSITE-SHA256SUMS" || true)"
+  [ -n "$LINE" ] || fail "OFFSITE-SHA256SUMS has no line for $STAMP.tar.age"
+  [ "$(printf '%s\n' "$LINE" | wc -l | tr -d ' ')" = 1 ] ||
+    fail "OFFSITE-SHA256SUMS has more than one line for $STAMP.tar.age"
+  (cd "$OUT" && printf '%s\n' "$LINE" | shasum -a 256 -c -) >&2 ||
+    fail "$STAMP.tar.age does not match OFFSITE-SHA256SUMS"
+else
+  say "no local OFFSITE-SHA256SUMS (machine gone): the metadata check of step 1 stands alone"
+fi
+
+say "3/4 decrypt with stock age, unpack the five files"
+WORK="$(mktemp -d "$OUT/.$STAMP.partial-XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+age -d -i "$IDENTITY" -o "$WORK/backup.tar" "$CONTAINER" || fail "age could not decrypt"
+LISTED="$(tar -tf "$WORK/backup.tar" | sort | tr '\n' ' ')"
+[ "$LISTED" = "$FILES " ] || fail "the container does not hold exactly the five backup files"
+mkdir "$WORK/out"
+tar -xf "$WORK/backup.tar" -C "$WORK/out"
+
+say "4/4 inner SHA256SUMS"
+(cd "$WORK/out" && shasum -a 256 -c SHA256SUMS) >&2 || fail "inner SHA256SUMS does not verify"
+mv "$WORK/out" "$DEST"
+say "PASS -> $DEST"
+say "next: bash scripts/restore-drill.sh --from $DEST"

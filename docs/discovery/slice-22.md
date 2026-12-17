@@ -248,6 +248,11 @@ Parça 1 ile 2 birbirinden bağımsızdır; 3, 2'nin `restore-check`'ini ister; 
   - `src/db/offsite.ts`: `OffsiteReader` portu ve `s3Reader` (HEAD + GET, aynı `versionId`); `sha256File` dışa aktarıldı.
   - `src/db/backup-snapshot.ts`: `splitPassword` dışa aktarıldı; parola `pg_restore`'a da `PGPASSWORD` ile gider.
   - Testlerin hepsi `tests/restore-check.test.ts`'te.
+- **Parça 2b: `restore-offsite`.**
+  - **İndirme.** `scripts/restore-offsite.sh` indirmeyi `npm run offsite:fetch` (`package.json`, `tsx src/db/restore-offsite.ts`) ile yapar. Bu betiğin bir gerekçesi de Knip'in, yalnız bash'ten çağrılan dosyayı ancak `package.json` betiği olunca görmesidir (yeni dosya; yalnız kişinin makinesinde koşar, imaja girmez). Bu dosya 2a'nın `s3Reader`'ını ve meta denetimini (`checkMeta`, `restore-check.ts`'ten dışa aktarıldı) kullanır.
+  - **Okuma anahtarı.** `RESTORE_S3_*` adlarıyla yalnız kabuktan okunur, `.env`'den okunmaz. Eksik adlar yalnız adıyla basılır.
+  - **`restore-drill`.** Betik `restore-drill.sh --from`'u kendisi çalıştırmaz, komutu basar. Tatbikat parolayı `PGPASSWORD`'den ya da `.env`'den okur, hedefi de `spendgate_restore_drill`'dir; ikinci adımı kişi çalıştırır (RUNBOOK, C8). Manifest doğrulaması orada yapılır.
+  - **Stok `age`.** Bu makinede ve CI'da kurulu değil (G22.2'de kurulacak). Test, betiği değiştirmeden PATH'in önüne `age-encryption` ile yazılmış, aynı `-d -i -o` arayüzlü bir taklit koyar. Stok `age` ile birlikte çalışma C9'da kanıtlanır.
 
 ## C7 — durum
 
@@ -274,6 +279,15 @@ Parça 1 ile 2 birbirinden bağımsızdır; 3, 2'nin `restore-check`'ini ister; 
 - Her koşudan sonra drill veritabanı silinir ve düz kopya kaldırılır. Paket `var/test-dist/restore-check`'e ayrı derlenir, böylece `dist-server/` ile yarış olmaz.
 - Mutasyonlar (geri alındı): meta özet denetimi kaldırılınca `meta` testi, `SHA256SUMS` adımı atlanınca `sums` testi düştü.
 - Tam kapı yeşil: 1378 geçti.
+
+**Parça 2b (2026-12-17).**
+- `tests/restore-offsite.test.ts` önce kırmızı koşuldu (betik yok; 5 testin 4'ü düştü), sonra 5 test yeşil:
+  - çok satırlı `OFFSITE-SHA256SUMS`'ta yalnız kendi satırı denetlenir, öbür satırların dosyaları yokken geçer;
+  - yerel özet dosyası yoksa yalnız meta denetimiyle geçer;
+  - satır yoksa ve özet uymazsa sıfırdan farklı kodla çıkar ve düz çıktı bırakmaz;
+  - okuma anahtarı eksikse yalnız adını basar.
+- Test, loopback S3 ile aynı süreçte koştuğu için betiği asenkron `spawn` ile çalıştırır (`spawnSync` sunucuyu bloke ediyordu).
+- "Özet uymaz" testi, betik yokken de sıfırdan farklı kodla geçiyordu. Mutasyonla sınandı (geri alındı): tek satır `shasum` denetimi kapatılınca bu test ve mutlu yol testi düştü.
 
 ## Tuhaflıklar
 

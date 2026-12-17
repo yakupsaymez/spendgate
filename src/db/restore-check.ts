@@ -67,6 +67,20 @@ async function run(cmd: string, args: string[], env = process.env): Promise<void
   if (code !== 0) throw new SafeMessageError(`${cmd} exited ${code} (${stderr.length} B stderr)`);
 }
 
+/**
+ * B4: server-written metadata is not trusted; size and sha256 must agree with the bytes
+ * downloaded. Returns the stamp. Shared with the machine-loss path (restore-offsite.ts).
+ */
+export async function checkMeta(
+  head: Awaited<ReturnType<OffsiteReader["head"]>>,
+  file: string,
+): Promise<string> {
+  if ((await stat(file)).size !== head.size) throw new SafeMessageError("size differs");
+  if (head.sha256 !== (await sha256File(file))) throw new SafeMessageError("sha256 differs");
+  if (!head.stamp || !STAMP.test(head.stamp)) throw new SafeMessageError("no valid stamp");
+  return head.stamp;
+}
+
 /** Step 1, `shasum -c` without shasum in the image: every listed file hashes to its line. */
 async function verifySums(dir: string): Promise<void> {
   const lines = (await readFile(join(dir, "SHA256SUMS"), "utf8")).split("\n").filter(Boolean);
@@ -152,13 +166,7 @@ export async function restoreCheck(o: RestoreCheckOptions): Promise<{
       await o.reader.download(OBJECT_KEY, h.versionId, file);
       return h;
     });
-    const stamp = await at("meta", async () => {
-      // B4: server-written metadata is not trusted; it must agree with the bytes downloaded.
-      if ((await stat(file)).size !== head.size) throw new SafeMessageError("size differs");
-      if (head.sha256 !== (await sha256File(file))) throw new SafeMessageError("sha256 differs");
-      if (!head.stamp || !STAMP.test(head.stamp)) throw new SafeMessageError("no valid stamp");
-      return head.stamp;
-    });
+    const stamp = await at("meta", () => checkMeta(head, file));
     const plain = join(dir, "plain");
     await at("decrypt", () => decryptBackup(file, o.identity, plain));
     await at("sums", () => verifySums(plain));
