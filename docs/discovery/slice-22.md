@@ -361,6 +361,56 @@ Bu oturumun sapmaları "C7 — sapma"dadır. Bir sonraki oturumu bağlayanlar:
 - MinIO'nun kilit reddi, sürüm silme ve saklama kısaltmasında ret sayılır.
 - CI login adımı SHA ile sabitlendi.
 
+## C8 — yapılacaklar (ürün sahibi kararı, 2026-12-17)
+
+C8 yeni oturumda yapılır. Bu liste dağınık açık işlerin tek yeridir; kaynakları parantez içindedir. C8 yalnız belge commit'idir; kod değişmez.
+
+**`docs/PRODUCT.md`** (B16). Her kural bir ADR-0015 maddesine ya da AC'ye bağlanır (`check-product-refs`).
+- Değişenler:
+  - X3 (`/healthz` ayrıntısı: `heartbeat`, `alerts`, `offsite`; ADR-0015 §6);
+  - X5 (compose sırasına `ops`, `migrate`'ten sonra, kalıcı);
+  - X6;
+  - X11 (offsite zinciri ve MinIO);
+  - X13 (`dist-server/cert-check.mjs`, `ops`'un günlük koşusu, uyarıya bağlantı; ADR-0015 §7);
+  - R6 (saklama zamanlaması; ADR-0015 §8);
+  - H4 (production açılışı `ALERT_*` ya da `ALERT_CHANNEL=disabled`; ADR-0015 §5, E3).
+- Yeniler:
+  - S16 (SMTP aktarımı şifreli; ADR-0015 §9);
+  - X14 (zamanlanmış yedek ve kilit; §1–§3);
+  - X15 (dış depo; §4);
+  - X16 (izleme ve nabız; §5).
+- X10 değişmez: `ops` ve MinIO port yayınlamaz.
+
+**`docs/RUNBOOK.md`**
+- Zamanlama: `ops` servisi ve `BACKUP_DAILY_AT` (Europe/Istanbul, varsayılan 03:00), telafi koşusu (`:7` güncellenir; B6).
+- Dört uyarı koşulunun her biri için "nasıl kapatılır" adımı (E4): bayat yedek, işçi turları, outbox ölü mektup (72 saate kadar açık kalabilir), sertifika.
+- Uyku notu (B6): adaptördeyken uyku kapalı (`sudo pmset -c sleep 0`; Ayarlar → Pil). Uyku sırasında gelen Healthchecks alarmı gerçektir.
+- "Makine yok" yolu (B4): yeni makine → GitHub'dan klon → `build-info`'daki sürümün checkout'u → `restore-offsite --version-id …` → `restore-drill --from`. `.env` yokken `restore-drill` veritabanı parolasını `PGPASSWORD`'den alır (`scripts/pg-env.sh`); parolanın nasıl verildiği yazılır, değer komut satırına ya da dosyaya girmez ("Açık işler").
+- İki adımlı akış: `scripts/restore-offsite.sh` (okuma anahtarı `RESTORE_S3_*` yalnız kabuktan, stok `age -d -i /Volumes/<USB>/…`) basılan `restore-drill.sh --from` komutuyla biter; ikinci adımı kişi çalıştırır ("C7 — sapma", parça 2b).
+- CI imaj digest güncelleme (B14): `docker buildx imagetools inspect` (MinIO, `mc`) → compose'da digest PR'la → smoke yeşil. `postgres` ya da `node` digest'i değişince `ops` probe imajında `ldd` eksik kütüphane denetimi ("C5 — sapma", `libatomic` notu).
+- `caddy_data` kaybı: yeni kök; `root.crt` `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt …` ile dışa aktarılır, cihazlara ve `var/compose/tls/root.crt`'ye yüklenir (yanıt 11, B17).
+- Haftalık elle `clean --apply`, o günün yedeği yüklendikten sonra (ürün sahibi kararı 1); `clean`'in yedek koşarken 4 koduyla reddi.
+- Yükseltme notu (E3): Dilim 24 tatbikatı v2.0.0 `.env`'iyle başlar. Yeni sürüme geçişte `ALERT_*` ya da `ALERT_CHANNEL=disabled` eklenir; varsayılan compose yığını bunsuz açılmaz.
+- Anahtarlar (E1, G22.2): özel age anahtarının iki kopyası (USB ve Apple Passwords) ve B2 geri yükleme anahtarı (Apple Passwords, `.env`'e girmez); sunucuda yalnız alıcı durur.
+- C7 parça 4 komutları: `npm run secret-scan`, `npm run load:xml`, `npm run smoke -- --livecheck up [--tls] --ops` (kalkıştan önce `docker compose -p spendgate ps` boş, #106).
+
+**`docs/DATA.md`** (`:35-36`, yanıt 13)
+- Yedek satırı: age, B2 AB, yalnız yazma anahtarı, düz kopya makinede.
+- Nabız satırı: Healthchecks.io'ya gövdesiz istek (genel IP, zaman, User-Agent).
+- Uyarı satırı: Gmail üzerinden yalnız koşul adı, sayı, zaman.
+- Yurt dışı aktarım: "hukukçuya sorulacak".
+
+**`CLAUDE.md` Commands**
+- Yeni komutlar: `npm run secret-scan`, `npm run load:xml`, `npm run offsite:fetch` / `scripts/restore-offsite.sh`, `--livecheck … --ops`.
+- `npm run smoke` maddesindeki "`.env` is never read" cümlesi düzeltilir: smoke ve `--ops`'suz livecheck `.env` okumaz; `--ops` yalnız allowlist'i okur (`scripts/livecheck-env.mjs`, 13 ad).
+
+**ADR'ler**
+- ADR-0007, ADR-0013, ADR-0014: yalnız `Durum:` satırı (ADR-0015'in kısmen değiştirdiği maddeler: 0007 §9, 0013 §3, 0014 §9).
+- **ADR-0015 C8'de kabul edilmez.** C5b ve C6b ölçüm sonuçları (K22.2 deneyleri (a)–(d), PUT başlıkları, B7 sayıları) önce ADR'ye yazılmalıdır; kabul edilmiş ADR yalnız `Durum:` satırı alır. Kabul, C9'dan sonra ve `/slice-finish`'ten önceki son belge commit'indedir.
+- C8'de ADR-0015'e (taslak hâlindeyken) eklenecek: `secret-scan`'in `.git` ve `node_modules`'u taramaması AC22.3 yorumunun bilinen sınırıdır (E1'deki anahtar zinciri ve `/Volumes` sınırının yanına).
+
+**#121 kararı:** `ops` imajı `postgres:18`'in `VOLUME /var/lib/postgresql` bildirimini miras alır; her konteynere anonim hacim bağlanır (`down -v` siler, düz `down` bırakır). C8'de karar verilir ve buraya yazılır.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
