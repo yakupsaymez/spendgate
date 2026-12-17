@@ -14,8 +14,16 @@ services:
       - storage:/app/var/storage
   seed:
     image: spendgate:smoke
+  # ADR-0015 §3: own tag and only this project's named volumes, no host path.
+  ops:
+    image: spendgate-ops:smoke
+    volumes: !override
+      - storage:/app/var/storage:ro
+      - ops_state:/app/var/ops
+      - backups:/app/backups
   mailpit:
     ports: !reset []
 
 volumes:
   storage:
+  backups:

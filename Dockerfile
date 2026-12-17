@@ -18,6 +18,31 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
 
+# ADR-0015 §3: the scheduled backup (`ops` service). pg_dump/pg_restore come from the same
+# PostgreSQL 18 image as the database; Node is copied from the same Debian 13 node image. Runs as
+# the image's postgres uid 999, not root; the store is mounted read-only. Not the default target.
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS ops-node
+
+FROM postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 AS ops
+COPY --from=ops-node /usr/local/bin/node /usr/local/bin/node
+# The only library node needs that the postgres image lacks (`ldd`, 2026-12-17); any arch.
+COPY --from=ops-node /usr/lib/*-linux-gnu/libatomic.so.1* /usr/lib/
+ENV NODE_ENV=production \
+    FILE_STORAGE_DIR=/app/var/storage \
+    BACKUP_OUT_DIR=/app/backups \
+    OPS_STATE_DIR=/app/var/ops
+WORKDIR /app
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=build /app/dist-server ./dist-server
+COPY drizzle ./drizzle
+COPY package.json ./
+# ops_state and backups are written; named volumes take this ownership when first created.
+RUN mkdir -p /app/var/storage /app/var/ops /app/var/tls /app/backups \
+ && chown -R 999:999 /app/var /app/backups
+USER 999:999
+ENTRYPOINT []
+CMD ["node", "dist-server/ops-run.mjs"]
+
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production \
     PORT=3000 \

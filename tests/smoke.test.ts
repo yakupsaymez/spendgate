@@ -130,6 +130,29 @@ describe("live-check compose set (docker-compose.livecheck.yml)", () => {
   });
 });
 
+// C5 part 4: without these overrides `up --build` would retag the local spendgate-ops:2.0.0 image
+// and bind this machine's ./var/compose/storage and ./backups into ops.
+describe.each(["docker-compose.smoke.yml", "docker-compose.livecheck.yml"])(
+  "ops in %s (ADR-0015 §3)",
+  (override) => {
+    const ops = merged(override).services.ops;
+
+    it("uses its own image tag and only the project's named volumes, no host path", () => {
+      expect(ops?.image).toBe("spendgate-ops:smoke");
+      expect(ops?.volumes).toEqual([
+        expect.objectContaining({
+          type: "volume",
+          source: "storage",
+          target: "/app/var/storage",
+          read_only: true,
+        }),
+        expect.objectContaining({ type: "volume", source: "ops_state", target: "/app/var/ops" }),
+        expect.objectContaining({ type: "volume", source: "backups", target: "/app/backups" }),
+      ]);
+    });
+  },
+);
+
 describe("scripts/smoke.mjs plan", () => {
   it("covers every API prefix with a list endpoint or a stated reason (AC14.2)", () => {
     const { endpoints, unlisted } = plan();
