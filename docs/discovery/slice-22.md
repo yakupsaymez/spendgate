@@ -196,7 +196,7 @@ C6 parça 2 `a888f2e` ile kapandı. Tam kapı elle ve pre-commit'te yeşil: 1362
 
 **Açık iş (C7, ürün sahibi isteği):** `ALERT_CHANNEL=disabled` iken de bir koşul yalnız ilk çıktığında bir kez loglanmalı (aynı bastırma kuralı: koşul kapanınca unutulur, yeniden çıkınca yine bir kez). Bugün `src/server/monitor.ts` aktif koşulları her turda `monitor conditions` satırıyla yazıyor: dev'de yedek olmadığı için 26 saat sonra 5 dakikada bir uyarı satırı çıkıyor. Önce kırmızı test: kanal kapalı, `stale_backup` aktif, üç tur → tek log satırı; kapanıp yeniden çıkınca ikinci satır; yeniden başlatmadan sonra yine satır yok.
 
-### C7 bölme önerisi (ürün sahibi onayı bekler)
+### C7 bölmesi (ürün sahibi onayı, 2026-12-17: dört parça ve parça 2'deki `restore-check.ts` sapması)
 
 Her parça tam kapıdan tek başına geçer ve temiz bir devir durağıdır. Her parçada yeni dışa aktarımlar kendi testinden kullanılır (Knip).
 
@@ -389,8 +389,8 @@ X5 (compose sırasına `ops`, `migrate`'ten sonra, kalıcı), X11 (offsite zinci
 - **AC22.3** `tests/offsite.test.ts`: anahtarsız ya da yanlış anahtarla çözme sıfırdan farklı kodla çıkar ve hiçbir dosya çıkarmaz. `tests/secret-scan.test.ts`: dosyaya ve ortam değişkenine yerleştirilmiş özel anahtar bulunur, yalnız adıyla raporlanır.
 - **AC22.4** smoke-offsite: indirilen nesnede `shasum -c OFFSITE-SHA256SUMS` geçer; sunucu anahtarıyla her silme denemesinden sonra (ada göre ya da sürümle) önceki sürüm `versionId` ile hâlâ indirilebilir ve sürüm silme reddedilir (değişmez kontrolü; MinIO/B2 gizleme farkına bağlanmaz); yazıcı kimliğiyle yaşam döngüsü, kilit, saklama ve sürümleme değişiklikleri reddedilir (B5). Başarısız yükleme koşuyu düşürür ve `mark` çalışmaz (aynısı vitest'te sahte portla, `tests/ops-run.test.ts`).
 - **AC22.5** smoke-offsite: CI'da age anahtarı her koşuda yeniden üretilir, commit'lenmez; `ops` konteynerinde `restore-check` ADR-0007 §10'un altı adımını koşar (`shasum -c`, `pg_restore`, arşiv, manifest doğrulaması, migration kapısı, production paketi 3300'de `/healthz` 200), `backups` bağlanmamış temiz konteynerde yalnız meta veriyle (B4). Canlıda `restore-drill.sh --from`.
-- **AC22.6** `tests/monitor.test.ts`: dört koşulun her biri tek e-posta (yakalayıcı sahte SMTP); aynı arıza için ikinci e-posta yok, yeniden başlatmadan sonra da; düzelip yeniden çıkarsa yeni e-posta; SMTP kapalıyken bastırma yazılmaz, dönünce tek e-posta (B9); `running` kaydı varken bayat yedek ertelenir (B6); yoklama geri çekilmesi ve 2 saatlik pencere (B7).
-- **AC22.7** `tests/monitor.test.ts` (yerel HTTP alıcısı): sağlıklı turda nabız atılır; uyarı SMTP'si düşükken, koşul aktifken ya da tur hata atarken atılmaz.
+- **AC22.6** `tests/monitor.test.ts` (saf) ve `tests/monitor-shell.test.ts` (kabuk; C7 parça 1'de ayrıldı): dört koşulun her biri tek e-posta (yakalayıcı sahte SMTP); aynı arıza için ikinci e-posta yok, yeniden başlatmadan sonra da; düzelip yeniden çıkarsa yeni e-posta; SMTP kapalıyken bastırma yazılmaz, dönünce tek e-posta (B9); `running` kaydı varken bayat yedek ertelenir (B6); yoklama geri çekilmesi ve 2 saatlik pencere (B7).
+- **AC22.7** `tests/monitor.test.ts` ve `tests/monitor-shell.test.ts` (yerel HTTP alıcısı): sağlıklı turda nabız atılır; uyarı SMTP'si düşükken, koşul aktifken ya da tur hata atarken atılmaz.
 - **AC22.8** `tests/healthz.test.ts` `heartbeat:"none"` bekler; açılış logu "external heartbeat: none".
 - **AC22.9** `tests/backup-policy.test.ts`: daha yeni ama başarısız ya da `INCOMPLETE` yedekler varken ve `keep=0` iken de en son başarılı yedek seçilmez; saat sıçramasında tek telafi koşusu (B6). Smoke'ta başarısız koşu "current" sürümü değiştirmez.
 - **S16** `tests/smtp-tls.test.ts`: STARTTLS sunmayan, loopback dışındaki sunucuda gönderim düşer ve sahte sunucu AUTH baytı görmez. `tests/env.test.ts`: `SMTP_ALLOW_PLAINTEXT=true` ile kimlik bilgisi birlikte verilirse açılış reddedilir.
