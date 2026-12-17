@@ -262,6 +262,11 @@ Parça 1 ile 2 birbirinden bağımsızdır; 3, 2'nin `restore-check`'ini ister; 
   - **C5b için ölçülen.** MinIO, Object Lock'lı kovaya `Content-MD5` ve checksum başlığı olmadan PUT'u kabul etti. B2'de bu ayrıca ölçülecek.
   - **Knip.** Yalnız konteynere bağlanan istemci dosyası `package.json` `knip.entry`'ye eklendi. Bu ekleme varsayılan girdileri düşürseydi daha çok dosya "kullanılmıyor" görünürdü; `knip` 0 ile çıktı.
   - **CI.** `docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0`; `gh api` ile 2026-12-17'de alındı, etiket doğrudan commit'tir. Adım `DOCKERHUB_TOKEN` yoksa atlanır (#113; kullanıcı adı `DOCKERHUB_USERNAME`). C5 parça 4 notundaki `docker compose version` artık ayrı bir adımda loglanır.
+- **Parça 4: `--ops` allowlist'i.**
+  - **Test dosyası.** Testler plandaki `tests/smoke.test.ts` yerine yeni `tests/livecheck-ops.test.ts`'tedir: üç test 286 satırlık dosyayı 350'nin üstüne taşırdı. Betik testin geçici dizininde (`cwd`) koşar; orada yalnız sahte değerli bir `.env` ve `PATH`'in önünde sahte bir `docker` vardır. Gerçek `.env` okunmaz, hiçbir şey kalkmaz. Sahte `docker` yalnız aldığı ortamın adlarını ve değerin taşıdığı sahte etiketi (`allow-fake`/`deny-fake`) yazar, değeri yazmaz.
+  - **Adlar.** `ALERT_SMTP_*` şu beş addır: `HOST`, `PORT`, `USER`, `PASS`, `FROM`. `ALERT_SMTP_ALLOW_PLAINTEXT` listede yoktur: varsayılan compose onu api'ye geçirmez, `--ops` de Gmail'e TLS ile gider. On üç adın hepsi zorunludur; boş değer eksik sayılır.
+  - **Kanal.** `--ops` ile betiğin `ALERT_CHANNEL=disabled`'ı kalkar. `.env`'deki `ALERT_CHANNEL` da allowlist dışında olduğu için geçmez.
+  - **`.env` biçimi.** `KEY=value` satırları; boş satır ve `#` yorumu atlanır, dıştaki tek tırnak çifti düşer. `--ops` yalnız `up`'ta okunur; `down` ve `logs` `.env` okumaz.
 
 ## C7 — durum
 
@@ -311,6 +316,9 @@ Parça 1 ile 2 birbirinden bağımsızdır; 3, 2'nin `restore-check`'ini ister; 
   - AC22.9: başarısız koşu "current" sürümü değiştirmedi;
   - AC22.4: ada göre silmeden sonra sürüm indirilebilir; sürüm silme ve saklama kısaltması (Object Lock), yaşam döngüsü, kilit yapılandırması ve sürümleme (AccessDenied) reddedildi.
 - Proje konteyneri ve hacmi 0 kaldı.
+
+**Parça 4 (2026-12-17).**
+- `--ops` allowlist'i: `tests/livecheck-ops.test.ts`'in üç testi önce kırmızı koşuldu. Sebep, `--ops`'un tanınmayıp düz `up`'a düşmesiydi; docker çağrıldı ve stderr'de ad yoktu. Testler: eksik değerde docker'dan önce durur ve yalnız adları basar; boş değer eksik sayılır; olumlu yolda compose'a yalnız allowlist gider (Anthropic yer tutucu, `ALERT_CHANNEL` yok, sahte değer çıktıda yok). Mutasyonlar (geri alındı): boş değer "var" sayılınca boş değer testi düştü; `.env`'in tamamı geçirilince olumlu yol testi `leak:SMTP_PASS` … ile düştü. Tam kapı yeşil: 1393 geçti, 1 atlandı.
 
 **Devir durumu (2026-12-17, `a0f8f58` sonrası).** Parça 1–3 bitti, tam kapı yeşil (1390 geçti, 1 atlandı). Kalan iş, yeni oturumda:
 - **C7 parça 4** (bölmedeki 4. madde): `scripts/livecheck-env.mjs`, livecheck `--ops`, `docker-compose.livecheck*.yml`, `scripts/secret-scan.mjs` ile `tests/secret-scan.test.ts` (AC22.3) ve `scripts/load-xml.mjs`. Önce kırmızı testler. Durak: tam kapı + `--livecheck up/down` (`--ops` olmadan).

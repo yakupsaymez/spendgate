@@ -16,6 +16,7 @@ import http from "node:http";
 import https from "node:https";
 import { connect as netConnect } from "node:net";
 import { dirname } from "node:path";
+import { livecheckOpsEnv } from "./livecheck-env.mjs";
 
 /**
  * ADR-0013 §3 (Slice 20): `--livecheck retention <mark|clean> [--apply] [--days N]
@@ -246,6 +247,11 @@ export async function livecheck(argv, port, tools) {
     return;
   }
   if (action !== "up") throw new Error("--livecheck up|down|retention|logs [--tls [--host H]]");
+  if (argv.includes("--ops")) {
+    // B11: the real alert channel, off-site store and heartbeat, from the .env allowlist only.
+    delete env.ALERT_CHANNEL;
+    Object.assign(env, livecheckOpsEnv(".env"));
+  }
   if (tls) {
     await upTls(argv, stack, env, tools);
     return;
