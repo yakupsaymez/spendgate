@@ -165,6 +165,76 @@ Parça 3 ve 4 bağlam elverirse tek oturumda birleşebilir. Her parçadan sonra 
 - **Parça 2 sapması: `Dockerfile` (ürün sahibi onayı, 2026-12-17).** Boş adlı hacim, bağlama noktasının sahibini onu ilk bağlayan imajdan alır; imajda nokta yoksa root olur. `monitor_state` (`/app/var/monitor`) yalnız api'ye bağlanır, runtime aşaması onu `node` sahipliğinde yaratır. `ops_state` (`/app/var/ops`) artık iki konteynere bağlanır (`ops` 999 yazar, api salt okur) ve compose ikisini paralel yaratır: runtime aşaması da `/app/var/ops`'u `999` sahipliğinde yaratır, iki imaj aynı nokta için aynı sahibi verir (depo hacmindeki `f15ee4b` hatasının ters yönü). Kalıcı kapı `tests/compose.test.ts`: üç yığında (varsayılan, smoke, livecheck) paylaşılan her adlı hacim için, o hacmi bağlayan bütün proje imajlarında bağlama noktasının Dockerfile'daki sahibi aynıdır ve nokta imajda vardır; önce kırmızı. Canlıda smoke ve livecheck'te iki hacmin sahibi `stat` ile, `ops`'un `run.json` yazdığı ve api'nin okuduğu (`/healthz` `offsite`) görülür.
 - **Ek test (ürün sahibi isteği):** `monitor_state`'teki başlangıç kaydı bozuksa (JSON değil ya da geçersiz tarih) veya yazılamıyorsa izleme çökmez; tur hatası sayılır, nabız atılmaz, log `describeError` biçiminde yalnız sınıf adını (ve varsa kısa `code=`) taşır; bozuk dosya değiştirilmez, sayaç sıfırlanmaz.
 
+## C6 — durum (2026-12-17, ■ DUR #2)
+
+C6 parça 2 `a888f2e` ile kapandı. Tam kapı elle ve pre-commit'te yeşil: 1362 geçti, 1 atlandı (allowlist), `check-skips` OK.
+
+**Test sırası:** önce kırmızı koşulan testler şunlardı: kalıcı başlangıç (modül yok), işçi sayacı (`failedTours is not a function`), env (4 test), `/healthz` (6 test), compose ve smoke (9 test; Dockerfile'dan önce sahiplik testi tek başına `ops_state in api: null` ile düştü). Kabuktaki AC22.6, B9 ve AC22.7 testleri ise kodun ardından yazıldı (davranış ilk testin uygulamasıyla geldi). Telafi olarak alınan mutasyonların hepsi geri alındı:
+- bastırma dosyaya yazılmayınca 2 test düştü;
+- gönderilemeyen koşul bastırılmış sayılınca B9 testi düştü;
+- yoklama geri çekilmesi kaldırılınca nabız testi düştü;
+- başlangıç kaydı her açılışta yeniden yazılınca 2 test düştü;
+- runtime'daki `chown 999:999 /app/var/ops` kaldırılınca üç yığında sahiplik testi düştü.
+
+**Log biçimi:** bozuk başlangıç kaydında `err` yalnız `SyntaxError` ya da `CorruptStateError`. Yazılamayan dizinde `describeError` (AC20.2) kısa kodu ekler: `Error code=ENOTDIR`. Yol ve içerik loga girmez.
+
+**Canlı (2026-12-17, `check` koşmazken):** `npm run smoke` iki kez `smoke: OK`. İkinci koşu, yığın ayaktayken `stat` almak için yapıldı. `--livecheck up` 0, `--livecheck down` 0; ardından proje konteyneri ve hacmi 0.
+
+- `/healthz` (smoke ve livecheck'te aynı), 200: `{"status":"ok","db":true,"storage":true,"heartbeat":"none","alerts":"disabled","offsite":"invalid"}`.
+- Api açılış logu: `{"level":"info","msg":"external heartbeat: none"}`. `monitor tour failed` satırı yok.
+
+| Bağlama noktası | api (uid 1000) | ops (uid 999) |
+|---|---|---|
+| `/app/var/ops` (`ops_state`) | `999:999 755`, salt okunur | `999:999 755` |
+| `/app/var/ops/run.json` | `999:999 644` | — |
+| `/app/var/monitor` (`monitor_state`) | `1000:1000 755` | bağlı değil |
+| `/app/var/storage` (`storage`) | `1000:1000 755` | `1000:1000 755`, salt okunur |
+
+- `ops` `run.json`'ı yazar: `status:"config_error"`, `lastSuccessAt:null`, `missing` altı `BACKUP_*` adıyla, değer yok. Api okur (`offsite:"invalid"`).
+- Api `monitor_state/started.json`'ı yazar: `{"startedAt":"2026-12-17T17:41:42.056Z"}`.
+- `api` ve `ops`: `restarts=0`, `status=running`.
+
+**Açık iş (C7, ürün sahibi isteği):** `ALERT_CHANNEL=disabled` iken de bir koşul yalnız ilk çıktığında bir kez loglanmalı (aynı bastırma kuralı: koşul kapanınca unutulur, yeniden çıkınca yine bir kez). Bugün `src/server/monitor.ts` aktif koşulları her turda `monitor conditions` satırıyla yazıyor: dev'de yedek olmadığı için 26 saat sonra 5 dakikada bir uyarı satırı çıkıyor. Önce kırmızı test: kanal kapalı, `stale_backup` aktif, üç tur → tek log satırı; kapanıp yeniden çıkınca ikinci satır; yeniden başlatmadan sonra yine satır yok.
+
+### C7 bölme önerisi (ürün sahibi onayı bekler)
+
+Her parça tam kapıdan tek başına geçer ve temiz bir devir durağıdır. Her parçada yeni dışa aktarımlar kendi testinden kullanılır (Knip).
+
+1. **C7 parça 1: izleme logu ve smoke uyarı kanalı.**
+   - Önce yalnız taşıma: `tests/monitor.test.ts` 331 satır, kabuk testleri `tests/monitor-shell.test.ts`'e taşınır (sapmadaki "350'yi aşarsa" kuralı; içerik değişmez, yeşil kalır).
+   - Ardından yukarıdaki açık işin kırmızı testi ve `src/server/monitor.ts` düzeltmesi.
+   - C4 sapmasındaki geçici `ALERT_CHANNEL: "disabled"` satırı smoke'ta Mailpit uyarı kanalıyla değişir (`ALERT_SMTP_HOST=mailpit`, `ALERT_EMAIL_TO=ops@smoke.local`, `ALERT_SMTP_ALLOW_PLAINTEXT=true`, kimlik yok). Livecheck `--ops` olmadan açıkça `ALERT_CHANNEL=disabled` kalır.
+   - Testler: `tests/smoke.test.ts` (K3 allowlist'i, iki yığının kanalı).
+   - Durak: tam kapı + `npm run smoke` (`/healthz` `alerts:"configured"`).
+2. **C7 parça 2: `restore-check` (AC22.5) ve `restore-offsite`.**
+   - **`restore-check`'in altı adımı bu parçadadır.** Adımlar: `shasum -c`, `pg_restore`, arşiv, manifest doğrulaması, migration kapısı, production paketi 3300'de `/healthz` 200.
+   - **Sapma önerisi:** C5 notu "`src/db/ops-run.ts`'e girer" diyordu. Ama `ops-run.ts` 331 satır ve Pre-Feature kuralı 300+ dosyaya ekleme yapmadan önce bölmeyi ister. Bu yüzden adımlar ayrı bir `src/db/restore-check.ts`'e girer; `ops-run.ts` yalnız onu çağırır. Ek olarak `vite.server.config.ts` girdisi ve `tests/server-bundle-entries.test.ts` yeşil kalır.
+   - **`restore-offsite`'ın tek satır özet denetimi (C5 açık işi) de bu parçadadır**, `scripts/restore-offsite.sh`'te: `<stamp>.tar.age` satırı seçilir → `shasum -a 256 -c -`, satır yoksa açık hata.
+   - Önce kırmızı testler:
+     - `tests/restore-check.test.ts`: gerçek `spendgate_test`, sahte depo portu, adım sırası ve her adımın düşüşü.
+     - `tests/restore-offsite.test.ts`: çok satırlı `OFFSITE-SHA256SUMS`, öbür satırların dosyaları eksikken geçer, satır yoksa ve özet uymazsa sıfırdan farklı kod. Ağ yok, age ile üretilmiş fixture.
+   - Durak: tam kapı + `npm run drill:restore`.
+3. **C7 parça 3: smoke-offsite, MinIO ve CI.**
+   - `docker-compose.smoke.yml`: MinIO ve `mc` kurulumu (B14 digest'leri). Kök kimlikle `mc retention set --default GOVERNANCE 1d`; yazıcı politikasında yaşam döngüsü, kilit, saklama ve sürümleme eylemleri yoktur.
+   - `scripts/smoke-offsite.mjs`; `scripts/smoke.mjs`'e yalnız çağrı satırları.
+   - Smoke-offsite'ın kapsadıkları:
+     - AC22.2: MinIO'daki nesne şifreli;
+     - AC22.4: silme denemelerinden sonra önceki sürüm indirilebilir, sürüm silme ve yazıcı yönetim eylemleri reddedilir;
+     - AC22.5: `backups` bağlanmamış temiz konteynerde `restore-check`, age anahtarı her koşuda yeni;
+     - AC22.9: başarısız koşu "current" sürümü değiştirmez.
+   - `.github/workflows/ci.yml`: `docker/login-action` commit SHA'sıyla, sır yoksa adım atlanır.
+   - Testler: `tests/smoke.test.ts`, `tests/compose.test.ts`, `tests/check-ports.test.ts` (gerekirse).
+   - Durak: tam kapı + `npm run smoke`. CI runner'ının `docker compose version` denetimi (C5 parça 4 notu) PR'da smoke işinin logundan yapılır.
+4. **C7 parça 4: livecheck `--ops`, tarama ve yük.**
+   - `scripts/livecheck-env.mjs`: `.env`'den yalnız allowlist; tek değer eksikse kalkmadan adları basar ve durur.
+   - `scripts/smoke-livecheck.mjs` `--ops`; `docker-compose.livecheck*.yml` (`--tls --ops` için `root.crt` bağlantısı, B17).
+   - `scripts/secret-scan.mjs` + `tests/secret-scan.test.ts` (AC22.3, K4: özel anahtar deseni ve düz yedek içi, rapor yalnız adla).
+   - `scripts/load-xml.mjs`.
+   - Önce kırmızı: `tests/smoke.test.ts` (`--ops` eksik allowlist'te durur), `tests/secret-scan.test.ts`.
+   - Durak: tam kapı + `--livecheck up/down` (`--ops` olmadan). `--ops` ile canlı kalkış hesaplar hazır olunca, ■ DUR #3'ten sonra C9'dadır.
+
+Parça 1 ile 2 birbirinden bağımsızdır; 3, 2'nin `restore-check`'ini ister; 4, 3'ün MinIO'suna bağlı değildir.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
