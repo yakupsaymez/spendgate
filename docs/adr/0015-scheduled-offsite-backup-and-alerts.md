@@ -1,0 +1,72 @@
+# ADR 0015 — Zamanlanmış, Şifreli, Makine Dışı Yedek ve Uyarılar
+
+- Durum: Proposed (taslak; Dilim 22 C3. Sayılar C5b, C6b ve C9 ölçümleriyle tamamlanır)
+- Tarih: 2026-12-17
+- Kabul: — (plan rev. 2 ve ekleri E1–E5 ürün sahibince onaylandı: `docs/discovery/slice-22.md`, "Ürün sahibi kararları")
+
+## Bağlam
+
+Yedek bugün elle alınıyor ve uygulamanın sessiz olmasını şart koşuyor (ADR-0007 §9). Dump ile manifest ayrı işlemlerde okunuyordu; dosya arşivi canlı depodan `tar` ile alınıp `find` sayımıyla karşılaştırılıyordu. Yük altında ölçüldü (2026-12-17, 10 koşu, koşu sırasında 820 yükleme): **10/10** koşu "file archive has N files, store has N+k" ile düştü. Yedek makinenin dışına çıkmıyor, şifreli değil ve zamanlanmamış. Arızadan haber veren bir kanal da yok: e-posta teslimi düşerse, sertifika biterse ya da yedek durursa kimse bilmez. Dilim 22 (AC22.1–AC22.9) bunları birlikte ele alır.
+
+ADR-0001..0014 bu belgede açıkça değiştirilenler dışında aynen geçerlidir. ADR-0007 §9 (§1 ile), ADR-0013 §3 (§2 ve §8 ile) ve ADR-0014 §9 (§7 ile) kısmen değişir. `/healthz` sözleşmesi (ADR-0007 §5) yalnız sabit değerli alanlarla genişler (§6).
+
+## Karar
+
+1. **Tek anlık görüntüden yedek (K22.1, AC22.1).**
+   - Sıra: ops kilidi (§2) → `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY` → `pg_export_snapshot()` → `pg_dump --snapshot=<id>` → aynı işlemde manifest → manifestin blob listesinden arşiv (`tar -T`) → COMMIT → kilit bırakılır. Uygulama yazmaya devam edebilir.
+   - **ADR-0007 §9 değişikliği:** "Yedek, uygulama sessizken alınmalıdır" kuralı kalkar. `find` ile depo sayımı kalkar; denetim "arşiv kümesi = manifest kümesi eksi `incomplete`" olur ve arşiv geri listelenerek kanıtlanır. Anlık görüntüden sonra yüklenen dosyanın satırı dump'ta, anahtarı listede yoktur; arşive hiç girmez.
+   - Kod: `src/db/backup-snapshot.ts` (`takeBackup`). `scripts/backup.sh` arayüzünü korur ve (a)–(c) adımlarını ona devreder; git bundle ve `gh` dışa aktarımı yalnız elle koşuda kalır.
+   - Ölçüm (2026-12-17, aynı yük): yeni yol **0/10** düştü. 977 yükleme altında her koşu `pg_restore` + arşiv + manifest doğrulamasıyla 0 farkla geçti. Kapıdaki kanıt deterministiktir: `tests/backup-snapshot.test.ts` anlık görüntüden sonra bir belge, bir defter satırı ve bir dosya commit'ler; üçü de yedekte yoktur ve geri yükleme 0 farkla doğrulanır. `--snapshot` kaldırıldığında test 9 farkla düşer.
+   - Çıkış kodları: 0 tam; 3 `INCOMPLETE` (ADR-0007 §9'daki gibi); 5 kilit zaman aşımı; diğerleri başarısız.
+2. **Yedek ile `retention:clean` birbirini dışlar: bir danışma kilidi.**
+   - Oturum düzeyinde `pg_try_advisory_lock(hashtextextended('spendgate:backup-clean', 0))`, koşu boyunca tek ayrılmış bağlantıda tutulur (`src/db/ops-lock.ts`).
+   - `clean`, kuru ya da `--apply`, kilidi alamazsa hiçbir şey silmeden **4** koduyla çıkar.
+   - Yedek, kilit doluyken `BACKUP_LOCK_WAIT_SEC` (varsayılan 600, 0–86400) boyunca 5 saniyede bir dener; süre dolarsa hiçbir şey yazmadan **5** koduyla çıkar. Koşu başarısızdır ve yükleme yapılmaz.
+   - Yedeğin anlık görüntü işlemi kilidin kendi bağlantısında koşar: bağlantı düşerse kilit de işlem de gider ve koşu düşer.
+   - postgres.js sessizce yeniden bağlanır ve yeni bağlantı kilidi tutmaz. Bu yüzden `clean` her silmeden önce kilidi alan `pg_backend_pid()` ile karşılaştırır; eşleşmezse durur.
+   - **ADR-0013 §3 değişikliği:** "Temizlik yedek alınırken çalıştırılmaz" metin olmaktan çıkar, mekanizma olur.
+3. **Zamanlayıcı: compose'da `ops` servisi.** Ayrıntılar C5'te yazılır: imaj, `isDue` (60 sn tur, telafi koşusu, saat sıçraması), adım sırası, `ops_state` dosyaları.
+   - **Yapılandırma hatasında yeniden başlatma döngüsü yoktur (E3):** `ops` eksik adları bir kez loglar, `ops_state/run.json`'a `config_error` yazar ve yedek almadan bekler. Çıkmaz; `restart: unless-stopped` döngüye girmez. İzleme `/healthz`'te `offsite:"invalid"` gösterir; bayat yedek koşulu (§5) sonunda uyarır.
+4. **Şifreleme ve makine dışı depo (AC22.2–AC22.5, AC22.9).** C5 ve C5b'de yazılır. Kararlaşmış olanlar:
+   - Araç: age (X25519). Uygulamada `age-encryption` 0.3.1 (tam sabit), çözme tatbikatında stok `age -d`. Sunucuda yalnız alıcı (genel anahtar) durur.
+   - Depo: Backblaze B2, AB bölgesi, S3 uyumlu arayüz, `@aws-sdk/client-s3` 3.1192.0 (tam sabit). Tek sabit nesne anahtarı `spendgate/backup.tar.age` ve sürümleme: en son başarılı yedek her zaman "current" sürümdür. Yalnız 0 koduyla biten ve doğrulanmış yedek yüklenir; `INCOMPLETE` yüklenmez.
+   - Kilit: kovanın varsayılan saklaması, governance, 30 gün (K2, B15). PUT kilit başlığı göndermez. Yaşam döngüsünde yalnız `daysFromHidingToDeleting=30`.
+   - Sunucu anahtarı: `listFiles` + `writeFiles`, tek kova. `deleteFiles`, `writeFileRetentions`, `writeBucketRetentions`, `bypassGovernance` yoktur.
+   - **Sınır (K2):** sunucu anahtarı gizleyebilir ve üstüne yazabilir; önceki sürümler Lock süresince korunur. Bayat yedek uyarısı (26 saat) 30 günlük pencerenin çok içindedir. K22.2 deneylerinin sonucu C5b'de buraya yazılır.
+   - Yerel özet: `backups/OFFSITE-SHA256SUMS` (`shasum -c` uyumlu; K1: AC22.4'teki "yerel SHA256SUMS" budur).
+   - **Özel anahtar (AC22.3, K4, E1):** USB'de durur; ikinci kopyası ve B2 geri yükleme anahtarı Apple Passwords'ta (iCloud Anahtar Zinciri) durur. Bu, sunucu olan Mac'in anahtar zincirine de eşitlenir. **Bilinen sınır:** AC22.3 taraması depo, `backups/`, `var/`, konteyner dosya sistemleri, ortam değişkenleri ve hacimleri kapsar; anahtar zincirini ve `/Volumes`'u kapsamaz. Şifreleme depo tarafını korur, makinenin ele geçirilmesini değil.
+5. **Uyarılar (AC22.6) ve dış nabız (AC22.7, AC22.8).** C6'da yazılır. Kararlaşmış eşikler:
+
+   | Koşul | Değer | Değiştirilebilir mi |
+   |---|---|---|
+   | Bayat yedek | 26 saat | Evet: `BACKUP_MAX_AGE_HOURS` (1–720) |
+   | Üst üste hatalı işçi turu | 3 | Evet: `MONITOR_WORKER_FAILED_TOURS` (1–100) |
+   | Outbox | ADR-0011 §1 ölü mektup sayısı > 0 | Hayır |
+   | Sertifika | kök ≤ 30 gün WARN; zincir geçersiz, süre dolmuş ya da CA eksik FAIL | Hayır (ADR-0014 §9) |
+
+   - İzleme turu 5 dk (`MONITOR_INTERVAL_MS`); uyarı SMTP yoklaması 60 dk (`ALERT_SMTP_PROBE_MS`) ve hata halinde geri çekilmeli. Bastırma durumu yalnız gönderim başarılı olunca yazılır.
+   - **Nabız yalnız aktif koşul yokken atılır (K3).** Bedeli: alarm kırmızıyken makine çökerse ayrı haber gelmez. Koşul gecikmeden kapatılır; her koşulun kapatma adımı RUNBOOK'tadır (E4). Ölü onay e-postası koşulu 72 saate kadar açık kalabilir.
+   - Uyarı ayrı gönderici ayarıyla gider (`ALERT_SMTP_*`); onay e-postaları ayarı (`SMTP_*`) değişmez.
+   - **Production açılışı (E3):** `ALERT_SMTP_HOST`, `ALERT_SMTP_FROM`, `ALERT_EMAIL_TO` ya da açık `ALERT_CHANNEL=disabled`. Production paketini açan her yer bunu alır: `scripts/restore-drill.sh` (`healthz_on`), `ops` içindeki `restore-check`, smoke, livecheck, varsayılan compose.
+6. **`/healthz` yalnız sabit değerlerle genişler.** `heartbeat: configured|none`, `alerts: configured|disabled`, `offsite: configured|disabled|invalid|unknown`. URL, adres ya da anahtar yazılmaz; `HEARTBEAT_URL` gizli değerdir ve hiç loglanmaz.
+7. **Sertifika denetimi production paketine girer** (ADR-0014 §9'a ek): `dist-server/cert-check.mjs`; `ops` günde bir koşar, sonucu `ops_state/cert.json`'a yazar, izleme §5'teki koşula bağlar. `/healthz`'e sertifika girmez (ADR-0014 §9 aynen).
+8. **Saklama zamanlaması (ürün sahibi kararı, 2026-12-17).**
+   - Zamanlanmış koşu yalnız `retention:mark --apply` çalıştırır. `clean` kuru koşar; sayıları yalnız JSON log satırına (`msg:"ops.retention"`) yazılır, e-posta gitmez. Silme elle kalır; RUNBOOK haftada bir, o günün yedeği yüklendikten sonra önerir. Otomatik silme #120'de park edildi.
+   - Saklama adımı yalnız yedek **ve** yükleme başarılıysa koşar.
+   - `mark` hatası yedeği düşürmez, loga yazılır ve AC22.6 anlamında arıza sayılmaz (AC'nin dört koşulu kapalı listedir).
+   - **ADR-0013 §3 değişikliği:** "Production'da elle çalıştırılır" kuralı `mark` için kalkar; `clean --apply` elle kalır.
+9. **SMTP aktarımı şifreli olmak zorundadır (PRODUCT S16).** C4'te yazılır: 465'te `secure`, loopback dışındaki diğer sunucularda `requireTLS: true`; `SMTP_ALLOW_PLAINTEXT=true` yalnız kimlik bilgisi yokken kabul edilir. İki gönderici de aynı kuraldan geçer.
+
+## Reddedilenler
+
+- **Uygulama sessizken yedek (ADR-0007 §9'un eski hali):** zamanlanmış koşu sessizliği garanti edemez; yük altında 10/10 düştü.
+- **`find` sayımını yeniden denemek:** yarış kalkmaz, yalnız seyrekleşir.
+- **Kilidi işlem düzeyinde (`pg_advisory_xact_lock`) almak:** `clean` her dosya için ayrı işlem açar; kilit koşu boyunca tutulmalıdır.
+- **launchd ile makinede zamanlama:** `backup.sh` git ve gh ister, konteynerdeki depo ve veritabanı adlı hacimlerdedir; yedek GitHub'a bağlı kalırdı.
+- **Yedeği B2'de günlük ayrı anahtarlara yazıp budamayı sunucuya vermek:** sunucu anahtarı silme yetkisi isterdi.
+
+## Sonuçlar
+
+- `npm run backup` arayüzü ve çıkış kodları (5 eklendi) aynı kalır; tatbikat (`npm run drill:restore`) değişmeden geçer.
+- `retention:clean` bir yedek koşarken 4 koduyla reddeder; RUNBOOK bunu yazar.
+- Yeni çıkış kodları 4 ve 5, yeni ortam değişkeni `BACKUP_LOCK_WAIT_SEC`.

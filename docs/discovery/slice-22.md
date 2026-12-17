@@ -11,7 +11,7 @@ Keşif 2026-12-17'de `main` (`13bc3fc`) üzerinde, `0 diff` iken yapıldı; `mai
 - **G22.3** KARŞILANDI: `savak.spendgate@gmail.com` hem gönderici hem uyarı adresidir ve yalnız yapılandırmadan okunur (`ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`). Uyarılar ayrı gönderici ayarıyla gider (`ALERT_SMTP_*`); onay e-postaları canlı kontrolde Mailpit'te kalır. | KALAN: C6b (uygulama parolası ■ DUR #2'de `.env`'e girer)
 - **G22.4 (isteğe bağlı)** satırı aşağıdadır; betik bu biçimi yakalamaz (#88, #104), yine de yanıtlanır.
 - **G22.4** KARŞILANDI: dış nabız Healthchecks.io; alarm ürün sahibinin kişisel adresine gider (Healthchecks arayüzünde). Süre 5 dk, tolerans 30 dk (B7). | KALAN: C6b (`HEARTBEAT_URL` ■ DUR #2'de `.env`'e girer)
-- **K22.1** KARŞILANDI: yöntem "dump ile manifest aynı anlık görüntüden": kilit → `REPEATABLE READ READ ONLY` → `pg_export_snapshot()` → `pg_dump --snapshot` → aynı işlemde manifest → manifestteki blob listesinden arşiv → COMMIT. ADR-0015 §1. | KALAN: C3 (eski ve yeni yolun yük altındaki N/10 ölçümü)
+- **K22.1** KARŞILANDI: yöntem "dump ile manifest aynı anlık görüntüden": kilit → `REPEATABLE READ READ ONLY` → `pg_export_snapshot()` → `pg_dump --snapshot` → aynı işlemde manifest → manifestteki blob listesinden arşiv → COMMIT. ADR-0015 §1. Ölçüm (C3, aşağıda): eski yol yük altında 10/10 düştü, yeni yol 0/10.
 - **K22.2** KARŞILANDI: B2 belgeleri (alıntılar aşağıda): gizleme `writeFiles` ile yapılabilir, sürüm silme `deleteFiles` ister, Object Lock silmeyi ve yaşam döngüsü silmesini durdurur. Belgeler kendi içinde çelişkilidir. | KALAN: C5b (deneyler (a)–(d) ve PUT başlıkları B2'de)
 
 `docs/ROADMAP.md` Dilim 22 bölümünde (`:280-303`) başka `G…`/`K…` kimliği yoktur.
@@ -80,6 +80,29 @@ C1 keşif + patch'ler → C2 smoke dosyalarını önce bölme → C3 K22.1 + kil
 - https://www.backblaze.com/docs/cloud-storage-call-the-s3-compatible-api — uç biçimi `https://s3.<region>.backblazeb2.com`; AB bölgesinin adı belgede yazmaz.
 
 Deneyler (C5b, yalnız sunucu anahtarıyla): (a) ada göre silme, (b) `versionId` ile silme, (c) kilitli ve gizlenmiş sürümün hâlâ indirilebilir olması, (d) yaşam döngüsü, Object Lock yapılandırması, saklama kısaltma ve sürümlemeyi askıya alma isteklerinin reddi; ayrıca PUT'ta `requestChecksumCalculation:"WHEN_REQUIRED"` ve `Content-MD5` gereksinimi.
+
+## C2 — önce bölme (sapma)
+
+İçerik taşıyan bir bölme yapılmadı. Pre-Feature kuralı 300+ satırlık dosyalar içindir: `scripts/smoke.mjs` 266, `scripts/smoke-livecheck.mjs` 261 satır. Dilim 22'nin yeni mantığı zaten yeni dosyalara gider (`scripts/smoke-offsite.mjs`, `scripts/livecheck-env.mjs`, C7). Mevcut ikisine yalnız çağrı satırları eklenir. Ayrıca `smoke.mjs` ağ içindeki istemciye bağlanır (`docker-compose.smoke.yml:35`); yeni bir statik içe aktarma yeni bir bağlama da isterdi.
+
+## C3 — K22.1 ölçümü (2026-12-17)
+
+Ölçüm geçici bir vitest dosyasıyla yapıldı ve commit'lenmedi. Gerçek PostgreSQL 18 (`spendgate_test`) üzerinde, uygulama süreç içinde yazarken `scripts/backup.sh` 10 kez koşuldu. Yazıcı her koşu boyunca durmadan PDF yükledi. Her koşudan sonra `pg_restore` → arşivin açılması → `verifyRestore` yapıldı.
+
+| Yol | Koşu sırasında yükleme | Düşen koşu | Belirti |
+|---|---|---|---|
+| Eski (`main`): ayrı işlemde manifest, `tar` + `find` sayımı | 820 | **10/10** | `backup: file archive has N files, store has N+1..4` (çıkış 1) |
+| Yeni: tek anlık görüntü, manifest listesinden arşiv | 977 | **0/10** | her koşu 0 kodla bitti; geri yükleme 0 farkla doğrulandı |
+
+Kapıdaki kanıt deterministiktir (`tests/backup-snapshot.test.ts`, 6 test): anlık görüntüden sonra commit'lenen belge, defter satırı ve dosya yedekte yoktur ve geri yükleme 0 farkla doğrulanır. Mutasyon denemesinde `--snapshot` kaldırılınca test 9 farkla (`ROW_COUNT` …) düştü. Kilit testlerinin kapsamı:
+- yedek kilit doluyken bekleme süresi dolunca `locked` (çıkış 5) döner ve hiçbir şey yazmaz;
+- yedeğin kilit bağlantısı `pg_terminate_backend` ile kesilince koşu düşer;
+- `clean` (kuru ya da `--apply`) kilit doluyken 4 koduyla çıkar ve hiçbir şey silmez;
+- `clean`'in kilit bağlantısı kesilince bir sonraki silmeden önce durur.
+
+`SPENDGATE_DRILL_FIXTURE=1` tatbikatı (`tests/restore-drill-fixture.test.ts`) yeni yolla yeşil.
+
+Bulunan hata (düzeltildi): kilit denetimi (`pg_backend_pid`) tek bağlantılı istemcide, o bağlantıyı tutan işlemin içinden çağrılınca sıraya girip asılı kaldı. İşlem kilidin kendi bağlantısında koştuğu için bu denetim orada gereksizdir; bağlantı düşerse işlem ve COMMIT düşer.
 
 ## Tuhaflıklar
 

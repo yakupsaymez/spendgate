@@ -141,7 +141,14 @@ async function listStore(root: string): Promise<{ keys: string[]; skipped: strin
  */
 export async function cleanOrphanFiles(
   db: Db,
-  opts: { root: string; now: Date; graceHours: number; apply: boolean },
+  opts: {
+    root: string;
+    now: Date;
+    graceHours: number;
+    apply: boolean;
+    /** ADR-0015 §2: throws when the ops lock is gone; called right before every delete. */
+    beforeDelete?: () => Promise<void>;
+  },
 ): Promise<CleanReport> {
   const { keys, skipped } = await listStore(opts.root);
   const report: CleanReport = {
@@ -162,7 +169,10 @@ export async function cleanOrphanFiles(
       const info = await stat(path).catch(() => null);
       if (!info) return "GONE" as const;
       if (!pastGrace(info.mtime, opts.now, opts.graceHours)) return "YOUNG" as const;
-      if (opts.apply) await unlink(path);
+      if (opts.apply) {
+        await opts.beforeDelete?.();
+        await unlink(path);
+      }
       return "ORPHAN" as const;
     });
     if (outcome === "REFERENCED") report.referenced += 1;

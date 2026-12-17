@@ -47,6 +47,7 @@
     ],
     "ignoreBinaries": [
       "pg_dump",
+      "pg_restore",
       "shasum",
       "pbcopy",
       "scutil",
