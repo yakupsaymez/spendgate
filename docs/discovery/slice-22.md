@@ -253,6 +253,15 @@ Parça 1 ile 2 birbirinden bağımsızdır; 3, 2'nin `restore-check`'ini ister; 
   - **Okuma anahtarı.** `RESTORE_S3_*` adlarıyla yalnız kabuktan okunur, `.env`'den okunmaz. Eksik adlar yalnız adıyla basılır.
   - **`restore-drill`.** Betik `restore-drill.sh --from`'u kendisi çalıştırmaz, komutu basar. Tatbikat parolayı `PGPASSWORD`'den ya da `.env`'den okur, hedefi de `spendgate_restore_drill`'dir; ikinci adımı kişi çalıştırır (RUNBOOK, C8). Manifest doğrulaması orada yapılır.
   - **Stok `age`.** Bu makinede ve CI'da kurulu değil (G22.2'de kurulacak). Test, betiği değiştirmeden PATH'in önüne `age-encryption` ile yazılmış, aynı `-d -i -o` arayüzlü bir taklit koyar. Stok `age` ile birlikte çalışma C9'da kanıtlanır.
+- **Parça 3: smoke-offsite'ın kuruluşu.**
+  - **Dosyalar.** Ağ içindeki denetimler ayrı bir dosyadadır: `scripts/smoke-offsite-client.mjs`. Bu dosya temiz bir `ops` konteynerinde (`offsite-check`, `backups` hacmi yok) `/app`'te koşar, paketin kendi `node_modules`'ını kullanır. Host tarafı `scripts/smoke-offsite.mjs`'tir; `smoke.mjs` onu dinamik olarak içe aktarır, böylece ağ içindeki smoke istemcisi onu hiç yüklemez. MinIO politikaları `scripts/minio/{writer,reader}-policy.json`'dadır. Statik testler, `smoke.test.ts` sınıra yaklaştığı için yeni `tests/smoke-offsite.test.ts`'tedir.
+  - **`restore-check` CLI'si.** `src/db/restore-check.ts`'in sonundadır; `vite.server.config.ts`'te girdidir. Okuma anahtarının ortam yapılandırması `offsite.ts` `restoreReaderFromEnv`'dedir ve `restore-offsite.ts` ile paylaşılır.
+  - **age anahtarı.** Her koşuda `ops` imajında üretilir (CI'da host'ta `npm ci` yok). Özel anahtar host sürecinin belleğinde kalır ve `compose run -e` ile ad olarak geçer; logda `AGE-SECRET-KEY` ve `age1` sayısı 0'dır.
+  - **AC22.9.** Zorlanmış başarısız koşu, paketteki `runOnce`'ın istemciden yanlış yazıcı sırrıyla çağrılmasıdır; `ops`'a yeni bayrak eklenmedi.
+  - **MinIO farkı (AC22.4).** MinIO, sürüm silmeyi ve saklama kısaltmasını politikadan önce Object Lock ile reddeder: `400 InvalidRequest: Object is WORM protected`. Plan AC22.4'ü sağlayıcının hata metnine bağlamadığı için bu iki istekte kilit reddi de ret sayılır. Değişmez kontrol, sürümün sonda hâlâ indirilebilmesidir. Yaşam döngüsü, kilit yapılandırması ve sürümleme isteklerinin 403 alması gerekir.
+  - **C5b için ölçülen.** MinIO, Object Lock'lı kovaya `Content-MD5` ve checksum başlığı olmadan PUT'u kabul etti. B2'de bu ayrıca ölçülecek.
+  - **Knip.** Yalnız konteynere bağlanan istemci dosyası `package.json` `knip.entry`'ye eklendi. Bu ekleme varsayılan girdileri düşürseydi daha çok dosya "kullanılmıyor" görünürdü; `knip` 0 ile çıktı.
+  - **CI.** `docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0`; `gh api` ile 2026-12-17'de alındı, etiket doğrudan commit'tir. Adım `DOCKERHUB_TOKEN` yoksa atlanır (#113; kullanıcı adı `DOCKERHUB_USERNAME`). C5 parça 4 notundaki `docker compose version` artık ayrı bir adımda loglanır.
 
 ## C7 — durum
 
@@ -288,6 +297,20 @@ Parça 1 ile 2 birbirinden bağımsızdır; 3, 2'nin `restore-check`'ini ister; 
   - okuma anahtarı eksikse yalnız adını basar.
 - Test, loopback S3 ile aynı süreçte koştuğu için betiği asenkron `spawn` ile çalıştırır (`spawnSync` sunucuyu bloke ediyordu).
 - "Özet uymaz" testi, betik yokken de sıfırdan farklı kodla geçiyordu. Mutasyonla sınandı (geri alındı): tek satır `shasum` denetimi kapatılınca bu test ve mutlu yol testi düştü.
+- Parça 2'nin durağı: `4013410` üzerinde, temiz ağaçta `npm run drill:restore` PASS (`restore verify: OK`, paket `/healthz` 200, port 3300); ağaç temiz kaldı.
+
+**Parça 3 (2026-12-17).**
+- Önce kırmızı koşulan testler:
+  - `tests/smoke-offsite.test.ts`: MinIO ve `mc` digest'leri ve `tmpfs`; `ops`'un yazıcı anahtarı; `offsite-check`'in bağlamaları (`backups` yok) ve dosyada kimlik bulunmaması; iki politikanın eylem listesi; CI login adımı.
+  - `tests/restore-check.test.ts`: CLI eksik adları yalnız adıyla basar ve 2 ile çıkar.
+- İlk `npm run smoke` koşuları iki kez kırmızıydı: sürüm silme ve saklama kısaltması `InvalidRequest` (WORM) aldı. Bu durum "C7 — sapma"daki kilit reddi kuralıyla çözüldü.
+- Ardından `npm run smoke` `smoke: OK`. Yeni satırlar sırasıyla:
+  - AC22.2: nesne age şifreli;
+  - AC22.4: indirilen kap `OFFSITE-SHA256SUMS` satırına uyar;
+  - AC22.5: `restore-check` altı adımı temiz konteynerde geçti;
+  - AC22.9: başarısız koşu "current" sürümü değiştirmedi;
+  - AC22.4: ada göre silmeden sonra sürüm indirilebilir; sürüm silme ve saklama kısaltması (Object Lock), yaşam döngüsü, kilit yapılandırması ve sürümleme (AccessDenied) reddedildi.
+- Proje konteyneri ve hacmi 0 kaldı.
 
 ## Tuhaflıklar
 

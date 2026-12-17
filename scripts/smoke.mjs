@@ -128,11 +128,14 @@ function hostHealthz(stack, env) {
   );
 }
 
-function hostSmoke() {
+async function hostSmoke() {
   const stack = STACKS.smoke;
   const env = composeEnv(stack, process.env);
   let failed = false;
   try {
+    // ADR-0015 §4 (C7 part 3): host only, so the in-network client never loads it.
+    const offsite = await import("./smoke-offsite.mjs");
+    const keys = await offsite.prepareOffsite(stack, env, compose);
     compose(stack, env, ["up", "--build", "-d"]);
     hostHealthz(stack, env);
     assertMigrated(stack, env);
@@ -140,6 +143,7 @@ function hostSmoke() {
     const origin = appOrigin(stack, env);
     compose(stack, env, ["run", "--rm", "-e", `SMOKE_ORIGIN=${origin}`, "smoke"]);
     assertNoLlmCall(stack, env);
+    await offsite.checkOffsite(stack, env, compose, keys);
     console.log("smoke: OK");
   } catch (err) {
     failed = true;
@@ -268,7 +272,7 @@ async function main(argv) {
     const portAt = argv.indexOf("--port");
     const port = portAt === -1 ? undefined : Number(argv[portAt + 1]);
     await livecheck(argv.slice(1), port, { STACKS, composeEnv, compose, appOrigin });
-  } else if (argv.length === 0) hostSmoke();
+  } else if (argv.length === 0) await hostSmoke();
   else throw new Error(`unknown arguments: ${argv.join(" ")}`);
 }
 

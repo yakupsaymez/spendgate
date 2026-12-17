@@ -40,6 +40,9 @@
     "test:replay": "SPENDGATE_TEST_EXTRACTOR=anthropic-replay vitest run tests/documents.test.ts tests/duplicates.test.ts"
   },
   "knip": {
+    "entry": [
+      "scripts/smoke-offsite-client.mjs"
+    ],
     "project": [
       "src/**/*.{ts,tsx}",
       "tests/**/*.ts",

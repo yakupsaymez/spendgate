@@ -245,6 +245,32 @@ export function s3Store(cfg: S3Config, client: S3Client = s3Client(cfg)): Offsit
   };
 }
 
+/** B4: the read-only restore key; set in a shell or a CI container, never in .env. */
+const RESTORE_S3_NAMES = [
+  "RESTORE_S3_ENDPOINT",
+  "RESTORE_S3_REGION",
+  "RESTORE_S3_BUCKET",
+  "RESTORE_S3_ACCESS_KEY_ID",
+  "RESTORE_S3_SECRET_ACCESS_KEY",
+] as const;
+
+/** The reader from RESTORE_S3_*, or the missing names (never a value). */
+export function restoreReaderFromEnv(
+  env: Record<string, string | undefined>,
+): { reader: OffsiteReader; missing: [] } | { reader: null; missing: string[] } {
+  const missing = RESTORE_S3_NAMES.filter((n) => !env[n]);
+  if (missing.length > 0) return { reader: null, missing };
+  const v = env as Record<(typeof RESTORE_S3_NAMES)[number], string>;
+  const reader = s3Reader({
+    endpoint: v.RESTORE_S3_ENDPOINT,
+    region: v.RESTORE_S3_REGION,
+    bucket: v.RESTORE_S3_BUCKET,
+    accessKeyId: v.RESTORE_S3_ACCESS_KEY_ID,
+    secretAccessKey: v.RESTORE_S3_SECRET_ACCESS_KEY,
+  });
+  return { reader, missing: [] };
+}
+
 /** B4: HEAD then GET of one version; the version HEAD named is the one downloaded. */
 export function s3Reader(cfg: S3Config, client: S3Client = s3Client(cfg)): OffsiteReader {
   return {

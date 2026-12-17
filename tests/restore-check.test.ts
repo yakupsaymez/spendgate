@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -251,6 +251,29 @@ describe("restore check (AC22.5)", () => {
     await expect(r.promise).rejects.toMatchObject({ step: "healthz" });
     expect(await targetExists()).toBe(false);
   }, 60_000);
+});
+
+describe("restore-check CLI (C7 part 3, the smoke's entry point)", () => {
+  it("names the missing variables only and exits 2 before touching anything", () => {
+    const res = spawnSync("npx", ["tsx", "src/db/restore-check.ts"], {
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        DATABASE_URL: "postgres://u:db-secret-value@127.0.0.1:1/x",
+        RESTORE_S3_SECRET_ACCESS_KEY: "s3-secret-value",
+      },
+    });
+    expect(res.status).toBe(2);
+    for (const name of [
+      "RESTORE_S3_ENDPOINT",
+      "RESTORE_S3_ACCESS_KEY_ID",
+      "RESTORE_AGE_IDENTITY",
+    ]) {
+      expect(res.stderr).toContain(name);
+    }
+    expect(`${res.stdout}${res.stderr}`).not.toMatch(/db-secret-value|s3-secret-value/);
+  });
 });
 
 describe("S3 reader: HEAD and GET of one version on a loopback server (B4)", () => {

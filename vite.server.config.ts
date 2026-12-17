@@ -24,6 +24,8 @@ export default defineConfig({
         // Not run on its own in the image: an entry only so its CLI's main-module check is not
         // inlined into ops-run.mjs (tests/server-bundle-entries.test.ts).
         "backup-snapshot": "src/db/backup-snapshot.ts",
+        // AC22.5 (B4): the off-site restore check; run in a clean ops container by the smoke.
+        "restore-check": "src/db/restore-check.ts",
       },
       output: {
         format: "esm",

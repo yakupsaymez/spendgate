@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import postgres from "postgres";
@@ -11,7 +12,13 @@ import { describeError, SafeMessageError } from "../server/log-safe";
 import { verifyRestore } from "./backup-manifest";
 import { splitPassword } from "./backup-snapshot";
 import { checkMigrations } from "./migration-gate";
-import { decryptBackup, OBJECT_KEY, type OffsiteReader, sha256File } from "./offsite";
+import {
+  decryptBackup,
+  OBJECT_KEY,
+  type OffsiteReader,
+  restoreReaderFromEnv,
+  sha256File,
+} from "./offsite";
 
 /**
  * AC22.5 (ADR-0007 §10, ADR-0015 §4, B4): the off-site restore check. It needs the private age
@@ -201,4 +208,39 @@ export async function restoreCheck(o: RestoreCheckOptions): Promise<{
     await admin.end();
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+/**
+ * CLI (`node dist-server/restore-check.mjs`), run by the smoke in a clean ops container: reader
+ * key RESTORE_S3_*, RESTORE_AGE_IDENTITY (a throwaway CI key), DATABASE_URL for the server the
+ * drill database is made on, optional RESTORE_VERSION_ID. Exit 0 pass, 1 a failed step, 2 usage.
+ */
+async function cli(env: Record<string, string | undefined>): Promise<number> {
+  const { reader, missing } = restoreReaderFromEnv(env);
+  const names = [...missing];
+  if (!env.RESTORE_AGE_IDENTITY) names.push("RESTORE_AGE_IDENTITY");
+  if (!env.DATABASE_URL) names.push("DATABASE_URL");
+  if (!reader || names.length > 0) {
+    console.error(`restore-check: missing ${names.join(", ")}`);
+    return 2;
+  }
+  try {
+    await restoreCheck({
+      reader,
+      identity: env.RESTORE_AGE_IDENTITY as string,
+      versionId: env.RESTORE_VERSION_ID || undefined,
+      adminUrl: env.DATABASE_URL as string,
+      targetDb: "spendgate_restore_drill",
+      workDir: join(tmpdir(), "restore-check"),
+      serverEntry: "dist-server/server.mjs",
+      port: 3300,
+    });
+    return 0;
+  } catch {
+    return 1; // restore.failed is already logged with its step
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  process.exitCode = await cli(process.env);
 }
