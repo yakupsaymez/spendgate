@@ -141,6 +141,33 @@ describe("monitor shell (AC22.6, AC22.7, persistent start)", () => {
     expect(subjects().at(-1)).toBe("Subject: SpendGate alert: dead_letters");
   });
 
+  it("logs a condition once while the channel is disabled, again on its return, not after a restart", async () => {
+    writeRun({ status: "config_error", lastSuccessAt: null, lastAttemptAt: null });
+    const disabled = () => monitor({ alerts: "disabled" });
+    await disabled().tour();
+    const lines = () => logs.filter((l) => l.msg === "monitor conditions");
+    expect(lines()).toHaveLength(0);
+
+    clock = new Date(T0 + 26 * HOUR + 1);
+    const m = disabled();
+    for (let i = 0; i < 3; i += 1) {
+      expect(await m.tour()).toMatchObject({ failed: false, active: ["stale_backup"] });
+      clock = new Date(clock.getTime() + 5 * MIN);
+    }
+    expect(lines()).toHaveLength(1);
+    expect(lines()[0]).toMatchObject({ level: "warn", fields: { active: "stale_backup" } });
+
+    await disabled().tour();
+    expect(lines()).toHaveLength(1);
+
+    writeRun({ status: "ok", lastSuccessAt: clock.toISOString(), lastAttemptAt: null });
+    expect(await m.tour()).toMatchObject({ active: [] });
+    clock = new Date(clock.getTime() + 27 * HOUR);
+    expect(await m.tour()).toMatchObject({ active: ["stale_backup"] });
+    expect(lines()).toHaveLength(2);
+    expect(mails()).toBe(0);
+  });
+
   it("records nothing while the alert SMTP is down, then mails exactly once (B9)", async () => {
     writeRun({ status: "ok", lastSuccessAt: ago(HOUR).toISOString(), lastAttemptAt: null });
     const down = await startPlaintextAuthSmtp();

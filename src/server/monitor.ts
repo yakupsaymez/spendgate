@@ -23,7 +23,7 @@ import { describeError } from "./log-safe";
  */
 export type MonitorDeps = {
   now: () => Date;
-  /** `monitor_state`: the start record (written once) and the notified conditions. */
+  /** `monitor_state`: the start record (written once), the notified and the logged conditions. */
   stateDir: string;
   /** `ops_state`, read only. */
   opsStateDir: string;
@@ -101,20 +101,26 @@ async function startedAt(dir: string, now: Date): Promise<Date> {
   return now;
 }
 
-async function readNotified(dir: string): Promise<ConditionId[]> {
-  const record = await readJson(join(dir, ALERTS_FILE));
+/** A condition id set: mailed (`alerts.json`, B9) or logged (`logged.json`, C7 part 1). */
+type IdSet = { file: string; key: string };
+const NOTIFIED: IdSet = { file: ALERTS_FILE, key: "notified" };
+/** Kept apart from NOTIFIED: a condition only logged is still mailed once a channel is set. */
+const LOGGED: IdSet = { file: "logged.json", key: "logged" };
+
+async function readIds(dir: string, set: IdSet): Promise<ConditionId[]> {
+  const record = await readJson(join(dir, set.file));
   if (record === null) return [];
-  const ids = field(record, "notified");
+  const ids = field(record, set.key);
   if (!Array.isArray(ids) || !ids.every((id) => CONDITION_IDS.includes(id))) {
     throw new CorruptStateError();
   }
   return ids;
 }
 
-async function writeNotified(dir: string, notified: ConditionId[]): Promise<void> {
-  const tmp = tmpPath(dir, ALERTS_FILE);
-  await writeFile(tmp, `${JSON.stringify({ notified })}\n`);
-  await rename(tmp, join(dir, ALERTS_FILE));
+async function writeIds(dir: string, set: IdSet, ids: ConditionId[]): Promise<void> {
+  const tmp = tmpPath(dir, set.file);
+  await writeFile(tmp, `${JSON.stringify({ [set.key]: ids })}\n`);
+  await rename(tmp, join(dir, set.file));
 }
 
 async function readBackup(dir: string): Promise<MonitorInput["backup"]> {
@@ -184,11 +190,12 @@ export function createMonitor(deps: MonitorDeps) {
     const now = deps.now();
     try {
       const started = await startedAt(deps.stateDir, now);
-      const [backup, cert, deadLetters, notified] = await Promise.all([
+      const [backup, cert, deadLetters, notified, logged] = await Promise.all([
         readBackup(deps.opsStateDir),
         readCert(deps.opsStateDir),
         deps.deadLetters(),
-        readNotified(deps.stateDir),
+        readIds(deps.stateDir, NOTIFIED),
+        readIds(deps.stateDir, LOGGED),
       ]);
       const active = activeConditions({
         now,
@@ -201,12 +208,17 @@ export function createMonitor(deps: MonitorDeps) {
         cert,
       });
       const ids = active.map((c) => c.id);
-      if (ids.length > 0) log("warn", "monitor conditions", { active: ids.join(",") });
+      // The same rule as the e-mail: a condition is logged when it appears, forgotten when it clears.
+      const fresh = planAlerts(active, logged);
+      const raised = fresh.send.map((c) => c.id);
+      if (raised.length > 0) log("warn", "monitor conditions", { active: raised.join(",") });
+      const nextLogged = [...fresh.notified, ...raised];
+      if (nextLogged.join() !== logged.join()) await writeIds(deps.stateDir, LOGGED, nextLogged);
       const plan = planAlerts(active, notified);
       const sent: ConditionId[] = [];
       for (const c of plan.send) if (await send(c, now)) sent.push(c.id);
       const next = [...plan.notified, ...sent];
-      if (next.join() !== notified.join()) await writeNotified(deps.stateDir, next);
+      if (next.join() !== notified.join()) await writeIds(deps.stateDir, NOTIFIED, next);
       const beat =
         deps.heartbeatUrl !== undefined &&
         shouldBeat({
