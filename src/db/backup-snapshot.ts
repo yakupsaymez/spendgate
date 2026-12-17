@@ -44,7 +44,7 @@ const REQUIRED_TOC = [
 ];
 
 /** libpq reads the password from PGPASSWORD; it never goes on a command line (ADR-0007). */
-function splitPassword(url: string): { url: string; env: NodeJS.ProcessEnv } {
+export function splitPassword(url: string): { url: string; env: NodeJS.ProcessEnv } {
   const u = new URL(url);
   if (!u.password) return { url, env: process.env };
   const password = decodeURIComponent(u.password);

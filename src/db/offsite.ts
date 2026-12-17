@@ -6,7 +6,13 @@ import { basename, dirname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
-import { ListObjectVersionsCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectVersionsCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { Decrypter, Encrypter } from "age-encryption";
 
 /**
@@ -117,7 +123,17 @@ export type OffsiteRecord = {
   sha256: string;
 };
 
-async function sha256File(file: string): Promise<string> {
+/** B4: the restore side's port, used with a read-only key; the S3 adapter below, a fake in tests. */
+export type OffsiteReader = {
+  /** The current version without `versionId`. `sha256` and `stamp` are server-written metadata. */
+  head(
+    key: string,
+    versionId?: string,
+  ): Promise<{ versionId: string; size: number; sha256?: string; stamp?: string }>;
+  download(key: string, versionId: string, file: string): Promise<void>;
+};
+
+export async function sha256File(file: string): Promise<string> {
   const hash = createHash("sha256");
   await pipeline(
     createReadStream(file),
@@ -225,6 +241,31 @@ export function s3Store(cfg: S3Config, client: S3Client = s3Client(cfg)): Offsit
           size: v.Size ?? -1,
           isLatest: v.IsLatest === true,
         }));
+    },
+  };
+}
+
+/** B4: HEAD then GET of one version; the version HEAD named is the one downloaded. */
+export function s3Reader(cfg: S3Config, client: S3Client = s3Client(cfg)): OffsiteReader {
+  return {
+    async head(key, versionId) {
+      const out = await client.send(
+        new HeadObjectCommand({ Bucket: cfg.bucket, Key: key, VersionId: versionId }),
+      );
+      if (!out.VersionId) throw new Error("restore: the depot returned no versionId");
+      return {
+        versionId: out.VersionId,
+        size: out.ContentLength ?? -1,
+        sha256: out.Metadata?.sha256,
+        stamp: out.Metadata?.stamp,
+      };
+    },
+    async download(key, versionId, file) {
+      const out = await client.send(
+        new GetObjectCommand({ Bucket: cfg.bucket, Key: key, VersionId: versionId }),
+      );
+      if (!(out.Body instanceof Readable)) throw new Error("restore: the depot sent no body");
+      await pipeline(out.Body, createWriteStream(file, { flags: "wx" }));
     },
   };
 }

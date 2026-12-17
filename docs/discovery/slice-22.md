@@ -239,6 +239,16 @@ Parça 1 ile 2 birbirinden bağımsızdır; 3, 2'nin `restore-check`'ini ister; 
 
 - **Parça 1: Mailpit uyarı kanalı smoke override'ında.** Plan, kanalı `scripts/smoke.mjs` `composeEnv`'e koyuyordu. Ancak varsayılan compose `ALERT_SMTP_ALLOW_PLAINTEXT`'i api'ye geçirmiyor ve Mailpit bu adı ister. Varsayılan yığına yeni bir ayar eklememek için değerler `docker-compose.smoke.yml`'de api ortamına sabit yazıldı. Bu dosya C7 listesinde var ve parça 1'e çekildi. Mailpit'in `SMTP_ALLOW_PLAINTEXT`'i de varsayılan compose'da aynı biçimde sabittir. `composeEnv` yalnız yığının `env` alanını ekler: livecheck `ALERT_CHANNEL=disabled`, smoke hiçbir `ALERT_*` almaz. Testte livecheck ortamı görülebilsin diye `scripts/smoke.mjs --plan [smoke|livecheck]` eklendi.
 
+- **Parça 2'nin bölümü ve `restore-check`'in yeri.** Parça 2 iki commit'tir:
+  - 2a: `restore-check`.
+  - 2b: `scripts/restore-offsite.sh`.
+
+  `restore-check` özel age anahtarını ister, sunucuda ise yalnız alıcı durur (ADR-0015 §4). Bu yüzden `ops`'un günlük koşusuna girmez ve `src/db/ops-run.ts` değişmez. Onaylı sapmadaki "ops-run yalnız onu çağırır" ifadesi bu nedenle uygulanmadı. `restore-check` ayrı bir CLI olur ve CI'da temiz bir `ops` konteynerinde, her koşuda yeni üretilen anahtarla koşar. CLI'si, `vite.server.config.ts` girdisi ve okuma anahtarının yapılandırması parça 3'e kayar; onları çağıran ve sınayan smoke-offsite oradadır. Parça 2a'da modülün ana-modül denetimi yoktur, bu yüzden girdi de gerekmez (`tests/server-bundle-entries.test.ts` yeşil).
+- **Parça 2a'daki ek dosyalar:**
+  - `src/db/offsite.ts`: `OffsiteReader` portu ve `s3Reader` (HEAD + GET, aynı `versionId`); `sha256File` dışa aktarıldı.
+  - `src/db/backup-snapshot.ts`: `splitPassword` dışa aktarıldı; parola `pg_restore`'a da `PGPASSWORD` ile gider.
+  - Testlerin hepsi `tests/restore-check.test.ts`'te.
+
 ## C7 — durum
 
 **Parça 1 (2026-12-17).**
@@ -253,6 +263,17 @@ Parça 1 ile 2 birbirinden bağımsızdır; 3, 2'nin `restore-check`'ini ister; 
   - `npm run smoke` `smoke: OK`; çıktıda `/healthz alerts configured, heartbeat none`.
   - `--livecheck up` 0, `/healthz` `{"status":"ok","db":true,"storage":true,"heartbeat":"none","alerts":"disabled","offsite":"invalid"}`.
   - `--livecheck down` 0; proje konteyneri ve hacmi kalmadı.
+
+**Parça 2a (2026-12-17).**
+- `tests/restore-check.test.ts` önce kırmızı koşuldu (modül yok), sonra 12 test yeşil:
+  - mutlu yol: adım sırası `download, meta, decrypt` ve altı adım;
+  - verilen sürümün indirilmesi;
+  - drill olmayan hedefin indirmeden önce reddi;
+  - her adımın kendi düşüşü: `meta`, `decrypt`, `sums`, `pg_restore`, `archive`, `manifest`, `migrations`, `healthz`;
+  - S3 okuyucusunun loopback sunucuda HEAD + GET'i.
+- Her koşudan sonra drill veritabanı silinir ve düz kopya kaldırılır. Paket `var/test-dist/restore-check`'e ayrı derlenir, böylece `dist-server/` ile yarış olmaz.
+- Mutasyonlar (geri alındı): meta özet denetimi kaldırılınca `meta` testi, `SHA256SUMS` adımı atlanınca `sums` testi düştü.
+- Tam kapı yeşil: 1378 geçti.
 
 ## Tuhaflıklar
 
