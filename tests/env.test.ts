@@ -74,6 +74,70 @@ describe("ADR-0015 §5 (E3, B11): the operations alert channel", () => {
   });
 });
 
+describe("ADR-0015 §5, B10: monitor thresholds, state directories and the heartbeat", () => {
+  const HB = "https://hc-ping.com/0b8f6c2e-heartbeat-secret";
+
+  it("has the B10 defaults and no heartbeat unless HEARTBEAT_URL is set", () => {
+    expect(loadEnv(PROD).monitor).toEqual({
+      heartbeatUrl: undefined,
+      intervalMs: 300_000,
+      probeEveryMs: 3_600_000,
+      maxBackupAgeMs: 26 * 3_600_000,
+      workerFailedToursLimit: 3,
+      opsStateDir: "var/ops",
+      stateDir: "var/monitor",
+    });
+  });
+
+  it("reads every override", () => {
+    const env = loadEnv({
+      ...PROD,
+      HEARTBEAT_URL: HB,
+      MONITOR_INTERVAL_MS: "60000",
+      ALERT_SMTP_PROBE_MS: "600000",
+      BACKUP_MAX_AGE_HOURS: "720",
+      MONITOR_WORKER_FAILED_TOURS: "100",
+      OPS_STATE_DIR: "/app/var/ops",
+      MONITOR_STATE_DIR: "/app/var/monitor",
+    });
+    expect(env.monitor).toEqual({
+      heartbeatUrl: HB,
+      intervalMs: 60_000,
+      probeEveryMs: 600_000,
+      maxBackupAgeMs: 720 * 3_600_000,
+      workerFailedToursLimit: 100,
+      opsStateDir: "/app/var/ops",
+      stateDir: "/app/var/monitor",
+    });
+  });
+
+  it("refuses out-of-range thresholds by name", () => {
+    for (const [name, value] of [
+      ["BACKUP_MAX_AGE_HOURS", "0"],
+      ["BACKUP_MAX_AGE_HOURS", "721"],
+      ["MONITOR_WORKER_FAILED_TOURS", "0"],
+      ["MONITOR_WORKER_FAILED_TOURS", "101"],
+      ["MONITOR_INTERVAL_MS", "999"],
+      ["ALERT_SMTP_PROBE_MS", "59999"],
+    ] as const) {
+      expect(() => loadEnv({ ...PROD, [name]: value })).toThrow(new RegExp(name));
+    }
+  });
+
+  it("refuses a HEARTBEAT_URL that is not http(s), without echoing the value", () => {
+    for (const bad of ["hc-ping.com/heartbeat-secret", "ftp://hc-ping.com/heartbeat-secret"]) {
+      let message = "";
+      try {
+        loadEnv({ ...PROD, HEARTBEAT_URL: bad });
+      } catch (err) {
+        message = String(err);
+      }
+      expect(message).toMatch(/HEARTBEAT_URL/);
+      expect(message).not.toContain("heartbeat-secret");
+    }
+  });
+});
+
 describe("PRODUCT S16 (ADR-0015 §9): plain-text SMTP only without credentials", () => {
   it("SMTP_ALLOW_PLAINTEXT=true is refused together with SMTP_USER or SMTP_PASS", () => {
     expect(() => loadEnv({ ...PROD, SMTP_ALLOW_PLAINTEXT: "true", SMTP_USER: "u" })).toThrow(

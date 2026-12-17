@@ -36,11 +36,23 @@ type Merged = {
       ports?: unknown[];
       network_mode?: string;
       networks?: Record<string, unknown>;
-      volumes?: { type: string; source?: string; target: string }[];
+      volumes?: { type: string; source?: string; target: string; read_only?: boolean }[];
     }
   >;
   networks?: Record<string, { internal?: boolean }>;
 };
+
+/** C6: the API's mounts in both stacks; ops_state is read only. */
+const API_MOUNTS = [
+  expect.objectContaining({ type: "volume", source: "storage", target: "/app/var/storage" }),
+  expect.objectContaining({
+    type: "volume",
+    source: "ops_state",
+    target: "/app/var/ops",
+    read_only: true,
+  }),
+  expect.objectContaining({ type: "volume", source: "monitor_state", target: "/app/var/monitor" }),
+];
 
 function merged(override: string): Merged {
   const res = spawnSync(
@@ -92,10 +104,7 @@ describe("smoke compose set (docker-compose.smoke.yml)", () => {
     for (const name of ["migrate", "api", "seed", "smoke"]) {
       expect(config.services[name]?.image, name).toBe("spendgate:smoke");
     }
-    const storage = config.services.api?.volumes ?? [];
-    expect(storage).toEqual([
-      expect.objectContaining({ type: "volume", target: "/app/var/storage" }),
-    ]);
+    expect(config.services.api?.volumes).toEqual(API_MOUNTS);
   });
 
   it("mounts the client scripts and the AC16.7 XML read-only into the smoke client only", () => {
@@ -124,11 +133,24 @@ describe("live-check compose set (docker-compose.livecheck.yml)", () => {
     expect(config.services.mailpit?.ports ?? []).toEqual([]);
     expect(config.services.api?.ports).toHaveLength(1);
     expect(config.services.api?.image).toBe("spendgate:smoke");
-    expect(config.services.api?.volumes).toEqual([
-      expect.objectContaining({ type: "volume", target: "/app/var/storage" }),
-    ]);
+    expect(config.services.api?.volumes).toEqual(API_MOUNTS);
   });
 });
+
+// C6 part 2 ("C6 — sapma"): the API reads ops' state and keeps the monitor's, through the
+// project's named volumes only; no host path.
+describe.each(["docker-compose.smoke.yml", "docker-compose.livecheck.yml"])(
+  "api in %s (ADR-0015 §5)",
+  (override) => {
+    const api = merged(override).services.api;
+
+    it("mounts ops_state read-only and monitor_state writable, both named volumes", () => {
+      expect(api?.volumes).toEqual(API_MOUNTS);
+      const monitor = api?.volumes?.find((v) => v.target === "/app/var/monitor");
+      expect(monitor?.read_only).toBeFalsy();
+    });
+  },
+);
 
 // C5 part 4: without these overrides `up --build` would retag the local spendgate-ops:2.0.0 image
 // and bind this machine's ./var/compose/storage and ./backups into ops.

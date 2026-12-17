@@ -4,12 +4,14 @@ import { createDb, databaseUrl } from "../db/client";
 import { assertMigrationsApplied } from "../db/migration-gate";
 import { createApp } from "./app";
 import { createBlobStore, defaultStorageRoot } from "./blob-store";
+import { deliveryFailures } from "./desk-delivery";
 import { createEmailSender } from "./email";
 import { loadEnv } from "./env";
 import { createExtractor } from "./llm/config";
 import { log } from "./log";
 import { describeError } from "./log-safe";
-import { serveUi } from "./ops";
+import { createMonitor } from "./monitor";
+import { healthDetail, serveUi } from "./ops";
 import { createRateLimiter } from "./security";
 import { createWorker } from "./worker";
 
@@ -33,6 +35,7 @@ mkdirSync(storageRoot, { recursive: true });
 const blobs = createBlobStore(storageRoot);
 const limiter = createRateLimiter();
 
+const health = healthDetail(env);
 const app = createApp(
   db,
   extractor,
@@ -40,7 +43,10 @@ const app = createApp(
   blobs,
   { appOrigin: env.appOrigin, trustProxy: env.trustProxy, limiter },
   { companyTaxId: env.companyTaxId },
+  health,
 );
+// AC22.8: says whether a heartbeat goes out, never where (ADR-0015 §6).
+log("info", `external heartbeat: ${health.heartbeat}`);
 if (env.uiDistDir) serveUi(app, env.uiDistDir);
 serve({ fetch: app.fetch, port }, (info) => {
   log("info", "SpendGate API listening", {
@@ -66,4 +72,28 @@ if (env.workerEnabled) {
     }
   }, env.workerIntervalMs);
   timer.unref();
+
+  // ADR-0015 §5: the monitor follows the worker, so a restore drill neither alerts nor beats.
+  // Tests (alerts null) never start it. A tour never throws; one never overlaps the next.
+  if (env.alerts) {
+    const monitor = createMonitor({
+      ...env.monitor,
+      now: () => new Date(),
+      alerts: env.alerts,
+      workerFailedTours: worker.failedTours,
+      deadLetters: async () =>
+        [...(await deliveryFailures(db)).values()].reduce((n, list) => n + list.length, 0),
+    });
+    let touring = false;
+    const tour = async () => {
+      if (touring) return;
+      touring = true;
+      await monitor.tour();
+      touring = false;
+    };
+    void monitor.probe().then(tour);
+    setInterval(tour, env.monitor.intervalMs).unref();
+    // B7: retries come 30 s apart, so the probe timer is finer than the tour.
+    setInterval(() => void monitor.probe(), 30_000).unref();
+  }
 }

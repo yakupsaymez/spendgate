@@ -46,6 +46,20 @@ export type AppEnv = {
   llm: LlmConfig;
   /** AC15.10: required in production; unset elsewhere → XML quarantines RECIPIENT_UNCONFIGURED. */
   companyTaxId: string | undefined;
+  monitor: MonitorConfig;
+};
+
+/** ADR-0015 §5, B10: the monitor's thresholds and state. `heartbeatUrl` is a secret (§6). */
+type MonitorConfig = {
+  heartbeatUrl: string | undefined;
+  intervalMs: number;
+  probeEveryMs: number;
+  maxBackupAgeMs: number;
+  workerFailedToursLimit: number;
+  /** `ops_state`, read only (run.json, cert.json). */
+  opsStateDir: string;
+  /** `monitor_state`: the start record and the notified conditions. */
+  stateDir: string;
 };
 
 const TEST_ORIGIN = "http://localhost:5174";
@@ -63,6 +77,9 @@ const optional = z.preprocess(blankToUndefined, z.string().optional());
 
 const port = z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(65_535).optional());
 const flag = z.preprocess(blankToUndefined, z.enum(["true", "false"]).default("false"));
+
+const intIn = (min: number, max: number, fallback: number) =>
+  z.preprocess(blankToUndefined, z.coerce.number().int().min(min).max(max).default(fallback));
 
 const origin = z.url().refine((u) => new URL(u).origin === u, {
   message: "must be a bare origin such as https://spendgate.example (no path or trailing slash)",
@@ -92,6 +109,17 @@ const schema = z.object({
   ALERT_SMTP_FROM: optional,
   ALERT_SMTP_ALLOW_PLAINTEXT: flag,
   ALERT_EMAIL_TO: optional,
+  // ADR-0015 §5, §6: the message names the variable only; the URL is a secret.
+  HEARTBEAT_URL: z.preprocess(
+    blankToUndefined,
+    z.url({ protocol: /^https?$/, error: "must be an http(s) URL" }).optional(),
+  ),
+  MONITOR_INTERVAL_MS: intIn(1_000, 3_600_000, 300_000),
+  ALERT_SMTP_PROBE_MS: intIn(60_000, 86_400_000, 3_600_000),
+  BACKUP_MAX_AGE_HOURS: intIn(1, 720, 26),
+  MONITOR_WORKER_FAILED_TOURS: intIn(1, 100, 3),
+  OPS_STATE_DIR: z.preprocess(blankToUndefined, z.string().default("var/ops")),
+  MONITOR_STATE_DIR: z.preprocess(blankToUndefined, z.string().default("var/monitor")),
   DATABASE_URL: optional,
   FILE_STORAGE_DIR: optional,
   WORKER_ENABLED: z.preprocess(blankToUndefined, z.enum(["true", "false"]).default("true")),
@@ -205,6 +233,15 @@ export function loadEnv(raw: Record<string, string | undefined>): AppEnv {
     // An explicit empty UI_DIST_DIR means API only; unset means the image's dist/.
     uiDistDir: production ? (raw.UI_DIST_DIR ?? PRODUCTION_UI_DIST_DIR) || null : null,
     companyTaxId: e.COMPANY_TAX_ID,
+    monitor: {
+      heartbeatUrl: e.HEARTBEAT_URL,
+      intervalMs: e.MONITOR_INTERVAL_MS,
+      probeEveryMs: e.ALERT_SMTP_PROBE_MS,
+      maxBackupAgeMs: e.BACKUP_MAX_AGE_HOURS * 3_600_000,
+      workerFailedToursLimit: e.MONITOR_WORKER_FAILED_TOURS,
+      opsStateDir: e.OPS_STATE_DIR,
+      stateDir: e.MONITOR_STATE_DIR,
+    },
   };
   if (e.NODE_ENV === "test") {
     const appOrigin = e.APP_ORIGIN ?? TEST_ORIGIN;

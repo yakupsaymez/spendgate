@@ -65,6 +65,15 @@ services:
       ALERT_SMTP_PASS: ${ALERT_SMTP_PASS:-}
       ALERT_SMTP_FROM: ${ALERT_SMTP_FROM:-}
       ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+      # ADR-0015 §5, §6: the monitor. HEARTBEAT_URL is a secret; empty = no heartbeat. Empty
+      # thresholds keep the B10 defaults (26 h, 3 tours, 5 min tour, 60 min probe).
+      HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+      BACKUP_MAX_AGE_HOURS: ${BACKUP_MAX_AGE_HOURS:-}
+      MONITOR_WORKER_FAILED_TOURS: ${MONITOR_WORKER_FAILED_TOURS:-}
+      MONITOR_INTERVAL_MS: ${MONITOR_INTERVAL_MS:-}
+      ALERT_SMTP_PROBE_MS: ${ALERT_SMTP_PROBE_MS:-}
+      OPS_STATE_DIR: /app/var/ops
+      MONITOR_STATE_DIR: /app/var/monitor
       # "true" only behind the `tls` proxy: the rightmost X-Forwarded-For counts (ADR-0014 §4).
       TRUST_PROXY: ${SPENDGATE_TRUST_PROXY:-false}
       WORKER_ENABLED: "true"
@@ -76,9 +85,12 @@ services:
       COMPANY_TAX_ID: ${COMPANY_TAX_ID:-}
     ports:
       - "127.0.0.1:${SPENDGATE_HTTP_PORT:-3200}:3000"
-    # Bind mount so scripts/backup.sh can archive the store from this machine.
+    # Bind mount so scripts/backup.sh can archive the store from this machine. ops_state is ops'
+    # run.json and cert.json (read only); monitor_state keeps the alert suppression and start (B9).
     volumes:
       - ./var/compose/storage:/app/var/storage
+      - ops_state:/app/var/ops:ro
+      - monitor_state:/app/var/monitor
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -179,3 +191,4 @@ volumes:
   pgdata:
   caddy_data:
   ops_state:
+  monitor_state:

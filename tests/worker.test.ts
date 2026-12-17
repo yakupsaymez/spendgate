@@ -130,6 +130,21 @@ describe("background worker (AC11.1, R5, R6)", () => {
     expect(await worker.tick()).not.toBeNull();
   });
 
+  it("AC22.6 counts consecutive failed rounds and resets on a clean one (ADR-0015 §5)", async () => {
+    const dead = createDb();
+    await dead.close();
+    const deps = { db: dead.db, sender: new CapturingEmailSender(), appOrigin: TEST_ORIGIN };
+    const worker = createWorker(deps);
+    expect(worker.failedTours()).toBe(0);
+    await worker.tick();
+    await worker.tick();
+    expect(worker.failedTours()).toBe(2);
+    // The worker reads `deps.db` on every round: the database comes back.
+    deps.db = h.conn.db;
+    await worker.tick();
+    expect(worker.failedTours()).toBe(0);
+  });
+
   it("a port that breaks its no-throw contract only fails its own message", async () => {
     const doc = await s.uploadOk(output(netInvoice(10_000, "2029-04-15")));
     await s.setEnvelope(LIMIT, "2029-04");

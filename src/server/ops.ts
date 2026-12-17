@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { sql } from "drizzle-orm";
@@ -6,6 +7,7 @@ import { Hono } from "hono";
 import { isApiPath } from "../contracts/api-prefixes";
 import type { Db } from "../db/client";
 import type { BlobStore } from "./blob-store";
+import type { AppEnv } from "./env";
 
 const HEALTH_TIMEOUT_MS = 2_000;
 
@@ -26,16 +28,61 @@ async function within(ms: number, probe: () => Promise<unknown>): Promise<boolea
   }
 }
 
-/** AC12.1: unauthenticated liveness of the two things a restore must bring back. */
-export function healthRoutes(db: Db, blobs: BlobStore) {
+/** ADR-0015 §6: what /healthz may say about the operations wiring; fixed values, never a URL. */
+export type HealthDetail = {
+  heartbeat: "configured" | "none";
+  alerts: "configured" | "disabled";
+  /** `ops_state`, read on each request for `offsite`; null = unknown. */
+  opsStateDir: string | null;
+};
+
+const NO_DETAIL: HealthDetail = { heartbeat: "none", alerts: "disabled", opsStateDir: null };
+
+/** The production path (index.ts); tests without an alert channel read as disabled. */
+export function healthDetail(env: AppEnv): HealthDetail {
+  return {
+    heartbeat: env.monitor.heartbeatUrl ? "configured" : "none",
+    alerts: env.alerts && env.alerts !== "disabled" ? "configured" : "disabled",
+    opsStateDir: env.monitor.opsStateDir,
+  };
+}
+
+/** E3, B11: from ops' run.json; a missing, unreadable or corrupt file is "unknown". */
+async function offsiteState(dir: string | null): Promise<string> {
+  if (!dir) return "unknown";
+  try {
+    const run = JSON.parse(await readFile(join(dir, "run.json"), "utf8")) as Record<
+      string,
+      unknown
+    >;
+    if (run.status === "config_error") return "invalid";
+    if (run.offsite === "configured" || run.offsite === "disabled") return run.offsite;
+  } catch {}
+  return "unknown";
+}
+
+/**
+ * AC12.1: unauthenticated liveness of the two things a restore must bring back. The ADR-0015 §6
+ * fields only describe; 200/503 follow the database and the store alone (ADR-0007 §5).
+ */
+export function healthRoutes(db: Db, blobs: BlobStore, detail: HealthDetail = NO_DETAIL) {
   return new Hono().get("/healthz", async (c) => {
-    const [dbOk, storageOk] = await Promise.all([
+    const [dbOk, storageOk, offsite] = await Promise.all([
       within(HEALTH_TIMEOUT_MS, () => db.execute(sql`SELECT 1`)),
       within(HEALTH_TIMEOUT_MS, () => blobs.probe()),
+      offsiteState(detail.opsStateDir),
     ]);
     const ok = dbOk && storageOk;
+    const { heartbeat, alerts } = detail;
     return c.json(
-      { status: ok ? "ok" : "unavailable", db: dbOk, storage: storageOk },
+      {
+        status: ok ? "ok" : "unavailable",
+        db: dbOk,
+        storage: storageOk,
+        heartbeat,
+        alerts,
+        offsite,
+      },
       ok ? 200 : 503,
     );
   });

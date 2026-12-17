@@ -1,0 +1,242 @@
+import { link, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import nodemailer from "nodemailer";
+import {
+  activeConditions,
+  type Condition,
+  type ConditionId,
+  type MonitorInput,
+  nextProbeAt,
+  planAlerts,
+  shouldBeat,
+} from "../domain/monitor";
+import { smtpTransportOptions } from "./email";
+import type { AppEnv } from "./env";
+import { log as defaultLog } from "./log";
+import { describeError } from "./log-safe";
+
+/**
+ * ADR-0015 §5: the monitor's shell. A tour reads `ops_state` (run.json, cert.json), the worker's
+ * failed tour count and the dead letters, mails each new condition once (B9) and beats only when
+ * the pure side says so (K3, AC22.7). The tour never opens SMTP itself; `probe` does, on its own
+ * schedule (B7). Alerts carry a condition and a count; no address, path or URL is ever logged.
+ */
+export type MonitorDeps = {
+  now: () => Date;
+  /** `monitor_state`: the start record (written once) and the notified conditions. */
+  stateDir: string;
+  /** `ops_state`, read only. */
+  opsStateDir: string;
+  alerts: Exclude<AppEnv["alerts"], null>;
+  /** A secret (ADR-0015 §6): never logged, never mailed. */
+  heartbeatUrl: string | undefined;
+  maxBackupAgeMs: number;
+  workerFailedToursLimit: number;
+  probeEveryMs: number;
+  workerFailedTours: () => number;
+  deadLetters: () => Promise<number>;
+  log?: typeof defaultLog;
+};
+
+export type TourReport = {
+  failed: boolean;
+  active: ConditionId[];
+  sent: ConditionId[];
+  beat: boolean;
+};
+
+/** A state file that parses but does not hold what it must; it is reported, never replaced. */
+class CorruptStateError extends Error {}
+
+const START_FILE = "started.json";
+const ALERTS_FILE = "alerts.json";
+const HEARTBEAT_TIMEOUT_MS = 10_000;
+const CONDITION_IDS: readonly ConditionId[] = [
+  "stale_backup",
+  "worker_failing",
+  "dead_letters",
+  "certificate",
+];
+
+async function readJson(path: string): Promise<unknown> {
+  const raw = await readFile(path, "utf8").catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return null;
+    throw err;
+  });
+  return raw === null ? null : JSON.parse(raw);
+}
+
+function field(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)[key]
+    : null;
+}
+
+function dateField(value: unknown, key: string, optional = false): Date | null {
+  const raw = field(value, key);
+  if (optional && (raw === null || raw === undefined)) return null;
+  const at = typeof raw === "string" ? new Date(raw) : null;
+  if (!at || Number.isNaN(at.getTime())) throw new CorruptStateError();
+  return at;
+}
+
+const tmpPath = (dir: string, name: string) => join(dir, `.${name}.${process.pid}.tmp`);
+
+/**
+ * "C6 — sapma": the stale backup clock survives restarts. Written once (link fails on an
+ * existing file), then only read; a corrupt record fails every tour until a person fixes it.
+ */
+async function startedAt(dir: string, now: Date): Promise<Date> {
+  const path = join(dir, START_FILE);
+  const record = await readJson(path);
+  if (record !== null) return dateField(record, "startedAt") as Date;
+  await mkdir(dir, { recursive: true });
+  const tmp = tmpPath(dir, START_FILE);
+  await writeFile(tmp, `${JSON.stringify({ startedAt: now.toISOString() })}\n`);
+  try {
+    await link(tmp, path);
+  } finally {
+    await unlink(tmp).catch(() => {});
+  }
+  return now;
+}
+
+async function readNotified(dir: string): Promise<ConditionId[]> {
+  const record = await readJson(join(dir, ALERTS_FILE));
+  if (record === null) return [];
+  const ids = field(record, "notified");
+  if (!Array.isArray(ids) || !ids.every((id) => CONDITION_IDS.includes(id))) {
+    throw new CorruptStateError();
+  }
+  return ids;
+}
+
+async function writeNotified(dir: string, notified: ConditionId[]): Promise<void> {
+  const tmp = tmpPath(dir, ALERTS_FILE);
+  await writeFile(tmp, `${JSON.stringify({ notified })}\n`);
+  await rename(tmp, join(dir, ALERTS_FILE));
+}
+
+async function readBackup(dir: string): Promise<MonitorInput["backup"]> {
+  const run = await readJson(join(dir, "run.json"));
+  if (run === null) return { lastSuccessAt: null, runningSince: null };
+  const running = field(run, "status") === "running";
+  return {
+    lastSuccessAt: dateField(run, "lastSuccessAt", true),
+    runningSince: running ? dateField(run, "startedAt") : null,
+  };
+}
+
+/** ADR-0015 §7, B17: "unconfigured" or no result yet is no condition. */
+async function readCert(dir: string): Promise<MonitorInput["cert"]> {
+  const cert = await readJson(join(dir, "cert.json"));
+  const status = field(cert, "status");
+  if (status !== "OK" && status !== "WARN" && status !== "FAIL") return null;
+  return { status, checkedAt: dateField(cert, "checkedAt") as Date };
+}
+
+function alertText(c: Condition, now: Date): string {
+  const count = c.count === undefined ? "" : `Count: ${c.count}\n`;
+  return `Condition: ${c.id}\n${count}At: ${now.toISOString()}\nSee docs/RUNBOOK.md for how to close it.\n`;
+}
+
+export function createMonitor(deps: MonitorDeps) {
+  const log = deps.log ?? defaultLog;
+  const channel = deps.alerts === "disabled" ? null : deps.alerts;
+  const transport = channel ? nodemailer.createTransport(smtpTransportOptions(channel.smtp)) : null;
+  const probeState = {
+    lastAttemptAt: null as Date | null,
+    failures: 0,
+    lastOkAt: null as Date | null,
+  };
+  const smtpOk = (now: Date) => {
+    Object.assign(probeState, { lastAttemptAt: now, failures: 0, lastOkAt: now });
+  };
+
+  async function send(c: Condition, now: Date): Promise<boolean> {
+    if (!channel || !transport) return false;
+    try {
+      await transport.sendMail({
+        from: channel.smtp.from,
+        to: channel.to,
+        subject: `SpendGate alert: ${c.id}`,
+        text: alertText(c, now),
+      });
+      smtpOk(now); // B7: a sent alert counts as a successful probe.
+      return true;
+    } catch (err) {
+      log("error", "monitor alert failed", { condition: c.id, err: describeError(err) });
+      return false;
+    }
+  }
+
+  async function heartbeat(url: string): Promise<void> {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(HEARTBEAT_TIMEOUT_MS) });
+      await res.arrayBuffer();
+      if (!res.ok) log("warn", "heartbeat refused", { status: res.status });
+    } catch (err) {
+      log("warn", "heartbeat failed", { err: describeError(err) });
+    }
+  }
+
+  async function tour(): Promise<TourReport> {
+    const now = deps.now();
+    try {
+      const started = await startedAt(deps.stateDir, now);
+      const [backup, cert, deadLetters, notified] = await Promise.all([
+        readBackup(deps.opsStateDir),
+        readCert(deps.opsStateDir),
+        deps.deadLetters(),
+        readNotified(deps.stateDir),
+      ]);
+      const active = activeConditions({
+        now,
+        startedAt: started,
+        backup,
+        maxBackupAgeMs: deps.maxBackupAgeMs,
+        workerFailedTours: deps.workerFailedTours(),
+        workerFailedToursLimit: deps.workerFailedToursLimit,
+        deadLetters,
+        cert,
+      });
+      const ids = active.map((c) => c.id);
+      if (ids.length > 0) log("warn", "monitor conditions", { active: ids.join(",") });
+      const plan = planAlerts(active, notified);
+      const sent: ConditionId[] = [];
+      for (const c of plan.send) if (await send(c, now)) sent.push(c.id);
+      const next = [...plan.notified, ...sent];
+      if (next.join() !== notified.join()) await writeNotified(deps.stateDir, next);
+      const beat =
+        deps.heartbeatUrl !== undefined &&
+        shouldBeat({
+          now,
+          active,
+          tourFailed: false,
+          alerts: channel ? "configured" : "disabled",
+          lastProbeOkAt: probeState.lastOkAt,
+        });
+      if (beat && deps.heartbeatUrl) await heartbeat(deps.heartbeatUrl);
+      return { failed: false, active: ids, sent, beat };
+    } catch (err) {
+      // AC20.2: a state file or SQL error can quote a path or a row; class and code only.
+      log("error", "monitor tour failed", { err: describeError(err) });
+      return { failed: true, active: [], sent: [], beat: false };
+    }
+  }
+
+  /** B7: EHLO + STARTTLS + AUTH, no mail; retries 30 s apart, then backs off. */
+  async function probe(): Promise<void> {
+    const now = deps.now();
+    if (!transport || now.getTime() < nextProbeAt(probeState, deps.probeEveryMs)) return;
+    try {
+      await transport.verify();
+      smtpOk(now);
+    } catch (err) {
+      Object.assign(probeState, { lastAttemptAt: now, failures: probeState.failures + 1 });
+      log("warn", "alert smtp probe failed", { err: describeError(err) });
+    }
+  }
+
+  return { tour, probe };
+}

@@ -31,6 +31,8 @@ export type TickReport = {
 export function createWorker(deps: WorkerDeps) {
   const clock = deps.now ?? (() => new Date());
   let running = false;
+  /** ADR-0015 §5 (AC22.6): rounds in a row with at least one failed step; a clean one resets. */
+  let failedTours = 0;
 
   async function step<T>(name: string, errors: string[], run: () => Promise<T>): Promise<T | null> {
     try {
@@ -57,11 +59,12 @@ export function createWorker(deps: WorkerDeps) {
       );
       const purged = await step("purge", errors, () => purgeExpiredSessions(deps.db, clock()));
       deps.limiter?.prune(clock().getTime());
+      failedTours = errors.length > 0 ? failedTours + 1 : 0;
       return { expired, delivery, purged, errors };
     } finally {
       running = false;
     }
   }
 
-  return { tick };
+  return { tick, failedTours: () => failedTours };
 }

@@ -14,6 +14,8 @@ services:
     ports: !reset []
     volumes: !override
       - storage:/app/var/storage
+      - ops_state:/app/var/ops:ro
+      - monitor_state:/app/var/monitor
   seed:
     image: spendgate:smoke
   # ADR-0015 §3: own tag and only this project's named volumes, no host path. Without BACKUP_* it

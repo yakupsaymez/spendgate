@@ -56,8 +56,12 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-server ./dist-server
 COPY drizzle ./drizzle
 COPY package.json ./
-# The file store is the only path the process writes; compose mounts a volume over it.
-RUN mkdir -p /app/var/storage && chown -R node:node /app/var
+# The process writes the file store and the monitor state (ADR-0015 §5); compose mounts volumes
+# over them. /app/var/ops is ops' volume, read only here: same owner as the ops stage gives it,
+# since a new named volume takes its owner from whichever image mounts it first.
+RUN mkdir -p /app/var/storage /app/var/monitor /app/var/ops \
+ && chown -R node:node /app/var \
+ && chown 999:999 /app/var/ops
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \

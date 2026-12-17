@@ -16,7 +16,7 @@ import { documentRoutes } from "./documents";
 import type { LLMExtractorPort } from "./llm/extractor";
 import { log, requestLog } from "./log";
 import { describeError } from "./log-safe";
-import { healthRoutes } from "./ops";
+import { type HealthDetail, healthRoutes } from "./ops";
 import { verifyPassword } from "./password";
 import {
   clientIp,
@@ -37,6 +37,7 @@ const DUMMY_HASH =
  * file store (Slice 9), whose root follows the database so dev and test never share files.
  * `security` (Slice 11): the trusted origin, proxy trust and the rate-limit store the worker prunes.
  * `intake.companyTaxId` (ADR-0010 §6): the e-Fatura recipient; unset → RECIPIENT_UNCONFIGURED.
+ * `health` (ADR-0015 §6): the /healthz detail; index.ts passes `healthDetail(env)`.
  */
 export function createApp(
   db: Db,
@@ -45,6 +46,7 @@ export function createApp(
   blobs: BlobStore,
   security: SecurityOptions = {},
   intake: { companyTaxId?: string } = {},
+  health?: HealthDetail,
 ) {
   const auth = createAuth(db);
   const { requireSession } = auth;
@@ -93,7 +95,7 @@ export function createApp(
     .route("/", documentRoutes(db, extractor, auth, { blobs, now }, intake.companyTaxId))
     .route("/", budgetRoutes(db, auth, now))
     .route("/", readModelRoutes(db, auth))
-    .route("/", healthRoutes(db, blobs))
+    .route("/", healthRoutes(db, blobs, health))
     .route("/admin", adminRoutes(db, auth));
 
   // ADR-0013 §8: Hono's default handler prints the whole error, and a Drizzle error's message

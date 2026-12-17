@@ -28,11 +28,15 @@ type Service = {
   volumes?: { type: string; source?: string; target: string; read_only?: boolean }[];
 };
 
-function config(): { services: Record<string, Service>; volumes?: Record<string, unknown> } {
+function config(override?: string): {
+  services: Record<string, Service>;
+  volumes?: Record<string, unknown>;
+} {
+  const files = ["-f", "docker-compose.yml", ...(override ? ["-f", override] : [])];
   const res = spawnSync(
     "docker",
     [
-      ...["compose", "--env-file", "/dev/null", "-f", "docker-compose.yml", "--profile", "*"],
+      ...["compose", "--env-file", "/dev/null", ...files, "--profile", "*"],
       ...["config", "--no-interpolate", "--format", "json"],
     ],
     { encoding: "utf8" },
@@ -42,9 +46,10 @@ function config(): { services: Record<string, Service>; volumes?: Record<string,
 }
 
 // The ops stage's own lines, from `FROM … AS ops` to the next FROM.
-function opsStage(): string {
+const opsStage = () => stage("ops");
+function stage(name: string): string {
   const dockerfile = readFileSync("Dockerfile", "utf8");
-  const start = dockerfile.search(/^FROM \S+ AS ops$/m);
+  const start = dockerfile.search(new RegExp(`^FROM \\S+ AS ${name}$`, "m"));
   expect(start).toBeGreaterThan(-1);
   const rest = dockerfile.slice(start + 1);
   const next = rest.search(/^FROM /m);
@@ -138,6 +143,103 @@ describe("ops service in docker-compose.yml (ADR-0015 §3)", () => {
       expect(ops.environment?.[name], name).toBe(tpl(`#{${name}:-}`));
   });
 });
+
+describe("api in docker-compose.yml: the monitor's state (ADR-0015 §5, C6)", () => {
+  const { services, volumes } = config();
+  const api = services.api ?? {};
+
+  it("reads ops_state read-only and keeps its own writable monitor_state volume", () => {
+    expect(api.volumes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "volume",
+          source: "ops_state",
+          target: "/app/var/ops",
+          read_only: true,
+        }),
+        expect.objectContaining({
+          type: "volume",
+          source: "monitor_state",
+          target: "/app/var/monitor",
+        }),
+      ]),
+    );
+    expect(api.volumes?.find((v) => v.target === "/app/var/monitor")?.read_only).toBeFalsy();
+    expect(volumes).toHaveProperty("monitor_state");
+    expect(api.environment?.OPS_STATE_DIR).toBe("/app/var/ops");
+    expect(api.environment?.MONITOR_STATE_DIR).toBe("/app/var/monitor");
+  });
+
+  it("reads the heartbeat and the B10 thresholds from .env with an empty default", () => {
+    for (const name of [
+      "HEARTBEAT_URL",
+      "BACKUP_MAX_AGE_HOURS",
+      "MONITOR_WORKER_FAILED_TOURS",
+      "MONITOR_INTERVAL_MS",
+      "ALERT_SMTP_PROBE_MS",
+    ])
+      expect(api.environment?.[name], name).toBe(tpl(`#{${name}:-}`));
+  });
+});
+
+const UIDS: Record<string, string> = { node: "1000", root: "0" };
+const uid = (user: string) => {
+  const name = user.split(":")[0] ?? "";
+  return UIDS[name] ?? name;
+};
+const stageUser = (name: string) => uid(stage(name).match(/^USER (\S+)$/m)?.[1] ?? "root");
+
+/** Owner of `path` after a stage's RUN mkdir/chown lines; null when the stage never creates it. */
+function ownerIn(stageName: string, path: string): string | null {
+  let created = false;
+  let owner = "0";
+  for (const run of stage(stageName)
+    .replace(/\\\n/g, " ")
+    .match(/^RUN .*$/gm) ?? []) {
+    for (const command of run.slice(4).split("&&")) {
+      const [bin, ...args] = command.trim().split(/\s+/);
+      const operands = args.filter((a) => !a.startsWith("-"));
+      if (bin === "mkdir" && operands.includes(path)) created = true;
+      if (bin !== "chown") continue;
+      const [who = "", ...targets] = operands;
+      const recursive = args.includes("-R");
+      if (targets.some((t) => t === path || (recursive && path.startsWith(`${t}/`))))
+        owner = uid(who);
+    }
+  }
+  return created ? owner : null;
+}
+
+// A new named volume takes its mount point's owner from whichever image mounts it first, and
+// compose starts api and ops in parallel (f15ee4b). Every project image must agree.
+describe.each(["docker-compose.yml", "docker-compose.smoke.yml", "docker-compose.livecheck.yml"])(
+  "named volumes of the project images in %s (C6)",
+  (file) => {
+    const { services } = config(file === "docker-compose.yml" ? undefined : file);
+
+    it("each mount point exists in every image that mounts it, with one owner a writer runs as", () => {
+      type Mount = { service: string; owner: string | null; writes: boolean; user: string };
+      const mounts = new Map<string, Mount[]>();
+      for (const [service, s] of Object.entries(services)) {
+        if (!s.image?.startsWith("spendgate")) continue;
+        const stageName = s.build?.target ?? "runtime";
+        for (const v of s.volumes ?? []) {
+          if (v.type !== "volume" || !v.source) continue;
+          const owner = ownerIn(stageName, v.target);
+          const mount = { service, owner, writes: !v.read_only, user: stageUser(stageName) };
+          mounts.set(v.source, [...(mounts.get(v.source) ?? []), mount]);
+        }
+      }
+      expect([...mounts.keys()]).toEqual(expect.arrayContaining(["ops_state", "monitor_state"]));
+      for (const [volume, list] of mounts) {
+        for (const m of list) expect(m.owner, `${volume} in ${m.service}`).not.toBeNull();
+        expect(new Set(list.map((m) => m.owner)).size, volume).toBe(1);
+        for (const m of list.filter((x) => x.writes))
+          expect(m.owner, `${volume} written by ${m.service}`).toBe(m.user);
+      }
+    });
+  },
+);
 
 describe("scripts/pg-env.sh reads .env passwords the way docker compose does", () => {
   const passwordFrom = (envFile: string, pgpassword = "") => {
