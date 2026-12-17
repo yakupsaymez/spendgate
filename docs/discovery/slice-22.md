@@ -104,6 +104,12 @@ Kapıdaki kanıt deterministiktir (`tests/backup-snapshot.test.ts`, 6 test): anl
 
 Bulunan hata (düzeltildi): kilit denetimi (`pg_backend_pid`) tek bağlantılı istemcide, o bağlantıyı tutan işlemin içinden çağrılınca sıraya girip asılı kaldı. İşlem kilidin kendi bağlantısında koştuğu için bu denetim orada gereksizdir; bağlantı düşerse işlem ve COMMIT düşer.
 
+## C4 — sapma (ürün sahibi onayı, 2026-12-17)
+
+- C4'ten sonra production API, `ALERT_SMTP_HOST`, `ALERT_SMTP_FROM` ve `ALERT_EMAIL_TO` ya da `ALERT_CHANNEL=disabled` olmadan açılmaz (E3). Smoke ve livecheck `--env-file /dev/null` ile koşar ve ortamı yalnız `scripts/smoke.mjs` `composeEnv`'den alır (livecheck de aynısını kullanır, `scripts/smoke-livecheck.mjs:221-223`). Bu yüzden plan tablosunda C7'ye ait olan `scripts/smoke.mjs`'e C4'te tek satır girdi: `ALERT_CHANNEL: "disabled"`. C7'de Mailpit uyarı kanalı bu satırın yerini alır. C4'ten sonra `npm run smoke` ve `npm run smoke -- --livecheck up` yeşil kalır. Aynı sapmanın sonucu olarak `tests/smoke.test.ts`'teki K3 ortam allowlist'ine `ALERT_CHANNEL` eklendi.
+- `tests/fake-smtp.ts`'e `startPlaintextAuthSmtp` eklendi (yalnız test yardımcısı). Bu sunucu `AUTH` sunar, `STARTTLS` sunmaz ve gelen her satırı kaydeder.
+- Varsayılan compose yığını artık `.env`'de `ALERT_*` ya da `ALERT_CHANNEL=disabled` ister. RUNBOOK yükseltme notu C8'de yazılır (E3).
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.

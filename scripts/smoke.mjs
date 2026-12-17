@@ -61,6 +61,8 @@ function composeEnv(stack, inherited, httpPort) {
     ANTHROPIC_MODEL: "smoke-placeholder-model",
     // AC15.10: production-required; the G15.3 test recipient (N2), shared by smoke and livecheck.
     COMPANY_TAX_ID: "1234567890",
+    // ADR-0015 §5 (E3): production-required; Slice 22 C7 replaces it with the Mailpit channel.
+    ALERT_CHANNEL: "disabled",
     SPENDGATE_ADMIN_EMAIL: stack.admin.email,
     SPENDGATE_ADMIN_PASSWORD: stack.admin.password,
   });

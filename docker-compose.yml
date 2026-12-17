@@ -54,6 +54,17 @@ services:
       SMTP_USER: ""
       SMTP_PASS: ""
       SMTP_FROM: ${SMTP_FROM:-SpendGate <no-reply@spendgate.local>}
+      # PRODUCT S16: Mailpit has no TLS and no credentials; plain text is allowed only so.
+      SMTP_ALLOW_PLAINTEXT: "true"
+      # ADR-0015 §5 (E3): the operations alert sender; the API refuses to start without
+      # ALERT_SMTP_HOST, ALERT_SMTP_FROM and ALERT_EMAIL_TO, or an explicit ALERT_CHANNEL=disabled.
+      ALERT_CHANNEL: ${ALERT_CHANNEL:-}
+      ALERT_SMTP_HOST: ${ALERT_SMTP_HOST:-}
+      ALERT_SMTP_PORT: ${ALERT_SMTP_PORT:-}
+      ALERT_SMTP_USER: ${ALERT_SMTP_USER:-}
+      ALERT_SMTP_PASS: ${ALERT_SMTP_PASS:-}
+      ALERT_SMTP_FROM: ${ALERT_SMTP_FROM:-}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
       # "true" only behind the `tls` proxy: the rightmost X-Forwarded-For counts (ADR-0014 §4).
       TRUST_PROXY: ${SPENDGATE_TRUST_PROXY:-false}
       WORKER_ENABLED: "true"
