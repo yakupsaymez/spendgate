@@ -111,4 +111,169 @@ Bulunan hata (düzeltildi): kilit denetimi (`pg_backend_pid`) tek bağlantılı 
 
 ## Patch (ürün sahibi uygular)
 
-`var/patches/slice-22-skills.patch` (git dışı, `git apply --check` geçti): `/slice-start` plan çıktısına zorunlu `■ DUR ve SOR: <commit>` satırı ve Filtre 2'ye 7a durma adımı; `/slice-merge` 5. adımı #114'e göre `git fetch -q origin pull/<n>/head && git diff --stat FETCH_HEAD <merge-sha>`.
+`var/patches/slice-22-skills.patch` (git dışı, `git apply --check` geçti): `/slice-start` plan çıktısına zorunlu `■ DUR ve SOR: <commit>` satırı ve Filtre 2'ye 7a durma adımı; `/slice-merge` 5. adımı #114'e göre `git fetch -q origin pull/<n>/head && git diff --stat FETCH_HEAD <merge-sha>`. Ürün sahibi uyguladı.
+
+`var/patches/slice-22-skills-fix.patch` (düzeltme): ilk patch `/devir`'i ters tırnakla yazdı; `check-claude-refs` onu proje skill'i arar (`devir` eklenti skill'idir) ve `check`'i düşürür. Düzeltme iki satırda ``/devir (`npm run handoff -- <n>`)`` yazar.
+
+## Onaylı plan ayrıntıları (rev. 2)
+
+Bu bölüm, onaylı plan rev. 2'nin (rev. 1'in hâlâ geçerli kısımlarıyla birlikte) yeni bir oturumun ihtiyaç duyduğu bütün ayrıntılarıdır. Çelişkide rev. 2 geçerlidir. Kararlar ADR-0015'tedir; bu bölüm uygulama ayrıntısıdır.
+
+### Koşu sırası ve kapsam (rev. 1 yanıt 1, 4, 5, 6)
+
+- `ops` koşusu: yedek (`takeBackup`, C3'te hazır) → `build-info.json` + `SHA256SUMS` → doğrulama → `tar` + age şifreleme → yükleme → yerel budama → `retention:mark --apply` → kuru `retention:clean` → `cert-check` → durum dosyaları → nabız (yalnız aktif koşul yoksa).
+- Kapsam yalnız veri: `db.dump`, `manifest.json`, `files.tar.gz`, `build-info.json`, `SHA256SUMS` (+ varsa `INCOMPLETE`). git ve gh yok; `repo.bundle`, issue ve PR dışa aktarımı elle `npm run backup`'ta kalır.
+- `ops-run` `DATABASE_URL`, `FILE_STORAGE_DIR` ve `BACKUP_OUT_DIR`'i varsayılansız ister. `backup.sh`'in elle varsayılanı (`spendgate_dev`) değişmez.
+- `build-info.json`: `appVersion` (package.json), son migration etiketi; `SHA256SUMS`'a dahil.
+- Yalnız 0 koduyla biten ve doğrulanmış yedek yüklenir. `INCOMPLETE` (3) ya da kilit zaman aşımı (5) yüklenmez ve koşu başarısızdır.
+- Saklama adımı (`mark --apply`, kuru `clean`) yalnız yedek **ve** yükleme başarılıysa koşar. Kuru `clean` sayıları yalnız `msg:"ops.retention"` satırına gider. `mark` hatası loga yazılır, koşuyu düşürmez, AC22.6 arızası değildir.
+
+### B3 — kilit simetrisi (C3'te uygulandı)
+
+`clean` kilit doluyken 4 ile çıkar (kuru ve `--apply`). Yedek `BACKUP_LOCK_WAIT_SEC` (600) boyunca 5 sn arayla dener, sonra 5 ile çıkar; yükleme yapılmaz. Anlık görüntü işlemi kilit bağlantısında koşar. `clean` her silmeden önce `pg_backend_pid()` ile kilit sahibini yoklar. Testler `tests/backup-snapshot.test.ts`'te.
+
+### B4 — makine kaybı
+
+- PUT nesneye `x-amz-meta-stamp` ve `x-amz-meta-sha256` yazar.
+- `scripts/restore-offsite.sh` yalnız geri yükleme anahtarı ve USB ile çalışır: varsayılan "current" sürümü ya da `--version-id` ile verileni indirir; `HeadObject`'ten `stamp` ve `sha256`'yı okuyup indirilen baytla karşılaştırır; yerelde `backups/OFFSITE-SHA256SUMS` varsa ayrıca `shasum -c` koşar. Sonra stok `age -d -i /Volumes/<USB>/…` ile çözer, `var/restore-offsite/<stamp>` altına açar, içerideki `SHA256SUMS` ve manifest doğrulanır, ardından `restore-drill.sh --from`.
+- Meta veriyi sunucu yazar ve güvenilir değildir; asıl bütünlük kanıtı şifreli kap, içerideki `SHA256SUMS` ve manifesttir.
+- RUNBOOK "makine yok" yolu: yeni makine → GitHub'dan klon → `build-info`'daki sürümün checkout'u → `restore-offsite --version-id …` → `restore-drill --from`.
+- Smoke'ta `restore-check`, `backups` bağlanmamış temiz bir konteynerde yalnız okuma anahtarı ve CI anahtarıyla koşar.
+
+### B5 — K22.2 (d) deneyi
+
+Sunucu anahtarıyla `PutBucketLifecycleConfiguration`, `PutObjectLockConfiguration`, `PutObjectRetention` (kısaltma), `PutBucketVersioning` (askıya alma) denenir; hepsi reddedilmeli. Aynı değişmez CI'da MinIO'da da sınanır: yazıcı politikası bu eylemleri içermez. Deney (c), sunucu anahtarında `readFiles` olmadığı için sürüm listesiyle (`ListObjectVersions`) yapılır; indirme kanıtı C9'da geri yükleme anahtarıyla alınır.
+
+### B6 — uyku ve saat sıçraması
+
+- Zamanlayıcı uzun bir `setTimeout` kullanmaz; 60 sn'de bir saf `isDue(now, lastSuccessAt, lastAttemptAt, dailyAt, tz)` çağırır (`src/domain/backup-policy.ts`). `BACKUP_DAILY_AT` (Europe/Istanbul). Açılışta son başarı 24 saatten eskiyse koşu hemen yapılır (telafi).
+- Test: saat 02:59'dan ertesi gün 09:00'a sıçrar → tam bir koşu, çift koşu yok; aynı gün 03:01'de ikinci tur → koşu yok.
+- İzleme, `ops_state/run.json`'da 1 saatten yeni bir `running` kaydı varsa bayat yedek koşulunu erteler (testli).
+- RUNBOOK uyku notu: adaptördeyken uyku kapalı (`sudo pmset -c sleep 0`; Ayarlar → Pil → "Ekran kapalıyken otomatik uykuyu engelle"). Uyku sırasında gelen Healthchecks alarmı gerçektir.
+- Canlı kontrolde Mac 30 dk'dan uzun uyutulur: kişisel adrese alarm gelir; uyanınca telafi koşusu ve nabız döner.
+
+### B7, B8 — yanlış alarm ve Gmail girişleri
+
+- İzleme turu 5 dk (`MONITOR_INTERVAL_MS`) ve SMTP'ye girmez.
+- Uyarı SMTP yoklaması (`verify`: EHLO + STARTTLS + AUTH, e-posta gitmez): normalde `ALERT_SMTP_PROBE_MS` = 60 dk (günde 24 giriş). Başarısızlıkta 3 deneme 30 sn arayla, sonra 5, 10, 20, 60 dk beklenir. Gönderilen her uyarı başarılı yoklama sayılır.
+- Bir tur, son başarılı yoklama 2 saatten yeniyse "SMTP erişilebilir" sayar.
+- Healthchecks: süre 5 dk, tolerans 30 dk. Tek geçici hata alarm üretmez.
+- AC22.7: SMTP gerçekten arızalıysa en geç ~2 saat + 35 dk içinde nabız kesilir (ADR-0015'e sayıyla).
+- C6b'de başlayan 24 saatin sonunda Gmail güvenlik sayfası denetlenir: kilit ya da şüpheli giriş uyarısı olmamalı.
+
+### B9 — gönderilemeyen uyarı
+
+Bastırma durumu (`monitor_state` hacmi, api'de `/app/var/monitor`) yalnız gönderim başarılı olunca yazılır. SMTP kapalıyken koşul aktif olur, e-posta gitmez, durumda o koşul yoktur, nabız atılmaz; SMTP dönünce aynı arızanın e-postası tam 1 kez gider.
+
+### B10 — eşikler
+
+| Koşul | Değer | Değiştirilebilir mi |
+|---|---|---|
+| Bayat yedek | 26 saat | `BACKUP_MAX_AGE_HOURS` (1–720) |
+| Üst üste hatalı işçi turu | 3 | `MONITOR_WORKER_FAILED_TOURS` (1–100) |
+| Outbox | ADR-0011 §1 ölü mektup (kullanılabilir token, belge `RESERVED`) > 0; 0'a inince kapanır | Hayır |
+| Sertifika | kök ≤ 30 gün WARN; zincir geçersiz, süre dolmuş ya da CA eksik FAIL | Hayır (ADR-0014 §9) |
+| İzleme turu | 5 dk | `MONITOR_INTERVAL_MS` |
+| SMTP yoklaması | 60 dk | `ALERT_SMTP_PROBE_MS` |
+
+`cert.json` 48 saatten eskiyse sertifika koşulu değerlendirilmez (bayat yedek `ops`'un ölü olduğunu zaten söyler).
+
+### B11 — eksik yapılandırma ve yığınlar
+
+- `ops`: `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_AGE_RECIPIENT` hepsi, ya da açık `BACKUP_OFFSITE=disabled` (yalnız yerel yedek). Bir kısmı eksikse **E3**: çıkmaz; eksik adları bir kez loglar, `ops_state/run.json`'a `config_error` yazar, yedek almadan bekler (yeniden başlatma döngüsü yok, testli).
+- API (production): `ALERT_SMTP_HOST`, `ALERT_SMTP_FROM`, `ALERT_EMAIL_TO` ya da `ALERT_CHANNEL=disabled`; eksikse açılış H4 biçiminde reddedilir (eksikler tek mesajda, adıyla).
+- `/healthz`: `heartbeat: configured|none`, `alerts: configured|disabled`, `offsite: configured|disabled|invalid|unknown`. URL ya da adres yok. `tests/healthz.test.ts:33` `toEqual` güncellenir.
+
+| Yığın | Uyarı kanalı | Dış yedek | Nabız |
+|---|---|---|---|
+| Varsayılan | `.env` ya da `ALERT_CHANNEL=disabled` | B2 ya da `BACKUP_OFFSITE=disabled` | `HEARTBEAT_URL` ya da none |
+| Smoke | Mailpit (`ALERT_EMAIL_TO=ops@smoke.local`, düz metin serbest, kimlik yok) | MinIO, yer tutucu anahtar | yok; `heartbeat:"none"` beklenir |
+| Livecheck `--ops` olmadan | betik `ALERT_CHANNEL=disabled` | betik `BACKUP_OFFSITE=disabled` | yok |
+| Livecheck `--ops` ile | `.env` allowlist | `.env` allowlist | `.env` allowlist |
+
+`--ops` ile allowlist'ten tek değer eksikse livecheck kalkmadan eksik adları basar ve durur.
+
+**E3 — production paketini açan yerler:** `scripts/restore-drill.sh` `healthz_on` (`:69-88`, sabit ortam listesine `ALERT_CHANNEL=disabled`), `ops` `restore-check` 6. adımı, smoke, livecheck, varsayılan compose. RUNBOOK yükseltme notu: Dilim 24 tatbikatı v2.0.0 `.env`'iyle başlar; yeni sürüme geçişte `ALERT_*` ya da `ALERT_CHANNEL=disabled` eklenir.
+
+### B12 — bağımlılıklar
+
+`dependencies`'e, aralıksız tam sürümle: `age-encryption` 0.3.1 (saf JS + WebCrypto, akış, yerel ikili yok; ops'ta şifreleme, vitest ve CI `restore-check`'te çözme; birlikte çalışma canlıda stok `age -d` ile kanıtlanır) ve `@aws-sdk/client-s3` 3.1192.0 (SigV4, sürüm listesi, `HeadObject`; `lib-storage` gerekmez, tek PUT ≤ 5 GB). Başka paket yok.
+
+### B13 — elle yedek ve tatbikat
+
+`backup.sh` arayüzü değişmez (C3'te inceltildi). Doğrulama listesinde: `npm run backup`, `npm run drill:restore` (fixture kipi, ADR-0007 §10), `tests/backup-script.test.ts` yeşil.
+
+### B14 — CI imajları
+
+- MinIO `smoke` işinin internal ağında; yeni CI iş adı yok. İmajlar `cgr.dev/chainguard/minio@sha256:3614fc2e165a6ac257b6481a0ce244522e3caeff331dae97ce80620cf1720486` ve `cgr.dev/chainguard/minio-client@sha256:691a77d4c8d07b48e5a3a7c5b0fb33345ac405c5dfc925ba2daeb6b55f117fc9` (giriş noktası `mc`, kabuk yok; kurulum `MC_HOST_*` ile ardışık tek seferlik `mc` komutları; kök kimlikle `mc retention set --default GOVERNANCE 1d`).
+- `docker/login-action` commit SHA'sıyla sabitlenir (`gh api repos/docker/login-action/git/ref/tags/<sürüm>`, yanına sürüm yorumu). `DOCKERHUB_TOKEN` sırrı yoksa adım atlanır.
+- RUNBOOK "CI imaj digest'i güncelleme": `docker buildx imagetools inspect cgr.dev/chainguard/minio:latest` (ve `minio-client`) → compose'da digest PR ile → smoke yeşil. Digest düşerse CI açıkça kırmızı olur.
+
+### B15 — Object Lock
+
+Yalnız kova varsayılan saklaması (governance 30 gün, sahip kurar). PUT kilit başlığı göndermez. Sunucu anahtarında `writeFileRetentions`, `writeBucketRetentions`, `bypassGovernance` yok.
+
+### B16 — PRODUCT değişiklikleri (C8)
+
+X5 (compose sırasına `ops`, `migrate`'ten sonra, kalıcı), X11 (offsite zinciri ve MinIO), X13 (`dist-server/cert-check.mjs`, ops'un günlük koşusu, uyarıya bağlantı), X6, R6, H4 ve X3 (`/healthz` ayrıntısı) değişir. Yeni X14 (zamanlanmış yedek ve kilit), X15 (dış depo), X16 (izleme ve nabız). X10 değişmez (`ops` ve MinIO port yayınlamaz; `check-ports` kendiliğinden denetler). Her kural ADR-0015 maddesine ya da AC'ye bağlanır (`check-product-refs`).
+
+### B17 — `root.crt`
+
+`ops`'ta `CERT_CHECK_CA=/app/var/tls/root.crt` (salt okunur). Varsayılan yığın `./var/compose/tls/root.crt` (RUNBOOK: `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt …`); livecheck `--tls --ops` `./var/livecheck/root.crt` (bağlantı `docker-compose.livecheck-tls.yml`'a). `CERT_CHECK_URL` dolu ama dosya yoksa FAIL ve uyarı; tls profili kapalıyken `CERT_CHECK_URL` boş ve durum "yapılandırılmamış".
+
+### Rev. 1'den hâlâ geçerli olanlar
+
+- **Sabit nesne anahtarı:** `spendgate/backup.tar.age` + sürümleme; en son başarılı yedek "current" sürümdür. Depoda budamayı kovanın yaşam döngüsü yapar (sahibin kimliğiyle kurulur, yalnız eski sürümleri siler). Yerel düz yedekler `BACKUP_LOCAL_KEEP` (7) ile saf seçiciyle budanır; en son başarılı yedek hiç seçilmez (AC22.9).
+- **Özet (yanıt 7):** yerelde `backups/OFFSITE-SHA256SUMS` (her satır `<sha>  <stamp>.tar.age`) ve `backups/<stamp>.offsite.json` (`versionId`, boyut, kova, anahtar). Yüklemede SigV4 imzalı gövde SHA-256'sı ve aynı PUT'ta `x-amz-meta-sha256`; ardından liste yanıtında boyut ve `versionId` denetlenir. `x-amz-checksum-sha256`'ya dayanılmaz. C5b'de ölçülecek: SDK'da `requestChecksumCalculation:"WHEN_REQUIRED"` gerekiyor mu, kilitli kovaya PUT `Content-MD5` istiyor mu.
+- **Özel anahtar ve tarama (yanıt 8):** çözme stok `age -d -i /Volumes/<USB>/…`; anahtar USB'den okunur, kopyalanmaz. `scripts/secret-scan.mjs` iki tarama yapar: (1) özel anahtar deseni (`AGE-SECRET-KEY-1`) depo, `backups/`, `var/`, bütün konteyner dosya sistemleri, ortam değişkenleri ve hacimlerde; (2) düz yedeğin içi (`pg_restore -f -` ve `tar -xO`) `.env`'den şu adlarla okunan değerlere karşı: `POSTGRES_PASSWORD`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `SMTP_PASS`, `ALERT_SMTP_PASS`, `BACKUP_S3_SECRET_ACCESS_KEY`, `SPENDGATE_ADMIN_PASSWORD`, `HEARTBEAT_URL`. Yalnız ≥ 8 karakterlik değerler; e-posta adresleri listede yok. Rapor yalnız değişken adını basar. `.env` yedeğe girmez (arşiv listesi testi).
+- **Canlı kontrol yığını (yanıt 9):** proje `spendgate-livecheck`, `npm run smoke -- --livecheck up --tls --ops`; depo `storage` hacmi `ops`'a salt okunur. `scripts/livecheck-env.mjs` `.env`'den yalnız `ALERT_SMTP_*`, `ALERT_EMAIL_TO`, `HEARTBEAT_URL`, `BACKUP_S3_*`, `BACKUP_AGE_RECIPIENT` okur; Anthropic yer tutucu kalır. Yük `scripts/load-xml.mjs` ile: benzersiz ETTN'li XML, oturum rotaları, yalnız yükleme + SUBMIT; onay linkleri dakikada 30'un altında (#110, tek kova). Kalkıştan önce `docker compose -p spendgate ps` boş olmalı (#106).
+- **cert-check (yanıt 10):** `ops` günlük `--url $CERT_CHECK_URL` (= HTTPS `APP_ORIGIN`), `--address proxy`, `--ca /app/var/tls/root.crt`; sonuç `ops_state/cert.json`. `caddy_data` hiçbir servise bağlanmaz.
+- **RUNBOOK (yanıt 11):** `caddy_data` kaybında yeni kök; `root.crt` yeniden dışa aktarılıp cihazlara ve `var/compose/tls/root.crt`'ye yüklenir.
+- **DATA.md (yanıt 13):** yedek satırı (age, B2 AB, yalnız yazma anahtarı, düz kopya makinede); nabız satırı (Healthchecks.io'ya gövdesiz istek: genel IP, zaman, User-Agent); uyarı satırı (Gmail üzerinden yalnız koşul adı, sayı, zaman). Yurt dışı aktarım "hukukçuya sorulacak".
+- **SMTP (yanıt 16):** 465'te `secure`; diğer portlarda loopback dışındaki sunucu için `requireTLS: true`. `SMTP_ALLOW_PLAINTEXT=true` yalnız kullanıcı ve şifre yokken; compose'daki Mailpit bunu açar. İki gönderici için tek fonksiyon (`src/server/email.ts:25-35`).
+- **Çelişkiler (ADR-0015 çözer):** AC22.8 ↔ ADR-0007 §5 ve ADR-0014 §9 (`/healthz` yalnız sabit alanlarla genişler, sertifika girmez); AC22.6 ↔ O5 ve ADR-0011 §1 (ops uyarısı operatöre değil sistem adresine, yalnız sayı taşır); ADR-0007 §9 sessizlik kuralı kalkar; ADR-0013 §3 ve R6 değişir.
+
+### Seam ve dosyalar
+
+- Saf: `src/domain/backup-policy.ts` (`isDue`, yerel budama seçici), `src/domain/monitor.ts` (dört koşul, bastırma, sağlıklı tur, yoklama geri çekilmesi).
+- Kabuk: `src/db/backup-snapshot.ts` + `src/db/ops-lock.ts` (C3, hazır), `src/db/offsite.ts` (age akışı, S3 yükleme, indirme, çözme), `src/db/ops-run.ts` (zamanlayıcı, tek koşu, `restore-check`), `src/server/monitor.ts`.
+- Migration yok, yeni API öneki yok, arayüz değişmiyor.
+
+| Commit | Dosyalar |
+|---|---|
+| C4 SMTP TLS + env | `src/server/email.ts`, `src/server/env.ts`, `docker-compose.yml` (Mailpit `SMTP_ALLOW_PLAINTEXT`), `scripts/restore-drill.sh` (`healthz_on` E3), `tests/smtp-tls.test.ts` (yeni), `tests/env.test.ts`, `tests/migration-gate.test.ts`, `playwright.config.ts`, `vitest.config.ts` gerekiyorsa, `.env.example` |
+| C5 ops | `Dockerfile` (`ops` aşaması: `postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328` + `node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818`'dan node ikilisi, uid 999), `docker-compose.yml` (`ops` servisi, `ops_state` hacmi), `vite.server.config.ts` (`ops-run`, `cert-check`, `backup-manifest` girdileri), `package.json` (iki bağımlılık), `src/domain/backup-policy.ts`, `src/db/offsite.ts`, `src/db/ops-run.ts`, `src/server/cert-check.ts`, `tests/backup-policy.test.ts`, `tests/offsite.test.ts`, `tests/ops-run.test.ts` |
+| C5b K22.2 | yalnız keşif dosyası ve ADR-0015 (deney sonuçları) |
+| C6 izleme | `src/domain/monitor.ts`, `src/server/monitor.ts`, `src/server/worker.ts` (ardışık hatalı tur sayacı), `src/server/index.ts`, `src/server/ops.ts` (`/healthz`), `tests/monitor.test.ts`, `tests/healthz.test.ts` |
+| C6b canlı | yalnız keşif dosyası |
+| C7 | `docker-compose.smoke.yml` (MinIO, `mc` kurulumu), `scripts/smoke.mjs`, `scripts/smoke-offsite.mjs`, `scripts/smoke-livecheck.mjs`, `scripts/livecheck-env.mjs`, `docker-compose.livecheck*.yml`, `.github/workflows/ci.yml`, `scripts/load-xml.mjs`, `scripts/secret-scan.mjs`, `scripts/restore-offsite.sh`, `tests/smoke.test.ts`, `tests/secret-scan.test.ts`, `tests/compose.test.ts`, `tests/check-ports.test.ts` gerekiyorsa |
+| C8 belgeler | `docs/PRODUCT.md`, `docs/RUNBOOK.md` (`:7` zamanlama, E4 kapatma adımları, uyku, makine yok, digest, `caddy_data`, haftalık `clean`, yükseltme notu), `docs/DATA.md` (`:35-36`), `CLAUDE.md` (Commands; "smoke `.env` asla okunmaz" cümlesi `--ops` allowlist'ine göre), ADR-0007/0013/0014 `Durum:` satırları, ADR-0015 kabul |
+| C9 | yalnız keşif dosyası (canlı kanıt) |
+
+### Önce kırmızı yazılacak testler (AC başına)
+
+- **AC22.1** `tests/backup-snapshot.test.ts` — C3'te yeşil (6 test: anlık görüntü sonrası yazma, arşiv = manifest − incomplete, kilit zaman aşımı, kilit bağlantısı kesilince yedek düşer, `clean` 4 ile reddeder, `clean` kilit kaybında durur).
+- **AC22.2** `tests/offsite.test.ts`: depoya giden bayt `age-encryption.org/v1` ile başlar ve bilinen düz metin işaretlerini taşımaz. Smoke'ta MinIO'daki nesne de şifreli.
+- **AC22.3** `tests/offsite.test.ts`: anahtarsız ya da yanlış anahtarla çözme sıfırdan farklı kodla çıkar ve hiçbir dosya çıkarmaz. `tests/secret-scan.test.ts`: dosyaya ve ortam değişkenine yerleştirilmiş özel anahtar bulunur, yalnız adıyla raporlanır.
+- **AC22.4** smoke-offsite: indirilen nesnede `shasum -c OFFSITE-SHA256SUMS` geçer; sunucu anahtarıyla her silme denemesinden sonra (ada göre ya da sürümle) önceki sürüm `versionId` ile hâlâ indirilebilir ve sürüm silme reddedilir (değişmez kontrolü; MinIO/B2 gizleme farkına bağlanmaz); yazıcı kimliğiyle yaşam döngüsü, kilit, saklama ve sürümleme değişiklikleri reddedilir (B5). Başarısız yükleme koşuyu düşürür ve `mark` çalışmaz (aynısı vitest'te sahte portla, `tests/ops-run.test.ts`).
+- **AC22.5** smoke-offsite: CI'da age anahtarı her koşuda yeniden üretilir, commit'lenmez; `ops` konteynerinde `restore-check` ADR-0007 §10'un altı adımını koşar (`shasum -c`, `pg_restore`, arşiv, manifest doğrulaması, migration kapısı, production paketi 3300'de `/healthz` 200), `backups` bağlanmamış temiz konteynerde yalnız meta veriyle (B4). Canlıda `restore-drill.sh --from`.
+- **AC22.6** `tests/monitor.test.ts`: dört koşulun her biri tek e-posta (yakalayıcı sahte SMTP); aynı arıza için ikinci e-posta yok, yeniden başlatmadan sonra da; düzelip yeniden çıkarsa yeni e-posta; SMTP kapalıyken bastırma yazılmaz, dönünce tek e-posta (B9); `running` kaydı varken bayat yedek ertelenir (B6); yoklama geri çekilmesi ve 2 saatlik pencere (B7).
+- **AC22.7** `tests/monitor.test.ts` (yerel HTTP alıcısı): sağlıklı turda nabız atılır; uyarı SMTP'si düşükken, koşul aktifken ya da tur hata atarken atılmaz.
+- **AC22.8** `tests/healthz.test.ts` `heartbeat:"none"` bekler; açılış logu "external heartbeat: none".
+- **AC22.9** `tests/backup-policy.test.ts`: daha yeni ama başarısız ya da `INCOMPLETE` yedekler varken ve `keep=0` iken de en son başarılı yedek seçilmez; saat sıçramasında tek telafi koşusu (B6). Smoke'ta başarısız koşu "current" sürümü değiştirmez.
+- **S16** `tests/smtp-tls.test.ts`: STARTTLS sunmayan, loopback dışındaki sunucuda gönderim düşer ve sahte sunucu AUTH baytı görmez. `tests/env.test.ts`: `SMTP_ALLOW_PLAINTEXT=true` ile kimlik bilgisi birlikte verilirse açılış reddedilir.
+- **B11/E3** `tests/ops-run.test.ts`: eksik yapılandırmada `ops` çıkmaz, adları bir kez basar, `config_error` yazar, yedek almaz; `disabled` ile açılır. `tests/env.test.ts`: API production'da `ALERT_*` olmadan reddedilir. Livecheck `--ops` eksik allowlist değerinde durur (`tests/smoke.test.ts`).
+
+### ■ DUR noktaları ve ürün sahibinden istenenler
+
+- **■ DUR #1 (C3 sonrası, geçildi):** `/devir` alındı. B2 kovası ve anahtarı C5b'den önce hazır olacak.
+- **■ DUR #2 (C5b sonrası):** `/devir`? İstenecekler: Gmail uygulama parolası (`ALERT_SMTP_PASS`) ve `ALERT_SMTP_HOST=smtp.gmail.com`, `ALERT_SMTP_PORT=587`, `ALERT_SMTP_USER`, `ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`, `HEARTBEAT_URL` (Healthchecks: süre 5 dk, tolerans 30 dk, alarm kişisel adrese) — hepsi doğrudan `.env`'e.
+- **■ DUR #3 (C6b sonrası):** `/devir`? İstenecek: `brew install age`, `age-keygen -o /Volumes/<USB>/spendgate-backup-identity.txt`, `age-keygen -y` çıktısı `.env`'e `BACKUP_AGE_RECIPIENT`; ikinci kopya Apple Passwords'ta (E1).
+- C8 → `gate-runner` + `adversarial-reviewer` → bulgular kapanır → C9 (E2) → `/slice-finish` ("Canlı kontrol onaylandı mı?").
+- E5: gizli değerler hiçbir komutun argümanında, çıktısında ya da bu dosyada görünmez; ölçümler yalnız ■ DUR noktalarında, `check`/`test:e2e` koşmazken.
+
+### Açık işler
+
+- #113: `DOCKERHUB_TOKEN` (ve kullanıcı adı) sırrını ürün sahibi ekler; sır yoksa login adımı atlanır.
+- B2 kovası, sunucu anahtarı ve geri yükleme anahtarı C5b'den önce hazır olur (`.env` adları: `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`; geri yükleme anahtarı `.env`'e girmez). B2 S3 arayüzünde `listBuckets`'ın gerekip gerekmediği C5b'de ölçülür.
+- `var/patches/slice-22-skills.patch` ve `slice-22-skills-fix.patch` ürün sahibince uygulandı; iki SKILL.md ayrı commit'te.
