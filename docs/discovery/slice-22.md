@@ -312,6 +312,20 @@ Parça 1 ile 2 birbirinden bağımsızdır; 3, 2'nin `restore-check`'ini ister; 
   - AC22.4: ada göre silmeden sonra sürüm indirilebilir; sürüm silme ve saklama kısaltması (Object Lock), yaşam döngüsü, kilit yapılandırması ve sürümleme (AccessDenied) reddedildi.
 - Proje konteyneri ve hacmi 0 kaldı.
 
+**Devir durumu (2026-12-17, `a0f8f58` sonrası).** Parça 1–3 bitti, tam kapı yeşil (1390 geçti, 1 atlandı). Kalan iş, yeni oturumda:
+- **C7 parça 4** (bölmedeki 4. madde): `scripts/livecheck-env.mjs`, livecheck `--ops`, `docker-compose.livecheck*.yml`, `scripts/secret-scan.mjs` ile `tests/secret-scan.test.ts` (AC22.3) ve `scripts/load-xml.mjs`. Önce kırmızı testler. Durak: tam kapı + `--livecheck up/down` (`--ops` olmadan).
+- C7 bitince durulur ve sorulur. Sıra: C8 → `gate-runner` + `adversarial-reviewer` → ■ DUR #3.
+
+Bu oturumun sapmaları "C7 — sapma"dadır. Bir sonraki oturumu bağlayanlar:
+- Mailpit kanalı smoke override'ındadır; `composeEnv` yalnız yığının `env` alanını ekler.
+- Parça 2, 2a ve 2b'ye bölündü.
+- `restore-check` ops koşusuna girmez; `ops-run.ts` değişmedi.
+- `restore-offsite.sh` tatbikatı çalıştırmaz, komutunu basar. Okuma anahtarı `RESTORE_S3_*` adıyla yalnız kabuktan okunur. İndirme `npm run offsite:fetch` ile yapılır.
+- Testte stok `age` yerine bir taklit kullanılır; stok `age` ile kanıt C9'dadır.
+- Smoke'ta istemci ayrı dosyadır ve `knip.entry`'dedir. Statik testler `tests/smoke-offsite.test.ts`'tedir.
+- MinIO'nun kilit reddi, sürüm silme ve saklama kısaltmasında ret sayılır.
+- CI login adımı SHA ile sabitlendi.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
@@ -493,3 +507,4 @@ Sıra değişikliğinden (2026-12-17, C5 sonrası) sonraki hali:
 - B2 kovası, sunucu anahtarı ve geri yükleme anahtarı C5b'den önce hazır olur (`.env` adları: `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`; geri yükleme anahtarı `.env`'e girmez). B2 S3 arayüzünde `listBuckets`'ın gerekip gerekmediği C5b'de ölçülür.
 - `var/patches/slice-22-skills.patch` ve `slice-22-skills-fix.patch` ürün sahibince uygulandı; iki SKILL.md ayrı commit'te.
 - C8: RUNBOOK digest güncelleme adımına `ops` imajında `ldd` eksik kütüphane denetimi ("C5 — sapma", `libatomic` notu).
+- C8: "makine yok" yolunda `restore-drill.sh --from` veritabanı parolasını `PGPASSWORD`'den ya da `.env` `POSTGRES_PASSWORD`'den okur (`scripts/pg-env.sh`). Yeni makinede `.env` yoktur. RUNBOOK, parolanın nereden geldiğini ve nasıl verildiğini yazar (değer komut satırına ya da dosyaya girmez).
