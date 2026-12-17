@@ -339,6 +339,13 @@ Parça 1 ile 2 birbirinden bağımsızdır; 3, 2'nin `restore-check`'ini ister; 
 - B17: iki test önce kırmızı (bağlama yok; ilk `up`'ta `--scale ops=0` yok), `--ops`'suz koruma testi baştan yeşil. Mutasyon (geri alındı): dışa aktarmadan sonraki `ops` kalkışı kaldırılınca akış testi düştü.
 - `secret-scan`: `tests/secret-scan.test.ts`'in beş testi önce kırmızı koşuldu (betik yok). Testler: dosyada ve ortam değişkeninde anahtar; `node_modules`, `.git` ve çıplak önek temiz; konteyner ortamı, dosya sistemi ve hacim (salt okunur, ağsız); docker temiz; düz yedekte `.env` değerleri ve anahtar (gerçek `pg_dump -Fc`, ayrı `spendgate_secretscan_test` veritabanı). Her testte çıktıda sahte anahtar ve `.env` değerlerinden hiçbiri yoktur. Altıncı test, 64 KiB okuma sınırına denk gelen anahtar, uygulamadan sonra eklendi. Bu sıra ihlali mutasyonla telafi edildi: parça arası devir kaldırılınca bu test düştü. Öbür mutasyonlar (hepsi geri alındı): 8 karakter alt sınırı kaldırılınca `SMTP_PASS` raporlandı ve test düştü; `db.dump` `pg_restore`'suz okununca `POSTGRES_PASSWORD` bulunamadı ve test düştü.
 - `load-xml`: `tests/load-xml.test.ts`'in üç testi önce kırmızı koşuldu (betik yok). Testler: 30/dk reddi, istek atılmadan (departman ve oturum sayısı değişmez); iki koşuda 4 XML, hepsi RESERVED, 4 ayrı ETTN ve fatura no, 29/dk'da üç gönderim en az iki aralık sürer, parola çıktıda yok; `LOAD_PASSWORD` eksikse adıyla durur. Mutasyonlar (geri alındı): bekleme kaldırılınca süre testi düştü (`267 ≥ 4136`); ETTN değiştirilmeyince ikinci yükleme karantinaya düştü ve koşu düştü.
+- Durak (`16e2f98`, `check` koşmazken):
+  - Tam kapı yeşil (pre-commit): 1405 geçti, 1 atlandı.
+  - `--livecheck up` 0. `/healthz` `{"status":"ok","db":true,"storage":true,"heartbeat":"none","alerts":"disabled","offsite":"disabled"}`.
+  - `ops` açılışta telafi koşusunu yaptı: `ops.start offsite:"disabled"` → `backup`, `build-info`, `verify`, `prune`, `mark`, `clean` (`ops.retention` sayıları), `cert` → `ops.run ok`. Şifreleme ve yükleme adımı yok.
+  - Aynı yığında `load:xml --count 3 --per-minute 29` (yer tutucu parola) 3/3 RESERVED, çıkış 0.
+  - `--livecheck down` 0; proje konteyneri ve hacmi 0.
+  - `--ops` ile canlı kalkış ve `secret-scan`'in gerçek docker koşusu C9'dadır.
 
 **Devir durumu (2026-12-17, `a0f8f58` sonrası).** Parça 1–3 bitti, tam kapı yeşil (1390 geçti, 1 atlandı). Kalan iş, yeni oturumda:
 - **C7 parça 4** (bölmedeki 4. madde): `scripts/livecheck-env.mjs`, livecheck `--ops`, `docker-compose.livecheck*.yml`, `scripts/secret-scan.mjs` ile `tests/secret-scan.test.ts` (AC22.3) ve `scripts/load-xml.mjs`. Önce kırmızı testler. Durak: tam kapı + `--livecheck up/down` (`--ops` olmadan).
