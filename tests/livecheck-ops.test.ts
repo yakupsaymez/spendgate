@@ -119,6 +119,8 @@ describe("livecheck --ops (B11, plan answer 9)", () => {
     expect(seen).toContain("placeholder:ANTHROPIC_API_KEY");
     // --ops turns the alert channel on: neither .env's nor the script's ALERT_CHANNEL reaches it.
     expect(seen).not.toContain("name:ALERT_CHANNEL");
+    // …and the off-site store: the script's BACKUP_OFFSITE=disabled is dropped too.
+    expect(seen).not.toContain("name:BACKUP_OFFSITE");
     expectNoValue(output);
   });
 });

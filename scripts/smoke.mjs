@@ -46,7 +46,8 @@ const STACKS = {
     project: "spendgate-livecheck",
     override: "docker-compose.livecheck.yml",
     admin: { email: "finance@livecheck.local", password: "livecheck-pass-1234" },
-    env: { ALERT_CHANNEL: "disabled" },
+    // B11: without --ops no alert channel and no off-site store (local backups only).
+    env: { ALERT_CHANNEL: "disabled", BACKUP_OFFSITE: "disabled" },
   },
 };
 

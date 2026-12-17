@@ -234,6 +234,9 @@ describe("scripts/smoke.mjs plan", () => {
     const live = plan(process.env, "livecheck").env;
     expect(Object.keys(live).filter((k) => k.startsWith("ALERT_"))).toEqual(["ALERT_CHANNEL"]);
     expect(live.ALERT_CHANNEL).toBe("disabled");
+    // B11: no off-site store either (local backups only), so /healthz says offsite "disabled".
+    expect(live.BACKUP_OFFSITE).toBe("disabled");
+    expect(plan().env.BACKUP_OFFSITE).toBeUndefined();
   });
 });
 

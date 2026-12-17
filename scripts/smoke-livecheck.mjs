@@ -250,6 +250,7 @@ export async function livecheck(argv, port, tools) {
   if (argv.includes("--ops")) {
     // B11: the real alert channel, off-site store and heartbeat, from the .env allowlist only.
     delete env.ALERT_CHANNEL;
+    delete env.BACKUP_OFFSITE;
     Object.assign(env, livecheckOpsEnv(".env"));
   }
   if (tls) {
