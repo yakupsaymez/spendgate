@@ -195,7 +195,12 @@ async function upTls(argv, stack, env, tools) {
     { ...env, SPENDGATE_ADMIN_PASSWORD: tls.admin.password, SPENDGATE_MAILPIT_PORT: mailPort },
     host,
   );
-  tools.compose(tls, tenv, ["up", "--build", "-d"]);
+  // B17: with --ops, cert-check runs against the proxy with the exported root. ops waits until
+  // the root exists, so its first run does not mail a "CA missing" failure.
+  const ops = argv.includes("--ops");
+  if (ops) tenv.CERT_CHECK_URL = `https://${host}`;
+  mkdirSync(dirname(ROOT_ON_HOST), { recursive: true });
+  tools.compose(tls, tenv, ["up", "--build", "-d", ...(ops ? ["--scale", "ops=0"] : [])]);
   let seeded = true;
   try {
     tools.compose(tls, tenv, ["run", "--rm", "seed"]);
@@ -203,6 +208,7 @@ async function upTls(argv, stack, env, tools) {
     seeded = false;
   }
   const ca = await exportRoot(tools.compose, tls, tenv);
+  if (ops) tools.compose(tls, tenv, ["up", "-d", "--no-deps", "ops"]);
   await selfCheck(host, ca, tls.admin, seeded);
   console.log(`livecheck: ${tools.appOrigin(tls, tenv)} (TLS, local CA)`);
   if (seeded) {

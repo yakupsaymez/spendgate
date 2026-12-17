@@ -49,7 +49,13 @@ afterEach(() => {
   for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function run(dotenv: string) {
+const TLS_HOST = "livecheck.example";
+
+/**
+ * Each docker call appends `args:<arguments>` (compose flags and paths only) and its environment
+ * by name. `cp` writes an empty file at its destination, standing in for the exported root.
+ */
+function run(dotenv: string, args = ["--livecheck", "up", "--ops"]) {
   const dir = mkdtempSync(join(tmpdir(), "spendgate-livecheck-ops-"));
   scratch.push(dir);
   const bin = join(dir, "bin");
@@ -59,14 +65,16 @@ function run(dotenv: string) {
     join(bin, "docker"),
     [
       "#!/bin/sh",
-      `env | awk -F= '{ print "name:" $1 } /allow-fake/ { print "allow:" $1 } /deny-fake/ { print "leak:" $1 } $0 == "ANTHROPIC_API_KEY=sk-ant-smoke-placeholder" { print "placeholder:" $1 }' >> '${mark}'`,
+      `echo "args:$*" >> '${mark}'`,
+      `env | awk -F= '{ print "name:" $1 } /allow-fake/ { print "allow:" $1 } /deny-fake/ { print "leak:" $1 } $0 == "ANTHROPIC_API_KEY=sk-ant-smoke-placeholder" { print "placeholder:" $1 } $0 == "CERT_CHECK_URL=https://${TLS_HOST}" { print "cert:" $1 }' >> '${mark}'`,
+      'case " $* " in *" cp "*) for last; do :; done; : > "$last" ;; esac',
       "exit 0",
       "",
     ].join("\n"),
   );
   chmodSync(join(bin, "docker"), 0o755);
   writeFileSync(join(dir, ".env"), dotenv);
-  const res = spawnSync(process.execPath, [SMOKE, "--livecheck", "up", "--ops"], {
+  const res = spawnSync(process.execPath, [SMOKE, ...args], {
     cwd: dir,
     encoding: "utf8",
     env: { PATH: `${bin}:${process.env.PATH}`, HOME: dir },
@@ -122,5 +130,68 @@ describe("livecheck --ops (B11, plan answer 9)", () => {
     // …and the off-site store: the script's BACKUP_OFFSITE=disabled is dropped too.
     expect(seen).not.toContain("name:BACKUP_OFFSITE");
     expectNoValue(output);
+  });
+});
+
+/** One entry per docker call: its arguments and the marker lines of its environment. */
+function calls(lines: string[] | null) {
+  const out: { args: string; env: string[] }[] = [];
+  for (const line of lines ?? []) {
+    if (line.startsWith("args:")) out.push({ args: line.slice(5), env: [] });
+    else if (line) out.at(-1)?.env.push(line);
+  }
+  return out;
+}
+
+const isUp = (args: string) => / up /.test(` ${args} `);
+
+describe("livecheck --tls --ops (B17)", () => {
+  it("mounts the exported root read-only into ops at the cert-check CA path", () => {
+    const res = spawnSync(
+      "docker",
+      [
+        ...["compose", "--env-file", "/dev/null", "-f", "docker-compose.yml"],
+        ...["-f", "docker-compose.livecheck.yml", "-f", "docker-compose.livecheck-tls.yml"],
+        ...["--profile", "tls", "config", "--no-interpolate", "--format", "json"],
+      ],
+      { encoding: "utf8" },
+    );
+    expect(res.status, res.stderr).toBe(0);
+    const ops = JSON.parse(res.stdout).services.ops;
+    expect(ops.volumes).toContainEqual(
+      expect.objectContaining({
+        type: "bind",
+        source: expect.stringMatching(/\/var\/livecheck$/),
+        target: "/app/var/tls",
+        read_only: true,
+      }),
+    );
+  });
+
+  it("starts ops only after the root is exported, with CERT_CHECK_URL on the TLS origin", () => {
+    const { lines, output } = run(dotenv({ ...ALLOWLIST, ...OUTSIDE }), [
+      ...["--livecheck", "up", "--tls", "--host", TLS_HOST, "--ops"],
+    ]);
+    const all = calls(lines);
+    const ups = all.filter((c) => isUp(c.args));
+    expect(ups[0]?.args, output).toMatch(/--scale ops=0/);
+    expect(ups[0]?.env).toContain("cert:CERT_CHECK_URL");
+    const cp = all.findIndex((c) => / cp /.test(` ${c.args} `));
+    const opsUp = all.findIndex((c) => isUp(c.args) && / --no-deps ops$/.test(c.args));
+    expect(cp, output).toBeGreaterThan(-1);
+    expect(opsUp, output).toBeGreaterThan(cp);
+    expect(all[opsUp]?.env).toContain("cert:CERT_CHECK_URL");
+    expectNoValue(output);
+  });
+
+  it("leaves the TLS live check without --ops as it was", () => {
+    const { lines, output } = run(dotenv(OUTSIDE), [
+      ...["--livecheck", "up", "--tls", "--host", TLS_HOST],
+    ]);
+    const all = calls(lines);
+    const ups = all.filter((c) => isUp(c.args));
+    expect(ups, output).toHaveLength(1);
+    expect(ups[0]?.args).not.toMatch(/--scale/);
+    expect(all.flatMap((c) => c.env)).not.toContain("cert:CERT_CHECK_URL");
   });
 });
