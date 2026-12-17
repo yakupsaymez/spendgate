@@ -472,6 +472,41 @@ C8'in "koddan doğrulanan" 1. ve 2. noktası incelemeye bırakılmaz. `gate-runn
   - 999'un okuyabildiği canlıda gösterilir (C8b durumu).
 - **Madde 2'nin sınanabilir hali.** Açılış sırası (`index.ts`'te satır içindeydi) `src/server/monitor.ts` `startMonitor`'a taşındı. Zamanlayıcı parametredir (`every`); `index.ts` onu `setInterval(...).unref()` ile çağırır. Davranış değişmedi: önce yoklama, sonra tur; 30 sn'lik yoklama zamanlayıcısı; turlar üst üste binmez.
 
+## C8b — durum (2026-12-18)
+
+`c3cc37f`, tam kapı pre-commit'te yeşil: 1436 geçti, 1 atlandı. Her maddenin testi önce kırmızı koşuldu; mutasyonların hepsi geri alındı.
+
+- **Madde 1, `ops` tarafı** (`tests/ops-heartbeat.test.ts`, 10 test).
+  - Kırmızı: ilk test `expected +0 to be 1`, öbürlerinde `ops.heartbeat` satırı yoktu.
+  - Mutasyon: tazelik denetimi kaldırılınca bayat kayıt testi düştü (`expected 1 to be +0`).
+  - Mutasyon: koşu sonucu yok sayılınca başarısız koşu testi düştü.
+- **Madde 1, izleme tarafı** (`tests/monitor-shell.test.ts`).
+  - Kırmızı: `ENOENT health.json`.
+  - Mutasyon: `rename` yerine yerinde yazılınca inode testi düştü.
+  - Mutasyon: hatalı turda `beat:false` yazılmayınca test düştü.
+- **Compose.**
+  - `compose.test.ts` ve `smoke.test.ts`: 4 test önce kırmızıydı.
+  - Sahiplik kapısı compose değişikliğinden sonra, Dockerfile'dan önce üç yığında kırmızıydı (ek 1).
+  - Mutasyon: `ops` aşaması `/app/var/monitor`'u 999'a verince `monitor_state: expected 2 to be 1`.
+- **Madde 2** (`startMonitor`).
+  - Kırmızı yalnız `startMonitor is not a function` idi, çünkü davranış koddaydı (bilinen olgu). İki test koruma testidir ve mutasyonla kanıtlandı.
+  - Yoklama ilk turdan sonraya alınınca ilk nabız 0 yerine 5. dakikada geldi.
+  - 30 sn'lik yoklama zamanlayıcısı kaldırılınca nabız 35 dk içinde hiç dönmedi (`expected null to be 10`).
+  - Ölçülen: açılışta üç yoklama da düşerse nabız 10. dakikada döner.
+- **Madde 3** (`tests/env-example.test.ts`).
+  - Kırmızı: 15 test.
+  - Mutasyon: `BACKUP_S3_ACCESS_KEY_ID`'den "secret, never logged" silindi. İlk sürümdeki 3 satırlık pencere bunu yakalamadı, çünkü sonraki adın yorumunu da içine alıyordu. Test, yorumdan kendi `NAME=` satırına kadar okuyacak biçimde daraltıldı ve mutasyonu yakaladı.
+  - #122 bu commit'le kapandı.
+- **Canlı (2026-12-18, `check` koşmazken).**
+  - `npm run smoke`: `smoke: OK`. Smoke-offsite'ın temiz `offsite-check` konteynerinde `ops.heartbeat record:"missing"` yazıldı; beklenen sonuç, çünkü orada `monitor_state` yok.
+  - `--livecheck up` 0. `/healthz`: `{"status":"ok","db":true,"storage":true,"heartbeat":"none","alerts":"disabled","offsite":"disabled"}`.
+  - `ops` logu: `ops.run status:"ok"` → `ops.heartbeat record:"healthy" sent:false` (URL yok).
+  - `/app/var/monitor`: api'de ve ops'ta `1000:1000 755`; `health.json` `1000:1000 644`, `{"beat":true}`. Ops (uid 999) dosyayı okudu.
+  - Ops'ta bağlama `rw=false`; `touch` → `Read-only file system`.
+  - api ve ops: `restarts=0`.
+  - `--livecheck down` 0; proje konteyneri ve hacmi 0.
+- **İnceleme için not.** Yığın açılırken `ops`'un ilk koşusu izlemenin ilk turundan önce bitebilir; o zaman kayıt `missing` olur ve o koşu nabız atmaz. Bu durumda nabzı tur atar. Livecheck'te kayıt koşu bitmeden 40 ms önce yazıldı.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
