@@ -90,6 +90,15 @@ describe("ops service in docker-compose.yml (ADR-0015 §3)", () => {
     expect(stage).toMatch(/^ENTRYPOINT \[\]$/m);
   });
 
+  // Smoke and live-check share one named `storage` volume; Docker fills a new one from whichever
+  // container mounts it first. Owned by 999 the API (node, uid 1000) could not write: /healthz 503.
+  it("gives the store mount point the API's owner (node, uid 1000), never 999", () => {
+    const stage = opsStage();
+    expect(stage).toMatch(/chown 1000:1000 \/app\/var\/storage\b/);
+    for (const line of stage.match(/chown[^\n\\]*/g) ?? [])
+      if (line.includes("999")) expect(line).not.toMatch(/\/app\/var(\/storage)?(\s|$)/);
+  });
+
   it("mounts the API's store read-only, ./backups as BACKUP_OUT_DIR and the ops_state volume", () => {
     const api = (services.api?.volumes ?? []).find((v) => v.target === "/app/var/storage");
     expect(ops.volumes?.map((v) => ({ ...v, source: rel(v.source) }))).toEqual([

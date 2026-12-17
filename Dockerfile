@@ -36,9 +36,12 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist-server ./dist-server
 COPY drizzle ./drizzle
 COPY package.json ./
-# ops_state and backups are written; named volumes take this ownership when first created.
+# ops_state and backups are written; named volumes take this ownership when first created. The
+# store keeps the API's owner (node, uid 1000): a shared named volume may be filled from either
+# image first, and the API must still write to it (ops mounts it read-only).
 RUN mkdir -p /app/var/storage /app/var/ops /app/var/tls /app/backups \
- && chown -R 999:999 /app/var /app/backups
+ && chown 999:999 /app/var/ops /app/backups \
+ && chown 1000:1000 /app/var/storage
 USER 999:999
 ENTRYPOINT []
 CMD ["node", "dist-server/ops-run.mjs"]
