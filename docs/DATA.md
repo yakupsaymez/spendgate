@@ -15,7 +15,7 @@ Bu belge SpendGate'in tuttuğu kişisel veriyi, ne kadar tuttuğunu ve sistem d�
 | `documents.supplier_tax_id` | Tedarikçi VKN'si ya da gerçek kişiyse TCKN'si | Süresiz (satır silinmez). Listelerde, defterde, CSV'de ve onaycı ekranında TCKN maskelidir (ADR-0013 §2). |
 | `documents.supplier_name` | Tedarikçi adı; gerçek kişide ad soyad | Süresiz. |
 | `documents.file_name` | Yükleyenin verdiği dosya adı (kişisel bilgi içerebilir) | Süresiz. |
-| `documents` dosyası (depo `ab/<sha256>`) | Faturanın kendisi: TCKN, ad, adres, imza | `DISCARDED` ve `QUARANTINED`/`PARSE_FAILED` belgede, saklama işi çalıştırıldığında `DISCARDED_RETENTION_DAYS` (varsayılan 90 gün) dolunca işaretlenir; temizlik işi çalıştırıldığında, başka işaretsiz satır göstermiyorsa silinir. İşler elle çalıştırılır (ADR-0013 §3). Öbür durumlarda süresiz. |
+| `documents` dosyası (depo `ab/<sha256>`) | Faturanın kendisi: TCKN, ad, adres, imza | `DISCARDED` ve `QUARANTINED`/`PARSE_FAILED` belgede, saklama işi çalıştırıldığında `DISCARDED_RETENTION_DAYS` (varsayılan 90 gün) dolunca işaretlenir; temizlik işi çalıştırıldığında, başka işaretsiz satır göstermiyorsa silinir. İşaretleme `ops`'un günlük koşusundadır; silme elle çalıştırılır (ADR-0013 §3, ADR-0015 §8). Öbür durumlarda süresiz. |
 | `document_lines.description` | Kalem açıklaması (kişisel bilgi içerebilir) | Süresiz. |
 | `audit_events.before`, `audit_events.after` | Düzeltmenin eski/yeni değerleri (`supplier_tax_id` dahil), durum geçişleri | **Süresiz**, yalnız ekleme alır; silinmez, anonimleştirilmez (ADR-0013 §1). |
 | `admin_events.before`, `admin_events.after` | Kullanıcı ve departman anlık görüntüleri (e-postalar) | **Süresiz**, yalnız ekleme alır (ADR-0012 §1). |
@@ -32,10 +32,11 @@ Yalnız ekleme alan dört tablonun (`audit_events`, `admin_events`, `outbox_mess
 | SMTP | Onaycı adresi, fatura no, onay linki (ham token linkin içindedir) | Yapılandırılan SMTP sunucusu | Gövdede TCKN ve tutar yoktur. |
 | Defter CSV'si | Maskeli TCKN, VKN, varsa tedarikçi adı, fatura no, tutarlar, ters kayıt gerekçesi | FINANCE'in indirdiği dosya | Sistem dışına çıktıktan sonra SpendGate'in denetiminde değildir. |
 | Ham dosya indirme | Faturanın kendisi (TCKN tam) | Oturumlu personel ya da o belgenin geçerli onay token'ı (F4) | Onaycı dosyada TCKN'yi tam görür (ADR-0013 §2). |
-| Yedek | Veritabanı dökümü, dosya arşivi, manifest | Yedeği alanın seçtiği yer | Dilim 22'den sonra: şifreli dış yedek deposu. İşaretli satırların dosyası yedekte bulunmayabilir (ADR-0013 §6). |
-| Nabız ucu | — | — | Dilim 22'den sonra: dış nabız ucuna yalnız sağlık sinyali gider; ayrıntısı o dilimde eklenecek. |
+| Yedek | Veritabanı dökümü, dosya arşivi, manifest, `build-info.json` (yukarıdaki bütün kişisel veri) | Backblaze B2, AB bölgesi (S3 uyumlu); tek sürümlü nesne | Makineden çıkmadan önce age ile şifrelenir; sunucuda yalnız açık anahtar ve yalnız yazma/listeleme yetkili depo anahtarı vardır (ADR-0015 §4). Düz kopyalar makinede `backups/` altında kalır (`BACKUP_LOCAL_KEEP`, varsayılan en yeni 7). Elle yedek (`npm run backup`) ayrıca git bundle ve GitHub dışa aktarımı içerir ve makinede kalır. İşaretli satırların dosyası yedekte bulunmayabilir (ADR-0013 §6). |
+| Nabız ucu | Gövdesiz istek; karşı taraf genel IP'yi, zamanı ve User-Agent'ı görür | Healthchecks.io (`HEARTBEAT_URL`) | Yalnız `HEARTBEAT_URL` doluysa, 5 dakikada bir. Uygulama verisi gitmez (ADR-0015 §5). |
+| İşletim uyarısı | Koşul adı, varsa sayı, zaman | Gmail üzerinden işletim adresi (`ALERT_*`) | Alıcı, belge, tutar ya da kişi bilgisi yoktur. Onay e-postalarının SMTP ayarından ayrıdır (ADR-0015 §5). |
 
-Yurt dışına veri aktarımı (LLM sağlayıcısı, olası yedek deposu): **hukukçuya sorulacak**.
+Yurt dışına veri aktarımı (LLM sağlayıcısı; şifreli de olsa AB'deki yedek deposu; nabız ve uyarı için Healthchecks.io ve Gmail): **hukukçuya sorulacak**.
 
 ## 3. Loglar
 
