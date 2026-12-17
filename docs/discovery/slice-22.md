@@ -110,6 +110,33 @@ Bulunan hata (düzeltildi): kilit denetimi (`pg_backend_pid`) tek bağlantılı 
 - `tests/fake-smtp.ts`'e `startPlaintextAuthSmtp` eklendi (yalnız test yardımcısı). Bu sunucu `AUTH` sunar, `STARTTLS` sunmaz ve gelen her satırı kaydeder.
 - Varsayılan compose yığını artık `.env`'de `ALERT_*` ya da `ALERT_CHANNEL=disabled` ister. RUNBOOK yükseltme notu C8'de yazılır (E3).
 
+## C5 — sapma (ürün sahibi onayı, 2026-12-17)
+
+- `restore-check` (AC22.5; ADR-0007 §10'un altı adımı) C5'te değil, kırmızı smoke-offsite testiyle birlikte C7'de `src/db/ops-run.ts`'e girer. Gerekçe: C5 test listesinde onun testi yok; C5'te yazılırsa test olmadan kod girerdi. C5'te `offsite.ts` çözme fonksiyonunu ve AC22.3 testini taşır.
+- Nabız (`HEARTBEAT_URL`) plan tablosuna göre C6'dadır; C5'teki `ops` koşusu durum dosyalarıyla biter.
+
+## C5 — durum (devir, 2026-12-17)
+
+C4 `344d6a0` ile kapandı (tam kapı yeşil; `drill:restore`, `smoke` ve `--livecheck up/down` elle doğrulandı). C5 bağlam sınırı (%55) yüzünden yarıda kaldı ve WIP commit'iyle (`SPENDGATE_WIP=1`, yalnız `check:fast`) park edildi.
+
+Bitenler:
+- `package.json`/`package-lock.json`: `age-encryption` 0.3.1 ve `@aws-sdk/client-s3` 3.1192.0, tam sürümle (B12). Henüz hiçbir kod kullanmıyor; Knip bu yüzden tam kapıda düşer.
+- `src/domain/backup-policy.ts`: `isDue` (60 sn tur, günlük slot `dailyAt` + `timeZone`, 24 saatlik telafi, başarısız telafi 1 saatte bir) ve `selectLocalPrune` (AC22.9). Saat dilimi `Intl.DateTimeFormat` ile hesaplanır; `new Date(` yoktur, `check-boundaries` yeşildir.
+- `tests/backup-policy.test.ts`: 10 test yeşil (B6 saat sıçraması: 02:59'dan ertesi gün 09:00'a tek telafi koşusu; aynı gün 03:01'de koşu yok; `keep=0` ve daha yeni başarısız ya da `INCOMPLETE` yedekler varken en son başarılı yedek seçilmez).
+- **Sıra ihlali:** bu dosyada kod, testin kırmızısı koşulmadan yazıldı. Telafi olarak iki mutasyon kanıtı alındı ve ikisi de geri alındı: `selectLocalPrune` en son başarılıyı korumayınca 2 test düştü; `isDue` slot karşılaştırması 24 saat kaydırılınca 1 test düştü.
+
+Kalanlar: `src/db/offsite.ts` + `tests/offsite.test.ts`; `src/db/ops-run.ts` + `tests/ops-run.test.ts`; `Dockerfile` `ops` aşaması; `docker-compose.yml` `ops` servisi ve `ops_state` hacmi; `vite.server.config.ts` girdileri (`ops-run`, `cert-check`, `backup-manifest`).
+
+### Kalan C5 için bölme önerisi (her parça tam kapıdan, Knip dahil, tek başına geçer)
+
+Knip `tests/**` dosyalarını proje sayar: testten içe aktarılan dışa aktarım "kullanılmış"tır. Her parça, yeni dışa aktarımlarını ve bağımlılıklarını kendi testinden kullanır.
+
+1. **C5 parça 2 — `offsite.ts`** (WIP commit'in üstüne; parça 2'nin commit'i WIP'i de taşıyan ilk yeşil commit olur). Önce kırmızı `tests/offsite.test.ts`: AC22.2 (şifreli kabın baytları `age-encryption.org/v1` ile başlar, düz metin işaretleri `PGDMP` ve manifest anahtarları geçmez), AC22.3 (yanlış anahtarla ya da anahtarsız çözme hata verir ve hedef dizine hiçbir dosya çıkmaz; çözme önce geçici dosyaya, başarıdan sonra açılır), sahte depo portuyla yükleme (`x-amz-meta-sha256`/`stamp`, liste yanıtında boyut ve `versionId` denetimi, `OFFSITE-SHA256SUMS` satırı ve `<stamp>.offsite.json`), S3 adaptörünün ağsız yapılandırması (`forcePathStyle`, uç ve bölge yalnız yapılandırmadan, `requestChecksumCalculation:"WHEN_REQUIRED"`). Böylece iki bağımlılık da kullanılmış olur. Ardından `src/db/offsite.ts`: age akışı (X25519, testte `generateX25519Identity`), paketleme (`tar` ile beş dosya), `OffsiteStore` portu ve S3 uygulaması.
+2. **C5 parça 3 — `ops-run.ts`** Önce kırmızı `tests/ops-run.test.ts`, gerçek `spendgate_test` ve sahte depo portuyla: tek koşunun adım sırası (yedek → `build-info.json` + `SHA256SUMS` → doğrulama → şifreleme → yükleme → yerel budama → `mark --apply` → kuru `clean` → `cert-check` → durum dosyaları); yükleme düşünce koşu başarısızdır ve `mark` çalışmaz; `INCOMPLETE` (3) ve kilit zaman aşımı (5) yüklenmez; E3: eksik yapılandırmada çıkmaz, adları bir kez basar, `ops_state/run.json`'a `config_error` yazar, yedek almaz; `BACKUP_OFFSITE=disabled` ile yalnız yerel yedek; `running` kaydı yazılır (B6'nın izleme tarafı C6'dadır). Zamanlayıcı döngüsü `isDue` ile 60 sn'de bir. `backup-policy.ts` dışa aktarımları burada üretim kodunca da kullanılır.
+3. **C5 parça 4 — paketleme**: `vite.server.config.ts` girdileri, `Dockerfile` `ops` aşaması (planın iki digest'i, uid 999; SHA-256 düğümde hesaplanır, imajda `shasum` gerekmez), `docker-compose.yml` `ops` servisi (port yok, `ops_state` hacmi, depo salt okunur, `BACKUP_*` `.env`'den `${…:-}`). Kırmızı test: `tests/compose.test.ts`'e `ops` servisinin port yayınlamadığı, depoyu salt okunur bağladığı ve `ops_state` hacmini kullandığı denetimi. Doğrulama: `npm run build:server` üç yeni `.mjs` üretir; `npm run smoke` yeşil kalır. Smoke'ta `BACKUP_*` olmadığı için `ops` E3 gereği `config_error`'da bekler; MinIO ile tam yol C7'dedir.
+
+Parça 3 ve 4 bağlam elverirse tek oturumda birleşebilir. Her parçadan sonra temiz durulabilir.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
