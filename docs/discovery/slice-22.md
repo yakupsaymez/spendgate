@@ -6,13 +6,13 @@ Keşif 2026-12-17'de `main` (`13bc3fc`) üzerinde, `0 diff` iken yapıldı; `mai
 
 ## Ön koşullar
 
-- **G22.1** KARŞILANDI: Backblaze B2, AB bölgesi, S3 uyumlu arayüz. Sunucu anahtarı yalnız `listFiles` + `writeFiles` taşır ve tek kovaya bağlıdır; geri yükleme anahtarı (`listFiles` + `readFiles`) sunucunun dışında durur. Kova açılırken Object Lock açılır ve varsayılan saklama governance 30 gün olur (K2, B15). Yaşam döngüsünde yalnız `daysFromHidingToDeleting=30` tanımlanır. Uç adresi ve bölge yalnız yapılandırmadan okunur. | KALAN: C5b (hesap, kova ve iki anahtar ■ DUR #1'de istenir)
+- **G22.1** KARŞILANDI: Backblaze B2, AB bölgesi, S3 uyumlu arayüz. Sunucu anahtarı yalnız `listFiles` + `writeFiles` taşır ve tek kovaya bağlıdır; geri yükleme anahtarı (`listFiles` + `readFiles`) sunucunun dışında durur. Kova açılırken Object Lock açılır ve varsayılan saklama governance 30 gün olur (K2, B15). Yaşam döngüsünde yalnız `daysFromHidingToDeleting=30` tanımlanır. Uç adresi ve bölge yalnız yapılandırmadan okunur. | KALAN: C5b canlı ölçümü, `gate-runner` + `adversarial-reviewer` sonrası (hesap, kova ve iki anahtar ■ DUR #3'te istenir; sıra değişikliği 2026-12-17)
 - **G22.2** KARŞILANDI: araç `age` (X25519). Ürün sahibi `brew install age` ve `age-keygen -o /Volumes/<USB>/spendgate-backup-identity.txt` çalıştırır; `age-keygen -y` çıktısı (`age1…`) `.env`'e `BACKUP_AGE_RECIPIENT` olarak girer. İkinci kopya Apple Passwords'tadır (E1). | KALAN: C9 (anahtar ■ DUR #3'te istenir)
-- **G22.3** KARŞILANDI: `savak.spendgate@gmail.com` hem gönderici hem uyarı adresidir ve yalnız yapılandırmadan okunur (`ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`). Uyarılar ayrı gönderici ayarıyla gider (`ALERT_SMTP_*`); onay e-postaları canlı kontrolde Mailpit'te kalır. | KALAN: C6b (uygulama parolası ■ DUR #2'de `.env`'e girer)
+- **G22.3** KARŞILANDI: `savak.spendgate@gmail.com` hem gönderici hem uyarı adresidir ve yalnız yapılandırmadan okunur (`ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`). Uyarılar ayrı gönderici ayarıyla gider (`ALERT_SMTP_*`); onay e-postaları canlı kontrolde Mailpit'te kalır. | KALAN: C6b canlı ölçümü, `gate-runner` + `adversarial-reviewer` sonrası (uygulama parolası ■ DUR #3'te `.env`'e girer)
 - **G22.4 (isteğe bağlı)** satırı aşağıdadır; betik bu biçimi yakalamaz (#88, #104), yine de yanıtlanır.
-- **G22.4** KARŞILANDI: dış nabız Healthchecks.io; alarm ürün sahibinin kişisel adresine gider (Healthchecks arayüzünde). Süre 5 dk, tolerans 30 dk (B7). | KALAN: C6b (`HEARTBEAT_URL` ■ DUR #2'de `.env`'e girer)
+- **G22.4** KARŞILANDI: dış nabız Healthchecks.io; alarm ürün sahibinin kişisel adresine gider (Healthchecks arayüzünde). Süre 5 dk, tolerans 30 dk (B7). | KALAN: C6b canlı ölçümü, `gate-runner` + `adversarial-reviewer` sonrası (`HEARTBEAT_URL` ■ DUR #3'te `.env`'e girer)
 - **K22.1** KARŞILANDI: yöntem "dump ile manifest aynı anlık görüntüden": kilit → `REPEATABLE READ READ ONLY` → `pg_export_snapshot()` → `pg_dump --snapshot` → aynı işlemde manifest → manifestteki blob listesinden arşiv → COMMIT. ADR-0015 §1. Ölçüm (C3, aşağıda): eski yol yük altında 10/10 düştü, yeni yol 0/10.
-- **K22.2** KARŞILANDI: B2 belgeleri (alıntılar aşağıda): gizleme `writeFiles` ile yapılabilir, sürüm silme `deleteFiles` ister, Object Lock silmeyi ve yaşam döngüsü silmesini durdurur. Belgeler kendi içinde çelişkilidir. | KALAN: C5b (deneyler (a)–(d) ve PUT başlıkları B2'de)
+- **K22.2** KARŞILANDI: B2 belgeleri (alıntılar aşağıda): gizleme `writeFiles` ile yapılabilir, sürüm silme `deleteFiles` ister, Object Lock silmeyi ve yaşam döngüsü silmesini durdurur. Belgeler kendi içinde çelişkilidir. | KALAN: C5b canlı ölçümü, `gate-runner` + `adversarial-reviewer` sonrası (deneyler (a)–(d) ve PUT başlıkları B2'de)
 
 `docs/ROADMAP.md` Dilim 22 bölümünde (`:280-303`) başka `G…`/`K…` kimliği yoktur.
 
@@ -32,7 +32,11 @@ Keşif 2026-12-17'de `main` (`13bc3fc`) üzerinde, `0 diff` iken yapıldı; `mai
 
 ## Commit sırası ve kontrol noktaları
 
-C1 keşif + patch'ler → C2 smoke dosyalarını önce bölme → C3 K22.1 + kilit + ince `backup.sh` + ADR-0015 taslağı → **■ DUR #1** → C4 SMTP TLS + env → C5 `ops` → C5b K22.2 deneyleri (G22.1, K22.2 kapanır) → **■ DUR #2** → C6 izleme + nabız + `/healthz` → C6b canlı uyarı/nabız (G22.3, G22.4 kapanır; Gmail 24 saat sayacı başlar) → **■ DUR #3** → C7 smoke/MinIO, CI, livecheck `--ops`, yük, tarama, `restore-offsite` → C8 belgeler → `gate-runner` + `adversarial-reviewer` → C9 canlı kanıt (G22.2 ve kalanlar kapanır) → `/slice-finish`.
+**Sıra değişikliği (ürün sahibi kararı, 2026-12-17, C5 sonrası):** B2, Gmail ve Healthchecks hesapları sonra hazırlanır. C5b ve C6b canlı ölçümleri, kod commit'leri ve inceleme bittikten sonra birlikte yapılır. Geçerli sıra:
+
+C1 keşif + patch'ler → C2 smoke dosyalarını önce bölme → C3 K22.1 + kilit + ince `backup.sh` + ADR-0015 taslağı → **■ DUR #1** (geçildi) → C4 SMTP TLS + env → C5 `ops` (bitti) → C6 izleme + nabız + `/healthz` (sahte SMTP ve yerel HTTP alıcısıyla) → **■ DUR #2** → C7 smoke/MinIO, CI, livecheck `--ops`, yük, tarama, `restore-offsite` → C8 belgeler → `gate-runner` + `adversarial-reviewer` → **■ DUR #3** (hesaplar) → C5b K22.2 deneyleri (G22.1, K22.2 kapanır) + C6b canlı uyarı/nabız (G22.3, G22.4 kapanır; Gmail 24 saat sayacı başlar) → gerekirse C5b/C6b bulgularına göre düzeltme commit'i (önce kırmızı test) → C9 canlı kanıt (G22.2 ve kalanlar kapanır) → `/slice-finish`.
+
+Eski sıra (C5 → C5b → DUR #2 → C6 → C6b → DUR #3 → C7) bu kararla geçersizdir.
 
 ## Keşif olguları (`dosya:satır`)
 
@@ -313,10 +317,16 @@ X5 (compose sırasına `ops`, `migrate`'ten sonra, kalıcı), X11 (offsite zinci
 
 ### ■ DUR noktaları ve ürün sahibinden istenenler
 
-- **■ DUR #1 (C3 sonrası, geçildi):** `/devir` alındı. B2 kovası ve anahtarı C5b'den önce hazır olacak.
-- **■ DUR #2 (C5b sonrası):** `/devir`? İstenecekler: Gmail uygulama parolası (`ALERT_SMTP_PASS`) ve `ALERT_SMTP_HOST=smtp.gmail.com`, `ALERT_SMTP_PORT=587`, `ALERT_SMTP_USER`, `ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`, `HEARTBEAT_URL` (Healthchecks: süre 5 dk, tolerans 30 dk, alarm kişisel adrese) — hepsi doğrudan `.env`'e.
-- **■ DUR #3 (C6b sonrası):** `/devir`? İstenecek: `brew install age`, `age-keygen -o /Volumes/<USB>/spendgate-backup-identity.txt`, `age-keygen -y` çıktısı `.env`'e `BACKUP_AGE_RECIPIENT`; ikinci kopya Apple Passwords'ta (E1).
-- C8 → `gate-runner` + `adversarial-reviewer` → bulgular kapanır → C9 (E2) → `/slice-finish` ("Canlı kontrol onaylandı mı?").
+Sıra değişikliğinden (2026-12-17, C5 sonrası) sonraki hali:
+
+- **■ DUR #1 (C3 sonrası, geçildi):** `/devir` alındı.
+- **■ DUR #2 (C6 sonrası):** `/devir`? C7'ye geçiş onayı. Hesap istenmez.
+- **■ DUR #3 (`gate-runner` + `adversarial-reviewer` bulguları kapandıktan sonra, C5b/C6b ölçümlerinden önce):** `/devir`? İstenecekler, hepsi doğrudan `.env`'e:
+  - B2: kova (AB, Object Lock, governance 30 gün, yaşam döngüsü `daysFromHidingToDeleting=30`), sunucu anahtarı (`BACKUP_S3_*`); geri yükleme anahtarı `.env`'e girmez (Apple Passwords).
+  - Gmail: uygulama parolası (`ALERT_SMTP_PASS`) ve `ALERT_SMTP_HOST=smtp.gmail.com`, `ALERT_SMTP_PORT=587`, `ALERT_SMTP_USER`, `ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`.
+  - Healthchecks: `HEARTBEAT_URL` (süre 5 dk, tolerans 30 dk, alarm kişisel adrese).
+  - age: `brew install age`, `age-keygen -o /Volumes/<USB>/spendgate-backup-identity.txt`, `age-keygen -y` çıktısı `BACKUP_AGE_RECIPIENT`; ikinci kopya Apple Passwords'ta (E1).
+- C5b + C6b → gerekirse düzeltme commit'i (önce kırmızı test) → C9 (E2) → `/slice-finish` ("Canlı kontrol onaylandı mı?"). C9, Gmail 24 saat denetimini (B7) C6b'den en az 24 saat sonra yapar.
 - E5: gizli değerler hiçbir komutun argümanında, çıktısında ya da bu dosyada görünmez; ölçümler yalnız ■ DUR noktalarında, `check`/`test:e2e` koşmazken.
 
 ### Açık işler
