@@ -36,6 +36,7 @@
     "backup": "bash scripts/backup.sh",
     "drill:restore": "bash scripts/restore-drill.sh",
     "offsite:fetch": "tsx src/db/restore-offsite.ts",
+    "secret-scan": "node scripts/secret-scan.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "test:replay": "SPENDGATE_TEST_EXTRACTOR=anthropic-replay vitest run tests/documents.test.ts tests/duplicates.test.ts"
   },

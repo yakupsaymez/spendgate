@@ -20,7 +20,7 @@ const ALLOWLIST = [
 ];
 
 /** `KEY=value` lines; blank lines and `#` comments skipped, one pair of outer quotes dropped. */
-function parse(text) {
+export function parseDotenv(text) {
   const values = new Map();
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
@@ -36,7 +36,7 @@ function parse(text) {
 
 /** The allowlisted values from `path`, or a thrown error naming every missing one. */
 export function livecheckOpsEnv(path) {
-  const values = parse(readFileSync(path, "utf8"));
+  const values = parseDotenv(readFileSync(path, "utf8"));
   const missing = ALLOWLIST.filter((name) => !values.get(name));
   if (missing.length > 0) {
     throw new Error(`--ops needs these in .env (missing or empty): ${missing.join(", ")}`);
