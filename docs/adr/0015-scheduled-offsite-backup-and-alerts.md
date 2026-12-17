@@ -35,6 +35,7 @@ ADR-0001..0014 bu belgede açıkça değiştirilenler dışında aynen geçerlid
    - **Sınır (K2):** sunucu anahtarı gizleyebilir ve üstüne yazabilir; önceki sürümler Lock süresince korunur. Bayat yedek uyarısı (26 saat) 30 günlük pencerenin çok içindedir. K22.2 deneylerinin sonucu C5b'de buraya yazılır.
    - Yerel özet: `backups/OFFSITE-SHA256SUMS` (`shasum -c` uyumlu; K1: AC22.4'teki "yerel SHA256SUMS" budur).
    - **Özel anahtar (AC22.3, K4, E1):** USB'de durur; ikinci kopyası ve B2 geri yükleme anahtarı Apple Passwords'ta (iCloud Anahtar Zinciri) durur. Bu, sunucu olan Mac'in anahtar zincirine de eşitlenir. **Bilinen sınır:** AC22.3 taraması depo, `backups/`, `var/`, konteyner dosya sistemleri, ortam değişkenleri ve hacimleri kapsar; anahtar zincirini ve `/Volumes`'u kapsamaz. Şifreleme depo tarafını korur, makinenin ele geçirilmesini değil.
+   - **Bilinen sınır (`secret-scan`):** makinedeki ağaç taranırken her derinlikte `node_modules` ve `.git` adlı dizinler atlanır; bunlar depo içeriği değildir ve paket test vektörleri yanlış alarm üretir. Sembolik bağlar izlenmez. Konteyner dosya sistemleri ve hacimler (`docker export`, salt okunur `tar`) bu atlama olmadan taranır. Kod: `scripts/secret-scan.mjs` (`npm run secret-scan`; çıkış 0 temiz, 1 bulgu, 2 tarama düştü).
 5. **Uyarılar (AC22.6) ve dış nabız (AC22.7, AC22.8).** C6'da yazılır. Kararlaşmış eşikler:
 
    | Koşul | Değer | Değiştirilebilir mi |
