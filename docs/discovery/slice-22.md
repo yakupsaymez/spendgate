@@ -505,6 +505,27 @@ C8'in "koddan doğrulanan" 1. ve 2. noktası incelemeye bırakılmaz. `gate-runn
   - Ops'ta bağlama `rw=false`; `touch` → `Read-only file system`.
   - api ve ops: `restarts=0`.
   - `--livecheck down` 0; proje konteyneri ve hacmi 0.
+- **Kapı ve inceleme (`3ffa0fb` üzerinde, 2026-12-18).**
+  - `gate-runner`: `npm run check` 0 ile çıktı (1436 test geçti, 1 atlandı; atlanan 7 test çağrısının 7'si allowlist'te); `check-skips --changed main` 0 (değişen 22 test dosyası koşuldu ve geçti).
+  - `adversarial-reviewer` iki büyük bulgu verdi. Kanıt satırları elle doğrulandı. İkisi de açıktır ve ürün sahibinin kararını bekler; düzeltme yeni oturumda, önce kırmızı testle yapılır. ■ DUR #3 bunlar kapanmadan yapılmaz.
+    1. **`ops` yerel budaması elle alınmış yedekleri siler (AC22.9).**
+       - Elle yedek (`scripts/backup.sh:20`, `OUT_ROOT` varsayılanı `backups`) ile `ops` (`docker-compose.yml:145`, `./backups:/app/backups`) aynı dizine yazar.
+       - `pruneLocal` (`src/db/ops-local.ts`) damga biçimine uyan her dizini aday sayar. "Başarılı" saymak için yalnız `SHA256SUMS` var mı, `INCOMPLETE` yok mu diye bakar. Oysa `src/domain/backup-policy.ts:54` başarılıyı "tam, doğrulanmış ve (dış yedek kapalı değilse) yüklenmiş" diye tanımlar.
+       - Sonuç: `repo.bundle` ve gh dışa aktarımını taşıyan elle yedekler silinebilir. Yüklemesi düşmüş bir `ops` yedeği ya da ileri damgalı bir elle yedek "en son başarılı" sayılabilir.
+       - Seçenekler: (a) `ops` ayrı bir dizine yazar; (b) başarı ölçütü koşunun kendi kaydı olur (`<stamp>.offsite.json` ya da `run.json`).
+    2. **`--livecheck up --ops` gerçek kovadaki "current" sürümü değiştirir.**
+       - `scripts/livecheck-env.mjs` gerçek `BACKUP_S3_*` ve `BACKUP_AGE_RECIPIENT` değerlerini geçirir. Nesne anahtarı tek ve sabittir (`src/db/offsite.ts:33`). `restore-offsite` varsayılan olarak current'ı indirir (`src/db/restore-offsite.ts:28`).
+       - Sonuç: C9'dan sonra, üretimdeki bir sonraki koşuya kadar current sürüm livecheck verisidir ve Object Lock yüzünden 30 gün silinemez. Aynı yığın üretimin `HEARTBEAT_URL`'üne nabız atar.
+       - Seçenekler: (a) C9 için ayrı kova ya da önek; (b) livecheck `--ops` için ayrı adlar; (c) en azından RUNBOOK'a "livecheck'ten sonra üretimde hemen elle koşu" adımı ve `--version-id` uyarısı. Davranış, kapsam ve güvenlik değişikliği olduğu için ürün sahibine sorulur.
+  - Küçük not (inceleyici): aynı koşu sertifikayı FAIL yazarsa `ops` en çok 15 dk eski sağlıklı bir kayıtla yine bir kez nabız atabilir; alarm en çok bir tur gecikir.
+  - Temiz bulunan alanlar:
+    - Gizli değer sızıntısı (`HEARTBEAT_URL`, S3/SMTP hataları, age anahtarı, compose config, `secret-scan`).
+    - Paylaşılan hacimlerin sahipliği ve atomik yazma.
+    - Kilit ve anlık görüntü.
+    - K3/E3, yükleme ve saklama sırası.
+    - Sahte güvence.
+    - Para kuralı, `src/domain` saflığı, 350 satır sınırı, yeni `.skip`/`.only`.
+  - **Sonraki oturum:** bulgu 1 ve 2 için ürün sahibi kararı → önce kırmızı testle düzeltme commit'i → tam kapı + `smoke` + `--livecheck up/down` → gerekirse yeniden inceleme → ■ DUR #3.
 - **İnceleme için not.** Yığın açılırken `ops`'un ilk koşusu izlemenin ilk turundan önce bitebilir; o zaman kayıt `missing` olur ve o koşu nabız atmaz. Bu durumda nabzı tur atar. Livecheck'te kayıt koşu bitmeden 40 ms önce yazıldı.
 
 ## Tuhaflıklar
