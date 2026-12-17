@@ -34,7 +34,7 @@ Keşif 2026-12-17'de `main` (`13bc3fc`) üzerinde, `0 diff` iken yapıldı; `mai
 
 **Sıra değişikliği (ürün sahibi kararı, 2026-12-17, C5 sonrası):** B2, Gmail ve Healthchecks hesapları sonra hazırlanır. C5b ve C6b canlı ölçümleri, kod commit'leri ve inceleme bittikten sonra birlikte yapılır. Geçerli sıra:
 
-C1 keşif + patch'ler → C2 smoke dosyalarını önce bölme → C3 K22.1 + kilit + ince `backup.sh` + ADR-0015 taslağı → **■ DUR #1** (geçildi) → C4 SMTP TLS + env → C5 `ops` (bitti) → C6 izleme + nabız + `/healthz` (sahte SMTP ve yerel HTTP alıcısıyla) → **■ DUR #2** → C7 smoke/MinIO, CI, livecheck `--ops`, yük, tarama, `restore-offsite` → C8 belgeler → `gate-runner` + `adversarial-reviewer` → **■ DUR #3** (hesaplar) → C5b K22.2 deneyleri (G22.1, K22.2 kapanır) + C6b canlı uyarı/nabız (G22.3, G22.4 kapanır; Gmail 24 saat sayacı başlar) → gerekirse C5b/C6b bulgularına göre düzeltme commit'i (önce kırmızı test) → C9 canlı kanıt (G22.2 ve kalanlar kapanır) → `/slice-finish`.
+C1 keşif + patch'ler → C2 smoke dosyalarını önce bölme → C3 K22.1 + kilit + ince `backup.sh` + ADR-0015 taslağı → **■ DUR #1** (geçildi) → C4 SMTP TLS + env → C5 `ops` (bitti) → C6 izleme + nabız + `/healthz` (sahte SMTP ve yerel HTTP alıcısıyla) → **■ DUR #2** → C7 smoke/MinIO, CI, livecheck `--ops`, yük, tarama, `restore-offsite` → C8 belgeler → `gate-runner` + `adversarial-reviewer` → **■ DUR #3** (hesaplar) → C5b K22.2 deneyleri (G22.1, K22.2 kapanır) + C6b canlı uyarı/nabız (G22.3, G22.4 kapanır; Gmail 24 saat sayacı başlar) → gerekirse C5b/C6b bulgularına göre düzeltme commit'i (önce kırmızı test) → C9 canlı kanıt (G22.2 ve kalanlar kapanır) → son belge commit'i (ADR-0015 Accepted + ADR-0007/0013/0014 `Durum:` satırları; 2026-12-18 kararı) → `/slice-finish`.
 
 Eski sıra (C5 → C5b → DUR #2 → C6 → C6b → DUR #3 → C7) bu kararla geçersizdir.
 
@@ -405,17 +405,33 @@ C8 yeni oturumda yapılır. Bu liste dağınık açık işlerin tek yeridir; kay
 - `npm run smoke` maddesindeki "`.env` is never read" cümlesi düzeltilir: smoke ve `--ops`'suz livecheck `.env` okumaz; `--ops` yalnız allowlist'i okur (`scripts/livecheck-env.mjs`, 13 ad).
 
 **ADR'ler**
-- ADR-0007, ADR-0013, ADR-0014: yalnız `Durum:` satırı (ADR-0015'in kısmen değiştirdiği maddeler: 0007 §9, 0013 §3, 0014 §9).
+- **ADR-0007, ADR-0013, ADR-0014'ün `Durum:` satırları C8'e girmez (ürün sahibi kararı, 2026-12-18).** Satırlar ADR-0015'in Accepted olduğu son belge commit'inde (C9'dan sonra, `/slice-finish`'ten önce) eklenir: 0007 §9 (ADR-0015 §1), 0013 §3 (ADR-0015 §2, §8), 0014 §9 (ADR-0015 §7). "taslak" eki hiç yazılmaz. C8'in 1. commit'i yalnız ADR-0015 §4 ekini taşır.
 - **ADR-0015 C8'de kabul edilmez.** C5b ve C6b ölçüm sonuçları (K22.2 deneyleri (a)–(d), PUT başlıkları, B7 sayıları) önce ADR'ye yazılmalıdır; kabul edilmiş ADR yalnız `Durum:` satırı alır. Kabul, C9'dan sonra ve `/slice-finish`'ten önceki son belge commit'indedir.
 - C8'de ADR-0015'e (taslak hâlindeyken) eklenecek: `secret-scan`'in `.git` ve `node_modules`'u taramaması AC22.3 yorumunun bilinen sınırıdır (E1'deki anahtar zinciri ve `/Volumes` sınırının yanına).
 
-**#121 kararı:** `ops` imajı `postgres:18`'in `VOLUME /var/lib/postgresql` bildirimini miras alır; her konteynere anonim hacim bağlanır (`down -v` siler, düz `down` bırakır). C8'de karar verilir ve buraya yazılır.
+**#121 kararı (ürün sahibi, 2026-12-18):** kabul ve belge, park. RUNBOOK `ops` bölümü hacmin boş olduğunu, `down -v`'nin sildiğini, düz `down`'un bıraktığını (`docker volume prune`) yazar. Issue'ya "v3 mühründen (Dilim 24) önce karar" notu düşüldü; #121 açık kalır.
+
+## C8 — durum (2026-12-18)
+
+Dört belge commit'i, her biri pre-commit'te tam kapıdan yeşil (1405 geçti, 1 atlandı):
+- `05803b6` ADR-0015 §4: `secret-scan`'in bilinen sınırı. Makinedeki ağaçta her derinlikte `node_modules` ve `.git` atlanır, sembolik bağ izlenmez; konteyner dosya sistemleri ve hacimler atlamasız taranır (`scripts/secret-scan.mjs:29`, `:75-81`, `:139-175`).
+- `c62c5f3` PRODUCT: yeni S16, X14, X15, X16; değişen X3, X5, X6, X11, X13, R6, H4, ayrıca O5 ve §6'daki itme bildirimi satırı (işletim uyarısı ayrıdır, B16'nın "AC22.6 ↔ O5" çelişkisi). `check-product-refs` taslak ADR-0015'e atıfları kabul etti (yalnız `## Karar` maddesinin varlığına bakar); `check-adr-gate` yerelde OK.
+- `edee8d7` RUNBOOK ve DATA. RUNBOOK'taki "yedek manifest ile arşiv arasında dosya sayısını karşılaştırır" cümlesi C3'ten beri yanlıştı; kilit ve 4 koduyla değişti.
+- Bu commit: CLAUDE.md Commands ve bu dosya.
+
+Koddan doğrulanan, plandan farklı olgular (belgeler koddakini yazar):
+- **Nabzı `ops` atmaz.** Plan ("Koşu sırası") `ops` koşusunu "→ nabız" ile bitiriyordu. `src/db/ops-run.ts` nabız atmaz. Nabzı yalnız API'deki izleme turu atar (`src/server/monitor.ts`, her `MONITOR_INTERVAL_MS`). AC22.7'deki "her başarılı yedekten sonra" ayrı bir istek olarak yoktur: başarılı yedek `stale_backup`'ı kapatır, nabız turla sürer. İnceleme (`adversarial-reviewer`) ve ürün sahibi için açık nokta.
+- İzleme yalnız `WORKER_ENABLED=true` iken kurulur (`src/server/index.ts`); restore tatbikatı onu kapatır.
+- Yoklama durumu bellektedir: API yeniden başlayınca ilk yoklama başarılı olana kadar (uyarı kanalı açıkken) nabız atılmaz. Açılışta yoklama ilk turdan önce koşar.
+- `ops` sertifika denetimini her koşunun sonunda, yedek düşse de yapar; "günde bir" koşu sıklığından gelir.
+- #122: `.env.example`'da `ops` adları (`BACKUP_*`, `CERT_CHECK_URL`) yok.
 
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
 - #120 (park): zamanlanmış `clean --apply` (ürün sahibi kararı 1).
-- #121: `ops` imajı `postgres:18`'in `VOLUME /var/lib/postgresql` bildirimini miras alır; her konteynere anonim hacim bağlanır (`down -v` siler, düz `down` bırakır). Karar C7/C8'de.
+- #121: `ops` imajı `postgres:18`'in `VOLUME /var/lib/postgresql` bildirimini miras alır; her konteynere anonim hacim bağlanır (`down -v` siler, düz `down` bırakır). C8'de belgelendi ve park edildi; karar v3 mühründen (Dilim 24) önce.
+- #122: `.env.example`'da `ops` servisinin adları (`BACKUP_*`, `CERT_CHECK_URL`) yok (C8'de görüldü).
 
 ## Patch (ürün sahibi uygular)
 
@@ -555,8 +571,9 @@ X5 (compose sırasına `ops`, `migrate`'ten sonra, kalıcı), X11 (offsite zinci
 | C6 izleme | `src/domain/monitor.ts`, `src/server/monitor.ts`, `src/server/worker.ts` (ardışık hatalı tur sayacı), `src/server/index.ts`, `src/server/ops.ts` (`/healthz`), `tests/monitor.test.ts`, `tests/healthz.test.ts`; parça 2'nin tam listesi "C6 — sapma"da |
 | C6b canlı | yalnız keşif dosyası |
 | C7 | `docker-compose.smoke.yml` (MinIO, `mc` kurulumu), `scripts/smoke.mjs`, `scripts/smoke-offsite.mjs`, `scripts/smoke-livecheck.mjs`, `scripts/livecheck-env.mjs`, `docker-compose.livecheck*.yml`, `.github/workflows/ci.yml`, `scripts/load-xml.mjs`, `scripts/secret-scan.mjs`, `scripts/restore-offsite.sh`, `tests/smoke.test.ts`, `tests/secret-scan.test.ts`, `tests/compose.test.ts`, `tests/check-ports.test.ts` gerekiyorsa |
-| C8 belgeler | `docs/PRODUCT.md`, `docs/RUNBOOK.md` (`:7` zamanlama, E4 kapatma adımları, uyku, makine yok, digest, `caddy_data`, haftalık `clean`, yükseltme notu), `docs/DATA.md` (`:35-36`), `CLAUDE.md` (Commands; "smoke `.env` asla okunmaz" cümlesi `--ops` allowlist'ine göre), ADR-0007/0013/0014 `Durum:` satırları, ADR-0015 kabul |
+| C8 belgeler | `docs/PRODUCT.md`, `docs/RUNBOOK.md` (`:7` zamanlama, E4 kapatma adımları, uyku, makine yok, digest, `caddy_data`, haftalık `clean`, yükseltme notu), `docs/DATA.md` (`:35-36`), `CLAUDE.md` (Commands; "smoke `.env` asla okunmaz" cümlesi `--ops` allowlist'ine göre), ADR-0015 §4 eki (taslak kalır) |
 | C9 | yalnız keşif dosyası (canlı kanıt) |
+| Son belge commit'i (C9 sonrası, `/slice-finish` öncesi) | ADR-0015 C5b/C6b/C9 sayıları ve Accepted; ADR-0007/0013/0014 `Durum:` satırları ("taslak" eki yok) |
 
 ### Önce kırmızı yazılacak testler (AC başına)
 
@@ -583,7 +600,7 @@ Sıra değişikliğinden (2026-12-17, C5 sonrası) sonraki hali:
   - Gmail: uygulama parolası (`ALERT_SMTP_PASS`) ve `ALERT_SMTP_HOST=smtp.gmail.com`, `ALERT_SMTP_PORT=587`, `ALERT_SMTP_USER`, `ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`.
   - Healthchecks: `HEARTBEAT_URL` (süre 5 dk, tolerans 30 dk, alarm kişisel adrese).
   - age: `brew install age`, `age-keygen -o /Volumes/<USB>/spendgate-backup-identity.txt`, `age-keygen -y` çıktısı `BACKUP_AGE_RECIPIENT`; ikinci kopya Apple Passwords'ta (E1).
-- C5b + C6b → gerekirse düzeltme commit'i (önce kırmızı test) → C9 (E2) → `/slice-finish` ("Canlı kontrol onaylandı mı?"). C9, Gmail 24 saat denetimini (B7) C6b'den en az 24 saat sonra yapar.
+- C5b + C6b → gerekirse düzeltme commit'i (önce kırmızı test) → C9 (E2) → son belge commit'i: ADR-0015 ölçüm sayılarıyla Accepted ve aynı commit'te ADR-0007/0013/0014 `Durum:` satırları (ürün sahibi kararı, 2026-12-18; "taslak" eki yok) → `/slice-finish` ("Canlı kontrol onaylandı mı?"). C9, Gmail 24 saat denetimini (B7) C6b'den en az 24 saat sonra yapar.
 - E5: gizli değerler hiçbir komutun argümanında, çıktısında ya da bu dosyada görünmez; ölçümler yalnız ■ DUR noktalarında, `check`/`test:e2e` koşmazken.
 
 ### Açık işler
