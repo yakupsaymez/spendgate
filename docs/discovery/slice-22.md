@@ -426,6 +426,37 @@ Koddan doğrulanan, plandan farklı olgular (belgeler koddakini yazar):
 - `ops` sertifika denetimini her koşunun sonunda, yedek düşse de yapar; "günde bir" koşu sıklığından gelir.
 - #122: `.env.example`'da `ops` adları (`BACKUP_*`, `CERT_CHECK_URL`) yok.
 
+## C8b — yapılacaklar (ürün sahibi kararı, 2026-12-18)
+
+C8'in "koddan doğrulanan" 1. ve 2. noktası incelemeye bırakılmaz. `gate-runner` + `adversarial-reviewer`'dan önce tek bir düzeltme commit'inde (C8b) kapatılır. C8b yeni oturumda yapılır; her madde önce kırmızı testle başlar. Sıra: C8b → `gate-runner` + `adversarial-reviewer` → ■ DUR #3.
+
+1. **AC22.7: yedekten sonra nabız.** Onaylı plan rev. 1'de vardı ("Koşu sırası": "… → durum dosyaları → nabız"), uygulamada düştü: `src/db/ops-run.ts` nabız atmıyor.
+   - `ops`, başarılı bir koşudan sonra `HEARTBEAT_URL`'e nabız atar. Koşul: son izleme turu sağlıklı ve yeterince taze olmalı.
+   - Sağlık kaydı `monitor_state`'tedir ve izleme turu onu her turda yazar. Önerilen içerik: turun zamanı ve o turun nabız kararı (`shouldBeat`). Böylece `ops`, K3'ü (aktif koşul varken nabız yok) ve uyarı SMTP'si koşulunu atlayamaz. Tazelik eşiği C8b'de sayıyla belirlenir ve testlenir.
+   - `ops` `monitor_state`'i salt okunur bağlar.
+   - Şu durumlarda nabız atılmaz: koşu başarısız; kayıt yok, bozuk, bayat ya da sağlıksız.
+   - `HEARTBEAT_URL` hiçbir yerde loglanmaz.
+   - Önce kırmızı test, yerel HTTP alıcısıyla:
+     - başarılı koşu ve taze, sağlıklı kayıt → tek istek;
+     - başarısız koşu, bayat kayıt, sağlıksız kayıt ve kayıt yokken → istek yok;
+     - log ve `run.json`'da URL yok.
+   - Compose: `HEARTBEAT_URL` `ops` ortamına girer. `monitor_state` `ops`'a salt okunur bağlanır: varsayılan yığında ve smoke ile livecheck override'larında, makineden yol bağlanmadan.
+   - Sahiplik kapısı (`tests/compose.test.ts`, "C6 — sapma"): `/app/var/monitor` `ops` imajında da runtime'daki sahiple (`1000`) bulunmalıdır. Paylaşılan hacmi bağlayan bütün imajlarda bağlama noktasının sahibi aynı olmalıdır.
+   - `tests/compose.test.ts`, `tests/smoke.test.ts` ve gerekirse `tests/livecheck-ops.test.ts` buna göre önce kırmızı yazılır.
+2. **API açılışında yanlış alarm.**
+   - İstenen: açılışta ilk SMTP yoklaması hemen yapılır. Yeniden başlatmadan sonra nabız, Healthchecks toleransını (5 dk süre + 30 dk tolerans = 35 dk) aşacak kadar kesilmez.
+   - Kırmızı test: uyarı kanalı açıkken, açılıştaki ilk tur nabız atabilir.
+   - **Bilinen olgu (2026-12-18):** `src/server/index.ts:94` yoklamayı açılışta ilk turdan önce zaten çalıştırıyor (`monitor.probe().then(tour)`). Bu yüzden test bugünkü koda karşı yeşil çıkabilir. Öyleyse bu bir koruma testidir ve mutasyonla kanıtlanır: yoklama ilk turdan sonraya alınınca test düşmelidir. Bu durum C8b durumuna açıkça yazılır.
+   - Ayrıca sınanacak: açılış yoklaması geçici olarak düşerse, 30 sn arayla 3 deneme yapılır (`nextProbeAt`). Başarılı denemeden sonraki ilk turda nabız döner ve kesinti 35 dakikanın altında kalır.
+3. **#122: `.env.example`.**
+   - Eklenecek adlar: `BACKUP_OFFSITE`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_AGE_RECIPIENT`, `BACKUP_DAILY_AT`, `BACKUP_LOCAL_KEEP`, `BACKUP_LOCK_WAIT_SEC`, `CERT_CHECK_URL` ve `OPS_STATE_DIR` (`HEARTBEAT_URL` zaten var; `ops`'u da kapsayacak biçimde açıklaması güncellenir). C8b'de `docker-compose.yml`'deki `ops` ortamıyla karşılaştırılarak eksik ad kalmadığı denetlenir.
+   - Değerler boş kalır ve her ada bir açıklama yazılır. Gizli adlar ("gizli; loglanmaz") olarak işaretlenir.
+   - #122 C8b commit'iyle kapanır.
+4. **Belgeler.**
+   - PRODUCT X16 ve RUNBOOK "Dış nabız": "Nabzı `ops` değil izleme turu atar" cümlesi yeni davranışla değişir. İki kaynak yazılır: izleme turu ve başarılı `ops` koşusu. Koşulları, tazelik eşiği ve kesinti süresi de eklenir.
+   - `WORKER_ENABLED=false` iken izleme kapalıdır: uyarı yok, turdan nabız yok. `ops`'un nabzı da sağlık kaydı bayatladığı için durur. Bu, X16'da ve RUNBOOK'ta açıkça yazılır.
+   - `check-product-refs` ve `product-sync` yeşil kalır.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
