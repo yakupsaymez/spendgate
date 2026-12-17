@@ -5,9 +5,9 @@
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
 /** A last success older than this is caught up at once (start-up after sleep or downtime). */
-export const CATCH_UP_AFTER_MS = 24 * HOUR_MS;
+const CATCH_UP_AFTER_MS = 24 * HOUR_MS;
 /** A failed catch-up is retried after this long, never on every 60 s tour. */
-export const RETRY_AFTER_MS = HOUR_MS;
+const RETRY_AFTER_MS = HOUR_MS;
 
 /** Minutes and seconds past local midnight of `now` in `timeZone`. */
 function localClock(now: Date, timeZone: string): { minutes: number; ms: number } {

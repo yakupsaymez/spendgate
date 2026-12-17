@@ -127,6 +127,8 @@ Bitenler:
 
 Kalanlar: `src/db/offsite.ts` + `tests/offsite.test.ts`; `src/db/ops-run.ts` + `tests/ops-run.test.ts`; `Dockerfile` `ops` aşaması; `docker-compose.yml` `ops` servisi ve `ops_state` hacmi; `vite.server.config.ts` girdileri (`ops-run`, `cert-check`, `backup-manifest`).
 
+**C5 parça 2 (`offsite.ts`, 2026-12-17):** `tests/offsite.test.ts` önce kırmızı koşuldu (modül yok), sonra 14 test yeşil. Ürün sahibinin istediği ek test: sonu kesilmiş kapta çözme düşer ve hedefe hiçbir şey çıkmaz. Mutasyonlar (geri alındı): şifreleme atlanınca AC22.2'nin 2 testi düştü; çözülen akış doğrulanmadan hedefe açılınca yalnız yarım kap testi düştü (yanlış anahtar başlıkta reddedilir, kısmi çıktıyı yalnız bu test yakalar). Knip testteki içe aktarımı kullanım saydığı için parça 2 tek başına geçti; kullanılmayan dört dışa aktarım (`CATCH_UP_AFTER_MS`, `RETRY_AFTER_MS`, `OffsiteVersion`, `PutMeta`) modül içine alındı. S3 PUT'u yerel bir HTTP sunucusunda sınandı: yol biçimi, `x-amz-content-sha256` = kap SHA-256'sı (SigV4 imzalı gövde), `x-amz-meta-sha256`/`stamp`, kilit, checksum ve `Content-MD5` başlığı yok.
+
 ### Kalan C5 için bölme önerisi (her parça tam kapıdan, Knip dahil, tek başına geçer)
 
 Knip `tests/**` dosyalarını proje sayar: testten içe aktarılan dışa aktarım "kullanılmış"tır. Her parça, yeni dışa aktarımlarını ve bağımlılıklarını kendi testinden kullanır.

@@ -17,15 +17,11 @@ describe("ADR-0015 §3 (B6): isDue — a 60 s tour, never one long timer", () =>
   it("runs at the daily time and not again the same day", () => {
     expect(due("2026-12-17T00:00:30Z", "2026-12-16T00:01:00Z", "2026-12-16T00:00:30Z")).toBe(true);
     // Same day 03:01, after the 03:00 run: no second run.
-    expect(due("2026-12-17T00:01:00Z", "2026-12-17T00:00:40Z", "2026-12-17T00:00:30Z")).toBe(
-      false,
-    );
+    expect(due("2026-12-17T00:01:00Z", "2026-12-17T00:00:40Z", "2026-12-17T00:00:30Z")).toBe(false);
   });
 
   it("is not due before the daily time when yesterday's run succeeded", () => {
-    expect(due("2026-12-17T23:59:00Z", "2026-12-17T00:01:00Z", "2026-12-17T00:00:30Z")).toBe(
-      false,
-    );
+    expect(due("2026-12-17T23:59:00Z", "2026-12-17T00:01:00Z", "2026-12-17T00:00:30Z")).toBe(false);
   });
 
   it("a clock jump from 02:59 to 09:00 next day gives exactly one catch-up run", () => {
@@ -34,30 +30,28 @@ describe("ADR-0015 §3 (B6): isDue — a 60 s tour, never one long timer", () =>
     const after = "2026-12-18T06:00:00Z"; // 09:00 local on the 18th
     expect(due(after, "2026-12-16T00:01:00Z", "2026-12-16T00:00:30Z")).toBe(true);
     // The catch-up run is recorded at 09:00; the next tour a minute later does not run again.
-    expect(due("2026-12-18T06:01:00Z", "2026-12-18T06:00:40Z", "2026-12-18T06:00:00Z")).toBe(
-      false,
-    );
+    expect(due("2026-12-18T06:01:00Z", "2026-12-18T06:00:40Z", "2026-12-18T06:00:00Z")).toBe(false);
   });
 
   it("at start-up a last success older than 24 h runs at once (catch-up)", () => {
-    expect(due("2026-12-17T12:00:00Z", "2026-12-16T11:00:00Z", "2026-12-17T00:00:10Z")).toBe(
-      true,
-    );
+    expect(due("2026-12-17T12:00:00Z", "2026-12-16T11:00:00Z", "2026-12-17T00:00:10Z")).toBe(true);
     expect(due("2026-12-17T12:00:00Z", null, null)).toBe(true);
   });
 
   it("a failed catch-up is retried after an hour, not on every tour", () => {
-    expect(due("2026-12-17T12:30:00Z", "2026-12-16T00:01:00Z", "2026-12-17T12:00:00Z")).toBe(
-      false,
-    );
-    expect(due("2026-12-17T13:00:00Z", "2026-12-16T00:01:00Z", "2026-12-17T12:00:00Z")).toBe(
-      true,
-    );
+    expect(due("2026-12-17T12:30:00Z", "2026-12-16T00:01:00Z", "2026-12-17T12:00:00Z")).toBe(false);
+    expect(due("2026-12-17T13:00:00Z", "2026-12-16T00:01:00Z", "2026-12-17T12:00:00Z")).toBe(true);
   });
 
   it("refuses a daily time that is not HH:MM", () => {
     expect(() =>
-      isDue({ now: at("2026-12-17T00:00:00Z"), lastSuccessAt: null, lastAttemptAt: null, dailyAt: "3am", timeZone: TZ }),
+      isDue({
+        now: at("2026-12-17T00:00:00Z"),
+        lastSuccessAt: null,
+        lastAttemptAt: null,
+        dailyAt: "3am",
+        timeZone: TZ,
+      }),
     ).toThrow(/dailyAt/);
   });
 });
@@ -66,7 +60,9 @@ const b = (stamp: string, ok: boolean): LocalBackup => ({ stamp, ok });
 
 describe("AC22.9: the newest successful local backup is never pruned", () => {
   it("keeps the newest `keep` backups and prunes the older ones", () => {
-    const list = ["20261210T000000Z", "20261211T000000Z", "20261212T000000Z"].map((s) => b(s, true));
+    const list = ["20261210T000000Z", "20261211T000000Z", "20261212T000000Z"].map((s) =>
+      b(s, true),
+    );
     expect(selectLocalPrune(list, 2)).toEqual(["20261210T000000Z"]);
   });
 
@@ -86,7 +82,11 @@ describe("AC22.9: the newest successful local backup is never pruned", () => {
   });
 
   it("input order does not matter", () => {
-    const list = [b("20261212T000000Z", true), b("20261210T000000Z", true), b("20261211T000000Z", true)];
+    const list = [
+      b("20261212T000000Z", true),
+      b("20261210T000000Z", true),
+      b("20261211T000000Z", true),
+    ];
     expect(selectLocalPrune(list, 1).sort()).toEqual(["20261210T000000Z", "20261211T000000Z"]);
   });
 });
