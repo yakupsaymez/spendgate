@@ -723,6 +723,20 @@ D1, D2 ve D3 onaylandı. Beş ayrıntının yanıtı:
   - RUNBOOK: `input` alanı, `worker_failing` satırı, tek yoklama, sınır.
   - DATA.md `:36`: `ops`'un koşu sonrası nabzı (madde 10).
 
+## Devam noktası (2026-12-18, D1 sonrası)
+
+- **D1:** `c4f4bad` (izleme) + `93ae71d` (Biome). Pre-commit tam kapı yeşil: 1440 geçti, 1 atlandı. `biome check .` uyarı vermiyor. Çalışma ağacı temiz.
+- **D2'nin ilk adımı:** önce yalnız taşıma. `src/db/ops-run.ts` (290 satır) içindeki `certCheck` (`:140-152`, ADR-0015 §7) yeni `src/db/ops-cert.ts`'e taşınır.
+  - Taşıma `tests/ops-run.test.ts` yeşilken yapılır, içerik değişmez.
+  - Ardından madde 5'in kırmızı testi (saatlik sertifika denetimi) gelir. Sonra sırayla 2(a), 2(b), 7 ve 6, her biri önce kırmızı testle.
+  - `tests/ops-run.test.ts` 270 satır; yeni testler 350'yi aşacaksa yeni bir test dosyasına girer.
+- **Onaylı beş ayrıntı** ("İnceleme — kararlar", "Onay"):
+  1. `ops` `backups/ops/`'a yazar; K1'in yolu `backups/ops/OFFSITE-SHA256SUMS`.
+  2. Koşu kaydı `<stamp>.result.json`, içerik `{status, offsite}`.
+  3. Budama yükleme düşünce de koşar. Son `BACKUP_LOCAL_KEEP` kopya ve en son başarılı yedek her zaman kalır; ADR-0015 ve RUNBOOK bunu açıkça yazar.
+  4. Nesne adı `BACKUP_S3_OBJECT_KEY` (varsayılan `spendgate/backup.tar.age`); livecheck değeri betikten sabit `livecheck/backup.tar.age`.
+  5. Varsayılan proje koruması yalnız çakışan kaynağa uygulanır. Kaynak D3'te koddan ve compose config'ten doğrulanır; büyük ihtimalle `--tls`'in 80/443'üdür. Çakışma bulunmazsa koruma yalnız `--tls`'e uygulanır.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
