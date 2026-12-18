@@ -1012,6 +1012,133 @@ D3 onaylandı. Port düzeyindeki koruma doğru karar. D3b yeni bir oturumda yap�
      - Son satır: `restore-drill: PASS -> backups/20261218T132437Z`. Bu elle alınmış tatbikat yedeğidir; `backups/ops/`'a dokunulmadı.
 - **Sıradaki adım (ürün sahibi söyleyince):** `gate-runner` + `adversarial-reviewer` ile yeniden inceleme → ■ DUR #3. `.env`'e ikinci Healthchecks denetimi (`LIVECHECK_HEARTBEAT_URL`) hâlâ gerekir.
 
+## Yeniden inceleme (2026-12-18)
+
+Kapsam `8d02793..a739a93`: D1, D2, D3 ve D3b. Bu bölümde düzeltme yapılmadı. Bulguların kanıt satırları elle doğrulandı: Ö1, D-a, D-b, D-c (yalnız `127.0.0.1` ve hata mesajı), D-d, D-e.
+
+### Kapı (`gate-runner`, `a739a93`)
+
+- **İlk koşu → çıkış 1.**
+  - vitest yeşildi: 1482 geçti, 1 atlandı.
+  - `test:replay`'de `tests/documents.test.ts`'ten 16 test düştü. Hepsi `tests/harness.ts:159` `uploadOk`'ta: `expected 401 to be 201`; ilki `expected 422 to be 201`, AC1.11 `expected 401 to be 403`.
+  - `eval:ci` ve `vite build` bu yüzden koşmadı.
+- **Neden: eşzamanlı koşu.** `adversarial-reviewer` aynı anda aynı `spendgate_test` veritabanında sekiz test dosyası koştu. Bunlar oturum tablolarını sıfırlayan suite'ler; 401'ler buradan gelir. Bu kod hatası değil, orkestrasyon hatasıdır: reviewer'a vitest koşma izni verildi.
+- **Tek başına ikinci koşu → çıkış 0.**
+  - vitest: 1482 geçti, 1 atlandı.
+  - `check-skips`: 7/7. `check-product-refs`: 178 kural. `check-boundaries`: 363 dosya + 11 stil dosyası.
+  - `biome check .`: 414 dosya, uyarı yok. `knip` temiz.
+  - `test:replay`: 34/34. `eval:ci` (7 vaka) ve `vite build` geçti.
+- `node scripts/check-skips.mjs --changed main` → çıkış 0 (28 değişen test dosyası).
+
+### Kritik
+
+Yok.
+
+### Önemli
+
+**Ö1. Üretimde geçerli ama yanlış bir nesne adı (`livecheck/…` ya da başka bir önek) sessizce kabul edilir.**
+- Kanıt:
+  - `src/db/ops-run.ts:64-67`: `z.string().refine(isObjectKey).default(OBJECT_KEY)`.
+  - `src/db/offsite.ts:34-35`: `isObjectKey` yalnız biçime bakar.
+  - `docker-compose.yml:135`: `BACKUP_S3_OBJECT_KEY: ${BACKUP_S3_OBJECT_KEY:-}`, yani değer `.env`'den gelir.
+  - `src/db/ops-run.ts:282`: `ops.start` adı loglamaz.
+  - `scripts/restore-offsite.sh:39`: `KEY="spendgate/backup.tar.age"`.
+- Bozuk biçimli ad güvenlidir: `config_error` olur, `lastSuccessAt` korunur, izleme eşikte `stale_backup` verir.
+- `.env`'de `BACKUP_S3_OBJECT_KEY=livecheck/backup.tar.age` olursa:
+  1. Üretim livecheck nesnesine yazar.
+  2. Sonraki `--livecheck up --ops`, boş kurulumun yedeğini aynı ada "current" olarak yükler.
+  3. Varsayılan `restore-offsite.sh`, uyarı vermeden eski `spendgate/…` sürümünü indirir. `checkMeta` nesneyi yalnız kendi meta verisiyle karşılaştırdığı için geçer.
+  4. İzleme koşul açmaz, nabız sürer.
+- Varsayılandan farklı başka geçerli adlarda da 3. adım geçerlidir: varsayılan geri dönüş yanlış nesneyi indirir.
+- Ters yön kapalı: livecheck üretimin nesnesine yazamaz (`scripts/livecheck-env.mjs:8`, sabit ad; `scripts/smoke.mjs:55-60` kabuktan yalnız `PATH`, `HOME` ve `DOCKER_*` geçirir).
+- Olasılık düşük (operatör hatası), etkisi sessiz. Test yok.
+
+### Düşük
+
+**D-a. `lock.check()` ile `BEGIN` arasında pencere.**
+- Kanıt: `src/db/backup-snapshot.ts:126-127`: `await lock.check();` ve hemen ardından `lock.sql.begin(...)`.
+- `check` döndükten sonra ve `BEGIN` gönderilmeden bağlantı kopar da postgres.js sessizce yeniden bağlanırsa, işlem kilitsiz yeni bir backend'de başlar.
+- Pencere mikrosaniyelerle ölçülür. Test (`tests/backup-snapshot.test.ts:171`, `afterLock` dikişi) yalnız `check`'ten önceki kopuşu sınar.
+- Reviewer önerisi: pid denetimi işlemin ilk sorgusu olsun (`tx` içinde `pg_backend_pid()` ile `lock.pid` karşılaştırılır).
+- `max_lifetime: null` doğru çalışıyor: `node_modules/postgres/src/pool.js:578-579` değer null iken yenileme zamanlayıcısı kurmaz.
+
+**D-b. İleri tarihli damga (saat geri alınınca) budamayı ve zamanlamayı bozar.**
+- Kanıt: `src/domain/backup-policy.ts:72-73`: sıralama metin olarak (`b.stamp.localeCompare(a.stamp)`), en son başarılı da buna göre seçiliyor (`newestFirst.find((x) => x.ok)`).
+- Saat ileri tarihliyken `ok` damgalı bir kopya alındıysa, saat düzelince o kopya kalıcı olarak "en son başarılı" sayılır.
+  - `BACKUP_LOCAL_KEEP` 0 ya da 1 ise her gerçek başarılı koşu, kendi bitişinde budanır.
+  - Varsayılan 7 ile aynı şey, en az 7 ileri tarihli kopya varken olur.
+- Aynı kökten:
+  - `isDue` (`:45-52`) ileri tarihli `lastAttemptAt` ile saat yetişene kadar koşu başlatmaz.
+  - İzlemede yaş negatif çıktığı için `stale_backup` açılmaz.
+- `isCertCheckDue` bu durumu ele alıyor (`age < 0`); `isDue` ve `selectLocalPrune` almıyor. Test yok.
+- B6 (uyku ve saat sıçraması) kapsamıyla ilgilidir. Kısmen D2'den önce de vardı.
+
+**D-c. Port koruması: kapsam tam, sınırları belgeyle tam örtüşmüyor.**
+- Denetlenen portlar:
+  - Düz livecheck: yalnız API (postgres ve mailpit `!reset []`).
+  - `--tls`: API, Mailpit ve vekilin 80/443'ü.
+  - `--ops` port eklemez.
+  - `--tls` olmadan `--mail-port` yok sayılır; Mailpit zaten yayınlanmıyor.
+- Atlanan port yok. Yapılandırma, `up` ile aynı `-f`, `--profile` ve ortamla okunuyor (`scripts/smoke.mjs:76-81`).
+- Sınırlar:
+  1. `portTaken` yalnız `127.0.0.1`'e bağlanır (`scripts/smoke-livecheck.mjs:96`). 80/443 her arabirimde yayınlanır, bu yüzden yalnız LAN IP'sine ya da IPv6'ya bağlı bir dinleyici kaçar. O durumda compose eskisi gibi bağlama hatasıyla düşer; sonuç güvenli.
+  2. Koruma kendi projesini ayırmıyor. Açık bir livecheck'i yeniden `up` etmek, kendi 3200'ü yüzünden reddedilir; çıkış yolu `down -v`'dir.
+  3. Hata mesajı (`:118-119`) 80/443 için de `--port/--mail-port` öneriyor, ama 80/443 ayarlanamaz.
+  4. PRODUCT X11, "başka portla kapatılmadan yanında kalkar" derken TLS istisnasını (80/443) yazmıyor. RUNBOOK ve ADR-0015 §4 bu istisnayı yazıyor.
+
+**D-d. `LIVECHECK_HEARTBEAT_URL`, `secret-scan`'in `SECRET_NAMES` listesinde yok.** `scripts/secret-scan.mjs:19-28` `HEARTBEAT_URL`'i içeriyor ama bu adı içermiyor; oysa `.env.example` adı gizli olarak işaretliyor. Gerçek bir sızıntı yolu görülmedi; tutarsızlık.
+
+**D-e. Gönderimden sonra `alerts.json` yazılamazsa aynı e-posta yeniden gider.** `src/server/monitor.ts:151-153`: hata dış `catch`'e düşer, sonraki tur aynı koşulu yeniden gönderir. Eskiden kalan bir sorun, gerileme değil.
+
+**D-f. `ALERT_SUBJECT_TAG`'in TLS birleşiminde geçtiği test edilmiyor.**
+- Yeni compose testi yalnız `docker-compose.livecheck.yml`'i okur.
+- Koddan doğru: `docker-compose.livecheck-tls.yml` `api.environment`'a dokunmuyor, değer devralınıyor.
+- Üretime geçemez: hiçbir compose dosyasında `env_file` yok, varsayılan compose adı geçirmez, `src/server/env.ts:115` yalnız `livecheck`'i kabul eder.
+
+### Sorulan noktalar
+
+- **Port koruması:** D-c.
+- **Budama:**
+  - **`result.json` yazılamazsa:** kopya başarısız sayılır, daha eski başarılı korunur (`src/db/ops-local.ts:69-71`, `:79-85`). `keep=0` ile yeni ve aslında sağlam kopya hemen budanır.
+  - **Yarım silme:** kayıtlar dizinden önce silinir (`:101-103`). Geride kalan kayıtsız dizin başarısız sayılır ve sonraki budamada gider.
+  - **`keep=0`:** izinli (`src/db/ops-run.ts:60`, `int(0, 365, 7)`). En son başarılı, silinecekler listesine hiç girmez (`src/domain/backup-policy.ts:77`; `tests/backup-policy.test.ts:84`). Başarısız bir koşunun budaması da onu silemez.
+  - **İstisna:** ileri tarihli damga (D-b).
+- **Kilit:** D-a.
+- **İzleme:**
+  - Okunamayan girdi bastırma kaydını korur (`src/domain/monitor.ts:85-88`): ikinci e-posta gitmez, okunamayan koşul yeni e-posta da açmaz. `logged` ve `notified` aynı kuralla güncellenir.
+  - `probing` takılı kalamaz: `probeOnce` hatayı yakalar, `finally` değişkeni sıfırlar, `verify` SMTP zaman aşımlarıyla sınırlıdır.
+  - Tur ile yoklama `probeState` üzerinde yarışabilir ama zararsızdır: en kötü `lastOkAt` `verify` süresi kadar geri gider.
+- **Nesne adı:** Ö1.
+- **D3b taşımaları:** gerçekten yalnız taşıma.
+  - `src/server/monitor-state.ts`'teki dokuz fonksiyon, `06049f4:src/server/monitor.ts` ile birebir aynı.
+  - `tests/restore-check-reader.test.ts`'e silinen satırların tamamı geçti.
+
+### Önceki 10 bulgu
+
+| # | Sonuç | Kanıt |
+|---|---|---|
+| 1 | Kapandı | `src/server/monitor.ts:113-139`, `src/domain/monitor.ts:42-48, 80-89`; `tests/monitor-inputs.test.ts:73, 92, 104` |
+| 2 | Kapandı (kalan risk: D-b) | `docker-compose.yml:147-148`, `src/db/ops-local.ts:58-106`, `src/domain/backup-policy.ts:71-78`; `tests/ops-prune.test.ts:88, 115`, `tests/backup-policy.test.ts:74, 84` |
+| 3 | Kapandı (ters yön açık: Ö1) | `scripts/livecheck-env.mjs:8, 61-64`, port koruması; `tests/livecheck-ops.test.ts` |
+| 4 | Yalnız belgede (onaylı) | ADR-0015 §7, bilinen sınır |
+| 5 | Kapandı | `src/db/ops-cert.ts:43-55`, `src/db/ops-run.ts:253`, `src/domain/backup-policy.ts:58-62`; `tests/ops-cert.test.ts:76, 94` |
+| 6 | Kapandı (küçük pencere: D-a) | `src/db/ops-lock.ts:34`, `src/db/backup-snapshot.ts:126`; `tests/backup-snapshot.test.ts:171, 193` |
+| 7 | Kapandı | `src/db/ops-local.ts:52, 101-103, 108-115`; `tests/ops-prune.test.ts:88, 133` |
+| 8 | Yalnız belgede (onaylı) | ADR-0015 §4, bilinen sınır ve "no line" sonucu |
+| 9 | Kapandı | `src/server/monitor.ts:186-193`; `tests/monitor-inputs.test.ts:123` |
+| 10 | Kapandı | `docs/DATA.md`, nabız satırı |
+| Biome | Kapandı | `biome check .` uyarı vermiyor |
+
+### Doğrulanamayanlar
+
+- Mutasyon sonuçları bu dosyadaki kayıtlardan alındı; yeniden koşulmadı.
+- `tests/backup-snapshot.test.ts` reviewer tarafından koşulmadı (tek başına kapıda yeşil).
+- Port koruması gerçek Docker ile yalnız boş 3200 durumunda denendi ("D3b — durum"); dolu port ve TLS birleşimleri yalnız sahte `docker` ile sınandı.
+
+### Sıradaki adım
+
+■ DUR #3: ürün sahibi Ö1 ve D-a…D-f için karar verir (düzelt, belgele ya da `idea` olarak park et).
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
