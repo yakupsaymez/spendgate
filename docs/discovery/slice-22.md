@@ -1359,6 +1359,10 @@ Hesap adımları ve `.env` ürün sahibince tamamlandı. Değerler bu dosyaya ya
   - Bu dosyada B4 ve "Rev. 1'den hâlâ geçerli olanlar"daki USB cümleleri tarihsel plandır; değişmez.
 - **C9:** "Stok `age` ile `restore-offsite.sh`" maddesi "Passwords'ten alınan kimlikle restore" olur.
 - **Governance → compliance (B2 kovası):** ADR-0015 §4 "Kilit" (`:35`), "Sınır (K2)", "Canlı kontrol öneki" (`:39`); RUNBOOK `:78`, `:162`; `.env.example` `:76`. PRODUCT X11 (CI'daki MinIO) governance'ta kalır.
+- **PRODUCT X15 (ürün sahibi kararı, C5b düzeltmesi):** "kilit ve checksum başlığı göndermez" yerine "`x-amz-checksum-sha256` gönderir (B2 varsayılan saklamalı kovada zorunlu), kilit başlığı göndermez". Davranış değiştiği için PR'da "PRODUCT: değişmedi" satırı yazılmaz; `product-sync` bu değişiklikle karşılanır.
+- **Bu dosyanın ön koşul satırları:**
+  - G22.1 (`:9`): "varsayılan saklama governance 30 gün" → compliance 30 gün (kapanış kuralı 2).
+  - G22.2 (`:10`): `age-keygen -o /Volumes/<USB>/…` → anahtar projenin `age-encryption` kütüphanesiyle bellekte üretildi, diske yazılmadı; özel anahtar Apple Passwords'te ve kâğıtta ("■ DUR #3 — sonuç").
 - **Kod (not):** `scripts/restore-offsite.sh:6`, `:12` yorumları ve `:51` hata mesajı ("is the USB mounted?") USB der. Kapanış kuralı 1 gereği kod turu açılmaz; ürün sahibi karar verir.
 
 ## C5b — durum (2026-12-18)
@@ -1455,6 +1459,44 @@ Kapanış kuralı 1: canlıda düşen AC'nin yalnız bu düzeltmesi. Öncesinde 
 ### Sıradaki adım
 
 ■ DUR: C6b'ye ürün sahibi söyleyince geçilir.
+
+**Kabul (ürün sahibi, 2026-12-18):** C5b düzeltmesi kabul edildi. PRODUCT X15 son belge commit'inde düzeltilir (yukarıdaki liste).
+
+## Devam noktası (C6b öncesi)
+
+- **HEAD:** `f55b399` ("C5b — düzeltme"); düzeltme kodu `45cc94c`, RUNBOOK #126 `a55fbe1`. Bu bölüm ondan sonraki keşif commit'indedir. Çalışma ağacı temiz.
+- **Kapı (`45cc94c`, tek başına):** `npm run check` çıkış 0; 1489 geçti, 1 atlandı; `test:replay` 34/34. `npm run smoke` çıkış 0. Sonraki commit'lerin pre-commit kapıları aynı sayılarla geçti.
+- **Kapanan:** G22.1, K22.2. **Açık:** G22.2 ve G22.4 (KALAN), C6b, C9, son belge commit'i.
+- **C6b yeni oturumda yapılır** (ürün sahibi kararı). `check` ve `test:e2e` koşmazken (E5); gizli değerler basılmaz.
+
+### C6b adımları
+
+1. **Ön denetim:** `docker compose -p spendgate ps` ve `-p spendgate-livecheck ps`; açık bir livecheck varsa önce `--livecheck down` (#106 koruması `up`'ı reddeder). Port 3200 boş olmalı, doluysa `--port N`.
+2. **Kalkış:** `npm run smoke -- --livecheck up --ops` (`--tls` olmadan; sertifika koşulu "yapılandırılmamış" kalır). `.env`'den yalnız allowlist'in 13 adı okunur. Eksik ad varsa hiçbir şey kalkmadan adlar basılır.
+   - Beklenen: `/healthz`'te `heartbeat:"configured"`, `alerts:"configured"`, `offsite:"configured"`; API açılış logunda `external heartbeat: none` olmamalı.
+3. **İlk gerçek yükleme:** `ops`'ta kayıt yok, ilk tur hemen koşar (`isDue`). `docker compose -p spendgate-livecheck logs ops` içinde yükleme satırı ve `ops.heartbeat`.
+   - B2'de `livecheck/backup.tar.age` sürümü: `versionId`, boyut (sunucu anahtarıyla sürüm listesi, C5b betiğinin deseniyle). Üretimin `spendgate/backup.tar.age` adı oluşmamalı.
+   - Livecheck'in `backups` hacminde `<stamp>/`, `<stamp>.result.json` (`status:"ok"`), `<stamp>.offsite.json`, `OFFSITE-SHA256SUMS`.
+4. **Nabız yeşil:** izleme turu 5 dk'da bir GET atar. Healthchecks'te "Savak Live Check" denetimi yeşile döner; zaman not edilir.
+5. **Uyarıyı tetikleme (`worker_failing`):** `docker compose -p spendgate-livecheck stop postgres`.
+   - İşçi 60 sn'de bir döner (`WORKER_INTERVAL_MS` varsayılanı, `src/server/env.ts:130`); 3 hatalı tur (`MONITOR_WORKER_FAILED_TOURS`) koşulu açar, izleme turu (5 dk) e-postayı gönderir. Beklenen: durdurmadan yaklaşık 3–10 dk sonra tek e-posta, konu `SpendGate alert [livecheck]: worker_failing`. Koşul açıkken nabız atılmaz.
+   - Aynı arıza için ikinci e-posta gitmemeli (en az iki tur daha beklenir).
+   - `docker compose -p spendgate-livecheck start postgres`: ilk hatasız turda koşul kapanır, nabız döner.
+   - İsteğe bağlı: koşul kapandıktan sonra yeniden tetiklemek yeni bir e-posta üretmeli (AC22.6).
+6. **Yığın durunca alarm:** `npm run smoke -- --livecheck down`. "Savak Live Check" süre (30 dk) ve tolerans dolunca kırmızıya döner, alarm ürün sahibinin kişisel adresine gider. Zaman not edilir (son nabız → alarm).
+7. **Gmail 24 saat denetimi (B7):** C6b'nin kalkış zamanından en az 24 saat sonra, C9'da. Gmail güvenlik sayfasında kilit ya da şüpheli giriş uyarısı olmamalı. Kalkış zamanı C6b durumuna yazılır, denetim zamanı oradan hesaplanır.
+   - Not: livecheck 6. adımda iner; yoklama (60 dk'da bir giriş) yalnız yığın açıkken sürer. 24 saatlik giriş deseni isteniyorsa yığın C9'a kadar açık bırakılır ve 6. adım C9'a kayar. Karar ürün sahibinindir.
+
+### Ürün sahibinden istenecek gözlemler
+
+- **Gelen kutusu (`savak.spendgate@gmail.com`):** uyarı e-postalarının sayısı, konusu ve geliş saati; gövde yalnız koşul adını, sayıyı ve zamanı taşımalı. Spam klasörü de denetlenir.
+- **Telefon bildirimi:** uyarı e-postası telefona bildirim olarak düştü mü, saati.
+- **Healthchecks:** "Savak Live Check" durumu (yeşil zamanı, son ping, kırmızıya dönüş zamanı) ve alarmın kişisel adrese gelip gelmediği. Üretim denetimi (`HEARTBEAT_URL`) bu sırada hiç ping almamalı.
+- **B2 web arayüzü (isteğe bağlı):** `livecheck/backup.tar.age` sürümü ve kilit bitiş tarihi.
+
+### C6b'den sonra
+
+C6b durumu commit'lenir ve G22.4'ün KALAN'ı kapanır. Sonra C9 (geri yükleme anahtarı ve özel anahtar gerektiren adımlar ürün sahibine kopyalanabilir komutlarla verilir, uzunluk korumalı), son belge commit'i, `/slice-finish`.
 
 ## Tuhaflıklar
 
