@@ -1,16 +1,13 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { once } from "node:events";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateX25519Identity, identityToRecipient } from "age-encryption";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BACKUP_FILES, decryptBackup, encryptBackup, OBJECT_KEY } from "../src/db/offsite";
-import { type OffsiteReader, s3Reader } from "../src/db/offsite-reader";
+import type { OffsiteReader } from "../src/db/offsite-reader";
 import { runOnce } from "../src/db/ops-run";
 import { restoreCheck } from "../src/db/restore-check";
 import { netInvoice } from "./fixtures";
@@ -30,8 +27,10 @@ const SIX = ["sums", "pg_restore", "archive", "manifest", "migrations", "healthz
 
 function fakeReader(bytes: Buffer, meta: { sha256?: string; stamp?: string } = {}) {
   let downloads = 0;
+  const keys: string[] = [];
   const reader: OffsiteReader = {
-    async head(_key, versionId) {
+    async head(key, versionId) {
+      keys.push(key);
       return {
         versionId: versionId ?? "v-current",
         size: bytes.length,
@@ -39,12 +38,13 @@ function fakeReader(bytes: Buffer, meta: { sha256?: string; stamp?: string } = {
         stamp: meta.stamp ?? STAMP,
       };
     },
-    async download(_key, _versionId, file) {
+    async download(key, _versionId, file) {
+      keys.push(key);
       downloads += 1;
       writeFileSync(file, bytes, { flag: "wx" });
     },
   };
-  return { reader, downloads: () => downloads };
+  return { reader, downloads: () => downloads, keys: () => keys };
 }
 
 describe("restore check (AC22.5)", () => {
@@ -170,6 +170,16 @@ describe("restore check (AC22.5)", () => {
     expect(await targetExists()).toBe(false);
   }, 60_000);
 
+  it("reads production's object unless a name is given, and the named object when it is (D3b)", async () => {
+    const plain = fakeReader(cipher);
+    await expect(run(plain.reader).promise).resolves.toMatchObject({ stamp: STAMP });
+    expect(plain.keys()).toEqual([OBJECT_KEY, OBJECT_KEY]);
+    const named = fakeReader(cipher);
+    const r = run(named.reader, { key: "livecheck/backup.tar.age" });
+    await expect(r.promise).resolves.toMatchObject({ stamp: STAMP });
+    expect(named.keys()).toEqual(["livecheck/backup.tar.age", "livecheck/backup.tar.age"]);
+  }, 120_000);
+
   it("downloads a given version", async () => {
     const r = run(fakeReader(cipher).reader, { versionId: "v-older" });
     await expect(r.promise).resolves.toEqual({ stamp: STAMP, versionId: "v-older" });
@@ -245,74 +255,4 @@ describe("restore check (AC22.5)", () => {
     await expect(r.promise).rejects.toMatchObject({ step: "healthz" });
     expect(await targetExists()).toBe(false);
   }, 60_000);
-});
-
-describe("restore-check CLI (C7 part 3, the smoke's entry point)", () => {
-  it("names the missing variables only and exits 2 before touching anything", () => {
-    const res = spawnSync("npx", ["tsx", "src/db/restore-check.ts"], {
-      encoding: "utf8",
-      env: {
-        PATH: process.env.PATH,
-        HOME: process.env.HOME,
-        DATABASE_URL: "postgres://u:db-secret-value@127.0.0.1:1/x",
-        RESTORE_S3_SECRET_ACCESS_KEY: "s3-secret-value",
-      },
-    });
-    expect(res.status).toBe(2);
-    for (const name of [
-      "RESTORE_S3_ENDPOINT",
-      "RESTORE_S3_ACCESS_KEY_ID",
-      "RESTORE_AGE_IDENTITY",
-    ]) {
-      expect(res.stderr).toContain(name);
-    }
-    expect(`${res.stdout}${res.stderr}`).not.toMatch(/db-secret-value|s3-secret-value/);
-  });
-});
-
-describe("S3 reader: HEAD and GET of one version on a loopback server (B4)", () => {
-  const seen: { method?: string; url?: string }[] = [];
-  const body = Buffer.from("age-encryption.org/v1 fake container");
-  const server = createServer((req, res) => {
-    seen.push({ method: req.method, url: req.url });
-    const headers = {
-      "x-amz-version-id": "ver-7",
-      "x-amz-meta-sha256": sha256(body),
-      "x-amz-meta-stamp": STAMP,
-      "content-length": String(body.length),
-      etag: '"e"',
-    };
-    res.writeHead(200, headers).end(req.method === "GET" ? body : undefined);
-  });
-  const cfg = {
-    region: "eu-central-003",
-    bucket: "spendgate-test",
-    accessKeyId: "placeholder-read-id",
-    secretAccessKey: "placeholder-read-secret",
-  };
-  let endpoint = "";
-  beforeAll(async () => {
-    server.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  });
-  afterAll(() => server.close());
-
-  it("reads versionId, size and the two metadata fields, then downloads that version", async () => {
-    const reader = s3Reader({ ...cfg, endpoint });
-    expect(await reader.head(OBJECT_KEY, "ver-7")).toEqual({
-      versionId: "ver-7",
-      size: body.length,
-      sha256: sha256(body),
-      stamp: STAMP,
-    });
-    const file = join(mkdtempSync(join(tmpdir(), "spendgate-s3r-")), "c.age");
-    await reader.download(OBJECT_KEY, "ver-7", file);
-    expect(readFileSync(file).equals(body)).toBe(true);
-    for (const s of seen) {
-      expect(s.url?.split("?")[0]).toBe(`/${cfg.bucket}/${OBJECT_KEY}`);
-      expect(s.url).toContain("versionId=ver-7");
-    }
-    expect(seen.map((s) => s.method)).toEqual(["HEAD", "GET"]);
-  });
 });

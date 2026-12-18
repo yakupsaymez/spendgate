@@ -60,6 +60,8 @@ type MonitorConfig = {
   opsStateDir: string;
   /** `monitor_state`: the start record and the notified conditions. */
   stateDir: string;
+  /** #124: a live check's alerts say so in the subject; never set in production. */
+  subjectTag: "livecheck" | undefined;
 };
 
 const TEST_ORIGIN = "http://localhost:5174";
@@ -109,6 +111,8 @@ const schema = z.object({
   ALERT_SMTP_FROM: optional,
   ALERT_SMTP_ALLOW_PLAINTEXT: flag,
   ALERT_EMAIL_TO: optional,
+  // #124: fixed by docker-compose.livecheck.yml; the default compose never passes it.
+  ALERT_SUBJECT_TAG: z.preprocess(blankToUndefined, z.enum(["livecheck"]).optional()),
   // ADR-0015 §5, §6: the message names the variable only; the URL is a secret.
   HEARTBEAT_URL: z.preprocess(
     blankToUndefined,
@@ -241,6 +245,7 @@ export function loadEnv(raw: Record<string, string | undefined>): AppEnv {
       workerFailedToursLimit: e.MONITOR_WORKER_FAILED_TOURS,
       opsStateDir: e.OPS_STATE_DIR,
       stateDir: e.MONITOR_STATE_DIR,
+      subjectTag: e.ALERT_SUBJECT_TAG,
     },
   };
   if (e.NODE_ENV === "test") {

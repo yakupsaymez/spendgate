@@ -112,6 +112,14 @@ describe("monitor inputs read one by one (review 1) and a single probe (review 9
     });
   });
 
+  it("tags the subject of a live check's alert; production's subject has no tag (#124)", async () => {
+    await monitor({ deadLetters: async () => 1, subjectTag: "livecheck" }).tour();
+    expect(subjects()).toEqual(["Subject: SpendGate alert [livecheck]: dead_letters"]);
+    rmSync(monitorDir(), { recursive: true, force: true });
+    await monitor({ deadLetters: async () => 1 }).tour();
+    expect(subjects().at(-1)).toBe("Subject: SpendGate alert: dead_letters");
+  });
+
   it("never runs two probes at once: a slow verify is not joined by the 30 s timer", async () => {
     const sockets: Socket[] = [];
     const silent = createNetServer((s) => void sockets.push(s));

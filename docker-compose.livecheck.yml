@@ -10,6 +10,10 @@ services:
     image: spendgate:smoke
   api:
     image: spendgate:smoke
+    # #124: a live check's alerts are told apart from production's by subject. Fixed here, never
+    # from .env; the default compose does not pass the name.
+    environment:
+      ALERT_SUBJECT_TAG: livecheck
     volumes: !override
       - storage:/app/var/storage
       - ops_state:/app/var/ops:ro

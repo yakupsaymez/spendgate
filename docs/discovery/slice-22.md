@@ -954,6 +954,46 @@ D3 onaylandı. Port düzeyindeki koruma doğru karar. D3b yeni bir oturumda yap�
   - Ardından `gate-runner` + `adversarial-reviewer` ile yeniden inceleme, sonra ■ DUR #3.
   - `.env`'e ikinci Healthchecks denetimi (`LIVECHECK_HEARTBEAT_URL`) gerekir.
 
+## D3b — sapma
+
+- **Madde 1, kırmızı yok.** `restoreCheck`'in `key` seçeneği D3'te yazılmıştı. Bu yüzden yeni test bugünkü koda karşı yeşildir ve bir koruma testidir; ayırt ediciliği mutasyonla gösterildi ("D3b — durum").
+  - Test tek bir `it`'tir: ad verilmeyince `head` ve `download` üretimin adını, `livecheck/backup.tar.age` verilince o adı alır. Sahte okuyucu çağrılan adları kaydeder (`keys()`).
+- **Madde 1, taşıma.** `tests/restore-check.test.ts` 318 satırdı. CLI bloğu ile S3 okuyucu bloğu, yalnız taşıma ile yeni `tests/restore-check-reader.test.ts`'e alındı. `STAMP` ve `sha256` iki satırlık sabitler olarak oraya kopyalandı. Taşımadan sonra iki dosya yeşil kaldı (13 test, taşımadan önceki sayı). Taşımadan sonra 245 ve 86 satır; yeni testle `restore-check.test.ts` 258.
+- **Madde 2, etiketin yolu (koddan).**
+  - İzleme API sürecindedir (`src/server/index.ts`, `createMonitor({...env.monitor})`), `ops`'ta değildir. Etiket bu yüzden API'nin ortamından gelir.
+  - Yeni ad `ALERT_SUBJECT_TAG`'dir ve `src/server/env.ts`'te `z.enum(["livecheck"])` olarak tanımlıdır. Kabul edilen tek değer `livecheck`'tir; başka değer API'yi açılışta adıyla durdurur, boş değer yok sayılır. Değer `monitor.subjectTag`'e girer.
+  - Değer `docker-compose.livecheck.yml`'deki `api.environment`'ta sabit bir değişmezdir (`ALERT_SUBJECT_TAG: livecheck`); `${…}` yoktur, yani yorumlanmaz. `--tls` yığını bu dosyanın üstüne kurulduğu için etiketi taşır.
+  - "Betikten sabit" kararı böyle uygulandı: değer betiğin seçtiği livecheck override dosyasındadır, `scripts/livecheck-env.mjs`'te değildir. Gerekçe: compose'un geçirmesi için varsayılan `docker-compose.yml`'e `${ALERT_SUBJECT_TAG:-}` satırı eklemek gerekirdi; bu satır üretimin `.env`'inden değer almayı mümkün kılardı.
+  - Varsayılan compose ve smoke bu adı geçirmez; üretimin konusu `SpendGate alert: <koşul>` olarak kalır.
+  - `--ops`'suz livecheck'te de etiket vardır, ama orada `ALERT_CHANNEL=disabled` olduğu için e-posta gitmez.
+  - Konu biçimi: `SpendGate alert [livecheck]: <koşul>`.
+- **Madde 2, boyut (Pre-Feature).** `src/server/monitor.ts` 315 satırdı. Durum dosyası yardımcıları (`readJson`, `startedAt`, `readIds`/`writeIds`, `writeHealth`, `readBackup`, `readCert`) testler yeşilken yalnız taşıma ile yeni `src/server/monitor-state.ts`'e alındı. İzleme testleri taşımadan önce ve sonra yeşildi (3 dosya, 25 test). Son boyutlar: `monitor.ts` 220, `monitor-state.ts` 114.
+- **Madde 2, yeni test dosyası.** `tests/env.test.ts` 321 satır olduğu için env testleri yeni `tests/env-alert-tag.test.ts`'e girdi.
+- **Compose testinde biçim.** `docker compose config --no-interpolate` override'lı birleşimde `environment`'ı `KEY=value` dizisi olarak verir, tek dosyada nesne olarak. Yeni compose testi iki biçimi de okur. İlk koşusu bu yüzden etiket eklendikten sonra da düştü; bu bir test hatasıydı ve kod değişmedi.
+
+## D3b — durum (2026-12-18)
+
+- **Madde 1:**
+  - Taşımadan önce ve sonra yeşil (13 test).
+  - Yeni test bugünkü koda karşı yeşil ("D3b — sapma").
+  - M1: `restoreCheck` `o.key`'i yok sayıp `OBJECT_KEY`'i kullanınca test düştü: `expected [ 'spendgate/backup.tar.age', …(1) ] to deeply equal [ 'livecheck/backup.tar.age', …(1) ]`. Geri alındı; `git diff src/` boş.
+- **Madde 2, kırmızılar** (uygulamadan önce, üç test):
+  - `tests/monitor-inputs.test.ts`: etiketli konu beklendi, `Subject: SpendGate alert: dead_letters` geldi (`expected [ Array(1) ] to deeply equal [ Array(1) ]`).
+  - `tests/env-alert-tag.test.ts`: `expected undefined to be 'livecheck'`.
+  - `tests/compose.test.ts`: `expected undefined to be 'livecheck'`.
+- **Madde 2, mutasyonlar** (iki partide, hepsi geri alındı; `git diff` ile kalıntı arandı, yok):
+  - Parti A:
+    - M2: konu etiketi yok sayınca izleme testi düştü.
+    - M3: `ALERT_SUBJECT_TAG` `z.string()`'e gevşeyince env testi düştü (`expected [Function] to throw an error`).
+  - Parti B:
+    - M4: env değeri `monitor`'a geçirilmeyince env testi düştü.
+    - M5: compose satırı silinince compose testi düştü.
+- **Belgeler:**
+  - PRODUCT X16: livecheck konusu, sabit etiket, tek değer.
+  - RUNBOOK: livecheck "Uyarı konusu (#124)".
+  - CLAUDE.md Commands: livecheck uyarı konusu.
+  - #124 PR ile kapanır.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
