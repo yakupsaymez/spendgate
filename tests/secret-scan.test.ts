@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import postgres from "postgres";
@@ -156,6 +156,8 @@ describe("secret-scan: inside the plain backups (AC22.3, plan answer 8)", () => 
     );
     execFileSync("tar", ["-czf", join(stamp, "files.tar.gz"), "-C", join(stamp, "files"), "."]);
     rmSync(join(stamp, "files"), { recursive: true });
+    // Review 2(a): ops writes its own copies to backups/ops/<stamp>.
+    cpSync(stamp, join(root, "backups", "ops", "20261217T040000Z"), { recursive: true });
   });
 
   afterAll(async () => {
@@ -173,5 +175,13 @@ describe("secret-scan: inside the plain backups (AC22.3, plan answer 8)", () => 
     expect(output).not.toContain("SMTP_PASS in backup");
     expect(output).not.toContain("ALERT_SMTP_PASS in backup");
     expect(output).not.toContain("UNLISTED_NAME");
+  });
+
+  it("scans ops' own copies in backups/ops/<stamp> as well (review 2(a))", () => {
+    const { res, output } = scan(root, ["--no-docker"], { PGPASSWORD });
+    expect(res.status).toBe(1);
+    expect(output).toContain("POSTGRES_PASSWORD in backup 20261217T040000Z");
+    expect(output).toContain("private key in backup 20261217T040000Z");
+    expect(output).not.toContain("in backup ops");
   });
 });

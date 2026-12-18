@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isDue, type LocalBackup, selectLocalPrune } from "../src/domain/backup-policy";
+import {
+  isCertCheckDue,
+  isDue,
+  type LocalBackup,
+  selectLocalPrune,
+} from "../src/domain/backup-policy";
 
 const TZ = "Europe/Istanbul";
 /** Istanbul is UTC+3 all year: 03:00 local is 00:00Z. */
@@ -88,5 +93,23 @@ describe("AC22.9: the newest successful local backup is never pruned", () => {
       b("20261211T000000Z", true),
     ];
     expect(selectLocalPrune(list, 1).sort()).toEqual(["20261210T000000Z", "20261211T000000Z"]);
+  });
+});
+
+describe("ADR-0015 §7 (review 5): the certificate is checked hourly, independent of the backup", () => {
+  const certDue = (now: string, last: string | null) =>
+    isCertCheckDue({ now: at(now), lastCheckedAt: last ? at(last) : null });
+
+  it("never checked → due", () => {
+    expect(certDue("2026-12-17T10:00:00Z", null)).toBe(true);
+  });
+
+  it("due an hour after the last check, not before", () => {
+    expect(certDue("2026-12-17T10:59:59Z", "2026-12-17T10:00:00Z")).toBe(false);
+    expect(certDue("2026-12-17T11:00:00Z", "2026-12-17T10:00:00Z")).toBe(true);
+  });
+
+  it("a check from the future (the clock stepped back) is not trusted: due (B6)", () => {
+    expect(certDue("2026-12-17T10:00:00Z", "2026-12-17T12:00:00Z")).toBe(true);
   });
 });

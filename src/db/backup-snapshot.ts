@@ -29,8 +29,11 @@ export type BackupOptions = {
 export type BackupResult =
   | { status: "complete" | "incomplete"; dir: string; manifest: BackupManifest; files: number }
   | { status: "locked"; dir: string };
-/** Test seam only: runs after the snapshot is exported, with the lock holder's backend pid. */
-export type BackupHooks = { afterSnapshot?: (pid: number) => Promise<void> };
+/** Test seams only: run after the lock is taken and after the snapshot is exported. */
+export type BackupHooks = {
+  afterLock?: (pid: number) => Promise<void>;
+  afterSnapshot?: (pid: number) => Promise<void>;
+};
 
 /** ADR-0007 §2: what a restorable dump must carry. */
 const REQUIRED_TOC = [
@@ -113,10 +116,14 @@ export async function takeBackup(
   });
   if (!lock) return { status: "locked", dir: opts.outDir };
   try {
+    await hooks.afterLock?.(lock.pid);
     await mkdir(opts.outDir, { recursive: true });
     if ((await readdir(opts.outDir)).length > 0) {
       throw new Error(`backup directory is not empty: ${opts.outDir}`);
     }
+    // Review 6: a lock lost since it was taken (postgres.js reconnects silently) fails the run
+    // here, before a snapshot is taken on a connection that holds no lock.
+    await lock.check();
     return await lock.sql.begin("ISOLATION LEVEL REPEATABLE READ READ ONLY", async (tx) => {
       const [snap] = await tx<{ id: string }[]>`SELECT pg_export_snapshot() AS id`;
       await hooks.afterSnapshot?.(lock.pid);

@@ -142,7 +142,8 @@ services:
       MONITOR_STATE_DIR: /app/var/monitor
     volumes:
       - ./var/compose/storage:/app/var/storage:ro
-      - ./backups:/app/backups
+      # Review 2(a): ops' own subfolder; the hand-taken backups in ./backups stay out of its reach.
+      - ./backups/ops:/app/backups
       - ops_state:/app/var/ops
       - ./var/compose/tls:/app/var/tls:ro
       - monitor_state:/app/var/monitor:ro

@@ -166,6 +166,39 @@ describe("AC22.1 consistent backup under writes (ADR-0015 §1)", () => {
     }
   }, 60_000);
 
+  // Review 6: postgres.js reconnects silently; a lock lost between acquiring it and BEGIN must
+  // fail the run before a snapshot is taken on a connection that holds no lock.
+  it("fails before any snapshot when its lock connection is lost before the transaction", async () => {
+    const killer = postgres(URL_, { max: 1, onnotice: () => {} });
+    let snapshots = 0;
+    try {
+      await expect(
+        takeBackup(opts(), {
+          afterLock: async (pid) => {
+            await killer`SELECT pg_terminate_backend(${pid})`;
+            // Let the client notice the closed socket: the next query then reconnects silently.
+            await new Promise((r) => setTimeout(r, 300));
+          },
+          afterSnapshot: async () => {
+            snapshots++;
+          },
+        }),
+      ).rejects.toThrow(/ops lock lost/);
+      expect(snapshots).toBe(0);
+    } finally {
+      await killer.end();
+    }
+  }, 60_000);
+
+  it("the lock connection has no lifetime limit (review 6)", async () => {
+    const lock = await acquireOpsLock(URL_, { waitMs: 0 });
+    try {
+      expect(lock?.sql.options.max_lifetime).toBeNull();
+    } finally {
+      await lock?.release();
+    }
+  });
+
   it("retention:clean, dry or --apply, exits with the busy code while a backup holds the lock and deletes nothing", async () => {
     const orphan = join(h.blobRoot, "ee", `ee${"0".repeat(62)}`);
     mkdirSync(join(h.blobRoot, "ee"), { recursive: true });

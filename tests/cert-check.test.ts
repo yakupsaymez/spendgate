@@ -1,75 +1,17 @@
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type Server } from "node:tls";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkCertificate } from "../src/server/cert-check";
+import { tlsFixtures } from "./fixtures/tls";
 
 // AC21.6 (ADR-0014 §9): `cert:check` dials the proxy over TLS, verifies the served chain against
 // the given root and reports the root's days left. Real certificates, made with openssl per run.
 const HOST = "cert.test";
 const dir = mkdtempSync(join(tmpdir(), "spendgate-cert-"));
-const path = (name: string) => join(dir, name);
-
-function openssl(...args: string[]) {
-  const res = spawnSync("openssl", args, { cwd: dir, encoding: "utf8" });
-  if (res.status !== 0) throw new Error(`openssl ${args[0]}: ${res.stderr}`);
-}
-
-/** A root valid for `rootDays`, and a leaf for HOST it signed. */
-function makeCa(name: string, rootDays: number) {
-  openssl(
-    "req",
-    "-x509",
-    "-newkey",
-    "rsa:2048",
-    "-nodes",
-    "-keyout",
-    `${name}-root.key`,
-    "-out",
-    `${name}-root.crt`,
-    "-days",
-    String(rootDays),
-    "-subj",
-    `/CN=${name} Test Root`,
-    "-addext",
-    "basicConstraints=critical,CA:TRUE",
-    "-addext",
-    "keyUsage=critical,keyCertSign",
-  );
-  openssl(
-    "req",
-    "-newkey",
-    "rsa:2048",
-    "-nodes",
-    "-keyout",
-    `${name}-leaf.key`,
-    "-out",
-    `${name}-leaf.csr`,
-    "-subj",
-    `/CN=${HOST}`,
-  );
-  writeFileSync(path(`${name}-ext.cnf`), `subjectAltName=DNS:${HOST}\n`);
-  openssl(
-    "x509",
-    "-req",
-    "-in",
-    `${name}-leaf.csr`,
-    "-CA",
-    `${name}-root.crt`,
-    "-CAkey",
-    `${name}-root.key`,
-    "-CAcreateserial",
-    "-out",
-    `${name}-leaf.crt`,
-    "-days",
-    "1",
-    "-extfile",
-    `${name}-ext.cnf`,
-  );
-}
+const { path, makeCa } = tlsFixtures(dir, HOST);
 
 let server: Server;
 let port = 0;

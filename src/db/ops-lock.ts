@@ -29,7 +29,9 @@ export async function acquireOpsLock(
   url: string,
   opts: { waitMs: number; pollMs?: number },
 ): Promise<OpsLock | null> {
-  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  // Review 6: no lifetime limit (postgres.js recycles a connection after 30–60 min by default),
+  // so a long run never loses the lock to a planned reconnect.
+  const sql = postgres(url, { max: 1, max_lifetime: null, onnotice: () => {} });
   const deadline = Date.now() + opts.waitMs;
   try {
     for (;;) {

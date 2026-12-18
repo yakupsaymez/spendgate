@@ -737,6 +737,46 @@ D1, D2 ve D3 onaylandı. Beş ayrıntının yanıtı:
   4. Nesne adı `BACKUP_S3_OBJECT_KEY` (varsayılan `spendgate/backup.tar.age`); livecheck değeri betikten sabit `livecheck/backup.tar.age`.
   5. Varsayılan proje koruması yalnız çakışan kaynağa uygulanır. Kaynak D3'te koddan ve compose config'ten doğrulanır; büyük ihtimalle `--tls`'in 80/443'üdür. Çakışma bulunmazsa koruma yalnız `--tls`'e uygulanır.
 
+## D2 — sapma
+
+- **Taşıma.**
+  - `certCheck`'le birlikte `writeJson` de `ops-run.ts`'ten çıktı. `ops-cert.ts` ve `<stamp>.result.json` ona ihtiyaç duyduğu için `ops-local.ts`'e taşındı (döngüsel içe aktarma olmasın diye).
+  - `tests/cert-check.test.ts`'teki `openssl`/`makeCa` yalnız taşıma ile `tests/fixtures/tls.ts`'e alındı. Yeni sertifika testi gerçek bir TLS sunucusu kullanır. Taşımadan sonra `cert-check.test.ts` yeşil kaldı (3 test).
+- **Yeni test dosyaları.** `tests/ops-cert.test.ts` (madde 5) ve `tests/ops-prune.test.ts` (2(b), 7). Bu testler `tests/ops-run.test.ts`'e eklenseydi dosya 350'yi aşardı.
+- **Boyut.**
+  - `ops-run.ts`, 2(b)'nin ilk halinde 304 satıra çıktı. `finishLocal` (kayıt + budama) yerel tarafa ait olduğu için `ops-local.ts`'e taşındı.
+  - Son boyutlar: `ops-run.ts` 283, `ops-local.ts` 115, `ops-cert.ts` 55.
+  - `src/server/monitor.ts`'e dokunulmadı (315).
+- **Madde 5'in tasarımı.**
+  - Saf karar `isCertCheckDue` (`src/domain/backup-policy.ts`): kayıt yoksa ya da ileri tarihliyse hemen, aksi halde 1 saatte bir denetlenir.
+  - Tur tarafı `certTour` (`src/db/ops-cert.ts`); `tick`, yedek kararından önce onu çağırır.
+  - Yeni log satırları: `ops.cert` (yalnız `status`) ve hata halinde `ops.cert_failed`.
+- **Madde 2(b)'nin ayrıntısı.**
+  - `<stamp>.result.json` yalnız koşunun dizini yazıldıysa yazılır. Kilit zaman aşımında dizin yoktur, kayıt da yazılmaz.
+  - Kayıt yazılamazsa `ops.result_failed` loglanır ve koşu durumu değişmez. O kopya başarısız sayılır; en son başarılı yedek korunmaya devam eder.
+  - Budama adımı (`step:"prune"`) artık başarısız koşuda da görünür.
+- **Madde 7'nin ayrıntısı.** Kayıtlar dizinden önce silinir. Silme yarıda kalırsa geriye kayıtsız bir dizin kalır; o zaten budanacak bir kopyaydı ve sonraki budamada gider. Açılış temizliği `ops.partial_removed` loglar (yalnız sayı).
+- **Davranışla değişen eski beklentiler (`tests/ops-run.test.ts`).**
+  - `STEPS`'te artık `cert` yok.
+  - Başarılı koşu `cert.json` yazmaz.
+  - Yüklemesi düşen koşu `prune` adımını içerir.
+  - Dizin listelerinde `<stamp>.result.json` görünür.
+- **Test B'nin yeniden yazılması** ("kaydı olmayan dizin başarılı değildir").
+  - İlk hali M1 mutasyonunu (eski ölçüt) yakalamadı: yükleme düşen koşunun kendi dizininde de `SHA256SUMS` vardı, eski ölçüte göre o da en yeni "başarılı"ydı.
+  - Yeni kurgu: T1 başarılı; elle konmuş, kaydı olmayan daha yeni bir T2; T3 kilit zaman aşımı. Eski ölçüt T1'i siler.
+  - Bu bir koruma testidir. D2 öncesi kod budamayı başarısız koşuda yapmadığı için onu da geçerdi; ayırt ediciliği M1 ile kanıtlandı.
+  - M1'in ilk kurgusu da hatalıydı (`readFile` önce düştüğü için eski ölçüte hiç ulaşılmıyordu) ve düzeltildi.
+- **Madde 6'nın kırmızısı.**
+  - Kilidin alındığı an ile `BEGIN` arası için `BackupHooks`'a yeni bir test dikişi eklendi: `afterLock`.
+  - İlk kırmızı yanlış nedenle düştü: `CONNECTION_CLOSED` hatası geldi, çünkü sessiz yeniden bağlanma henüz olmamıştı. Bu yüzden kancaya bağlantı kesildikten sonra 300 ms bekleme eklendi.
+  - Bunun üzerine gerçek kırmızı görüldü: bugünkü kodla yedek kilitsiz yeni bağlantıda `complete` bitiyordu.
+- **`restore-offsite.sh` testi metin üzerinedir.** Betik `cd "$REPO_ROOT"` yapar. Varsayılan yolu çalıştırarak sınamak, makinedeki gerçek `backups/ops/OFFSITE-SHA256SUMS`'a bağlı olurdu; merge'den sonra `ops` bu dosyayı yazınca test makineye bağımlı hale gelirdi.
+- **`secret-scan`.** `backups/ops` listeye eklendi. `backups` taranırken `ops` klasörü bir yedek dizini sayılmaz (çift sayım yok).
+- **Belgeler, plana ek.**
+  - ADR-0015 §2'ye madde 6 eklendi (kilit ömrü ve `BEGIN` öncesi yoklama).
+  - Bilinen sınır 8'e bir sonuç eklendi: o koşu yerel `OFFSITE-SHA256SUMS` satırı yazmaz, bu yüzden makine yerindeyken "current" geri yüklemesi 2. adımda "no line" ile durur. Çıkış yolu ADR'de ve RUNBOOK'tadır; kod değişmedi.
+- **Değişmeyen, not.** `backups/ops/OFFSITE-SHA256SUMS` budanan kopyaların satırlarını tutmaya devam eder: günde bir satır büyür, geri dönüşte yalnız istenen satır okunur. Plan bunu kapsamıyordu.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.

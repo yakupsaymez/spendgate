@@ -9,8 +9,9 @@
 # The read-only restore key (Apple Passwords) is set in this shell only, never in .env. The
 # private key is read from the USB where it lies; it is never copied. Steps:
 #   1. download the current version (or --version-id); size and sha256 must match the metadata
-#   2. if backups/OFFSITE-SHA256SUMS exists, its one line for <stamp>.tar.age must verify (the
-#      other lines' containers are not here, so only that line is checked)
+#   2. if backups/ops/OFFSITE-SHA256SUMS exists (ops' own folder, K1), its one line for
+#      <stamp>.tar.age must verify (the other lines' containers are not here, so only that line
+#      is checked)
 #   3. stock `age -d` into a temporary file, then unpack exactly the five files
 #   4. the inner SHA256SUMS verifies; the manifest is verified by the drill this script names
 # Output: var/restore-offsite/<stamp>/ (RESTORE_OFFSITE_DIR). It then prints the
@@ -21,7 +22,7 @@ set -euo pipefail
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 OUT="${RESTORE_OFFSITE_DIR:-var/restore-offsite}"
-BACKUPS="${RESTORE_OFFSITE_BACKUPS:-backups}"
+BACKUPS="${RESTORE_OFFSITE_BACKUPS:-backups/ops}"
 FILES="SHA256SUMS build-info.json db.dump files.tar.gz manifest.json"
 
 fail() {

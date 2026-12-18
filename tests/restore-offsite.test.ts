@@ -163,4 +163,12 @@ describe("scripts/restore-offsite.sh (B4)", () => {
     expect(text).toContain("RESTORE_S3_SECRET_ACCESS_KEY");
     expect(text).not.toContain("placeholder-read-id");
   });
+
+  // Review 2(a), K1: ops writes OFFSITE-SHA256SUMS into backups/ops/. Checked on the script's text:
+  // a run would read this machine's real backups/ops (the script cds to the repository root).
+  it("reads the local summary from backups/ops/ by default", () => {
+    const script = readFileSync("scripts/restore-offsite.sh", "utf8");
+    expect(script).toContain(`BACKUPS="\${RESTORE_OFFSITE_BACKUPS:-backups/ops}"`);
+    expect(script).not.toMatch(/RESTORE_OFFSITE_BACKUPS:-backups\}/);
+  });
 });

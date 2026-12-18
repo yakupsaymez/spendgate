@@ -3,7 +3,8 @@
 //   1. the age private key pattern in the tree under --root (repository, backups/, var/; not
 //      node_modules or .git), the host environment, and, unless --no-docker, every container's
 //      environment and file system and every volume (mounted read-only into a networkless tar);
-//   2. inside each plain backup (backups/<stamp>, var/restore-offsite/<stamp>: db.dump through
+//   2. inside each plain backup (backups/<stamp>, backups/ops/<stamp>,
+//      var/restore-offsite/<stamp>: db.dump through
 //      `pg_restore -f -`, *.tar.gz through `tar -xzO`, other files as they are), the key pattern
 //      and the .env values of SECRET_NAMES that have at least 8 characters.
 // Exit 0 clean, 1 something found, 2 the scan itself failed. /Volumes and the keychain are out of
@@ -27,7 +28,8 @@ const SECRET_NAMES = [
 ];
 const MIN_VALUE_LENGTH = 8;
 const SKIP_DIRS = new Set(["node_modules", ".git"]);
-const BACKUP_DIRS = ["backups", "var/restore-offsite"];
+// Review 2(a): ops writes its own copies to backups/ops/<stamp>, beside the hand-taken ones.
+const BACKUP_DIRS = ["backups", "backups/ops", "var/restore-offsite"];
 // The Dockerfile's ops base: has tar, and is already on this machine after a build.
 const TAR_IMAGE =
   "postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328";
@@ -109,7 +111,7 @@ async function scanBackups(root, envFile, report) {
     const dir = join(root, base);
     if (!existsSync(dir)) continue;
     for (const stamp of readdirSync(dir, { withFileTypes: true })) {
-      if (!stamp.isDirectory()) continue;
+      if (!stamp.isDirectory() || BACKUP_DIRS.includes(join(base, stamp.name))) continue;
       count += 1;
       const found = new Set();
       for (const file of readdirSync(join(dir, stamp.name), { withFileTypes: true })) {

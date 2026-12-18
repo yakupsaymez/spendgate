@@ -57,17 +57,7 @@ function store(opts: { failPut?: boolean } = {}) {
 }
 
 const readState = (dir: string) => JSON.parse(readFileSync(join(dir, "run.json"), "utf8"));
-const STEPS = [
-  "backup",
-  "build-info",
-  "verify",
-  "encrypt",
-  "upload",
-  "prune",
-  "mark",
-  "clean",
-  "cert",
-];
+const STEPS = ["backup", "build-info", "verify", "encrypt", "upload", "prune", "mark", "clean"];
 
 describe("ops run (ADR-0015 §3, §4, §8)", () => {
   const s = setupDocumentsSuite("fake");
@@ -140,6 +130,7 @@ describe("ops run (ADR-0015 §3, §4, §8)", () => {
     expect(readdirSync(join(dir, "backups")).sort()).toEqual([
       "20261217T000030Z",
       "20261217T000030Z.offsite.json",
+      "20261217T000030Z.result.json",
       "OFFSITE-SHA256SUMS",
     ]);
     // What went to the depot decrypts to the same five files.
@@ -150,11 +141,10 @@ describe("ops run (ADR-0015 §3, §4, §8)", () => {
     expect(readFileSync(join(dir, "restored", "manifest.json"))).toEqual(
       readFileSync(join(out, "manifest.json")),
     );
-    // Dry clean counts go to one JSON line only (owner decision 1); no CERT_CHECK_URL → unconfigured.
+    // Dry clean counts go to one JSON line only (owner decision 1). The certificate is the
+    // tour's job, not the run's (review 5, tests/ops-cert.test.ts).
     expect(cap.lines.filter((l) => l.msg === "ops.retention")).toHaveLength(1);
-    expect(JSON.parse(readFileSync(join(dir, "state", "cert.json"), "utf8"))).toMatchObject({
-      status: "unconfigured",
-    });
+    expect(existsSync(join(dir, "state", "cert.json"))).toBe(false);
   }, 60_000);
 
   it("a failed upload fails the run and retention:mark does not run", async () => {
@@ -165,11 +155,14 @@ describe("ops run (ADR-0015 §3, §4, §8)", () => {
     const state = await runOnce(e, { store: st.s, now: () => NOW, log: cap.log });
     expect(state).toMatchObject({ status: "failed", reason: "upload_failed", lastSuccessAt: null });
     expect(cap.steps()).not.toContain("mark");
-    expect(cap.steps()).not.toContain("prune");
-    expect(cap.steps()).toContain("cert");
+    // Review 2(b): pruning runs after a failed run too (tests/ops-prune.test.ts).
+    expect(cap.steps()).toContain("prune");
     expect(existsSync(join(dir, "backups", "OFFSITE-SHA256SUMS"))).toBe(false);
-    // The local plain backup is kept; no ciphertext is left behind.
-    expect(readdirSync(join(dir, "backups"))).toEqual(["20261217T000030Z"]);
+    // The local plain backup is kept with its failed record; no ciphertext is left behind.
+    expect(readdirSync(join(dir, "backups")).sort()).toEqual([
+      "20261217T000030Z",
+      "20261217T000030Z.result.json",
+    ]);
   }, 60_000);
 
   it("an INCOMPLETE backup (3) is not uploaded and the run fails", async () => {
@@ -217,7 +210,10 @@ describe("ops run (ADR-0015 §3, §4, §8)", () => {
     const old = join(dir, "backups", "20261210T000000Z");
     mkdirSync(old, { recursive: true });
     await runOnce(e, { now: () => NOW, log: capture().log });
-    expect(readdirSync(join(dir, "backups"))).toEqual(["20261217T000030Z"]);
+    expect(readdirSync(join(dir, "backups")).sort()).toEqual([
+      "20261217T000030Z",
+      "20261217T000030Z.result.json",
+    ]);
   }, 60_000);
 
   it("the scheduler tour runs once per daily slot", async () => {
@@ -226,7 +222,9 @@ describe("ops run (ADR-0015 §3, §4, §8)", () => {
     expect(await tick(e, { now: () => NOW, log: cap.log })).toMatchObject({ status: "ok" });
     const later = new Date("2026-12-17T00:05:00Z");
     expect(await tick(e, { now: () => later, log: cap.log })).toBeNull();
-    expect(readdirSync(join(dir, "backups"))).toEqual(["20261217T000030Z"]);
+    expect(readdirSync(join(dir, "backups")).filter((f) => !f.endsWith(".json"))).toEqual([
+      "20261217T000030Z",
+    ]);
   }, 60_000);
 });
 

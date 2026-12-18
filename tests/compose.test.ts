@@ -104,7 +104,8 @@ describe("ops service in docker-compose.yml (ADR-0015 §3)", () => {
       if (line.includes("999")) expect(line).not.toMatch(/\/app\/var(\/storage)?(\s|$)/);
   });
 
-  it("mounts the API's store read-only, ./backups as BACKUP_OUT_DIR and the ops_state volume", () => {
+  // Review 2(a): ops writes only to ./backups/ops and never sees the hand-taken backups beside it.
+  it("mounts the API's store read-only, ./backups/ops as BACKUP_OUT_DIR and ops_state", () => {
     const api = (services.api?.volumes ?? []).find((v) => v.target === "/app/var/storage");
     expect(ops.volumes?.map((v) => ({ ...v, source: rel(v.source) }))).toEqual([
       expect.objectContaining({
@@ -113,7 +114,7 @@ describe("ops service in docker-compose.yml (ADR-0015 §3)", () => {
         target: "/app/var/storage",
         read_only: true,
       }),
-      expect.objectContaining({ type: "bind", source: "./backups", target: "/app/backups" }),
+      expect.objectContaining({ type: "bind", source: "./backups/ops", target: "/app/backups" }),
       expect.objectContaining({ type: "volume", source: "ops_state", target: "/app/var/ops" }),
       expect.objectContaining({
         type: "bind",

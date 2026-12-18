@@ -1,9 +1,8 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { isDue } from "../domain/backup-policy";
-import { checkCertificate } from "../server/cert-check";
 import { cleanOrphanFiles, markExpiredFiles } from "../server/file-retention";
 import { log as defaultLog } from "../server/log";
 import { describeError } from "../server/log-safe";
@@ -11,16 +10,24 @@ import { takeBackup } from "./backup-snapshot";
 import { createDb } from "./client";
 import { devGuard, retentionConfig } from "./file-retention";
 import { encryptBackup, type OffsiteStore, s3Store, uploadBackup } from "./offsite";
+import { certTour } from "./ops-cert";
 import { opsHeartbeat } from "./ops-heartbeat";
-import { addBuildInfo, pruneLocal, verifyBackup } from "./ops-local";
+import {
+  addBuildInfo,
+  finishLocal,
+  removePartialCiphers,
+  verifyBackup,
+  writeJson,
+} from "./ops-local";
 import { acquireOpsLock } from "./ops-lock";
 
 /**
- * ADR-0015 §3, §4, §8: the `ops` service. Every 60 s a tour asks `isDue`; a due run takes the
- * snapshot backup, adds build-info.json and SHA256SUMS, verifies them, encrypts and uploads (unless
- * BACKUP_OFFSITE=disabled), prunes local plain backups, marks expired files, dry-runs clean, checks
- * the certificate and writes `run.json`. Only a complete, verified backup is uploaded; retention
- * runs only after backup and upload succeeded. Secrets are never logged: only variable names.
+ * ADR-0015 §3, §4, §7, §8: the `ops` service. Every 60 s a tour checks the certificate when an
+ * hour has passed and asks `isDue`; a due run takes the snapshot backup, adds build-info.json and
+ * SHA256SUMS, verifies them, encrypts and uploads (unless BACKUP_OFFSITE=disabled), prunes local
+ * plain backups, marks expired files, dry-runs clean and writes `run.json`. Only a complete,
+ * verified backup is uploaded; retention runs only after backup and upload succeeded. Secrets are
+ * never logged: only variable names.
  */
 const TIME_ZONE = "Europe/Istanbul";
 const TOUR_MS = 60_000;
@@ -92,12 +99,6 @@ async function readState(dir: string): Promise<RunState> {
   const raw = await readFile(join(dir, "run.json"), "utf8").catch(() => null);
   return raw ? (JSON.parse(raw) as RunState) : { ...NEVER_RAN };
 }
-/** Written whole and renamed, so a reader never sees half a file. */
-async function writeJson(dir: string, name: string, value: unknown): Promise<void> {
-  await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, `.${name}.tmp`), `${JSON.stringify(value, null, 2)}\n`);
-  await rename(join(dir, `.${name}.tmp`), join(dir, name));
-}
 
 const stampOf = (now: Date) => now.toISOString().replace(/[-:]|\.\d{3}/g, "");
 const errField = (err: unknown) => ({ err: describeError(err) });
@@ -135,20 +136,6 @@ async function retention(cfg: Config, now: Date, log: Log, step: (s: string) => 
   } finally {
     await close();
   }
-}
-
-/** ADR-0015 §7, B17: the result goes to cert.json; no URL means "unconfigured". */
-async function certCheck(cfg: Config, dir: string, now: Date): Promise<void> {
-  let result: Record<string, unknown> = { status: "unconfigured" };
-  if (cfg.CERT_CHECK_URL) {
-    result = await checkCertificate({
-      url: cfg.CERT_CHECK_URL,
-      ca: cfg.CERT_CHECK_CA,
-      address: cfg.CERT_CHECK_ADDRESS,
-      now,
-    }).catch((err: unknown) => ({ status: "FAIL", error: describeError(err) }));
-  }
-  await writeJson(dir, "cert.json", { checkedAt: now.toISOString(), ...result });
 }
 
 /** One run. A failure of any backup step fails the run; it is recorded, never thrown. */
@@ -214,16 +201,16 @@ export async function runOnce(env: Env, deps: OpsDeps): Promise<RunState> {
   }
   if (state.status === "running") {
     Object.assign(state, { status: "ok", lastSuccessAt: now.toISOString() });
-    step("prune");
-    const pruned = await pruneLocal(cfg.BACKUP_OUT_DIR, cfg.BACKUP_LOCAL_KEEP).catch((err) => {
-      log("error", "ops.prune_failed", { err: describeError(err) });
-      return [];
-    });
-    if (pruned.length > 0) log("info", "ops.pruned", { stamps: pruned.join(",") });
-    await retention(cfg, now, log, step);
   }
-  step("cert");
-  await certCheck(cfg, dir, now).catch((e) => log("error", "ops.cert_failed", errField(e)));
+  step("prune");
+  await finishLocal({
+    outRoot: cfg.BACKUP_OUT_DIR,
+    keep: cfg.BACKUP_LOCAL_KEEP,
+    stamp,
+    result: { status: state.status === "ok" ? "ok" : "failed", offsite },
+    log,
+  });
+  if (state.status === "ok") await retention(cfg, now, log, step);
   state.finishedAt = deps.now().toISOString();
   await writeJson(dir, "run.json", state);
   log(state.status === "ok" ? "info" : "error", "ops.run", {
@@ -243,10 +230,14 @@ const s3Config = (cfg: Config) => ({
   secretAccessKey: cfg.s3.BACKUP_S3_SECRET_ACCESS_KEY,
 });
 
-/** One 60 s tour (B6): runs only when `isDue`, else returns null. */
+/**
+ * One 60 s tour (B6): the hourly certificate check (ADR-0015 §7), then the backup run only when
+ * `isDue`, else null.
+ */
 export async function tick(env: Env, deps: OpsDeps): Promise<RunState | null> {
   const parsed = parseConfig(env);
   if (!parsed.ok) return null;
+  await certTour(parsed.cfg, stateDir(env), deps.now(), deps.log ?? defaultLog);
   const prev = await readState(stateDir(env));
   const at = (s: string | null) => (s ? new Date(s) : null);
   const due = isDue({
@@ -276,6 +267,8 @@ export async function opsMain(env: Env, deps: MainDeps): Promise<void> {
     });
   } else {
     log("info", "ops.start", { offsite: parsed.cfg.BACKUP_OFFSITE });
+    const partial = await removePartialCiphers(parsed.cfg.BACKUP_OUT_DIR);
+    if (partial.length > 0) log("warn", "ops.partial_removed", { files: partial.length });
   }
   while (!deps.signal?.aborted) {
     if (parsed.ok) await tick(env, deps).catch((e) => log("error", "ops.tour", errField(e)));

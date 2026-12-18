@@ -51,6 +51,16 @@ export function isDue(input: {
   return stale && now - attempt >= RETRY_AFTER_MS;
 }
 
+/**
+ * ADR-0015 §7 (review 5): the certificate is checked hourly, independent of the backup. A check
+ * from the future (the clock stepped back, B6) is not trusted.
+ */
+export function isCertCheckDue(input: { now: Date; lastCheckedAt: Date | null }): boolean {
+  if (input.lastCheckedAt === null) return true;
+  const age = input.now.getTime() - input.lastCheckedAt.getTime();
+  return age >= HOUR_MS || age < 0;
+}
+
 /** One local backup directory: `ok` = complete, verified and (unless offsite is off) uploaded. */
 export type LocalBackup = { stamp: string; ok: boolean };
 
