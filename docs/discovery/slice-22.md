@@ -6,13 +6,13 @@ Keşif 2026-12-17'de `main` (`13bc3fc`) üzerinde, `0 diff` iken yapıldı; `mai
 
 ## Ön koşullar
 
-- **G22.1** KARŞILANDI: Backblaze B2, AB bölgesi, S3 uyumlu arayüz. Sunucu anahtarı yalnız `listFiles` + `writeFiles` taşır ve tek kovaya bağlıdır; geri yükleme anahtarı (`listFiles` + `readFiles`) sunucunun dışında durur. Kova açılırken Object Lock açılır ve varsayılan saklama governance 30 gün olur (K2, B15). Yaşam döngüsünde yalnız `daysFromHidingToDeleting=30` tanımlanır. Uç adresi ve bölge yalnız yapılandırmadan okunur. | KALAN: C5b canlı ölçümü, `gate-runner` + `adversarial-reviewer` sonrası (hesap, kova ve iki anahtar ■ DUR #3'te istenir; sıra değişikliği 2026-12-17)
+- **G22.1** KARŞILANDI: Backblaze B2, AB bölgesi, S3 uyumlu arayüz. Sunucu anahtarı yalnız `listFiles` + `writeFiles` taşır ve tek kovaya bağlıdır; geri yükleme anahtarı (`listFiles` + `readFiles`) sunucunun dışında durur. Kova açılırken Object Lock açılır ve varsayılan saklama governance 30 gün olur (K2, B15). Yaşam döngüsünde yalnız `daysFromHidingToDeleting=30` tanımlanır. Uç adresi ve bölge yalnız yapılandırmadan okunur. | KALAN: C5b'de kova, iki anahtar ve yetkiler ölçüldü; ilk PUT B2'de 400 ile reddedildi ("C5b — durum"). Düzeltme commit'i ve B2'de başarılı PUT ile kapanır.
 - **G22.2** KARŞILANDI: araç `age` (X25519). Ürün sahibi `brew install age` ve `age-keygen -o /Volumes/<USB>/spendgate-backup-identity.txt` çalıştırır; `age-keygen -y` çıktısı (`age1…`) `.env`'e `BACKUP_AGE_RECIPIENT` olarak girer. İkinci kopya Apple Passwords'tadır (E1). | KALAN: C9 (anahtar ■ DUR #3'te istenir)
 - **G22.3** KARŞILANDI: `savak.spendgate@gmail.com` hem gönderici hem uyarı adresidir ve yalnız yapılandırmadan okunur (`ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`). Uyarılar ayrı gönderici ayarıyla gider (`ALERT_SMTP_*`); onay e-postaları canlı kontrolde Mailpit'te kalır. | KALAN: C6b canlı ölçümü, `gate-runner` + `adversarial-reviewer` sonrası (uygulama parolası ■ DUR #3'te `.env`'e girer)
 - **G22.4 (isteğe bağlı)** satırı aşağıdadır; betik bu biçimi yakalamaz (#88, #104), yine de yanıtlanır.
 - **G22.4** KARŞILANDI: dış nabız Healthchecks.io; alarm ürün sahibinin kişisel adresine gider (Healthchecks arayüzünde). Süre 5 dk, tolerans 30 dk (B7). | KALAN: C6b canlı ölçümü, `gate-runner` + `adversarial-reviewer` sonrası (`HEARTBEAT_URL` ■ DUR #3'te `.env`'e girer)
 - **K22.1** KARŞILANDI: yöntem "dump ile manifest aynı anlık görüntüden": kilit → `REPEATABLE READ READ ONLY` → `pg_export_snapshot()` → `pg_dump --snapshot` → aynı işlemde manifest → manifestteki blob listesinden arşiv → COMMIT. ADR-0015 §1. Ölçüm (C3, aşağıda): eski yol yük altında 10/10 düştü, yeni yol 0/10.
-- **K22.2** KARŞILANDI: B2 belgeleri (alıntılar aşağıda): gizleme `writeFiles` ile yapılabilir, sürüm silme `deleteFiles` ister, Object Lock silmeyi ve yaşam döngüsü silmesini durdurur. Belgeler kendi içinde çelişkilidir. | KALAN: C5b canlı ölçümü, `gate-runner` + `adversarial-reviewer` sonrası (deneyler (a)–(d) ve PUT başlıkları B2'de)
+- **K22.2** KARŞILANDI: B2 belgeleri (alıntılar aşağıda): gizleme `writeFiles` ile yapılabilir, sürüm silme `deleteFiles` ister, Object Lock silmeyi ve yaşam döngüsü silmesini durdurur. Belgeler kendi içinde çelişkilidir. C5b'de B2 compliance kovasında ölçüldü: ada göre silme silme işareti koyar, sürüm silme ve bütün yapılandırma değişiklikleri sunucu anahtarıyla 403 alır ("C5b — durum").
 
 `docs/ROADMAP.md` Dilim 22 bölümünde (`:280-303`) başka `G…`/`K…` kimliği yoktur.
 
@@ -1360,6 +1360,54 @@ Hesap adımları ve `.env` ürün sahibince tamamlandı. Değerler bu dosyaya ya
 - **C9:** "Stok `age` ile `restore-offsite.sh`" maddesi "Passwords'ten alınan kimlikle restore" olur.
 - **Governance → compliance (B2 kovası):** ADR-0015 §4 "Kilit" (`:35`), "Sınır (K2)", "Canlı kontrol öneki" (`:39`); RUNBOOK `:78`, `:162`; `.env.example` `:76`. PRODUCT X11 (CI'daki MinIO) governance'ta kalır.
 - **Kod (not):** `scripts/restore-offsite.sh:6`, `:12` yorumları ve `:51` hata mesajı ("is the USB mounted?") USB der. Kapanış kuralı 1 gereği kod turu açılmaz; ürün sahibi karar verir.
+
+## C5b — durum (2026-12-18)
+
+### Koşu
+
+- Yalnız sunucu anahtarıyla (`BACKUP_S3_*`), `check` ve `test:e2e` koşmazken (E5). `.env` süreç ortamına `tsx --env-file=.env` ile yüklendi; ortamda `RESTORE_S3_*` varsa betik durur.
+- Betikler depo dışındadır (scratchpad, `c5b.mts` ve `c5b-b.mts`). Projenin kendi `s3Client`/`s3Store`'u kullanıldı (`src/db/offsite.ts:188-236`).
+- Hiçbir değer basılmadı: yalnız uç, bölge, kova adı ve `versionId`'nin son 8 karakteri. Hata mesajları gizli değerlere karşı süzüldü.
+- Kova `savak-yedek`, uç `https://s3.eu-central-003.backblazeb2.com`, bölge `eu-central-003`. Deney nesnesi `c5b/probe.bin` (üretim ya da livecheck adı değil).
+- İlk koşuda v1 oluşmadığı için (b) ve saklama kısaltma gerçek sürüme karşı koşmadı. İkinci koşu (`c5b-b.mts`) bunları mevcut kilitli sürümde (`…22951029`) yineledi.
+
+### Sonuçlar
+
+| Deney | İstek (sunucu anahtarı) | Sonuç |
+|---|---|---|
+| `listBuckets` | `ListBuckets` | 403 `AccessDenied` ("not entitled"). Gerekmiyor: PUT ve sürüm listesi onsuz çalıştı. Kod onu çağırmaz. |
+| **İlk PUT (projenin yolu)** | `s3Store.put`: `requestChecksumCalculation:"WHEN_REQUIRED"`, `Content-MD5` ve checksum başlığı yok | **400 `InvalidRequest`: "Content-MD5 OR x-amz-checksum- HTTP header is required for Put Object requests with Object Lock parameters".** Nesne oluşmadı. |
+| PUT (SDK varsayılanı) | `PutObject`, varsayılan `WHEN_SUPPORTED` (CRC32 başlığı), `Buffer` gövde, `Content-MD5` yok | 200, `versionId=…22951029`, 98 bayt. |
+| Sürüm listesi | `s3Store.listVersions`, `ListObjectVersions` | Çalışır (`listFiles` yeter). |
+| (a) ada göre silme | `DeleteObject` (versionId yok) | 200, silme işareti (`…22951283`, latest). Önceki sürüm (`…22951029`, 98 bayt) listede kalır. K22.2'deki 2023 belgesi ("most recent version … is deleted") yanlış; `s3-delete-object` belgesi doğru. |
+| (b) sürüm silme | `DeleteObject` + `VersionId` | 403 `AccessDenied`. `BypassGovernanceRetention` ile de 403. `DeleteObjects` toplu: `deleted=0`, `errors=[AccessDenied]`. |
+| (c) kilitli ve gizli sürüm | `ListObjectVersions` | Sürüm `…22951029` her adımdan sonra listede, 98 bayt. Sunucu anahtarıyla `GetObject` 403, `HeadObject` 403, `GetObjectRetention` 403 (`readFiles` yok, beklenen). İndirme kanıtı plan gereği C9'da geri yükleme anahtarıyladır. |
+| (d) kilit yapılandırması | `GetObjectLockConfiguration`, `PutObjectLockConfiguration` (aynı COMPLIANCE 30 gün) | ikisi de 403 |
+| (d) yaşam döngüsü | `GetBucketLifecycleConfiguration`, `PutBucketLifecycleConfiguration` | ikisi de 403 |
+| (d) saklama kısaltma | `PutObjectRetention` COMPLIANCE +1 gün; GOVERNANCE +1 gün + bypass | ikisi de 403 |
+| (d) yasal tutma | `PutObjectLegalHold` OFF | 403 |
+| (d) sürümleme | `GetBucketVersioning`, `PutBucketVersioning` Suspended | ikisi de 403 |
+
+- Son durum: `c5b/probe.bin` altında bir sürüm (`…22951029`, 98 bayt) ve onu gizleyen silme işareti. Kova compliance olduğu için sürüm 30 gün silinemez; sonra `daysFromHidingToDeleting=30` ile gider. Kova alanında 98 bayt tutar.
+- Kilidin bitiş tarihi sunucu anahtarıyla okunamadı (`GetObjectRetention` 403). C9'da geri yükleme anahtarıyla `HeadObject` okunabilir.
+
+### Değerlendirme
+
+- **K22.2 kapandı.** Sunucu anahtarı yalnız gizleyebilir ve üstüne yazabilir. Sürüm silemez; kilidi, saklamayı, yaşam döngüsünü ve sürümlemeyi değiştiremez, okuyamaz da. ADR-0015 §4 "Sınır (K2)" ölçümle doğrulandı.
+- **AC düştü (kapanış kuralı 1, kritik): üretimin yüklemesi B2'de çalışmıyor.**
+  - `s3Store.put` (`src/db/offsite.ts:203-219`) checksum başlığı göndermiyor. B2, varsayılan saklaması olan kovaya PUT için `Content-MD5` ya da bir `x-amz-checksum-*` başlığı istiyor.
+  - Etkisi: her `ops` koşusu `upload_failed` olur. AC22.2 (makine dışı şifreli kopya), AC22.4 ve AC22.9 canlıda karşılanmaz.
+  - CI bunu yakalamadı: MinIO aynı başlıksız PUT'u kabul ediyor ("C7 — durum", "C5b için ölçülen"). Rev. 2 bunu ölçülecek soru olarak bırakmıştı.
+  - **Düzeltme önerisi (onay bekliyor, önce kırmızı test):** `PutObjectCommand`'a eldeki SHA-256'yı `ChecksumSHA256` olarak vermek (onaltılıktan base64'e). İstemci `WHEN_REQUIRED` kalır. Değer verildiğinde SDK'nın başlığı olduğu gibi göndermesi ve akış gövdesine iz başlığı eklememesi beklenir; doğrulanmadı, kırmızı test ve B2 PUT'u gösterir. Yerel SHA-256 hesabı zaten var, ek okuma yok.
+    - Kırmızı test: `tests/offsite.test.ts:311` bugün tersini sabitliyor ("no lock or checksum header": `x-amz-checksum*` ve `content-md5` yasak). Test, `x-amz-checksum-sha256`'nın gövdenin SHA-256'sı (base64) olmasını ve kilit başlığı ile `content-md5`'in yine gitmemesini isteyecek şekilde değişir; bugün başlık gitmediği için düşer. `:268`'deki `WHEN_REQUIRED` testi değişmez.
+    - Canlı kanıt: düzeltmeden sonra aynı `s3Store.put` ile `c5b/probe.bin`'e tek PUT (yeni 30 günlük kilitli sürüm), ardından G22.1'in KALAN'ı kapanır.
+    - "`x-amz-checksum-sha256`'ya dayanılmaz" kuralı (rev. 1 yanıt 7) değişmez: başlık depo kabulü içindir; bütünlük kanıtı yine şifreli kap, `OFFSITE-SHA256SUMS` ve içerideki `SHA256SUMS`'tır.
+    - Seçenekler: (1) `ChecksumSHA256` (öneri); (2) ek `Content-MD5` hesabı (ikinci özet, B2 mesajı kabul ediyor ama ölçülmedi); (3) istemciyi `WHEN_SUPPORTED`'a almak (ölçülen tek başarılı yol `Buffer` gövdeydi; akış gövdesinde SDK iz başlıklı `aws-chunked` gönderir ve `signedBodySha256` ara katmanıyla çakışır, ölçülmedi).
+- **ADR-0015'e yazılacaklar (son belge commit'i):** yukarıdaki tablo; `listBuckets` gerekmez; PUT'un checksum başlığı zorunluluğu ve düzeltmesi.
+
+### Sıradaki adım
+
+■ DUR: ürün sahibi düzeltme seçeneğini onaylar. Sonra düzeltme commit'i (önce kırmızı test, tam kapı, `npm run smoke`), B2'de tek PUT ölçümü, ardından C6b.
 
 ## Tuhaflıklar
 
