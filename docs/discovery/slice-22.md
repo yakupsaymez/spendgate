@@ -670,6 +670,56 @@ Kod bu öneri onaylanınca yazılır.
 - (iv) Nesne adının ortam adı `BACKUP_S3_OBJECT_KEY` ve livecheck değeri `livecheck/backup.tar.age`.
 - (v) Proje korumasının `--ops`'suz livecheck'e de uygulanması.
 
+### Onay (ürün sahibi, 2026-12-18)
+
+D1, D2 ve D3 onaylandı. Beş ayrıntının yanıtı:
+1. **(i) Evet.** `ops` `backups/ops/`'a yazar; K1'in yolu `backups/ops/OFFSITE-SHA256SUMS` olur.
+2. **(ii) Evet, ama adı `<stamp>.result.json`.** `ops_state/run.json` ile karışmasın diye. İçerik `{status, offsite}`.
+3. **(iii) Evet, budama yükleme düşünce de koşar.**
+   - C5'teki "dış depo düşükken yerel kopyalar silinmez" kuralının yerini şu alır: "son `BACKUP_LOCAL_KEEP` kopya ve en son başarılı yedek her zaman kalır".
+   - ADR-0015 ve RUNBOOK bunu açıkça yazar.
+4. **(iv) Evet.** Ad `BACKUP_S3_OBJECT_KEY`; livecheck değeri betikten sabit verilir: `livecheck/backup.tar.age`.
+5. **(v) Hayır, her livecheck'e değil.**
+   - Gerekçe: merge'den sonra varsayılan yığın sürekli açık olacak. Koruma her livecheck'i engellerse sonraki dilimlerde canlı kontrol için üretimi kapatmak gerekir.
+   - D3'te önce #106'daki çakışmanın gerçek kaynağı (portlar, imaj etiketi, hacim adları) koddan ve compose config'ten doğrulanır.
+   - Koruma yalnız çakışan kaynağa uygulanır; bu büyük ihtimalle `--tls`'in 80/443'üdür.
+   - Bulunan neden ve seçilen koşul "D3 — sapma"ya yazılır. Çakışma bulunamazsa koruma yalnız `--tls`'e uygulanır ve bu bildirilir.
+
+## D1 — sapma
+
+- **Taşıma.** `tests/monitor-shell.test.ts`'e test eklenmedi. Yeni testler yeni `tests/monitor-inputs.test.ts`'tedir.
+  - Ortak `startBeatReceiver` yalnız taşıma ile `tests/beat-receiver.ts`'e alındı. Kabuk testi 306 satırdan 290'a indi ve yeşil kaldı.
+- **Girdi ile durum ayrımı.**
+  - Tek tek okunan girdiler, her biri kendi koşuluyla:
+    - `started`, `run` → `stale_backup`;
+    - `dead_letters` → `dead_letters`;
+    - `cert` → `certificate`.
+  - Bastırma kayıtları (`alerts.json`, `logged.json`) girdi değil durumdur. Onlar okunamazsa hangi e-postanın gittiği bilinemez. Bu durumda tur eskisi gibi bütünüyle hatalıdır, e-posta gitmez, nabız atılmaz. Bu sınır PRODUCT X16'ya ve RUNBOOK'a yazıldı.
+- **Saf tarafta tasarım.**
+  - `MonitorInput`'un dört alanı `"unknown"` değerini alabilir.
+  - `unknownConditions` değerlendirilemeyen koşulları döndürür.
+  - `planAlerts`'in üçüncü parametresi bu koşulların bastırma kaydını korur: koşul kapanmış sayılmaz, okunduğunda yeniden e-posta gitmez.
+- **Log.** Okunamayan her girdi için `monitor tour failed` satırına `input` alanı eklenir ve `err` alanı `describeError` biçiminde yazılır. Bastırma kaydı hatasında `input` alanı yoktur.
+- **Boyut.** `src/server/monitor.ts` 315 satır oldu. Bu dosyaya bir sonraki eklemeden önce bölme gerekir (Pre-Feature).
+- **Biçim.** `tests/monitor-inputs.test.ts`'teki bir satır sarmasını `biome format --write` yaptı (biçimlendirici; içerik değişmedi).
+
+## D1 — durum (2026-12-18)
+
+- **Kırmızı** (`tests/monitor-inputs.test.ts`, 4 test):
+  - Veritabanı düşükken `worker_failing`: `expected { failed: true, active: [] … }`.
+  - Bozuk `cert.json` ile öbür koşullar: aynı hata.
+  - Tek yoklama: `expected [ …(2) ] to have a length of 1 but got 2`.
+  - Bastırmanın korunması testi bugünkü koda karşı yeşildi (tur bütünüyle düşüp hiçbir şey yazmıyordu). Bu bir koruma testidir.
+- **Mutasyonlar** (hepsi geri alındı):
+  - `planAlerts` okunamayan koşulu yok sayınca koruma testi düştü: `failed: false … sent` ile ikinci e-posta.
+  - Tur okunamayan girdide "hatasız" sayılınca üç test düştü.
+  - Yoklama koruması kaldırılınca tek yoklama testi düştü (`got 2`).
+- **Biome:** `tests/smoke-offsite.test.ts`'teki iki dizgi, kaçışlı `\${…}` ile şablon dizgiye çevrildi. Uyarı kalmadı.
+- **Belgeler:**
+  - PRODUCT X16: girdi başına okuma, bastırma kaydı sınırı, tek yoklama.
+  - RUNBOOK: `input` alanı, `worker_failing` satırı, tek yoklama, sınır.
+  - DATA.md `:36`: `ops`'un koşu sonrası nabzı (madde 10).
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.

@@ -67,7 +67,8 @@ describe("smoke off-site set (docker-compose.smoke.yml)", () => {
       BACKUP_S3_ENDPOINT: "http://minio:9000",
       BACKUP_S3_BUCKET: "spendgate-smoke",
       BACKUP_S3_ACCESS_KEY_ID: "smoke-writer",
-      BACKUP_AGE_RECIPIENT: "${BACKUP_AGE_RECIPIENT:-}",
+      // Compose interpolation, kept literal: the `$` is escaped so no JS placeholder is meant.
+      BACKUP_AGE_RECIPIENT: `\${BACKUP_AGE_RECIPIENT:-}`,
     });
   });
 
@@ -90,7 +91,7 @@ describe("CI smoke job (B14, #113)", () => {
 
   it("logs in to Docker Hub with a SHA-pinned action, only when the secret exists", () => {
     expect(job).toMatch(/uses: docker\/login-action@[0-9a-f]{40} # v\d+\.\d+\.\d+\n/);
-    expect(job).toContain("DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}");
+    expect(job).toContain(`DOCKERHUB_TOKEN: \${{ secrets.DOCKERHUB_TOKEN }}`);
     expect(job).toMatch(/if: env\.DOCKERHUB_TOKEN != ''\n/);
     expect(job.indexOf("docker/login-action")).toBeLessThan(job.indexOf("run: npm run smoke"));
   });

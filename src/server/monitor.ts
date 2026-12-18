@@ -10,6 +10,8 @@ import {
   nextProbeAt,
   planAlerts,
   shouldBeat,
+  UNKNOWN,
+  unknownConditions,
 } from "../domain/monitor";
 import { smtpTransportOptions } from "./email";
 import type { AppEnv } from "./env";
@@ -197,52 +199,66 @@ export function createMonitor(deps: MonitorDeps) {
     }
   }
 
+  /**
+   * Review decision 1: each condition input is read on its own. One that fails is logged by name
+   * (AC20.2: class and code only, a state file or SQL error can quote a path or a row) and becomes
+   * `unknown`, so the other conditions are still evaluated and mailed; the tour still counts as
+   * failed and never beats.
+   */
+  async function readInput<T>(name: string, read: () => Promise<T>): Promise<T | typeof UNKNOWN> {
+    try {
+      return await read();
+    } catch (err) {
+      log("error", "monitor tour failed", { input: name, err: describeError(err) });
+      return UNKNOWN;
+    }
+  }
+
   async function tour(): Promise<TourReport> {
     const now = deps.now();
     try {
-      const started = await startedAt(deps.stateDir, now);
-      const [backup, cert, deadLetters, notified, logged] = await Promise.all([
-        readBackup(deps.opsStateDir),
-        readCert(deps.opsStateDir),
-        deps.deadLetters(),
+      // The suppression sets are state, not inputs: without them a tour cannot know what was sent.
+      const [notified, logged] = await Promise.all([
         readIds(deps.stateDir, NOTIFIED),
         readIds(deps.stateDir, LOGGED),
       ]);
-      const active = activeConditions({
+      const input = {
         now,
-        startedAt: started,
-        backup,
+        startedAt: await readInput("started", () => startedAt(deps.stateDir, now)),
+        backup: await readInput("run", () => readBackup(deps.opsStateDir)),
         maxBackupAgeMs: deps.maxBackupAgeMs,
         workerFailedTours: deps.workerFailedTours(),
         workerFailedToursLimit: deps.workerFailedToursLimit,
-        deadLetters,
-        cert,
-      });
+        deadLetters: await readInput("dead_letters", () => deps.deadLetters()),
+        cert: await readInput("cert", () => readCert(deps.opsStateDir)),
+      };
+      const active = activeConditions(input);
+      const unknown = unknownConditions(input);
       const ids = active.map((c) => c.id);
       // The same rule as the e-mail: a condition is logged when it appears, forgotten when it clears.
-      const fresh = planAlerts(active, logged);
+      const fresh = planAlerts(active, logged, unknown);
       const raised = fresh.send.map((c) => c.id);
       if (raised.length > 0) log("warn", "monitor conditions", { active: raised.join(",") });
       const nextLogged = [...fresh.notified, ...raised];
       if (nextLogged.join() !== logged.join()) await writeIds(deps.stateDir, LOGGED, nextLogged);
-      const plan = planAlerts(active, notified);
+      const plan = planAlerts(active, notified, unknown);
       const sent: ConditionId[] = [];
       for (const c of plan.send) if (await send(c, now)) sent.push(c.id);
       const next = [...plan.notified, ...sent];
       if (next.join() !== notified.join()) await writeIds(deps.stateDir, NOTIFIED, next);
+      const failed = unknown.length > 0;
       const healthy = shouldBeat({
         now,
         active,
-        tourFailed: false,
+        tourFailed: failed,
         alerts: channel ? "configured" : "disabled",
         lastProbeOkAt: probeState.lastOkAt,
       });
       await writeHealth(deps.stateDir, now, healthy);
       const beat = healthy && deps.heartbeatUrl !== undefined;
       if (beat && deps.heartbeatUrl) await heartbeat(deps.heartbeatUrl);
-      return { failed: false, active: ids, sent, beat };
+      return { failed, active: ids, sent, beat };
     } catch (err) {
-      // AC20.2: a state file or SQL error can quote a path or a row; class and code only.
       log("error", "monitor tour failed", { err: describeError(err) });
       await writeHealth(deps.stateDir, now, false).catch(() => {});
       return { failed: true, active: [], sent: [], beat: false };
@@ -250,7 +266,7 @@ export function createMonitor(deps: MonitorDeps) {
   }
 
   /** B7: EHLO + STARTTLS + AUTH, no mail; retries 30 s apart, then backs off. */
-  async function probe(): Promise<void> {
+  async function probeOnce(): Promise<void> {
     const now = deps.now();
     if (!transport || now.getTime() < nextProbeAt(probeState, deps.probeEveryMs)) return;
     try {
@@ -260,6 +276,15 @@ export function createMonitor(deps: MonitorDeps) {
       Object.assign(probeState, { lastAttemptAt: now, failures: probeState.failures + 1 });
       log("warn", "alert smtp probe failed", { err: describeError(err) });
     }
+  }
+
+  /** Review decision 9: one probe at a time; a call while one is in flight joins it. */
+  let probing: Promise<void> | null = null;
+  function probe(): Promise<void> {
+    probing ??= probeOnce().finally(() => {
+      probing = null;
+    });
+    return probing;
   }
 
   return { tour, probe };

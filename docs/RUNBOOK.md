@@ -104,14 +104,16 @@ Bu yol yedeğin geri dönebilir olduğunu kanıtlar. Production verisine geri d�
 
 İzleme API sürecindedir ve yalnız işçi açıkken çalışır (`WORKER_ENABLED=true`; restore tatbikatı onu kapatır). `MONITOR_INTERVAL_MS` (varsayılan 5 dk) arayla dört koşula bakar. Her yeni koşul `ALERT_EMAIL_TO`'ya tek e-posta olur. Konu `SpendGate alert: <koşul>`'dur; gövde yalnız koşul adını, varsa sayıyı ve zamanı taşır. Aynı koşul kapanmadan ikinci e-posta gitmez; kapanıp yeniden çıkarsa gider. Uyarı gönderilemediyse SMTP dönünce tam bir kez gider. `ALERT_CHANNEL=disabled` iken koşul yalnız ilk çıktığında `monitor conditions` satırıyla loglanır.
 
-Uyarı kanalı `.env`'de `ALERT_SMTP_HOST`, `ALERT_SMTP_PORT` (varsayılan 587), `ALERT_SMTP_USER`, `ALERT_SMTP_PASS`, `ALERT_SMTP_FROM` ve `ALERT_EMAIL_TO` ile tanımlanır. Bunlar olmadan API production'da açılmaz; kanal istenmiyorsa açıkça `ALERT_CHANNEL=disabled` yazılır. Aktarım şifrelidir (465'te TLS, başka portta STARTTLS zorunlu). Uyarı SMTP'si `ALERT_SMTP_PROBE_MS` (varsayılan 60 dk) arayla e-posta göndermeden yoklanır. Başarısızlıkta 30 sn arayla 3 deneme yapılır, sonra 5, 10, 20 ve 60 dk beklenir.
+Tur girdilerini ayrı ayrı okur. Okunamayan girdi `monitor tour failed` satırında `input` alanıyla görünür: `started`, `run`, `cert` ya da `dead_letters`. O girdinin koşulu o turda ne açılır ne kapanır; öbür koşullar değerlendirilir ve e-postaları gider. Tur yine hatalı sayılır, nabız atılmaz. Örneğin veritabanı düşükken `input:"dead_letters"` yazılır, `worker_failing` yine e-postalanır. `input` alanı olmayan `monitor tour failed` satırı, bastırma kayıtlarının (`monitor_state/alerts.json`, `logged.json`) okunamadığını gösterir: o turda hiç e-posta gitmez. Hacmin sahibini (`/app/var/monitor` 1000) ve dosyaların JSON olduğunu denetleyin.
+
+Uyarı kanalı `.env`'de `ALERT_SMTP_HOST`, `ALERT_SMTP_PORT` (varsayılan 587), `ALERT_SMTP_USER`, `ALERT_SMTP_PASS`, `ALERT_SMTP_FROM` ve `ALERT_EMAIL_TO` ile tanımlanır. Bunlar olmadan API production'da açılmaz; kanal istenmiyorsa açıkça `ALERT_CHANNEL=disabled` yazılır. Aktarım şifrelidir (465'te TLS, başka portta STARTTLS zorunlu). Uyarı SMTP'si `ALERT_SMTP_PROBE_MS` (varsayılan 60 dk) arayla e-posta göndermeden yoklanır. Başarısızlıkta 30 sn arayla 3 deneme yapılır, sonra 5, 10, 20 ve 60 dk beklenir. Aynı anda tek yoklama koşar; yavaş bir yoklama sürerken zamanlayıcı yenisini açmaz.
 
 ### Koşullar ve nasıl kapatılır
 
 | Koşul | Ne zaman | Nasıl kapatılır |
 |---|---|---|
 | `stale_backup` | Son başarılı `ops` koşusu `BACKUP_MAX_AGE_HOURS`'tan (varsayılan 26 saat) eski; hiç yoksa izlemenin ilk açılışından sayılır. 1 saatten yeni bir `running` kaydı koşulu erteler. | `docker compose ps ops` ve `docker compose logs ops`: `ops.config_error` varsa eksik adlar `.env`'e girer ve `docker compose up -d ops`; `ops.run_failed` varsa `reason` (`lock_timeout`, `incomplete`, `backup_failed`, `upload_failed`) giderilir. Telafi koşusu son denemeden en geç 1 saat sonra gelir; koşu başarıyla bitince koşul kapanır. |
-| `worker_failing` | İşçi üst üste `MONITOR_WORKER_FAILED_TOURS` (varsayılan 3) turda hata verdi. | `docker compose logs api` içinde `worker step failed` satırının `step` ve `err` alanları (çoğunlukla veritabanı bağlantısı). Neden giderilince ilk hatasız turda sayaç sıfırlanır, koşul kapanır. |
+| `worker_failing` | İşçi üst üste `MONITOR_WORKER_FAILED_TOURS` (varsayılan 3) turda hata verdi. | `docker compose logs api` içinde `worker step failed` satırının `step` ve `err` alanları (çoğunlukla veritabanı bağlantısı). Veritabanı düşükken ölü mektup sayısı okunamaz (`input:"dead_letters"`), bu koşul yine e-postalanır. Neden giderilince ilk hatasız turda sayaç sıfırlanır, koşul kapanır. |
 | `dead_letters` | Kullanılabilir token'ın onay e-postası teslim edilemedi (Masa'daki teslim hatası, O5); gövdede sayı. | Masa'da hatanın alıcısı ve sınıfı görülür, onay SMTP'si düzeltilir, OPERATOR linki yeniden gönderir (A8: eski token geçersiz olur). Kimse göndermezse belge 72 saat dolunca EXPIRED olur ve koşul kendiliğinden kapanır; yani koşul 72 saate kadar açık kalabilir. |
 | `certificate` | `ops`'un son sertifika sonucu `WARN` (kök ≤ 30 gün) ya da `FAIL` (zincir geçersiz, süre dolmuş ya da `root.crt` yok) ve 48 saatten yeni. | `npm run cert:check -- --url https://<ana-makine> --ca var/compose/tls/root.crt` ile ayrıntı görülür. `root.crt` eksikse ya da kök yenilendiyse aşağıdaki "`root.crt`" adımı uygulanır. Bir sonraki `ops` koşusu `OK` yazınca koşul kapanır; `ops` artık koşmuyorsa sonuç 48 saatte bayatlar ve yerine `stale_backup` uyarır. |
 
@@ -133,7 +135,7 @@ Koşul açıkken nabız atılmaz. Koşul açıkken makine çökerse ayrıca habe
 
 Healthchecks.io'da kontrolün süresi 5 dk, toleransı 30 dk'dır; alarm kişisel adrese gider. Uyarı SMTP'si gerçekten bozulursa nabız en geç yaklaşık 2 saat 35 dakika içinde kesilir: 2 saatlik pencere, 5 dakikalık tur ve 30 dakikalık tolerans.
 
-**Sınır:** `HEARTBEAT_URL` yoksa açılış logu `external heartbeat: none` der. O durumda içeriden uyarı SMTP'ye ve makinenin ayakta olmasına bağlıdır; makine tamamen kapanırsa ya da SMTP arızalanırsa hiçbir uyarı gitmez.
+**Sınır:** `HEARTBEAT_URL` yoksa açılış logu `external heartbeat: none` der. O durumda içeriden uyarı SMTP'ye ve makinenin ayakta olmasına bağlıdır; makine tamamen kapanırsa ya da SMTP arızalanırsa hiçbir uyarı gitmez. Bastırma kayıtları okunamazsa da uyarı gitmez; tur hatalı olduğu için yalnız nabız kesilir.
 
 ## Yükseltme notu (v2.0.0 → Dilim 22)
 

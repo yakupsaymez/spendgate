@@ -19,47 +19,70 @@ const QUICK_RETRIES = 3;
 export type ConditionId = "stale_backup" | "worker_failing" | "dead_letters" | "certificate";
 export type Condition = { id: ConditionId; count?: number };
 
+/** Review decision 1: an input the shell could not read; only its own condition goes unevaluated. */
+export const UNKNOWN = "unknown";
+type Known<T> = T | typeof UNKNOWN;
+
 export type MonitorInput = {
   now: Date;
   /** When this monitor started; the stale backup clock starts here if no backup ever succeeded. */
-  startedAt: Date;
-  backup: { lastSuccessAt: Date | null; runningSince: Date | null };
+  startedAt: Known<Date>;
+  backup: Known<{ lastSuccessAt: Date | null; runningSince: Date | null }>;
   maxBackupAgeMs: number;
   workerFailedTours: number;
   workerFailedToursLimit: number;
   /** ADR-0011 §1 dead letters (usable token, document RESERVED). */
-  deadLetters: number;
-  cert: { status: "OK" | "WARN" | "FAIL"; checkedAt: Date } | null;
+  deadLetters: Known<number>;
+  cert: Known<{ status: "OK" | "WARN" | "FAIL"; checkedAt: Date } | null>;
 };
 
 const ageMs = (now: Date, at: Date) => now.getTime() - at.getTime();
 
-/** The four closed conditions of AC22.6, in a fixed order. */
+/** The conditions that could not be evaluated this tour: neither raised nor cleared. */
+export function unknownConditions(input: MonitorInput): ConditionId[] {
+  const out: ConditionId[] = [];
+  if (input.startedAt === UNKNOWN || input.backup === UNKNOWN) out.push("stale_backup");
+  if (input.deadLetters === UNKNOWN) out.push("dead_letters");
+  if (input.cert === UNKNOWN) out.push("certificate");
+  return out;
+}
+
+/** The four closed conditions of AC22.6, in a fixed order; an unknown input raises nothing. */
 export function activeConditions(input: MonitorInput): Condition[] {
   const out: Condition[] = [];
-  const { now, backup } = input;
-  const since = backup.lastSuccessAt ?? input.startedAt;
-  const running =
-    backup.runningSince !== null && ageMs(now, backup.runningSince) < RUNNING_GRACE_MS;
-  if (ageMs(now, since) > input.maxBackupAgeMs && !running) out.push({ id: "stale_backup" });
+  const { now, backup, startedAt } = input;
+  if (backup !== UNKNOWN && startedAt !== UNKNOWN) {
+    const since = backup.lastSuccessAt ?? startedAt;
+    const running =
+      backup.runningSince !== null && ageMs(now, backup.runningSince) < RUNNING_GRACE_MS;
+    if (ageMs(now, since) > input.maxBackupAgeMs && !running) out.push({ id: "stale_backup" });
+  }
   if (input.workerFailedTours >= input.workerFailedToursLimit)
     out.push({ id: "worker_failing", count: input.workerFailedTours });
-  if (input.deadLetters > 0) out.push({ id: "dead_letters", count: input.deadLetters });
+  const dead = input.deadLetters;
+  if (dead !== UNKNOWN && dead > 0) out.push({ id: "dead_letters", count: dead });
   const cert = input.cert;
-  if (cert && cert.status !== "OK" && ageMs(now, cert.checkedAt) <= CERT_RESULT_MAX_AGE_MS)
+  if (
+    cert !== UNKNOWN &&
+    cert &&
+    cert.status !== "OK" &&
+    ageMs(now, cert.checkedAt) <= CERT_RESULT_MAX_AGE_MS
+  )
     out.push({ id: "certificate" });
   return out;
 }
 
 /**
  * B9: `notified` holds the ids already e-mailed. A cleared condition leaves it (its return is a new
- * e-mail); a new one is sent, and the caller adds its id only after the send succeeded.
+ * e-mail); a new one is sent, and the caller adds its id only after the send succeeded. An
+ * `unknown` condition (review decision 1) keeps its id: it was not seen to clear.
  */
 export function planAlerts(
   active: Condition[],
   notified: ConditionId[],
+  unknown: readonly ConditionId[] = [],
 ): { send: Condition[]; notified: ConditionId[] } {
-  const ids = new Set(active.map((c) => c.id));
+  const ids = new Set([...active.map((c) => c.id), ...unknown]);
   return {
     send: active.filter((c) => !notified.includes(c.id)),
     notified: notified.filter((id) => ids.has(id)),

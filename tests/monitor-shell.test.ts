@@ -7,12 +7,12 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { createServer as createHttpServer } from "node:http";
 import { type AddressInfo, connect, createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createMonitor, startMonitor } from "../src/server/monitor";
+import { startBeatReceiver } from "./beat-receiver";
 import { startPlaintextAuthSmtp } from "./fake-smtp";
 
 // ADR-0015 §5 (AC22.6, AC22.7, B9): the monitor shell, with a fake SMTP and a local HTTP receiver.
@@ -288,19 +288,3 @@ describe("monitor shell (AC22.6, AC22.7, persistent start)", () => {
     expect(await firstBeatMinute(3)).toBe(10);
   });
 });
-
-async function startBeatReceiver() {
-  let hits = 0;
-  const server = createHttpServer((req, res) => {
-    hits += 1;
-    req.resume();
-    res.end("OK");
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
-  return {
-    origin: `http://127.0.0.1:${port}`,
-    count: () => hits,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
-  };
-}
