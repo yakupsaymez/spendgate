@@ -113,10 +113,6 @@ describe("ops service in docker-compose.yml (ADR-0015 §3)", () => {
     expect(ops.environment?.HEARTBEAT_URL).toBe(tpl("#{HEARTBEAT_URL:-}"));
   });
 
-  it("passes BACKUP_S3_OBJECT_KEY with an empty default: production's name (review 3)", () => {
-    expect(ops.environment?.BACKUP_S3_OBJECT_KEY).toBe(tpl("#{BACKUP_S3_OBJECT_KEY:-}"));
-  });
-
   it("gets only the names it needs (least privilege): no LLM, SMTP, admin or alert secret", () => {
     const allowed =
       /^(NODE_ENV|DATABASE_URL|FILE_STORAGE_DIR|OPS_STATE_DIR|MONITOR_STATE_DIR|HEARTBEAT_URL|BACKUP_\w+|CERT_CHECK_\w+)$/;
@@ -203,7 +199,7 @@ function ownerIn(stageName: string, path: string): string | null {
 describe.each(["docker-compose.yml", "docker-compose.smoke.yml", "docker-compose.livecheck.yml"])(
   "named volumes of the project images in %s (C6)",
   (file) => {
-    const { services } = config(file === "docker-compose.yml" ? undefined : file);
+    const { services } = config(...(file === "docker-compose.yml" ? [] : [file]));
 
     it("each mount point exists in every image that mounts it, with one owner a writer runs as", () => {
       type Mount = { service: string; owner: string | null; writes: boolean; user: string };

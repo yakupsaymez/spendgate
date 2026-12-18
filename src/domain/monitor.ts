@@ -2,6 +2,8 @@
  * ADR-0015 §5: the monitor's decisions (AC22.6, AC22.7). Pure: every time is passed in, the shell
  * reads the inputs and sends. Alerts carry the condition and a count only.
  */
+import { trustedPast } from "./backup-policy";
+
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 
@@ -52,7 +54,8 @@ export function activeConditions(input: MonitorInput): Condition[] {
   const out: Condition[] = [];
   const { now, backup, startedAt } = input;
   if (backup !== UNKNOWN && startedAt !== UNKNOWN) {
-    const since = backup.lastSuccessAt ?? startedAt;
+    // Review D-b (B6): a last success more than a minute in the future is not trusted.
+    const since = trustedPast(backup.lastSuccessAt, now) ?? startedAt;
     const running =
       backup.runningSince !== null && ageMs(now, backup.runningSince) < RUNNING_GRACE_MS;
     if (ageMs(now, since) > input.maxBackupAgeMs && !running) out.push({ id: "stale_backup" });

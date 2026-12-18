@@ -43,6 +43,20 @@ describe("activeConditions (AC22.6, B10)", () => {
     expect(ids({ ...fresh, backup: { lastSuccessAt: null, runningSince: null } })).toEqual([]);
   });
 
+  // Review D-b (B6): a last success more than a minute in the future is ignored; the clock then
+  // runs from the monitor's start, as when no backup ever succeeded.
+  it("ignores a last success more than a minute in the future", () => {
+    const at = (lastSuccessAt: Date) =>
+      ids({ ...healthy, backup: { lastSuccessAt, runningSince: null } });
+    expect(at(ago(-72 * HOUR))).toEqual(["stale_backup"]);
+    expect(at(ago(-MIN - 1))).toEqual(["stale_backup"]);
+    expect(at(ago(-MIN))).toEqual([]);
+    const fresh = { ...healthy, startedAt: ago(HOUR) };
+    expect(
+      ids({ ...fresh, backup: { lastSuccessAt: ago(-72 * HOUR), runningSince: null } }),
+    ).toEqual([]);
+  });
+
   it("defers a stale backup while a run younger than 1 h is recorded (B6)", () => {
     const lastSuccessAt = ago(30 * HOUR);
     expect(ids({ ...healthy, backup: { lastSuccessAt, runningSince: ago(59 * MIN) } })).toEqual([]);

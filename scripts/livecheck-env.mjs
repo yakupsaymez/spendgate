@@ -1,12 +1,10 @@
 // `npm run smoke -- --livecheck up --ops` (ADR-0015, B11, plan answer 9): the only place a live
 // check reads .env, and only these names. Anthropic, PostgreSQL and the admin stay placeholders.
 // A missing or empty name stops the run before anything starts; only names are ever printed.
-// Review 3 (D3): production's HEARTBEAT_URL and BACKUP_S3_OBJECT_KEY are never read. The live
-// check beats its own Healthchecks check (LIVECHECK_HEARTBEAT_URL, handed on as HEARTBEAT_URL)
-// and writes its own object, a fixed name set here, never from .env.
+// Review 3 (D3): production's HEARTBEAT_URL is never read. The live check beats its own
+// Healthchecks check (LIVECHECK_HEARTBEAT_URL, handed on as HEARTBEAT_URL). Its object name is
+// fixed in docker-compose.livecheck.yml, never from .env (review Ö1).
 import { readFileSync } from "node:fs";
-
-const LIVECHECK_OBJECT_KEY = "livecheck/backup.tar.age";
 
 const ALLOWLIST = [
   "ALERT_SMTP_HOST",
@@ -49,6 +47,5 @@ export function livecheckOpsEnv(path) {
   const env = Object.fromEntries(ALLOWLIST.map((name) => [name, values.get(name)]));
   env.HEARTBEAT_URL = env.LIVECHECK_HEARTBEAT_URL;
   delete env.LIVECHECK_HEARTBEAT_URL;
-  env.BACKUP_S3_OBJECT_KEY = LIVECHECK_OBJECT_KEY;
   return env;
 }

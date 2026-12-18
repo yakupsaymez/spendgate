@@ -190,6 +190,29 @@ describe("AC22.1 consistent backup under writes (ADR-0015 §1)", () => {
     }
   }, 60_000);
 
+  // Review D-a: the same loss in the last gap before BEGIN. The pid is checked by the
+  // transaction's own first query, so a silent reconnect there never takes a snapshot either.
+  it("fails before any snapshot when its lock connection is lost just before BEGIN", async () => {
+    const killer = postgres(URL_, { max: 1, onnotice: () => {} });
+    let snapshots = 0;
+    try {
+      await expect(
+        takeBackup(opts(), {
+          beforeBegin: async (pid) => {
+            await killer`SELECT pg_terminate_backend(${pid})`;
+            await new Promise((r) => setTimeout(r, 300));
+          },
+          afterSnapshot: async () => {
+            snapshots++;
+          },
+        }),
+      ).rejects.toThrow(/ops lock lost/);
+      expect(snapshots).toBe(0);
+    } finally {
+      await killer.end();
+    }
+  }, 60_000);
+
   it("the lock connection has no lifetime limit (review 6)", async () => {
     const lock = await acquireOpsLock(URL_, { waitMs: 0 });
     try {

@@ -107,16 +107,20 @@ function portTaken(port) {
  * network or container name (all carry the project name); they collide only on host ports (API
  * 3200, and with --tls Mailpit 8125 and the proxy's 80/443). Every port the merged config would
  * publish must be free, else the run stops before anything starts. A running production stack
- * does not block a live check on other ports (`--port N`, `--mail-port N`).
+ * does not block a live check on other ports (`--port N`, `--mail-port N`). Limits (review D-c,
+ * RUNBOOK): the probe is 127.0.0.1 only; `up` on a running live check is refused; 80/443 are fixed.
  */
 async function assertPortsFree(compose, stack, env) {
   const config = JSON.parse(compose(stack, env, ["config", "--format", "json"], { capture: true }));
   for (const [service, def] of Object.entries(config.services ?? {})) {
     for (const { published } of def.ports ?? []) {
       if (published && (await portTaken(Number(published)))) {
+        const fix =
+          service === "proxy"
+            ? "This port is fixed: stop what uses it, then run again"
+            : "Pick another with --port N (api) or --mail-port N (mailpit)";
         throw new Error(
-          `port ${published} (${service}) is in use on this machine; nothing was started. ` +
-            "Pick another with --port N (api) or --mail-port N (mailpit)",
+          `port ${published} (${service}) is in use on this machine; nothing was started. ${fix}`,
         );
       }
     }

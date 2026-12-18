@@ -59,6 +59,16 @@ describe("ADR-0015 §3 (B6): isDue — a 60 s tour, never one long timer", () =>
       }),
     ).toThrow(/dailyAt/);
   });
+
+  // Review D-b (B6): a success and attempt recorded while the clock ran ahead are not trusted once
+  // they lie more than a minute in the future; up to a minute ahead they count as before.
+  it("ignores a last success and attempt more than a minute in the future (the clock stepped back)", () => {
+    const now = "2026-12-17T12:00:00Z";
+    expect(due(now, "2026-12-20T00:01:00Z", "2026-12-20T00:00:30Z")).toBe(true);
+    expect(due(now, "2026-12-17T12:01:01Z", "2026-12-17T12:01:01Z")).toBe(true);
+    // Within the minute: the attempt is after today's slot, the success fresh, so not due.
+    expect(due(now, "2026-12-17T12:00:59Z", "2026-12-17T12:00:59Z")).toBe(false);
+  });
 });
 
 const b = (stamp: string, ok: boolean): LocalBackup => ({ stamp, ok });

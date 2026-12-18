@@ -29,9 +29,10 @@ export type BackupOptions = {
 export type BackupResult =
   | { status: "complete" | "incomplete"; dir: string; manifest: BackupManifest; files: number }
   | { status: "locked"; dir: string };
-/** Test seams only: run after the lock is taken and after the snapshot is exported. */
+/** Test seams only: run after the lock is taken, just before BEGIN, after the snapshot export. */
 export type BackupHooks = {
   afterLock?: (pid: number) => Promise<void>;
+  beforeBegin?: (pid: number) => Promise<void>;
   afterSnapshot?: (pid: number) => Promise<void>;
 };
 
@@ -121,10 +122,13 @@ export async function takeBackup(
     if ((await readdir(opts.outDir)).length > 0) {
       throw new Error(`backup directory is not empty: ${opts.outDir}`);
     }
-    // Review 6: a lock lost since it was taken (postgres.js reconnects silently) fails the run
-    // here, before a snapshot is taken on a connection that holds no lock.
-    await lock.check();
+    await hooks.beforeBegin?.(lock.pid);
     return await lock.sql.begin("ISOLATION LEVEL REPEATABLE READ READ ONLY", async (tx) => {
+      // Review 6, D-a: a lock lost since it was taken (postgres.js reconnects silently) fails the
+      // run here. The transaction's first query reads its own backend, so no gap is left between
+      // the check and BEGIN, and no snapshot is taken on a connection that holds no lock.
+      const [me] = await tx<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+      if (me?.pid !== lock.pid) throw new Error("ops lock lost: its connection was closed");
       const [snap] = await tx<{ id: string }[]>`SELECT pg_export_snapshot() AS id`;
       await hooks.afterSnapshot?.(lock.pid);
       const dump = join(opts.outDir, "db.dump");

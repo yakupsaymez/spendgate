@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { FUTURE_TOLERANCE_MS } from "../domain/backup-policy";
 import type { log as defaultLog } from "../server/log";
 import { describeError } from "../server/log-safe";
 
@@ -12,7 +13,6 @@ import { describeError } from "../server/log-safe";
  */
 export const HEALTH_FILE = "health.json";
 const FRESH_MS = 15 * 60_000;
-const FUTURE_MS = 60_000;
 const TIMEOUT_MS = 10_000;
 
 const recordSchema = z.object({ at: z.iso.datetime(), beat: z.boolean() });
@@ -33,7 +33,7 @@ async function readRecord(dir: string, now: Date): Promise<RecordState> {
   }
   // A record from the future (a clock step back) is not trusted to be fresh (B6).
   const age = now.getTime() - Date.parse(rec.at);
-  if (age > FRESH_MS || age < -FUTURE_MS) return "stale";
+  if (age > FRESH_MS || age < -FUTURE_TOLERANCE_MS) return "stale";
   return rec.beat ? "healthy" : "unhealthy";
 }
 

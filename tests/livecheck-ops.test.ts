@@ -83,7 +83,7 @@ function run(dotenv: string, args = ["--livecheck", "up", "--ops"], config: obje
     [
       "#!/bin/sh",
       `echo "args:$*" >> '${mark}'`,
-      `env | awk -F= '{ print "name:" $1 } /allow-fake/ { print "allow:" $1 } /deny-fake/ { print "leak:" $1 } $0 == "ANTHROPIC_API_KEY=sk-ant-smoke-placeholder" { print "placeholder:" $1 } $0 == "CERT_CHECK_URL=https://${TLS_HOST}" { print "cert:" $1 } $0 == "${lcBeat}" { print "lcbeat:" $1 } $0 == "BACKUP_S3_OBJECT_KEY=livecheck/backup.tar.age" { print "lckey:" $1 }' >> '${mark}'`,
+      `env | awk -F= '{ print "name:" $1 } /allow-fake/ { print "allow:" $1 } /deny-fake/ { print "leak:" $1 } $0 == "ANTHROPIC_API_KEY=sk-ant-smoke-placeholder" { print "placeholder:" $1 } $0 == "CERT_CHECK_URL=https://${TLS_HOST}" { print "cert:" $1 } $0 == "${lcBeat}" { print "lcbeat:" $1 }' >> '${mark}'`,
       'case " $* " in *" cp "*) for last; do :; done; : > "$last" ;; esac',
       `case " $* " in *" config "*) cat '${join(dir, "config.json")}' ;; esac`,
       "exit 0",
@@ -148,8 +148,8 @@ describe("livecheck --ops (B11, plan answer 9)", () => {
     }
     expect(seen).not.toContain("name:LIVECHECK_HEARTBEAT_URL");
     expect(seen).toContain("lcbeat:HEARTBEAT_URL");
-    // …and the object name is the script's fixed live-check name, never .env's.
-    expect(seen).toContain("lckey:BACKUP_S3_OBJECT_KEY");
+    // …and no object name at all: the live check's is fixed in its compose file (review Ö1).
+    expect(seen).not.toContain("name:BACKUP_S3_OBJECT_KEY");
     expect(seen.filter((l) => l.startsWith("leak:"))).toEqual([]);
     expect(seen).toContain("placeholder:ANTHROPIC_API_KEY");
     // --ops turns the alert channel on: neither .env's nor the script's ALERT_CHANNEL reaches it.
@@ -248,6 +248,22 @@ describe("livecheck up: host port guard (#106)", () => {
     expect(res.status, output).not.toBe(0);
     expect(res.stderr).toContain(`port ${port}`);
     expect(calls(lines).filter((c) => isUp(c.args))).toEqual([]);
+  });
+
+  // Review D-c: the proxy's 80/443 cannot be moved, so its message asks to stop what holds the
+  // port instead of offering --port/--mail-port; the API's message still offers them.
+  it("a taken proxy port asks to stop its holder, never to pick another port", async () => {
+    const port = await takenPort();
+    const proxy = { services: { proxy: { ports: [{ published: String(port) }] } } };
+    const tls = ["--livecheck", "up", "--tls", "--host", TLS_HOST];
+    const { res, output, lines } = run(dotenv(OUTSIDE), tls, proxy);
+    expect(res.status, output).not.toBe(0);
+    expect(res.stderr).toContain(`port ${port} (proxy)`);
+    expect(res.stderr).toMatch(/stop what uses it/);
+    expect(res.stderr).not.toMatch(/--port|--mail-port/);
+    expect(calls(lines).filter((c) => isUp(c.args))).toEqual([]);
+    const api = run(dotenv(OUTSIDE), ["--livecheck", "up"], published(port));
+    expect(api.res.stderr).toMatch(/--port N/);
   });
 
   it("a free published port starts as before", async () => {

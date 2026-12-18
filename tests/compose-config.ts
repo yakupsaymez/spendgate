@@ -15,11 +15,11 @@ export type Service = {
   volumes?: { type: string; source?: string; target: string; read_only?: boolean }[];
 };
 
-export function config(override?: string): {
+export function config(...overrides: string[]): {
   services: Record<string, Service>;
   volumes?: Record<string, unknown>;
 } {
-  const files = ["-f", "docker-compose.yml", ...(override ? ["-f", override] : [])];
+  const files = ["-f", "docker-compose.yml", ...overrides.flatMap((o) => ["-f", o])];
   const res = spawnSync(
     "docker",
     [

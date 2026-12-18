@@ -23,6 +23,10 @@ services:
   # ADR-0015 §3: own tag and only this project's named volumes, no host path.
   ops:
     image: spendgate-ops:smoke
+    # Review Ö1: the live check's own object, fixed here (the #124 pattern), never from .env; the
+    # default compose passes no name, so production always writes spendgate/backup.tar.age.
+    environment:
+      BACKUP_S3_OBJECT_KEY: livecheck/backup.tar.age
     volumes: !override
       - storage:/app/var/storage:ro
       - ops_state:/app/var/ops

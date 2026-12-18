@@ -8,6 +8,13 @@ const HOUR_MS = 3_600_000;
 const CATCH_UP_AFTER_MS = 24 * HOUR_MS;
 /** A failed catch-up is retried after this long, never on every 60 s tour. */
 const RETRY_AFTER_MS = HOUR_MS;
+/** B6: a recorded time more than this ahead of `now` (the clock stepped back) is not trusted. */
+export const FUTURE_TOLERANCE_MS = MINUTE_MS;
+
+/** Review D-b (B6): `at`, or null when it lies more than a minute ahead of `now`. */
+export function trustedPast(at: Date | null, now: Date): Date | null {
+  return at !== null && at.getTime() - now.getTime() > FUTURE_TOLERANCE_MS ? null : at;
+}
 
 /** Minutes and seconds past local midnight of `now` in `timeZone`. */
 function localClock(now: Date, timeZone: string): { minutes: number; ms: number } {
@@ -29,6 +36,7 @@ function localClock(now: Date, timeZone: string): { minutes: number; ms: number 
  * Due when no attempt was made since the most recent daily slot (`dailyAt`, local time in
  * `timeZone`), or when the last success is older than 24 h and the last attempt is an hour old.
  * A clock jump over one or more slots therefore gives one run, never one per missed day.
+ * A success or attempt more than a minute in the future is ignored (review D-b, B6).
  */
 export function isDue(input: {
   now: Date;
@@ -44,9 +52,9 @@ export function isDue(input: {
   const clock = localClock(input.now, input.timeZone);
   const sinceSlot = (clock.minutes - daily + 1_440) % 1_440;
   const slot = now - sinceSlot * MINUTE_MS - clock.ms;
-  const attempt = input.lastAttemptAt?.getTime() ?? null;
+  const attempt = trustedPast(input.lastAttemptAt, input.now)?.getTime() ?? null;
   if (attempt === null || attempt < slot) return true;
-  const success = input.lastSuccessAt?.getTime() ?? null;
+  const success = trustedPast(input.lastSuccessAt, input.now)?.getTime() ?? null;
   const stale = success === null || now - success > CATCH_UP_AFTER_MS;
   return stale && now - attempt >= RETRY_AFTER_MS;
 }

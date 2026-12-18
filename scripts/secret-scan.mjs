@@ -25,6 +25,8 @@ const SECRET_NAMES = [
   "BACKUP_S3_SECRET_ACCESS_KEY",
   "SPENDGATE_ADMIN_PASSWORD",
   "HEARTBEAT_URL",
+  // Review D-d: the live check's own Healthchecks address (.env.example marks it a secret).
+  "LIVECHECK_HEARTBEAT_URL",
 ];
 const MIN_VALUE_LENGTH = 8;
 const SKIP_DIRS = new Set(["node_modules", ".git"]);

@@ -15,6 +15,8 @@ const FAKE_KEY = `AGE-SECRET-KEY-1${"QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L".repeat(2)
 const DOTENV = {
   POSTGRES_PASSWORD: "fake-pg-password-in-dump",
   HEARTBEAT_URL: "https://hc.invalid/fake-ping-in-archive",
+  // Review D-d: the live check's own Healthchecks address is a secret too.
+  LIVECHECK_HEARTBEAT_URL: "https://hc.invalid/fake-livecheck-beat-in-archive",
   SMTP_PASS: "fake7ch", // 7 characters: below the 8-character floor, never compared
   ALERT_SMTP_PASS: "fake-alert-pass-nowhere",
   UNLISTED_NAME: "fake-unlisted-value-in-archive",
@@ -152,7 +154,13 @@ describe("secret-scan: inside the plain backups (AC22.3, plan answer 8)", () => 
     });
     writeFileSync(
       join(stamp, "files", "blob"),
-      [DOTENV.HEARTBEAT_URL, DOTENV.SMTP_PASS, DOTENV.UNLISTED_NAME, FAKE_KEY].join("\n"),
+      [
+        DOTENV.HEARTBEAT_URL,
+        DOTENV.LIVECHECK_HEARTBEAT_URL,
+        DOTENV.SMTP_PASS,
+        DOTENV.UNLISTED_NAME,
+        FAKE_KEY,
+      ].join("\n"),
     );
     execFileSync("tar", ["-czf", join(stamp, "files.tar.gz"), "-C", join(stamp, "files"), "."]);
     rmSync(join(stamp, "files"), { recursive: true });
@@ -170,7 +178,8 @@ describe("secret-scan: inside the plain backups (AC22.3, plan answer 8)", () => 
     const { res, output } = scan(root, ["--no-docker"], { PGPASSWORD });
     expect(res.status).toBe(1);
     expect(output).toContain("POSTGRES_PASSWORD in backup 20261217T030000Z");
-    expect(output).toContain("HEARTBEAT_URL in backup 20261217T030000Z");
+    expect(output).toMatch(/(^|[^_])HEARTBEAT_URL in backup 20261217T030000Z/m);
+    expect(output).toContain("LIVECHECK_HEARTBEAT_URL in backup 20261217T030000Z");
     expect(output).toContain("private key in backup 20261217T030000Z");
     expect(output).not.toContain("SMTP_PASS in backup");
     expect(output).not.toContain("ALERT_SMTP_PASS in backup");

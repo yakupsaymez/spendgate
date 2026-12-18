@@ -30,6 +30,11 @@ describe(".env.example covers the ops service (#122)", () => {
     ).toBe(true);
   });
 
+  // Review Ö1: ops never reads the object name from .env, so .env.example offers no line for it.
+  it("offers no BACKUP_S3_OBJECT_KEY line: production's object name is fixed", () => {
+    expect(example.filter((l) => /^#?\s*BACKUP_S3_OBJECT_KEY=/.test(l))).toEqual([]);
+  });
+
   it.each(SECRETS)("%s is marked a secret that is never logged", (name) => {
     const line = comments.find((c) => new RegExp(`\\b${name}\\b`).test(c)) ?? "";
     // From the comment that names it down to its own `NAME=` line, nothing past it.
