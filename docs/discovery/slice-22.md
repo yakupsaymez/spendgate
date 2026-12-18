@@ -777,6 +777,45 @@ D1, D2 ve D3 onaylandı. Beş ayrıntının yanıtı:
   - Bilinen sınır 8'e bir sonuç eklendi: o koşu yerel `OFFSITE-SHA256SUMS` satırı yazmaz, bu yüzden makine yerindeyken "current" geri yüklemesi 2. adımda "no line" ile durur. Çıkış yolu ADR'de ve RUNBOOK'tadır; kod değişmedi.
 - **Değişmeyen, not.** `backups/ops/OFFSITE-SHA256SUMS` budanan kopyaların satırlarını tutmaya devam eder: günde bir satır büyür, geri dönüşte yalnız istenen satır okunur. Plan bunu kapsamıyordu.
 
+## D2 — durum (2026-12-18)
+
+- **Commit:** `8aa738e`. Önce yalnız taşıma yapıldı: `certCheck` → `src/db/ops-cert.ts`. `ops-run`, `ops-heartbeat` ve `restore-check` testleri taşımadan önce ve sonra yeşildi (31 test).
+- **Kırmızılar** (yalnız değişen beklentiler yazıldı):
+  - **Madde 5:**
+    - `isCertCheckDue is not a function` (3 saf test).
+    - Tur testi: `ENOENT … state/cert.json`. Yedek zamanı gelmemişken denetim hiç koşmuyordu.
+    - "Koşu sertifikayı denetlemez": `expected true to be false`.
+  - **2(a):** `tests/compose.test.ts`'te `"source": "./backups/ops"` beklendi, `"./backups"` geldi.
+  - **2(b) ve 7** (`tests/ops-prune.test.ts`):
+    - Budama testi: dizin listesinde 5 girdi beklendi, 4 geldi. Başarısız koşuda budama yoktu, `result.json` yazılmıyordu.
+    - Açılış temizliği: `expected true to be false` (yarım kap duruyordu).
+    - Test B'nin ilk hali kırmızıydı ama ayırt edici değildi; yeniden yazıldı ("D2 — sapma").
+  - **Madde 6:**
+    - Kilit `BEGIN`'den önce kaybolunca: `promise resolved "{ status: 'complete', …}" instead of rejecting`. Yedek kilitsiz yeni bağlantıda alındı.
+    - Ömür testi: `expected [Function max_lifetime] to be null`.
+  - **`secret-scan`:** `backups/ops/<stamp>` taranmadı (`POSTGRES_PASSWORD in backup 20261217T040000Z` yok).
+  - **`restore-offsite`:** varsayılan yol `backups` idi.
+- **Mutasyonlar** (hepsi geri alındı; `diff` ile karşılaştırıldı):
+  - `tick`'te `certTour` çağrılmayınca tur testi düştü (`ENOENT`).
+  - `isCertCheckDue`'dan `age < 0` kaldırılınca ileri tarih testi düştü.
+  - 2(a): mutasyon kırmızının kendisidir (eski bağlama).
+  - M1: `succeeded` eski ölçüte (`SHA256SUMS` var, `INCOMPLETE` yok) dönünce iki budama testi düştü.
+  - M2: budama yalnız başarılı koşuda yapılınca budama testi düştü.
+  - M3: kayıtlar silinmeyince budama testi düştü. M3b: yalnız `.offsite.json` silinmeyince yine düştü; bu mutasyon için budama testine dördüncü bir koşu (T4 başarılı → T1 kayıtlarıyla gider) eklendi.
+  - M4: açılış temizliği kaldırılınca açılış testi düştü.
+  - M5: `lock.check()` kaldırılınca kilit kaybı testi düştü (`complete` döndü).
+  - M6: `max_lifetime: null` kaldırılınca ömür testi düştü.
+  - M7: `secret-scan`'den `backups/ops` kaldırılınca yeni tarama testi düştü.
+- **Kapı (`8aa738e`, pre-commit `npm run check`):**
+  - 1452 test geçti, 1 atlandı; D1'e göre +12, tam olarak yeni testler kadar.
+  - `check-skips`: 7/7.
+  - `check-product-refs`: 178 kural.
+  - `check-boundaries`: 359 dosya + 11 stil dosyası.
+  - `biome check .`: 410 dosya, uyarı yok.
+  - `knip` temiz; `test:replay` 34 test; `eval:ci` ve `vite build` geçti.
+- **Belgeler:** PRODUCT X13/X14/X15, RUNBOOK (iki yedek türü, budama kuralı, kayıt dosyası, yarım kap, saatlik sertifika, kilit, geri dönüş yolu), DATA.md yedek satırı, ADR-0015 §2/§4/§7, bilinen sınır 4 ve 8.
+- **Sıradaki adım:** D3, inceleme sonrasında.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
