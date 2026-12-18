@@ -1326,6 +1326,41 @@ Kurallar:
   - Sonra K22.2 deneyleri (a)–(d) gelir.
   - Sonuçlar bu dosyaya ve ADR-0015'e yazılır. Gizli değerler hiçbir komutta ya da çıktıda görünmez.
 
+## ■ DUR #3 — sonuç (ürün sahibi, 2026-12-18)
+
+Hesap adımları ve `.env` ürün sahibince tamamlandı. Değerler bu dosyaya yazılmaz.
+
+- **B2:**
+  - Kova `savak-yedek`, EU Central (uç `s3.eu-central-003.backblazeb2.com`), Private.
+  - Object Lock COMPLIANCE, 30 gün (kapanış kuralı 2). Yaşam döngüsünde yalnız `daysFromHidingToDeleting=30`.
+  - Anahtarlar b2 CLI ile kovaya bağlı üretildi:
+    - `spendgate-server`: `listFiles`, `writeFiles`. `.env`'de (`BACKUP_S3_*`).
+    - `spendgate-restore`: `listFiles`, `readFiles`. Yalnız Apple Passwords'te; gerektiğinde kabuktan `RESTORE_S3_*` ile verilir, `.env`'e girmez.
+  - Ana anahtarın b2 CLI oturumu kapatıldı.
+- **age:**
+  - Homebrew'daki `age-keygen` varsayılan olarak post-quantum kimlik üretiyor (`age1pq…`, yaklaşık 2000 karakter). X25519 kararı (ADR-0015 §4) korundu.
+  - Anahtar projenin `age-encryption` kütüphanesiyle bellekte üretildi, diske hiç yazılmadı.
+  - USB yok. Özel anahtar Apple Passwords'te ve kâğıtta durur; iki kopya da alıcıyla (`BACKUP_AGE_RECIPIENT`) eşleşerek sınandı.
+  - Geri yüklemede anahtar Passwords'ten yetkisi `700` olan geçici bir klasöre alınır, iş bitince silinir.
+  - PQ alıcıya ileride geçiş: #129 (`idea`).
+- **Healthchecks:** iki ayrı denetim. Üretim `HEARTBEAT_URL` (5 dk), canlı kontrol `LIVECHECK_HEARTBEAT_URL` (30 dk).
+- **Gmail:** `smtp.gmail.com:465` (planda 587 yazıyordu; 465'te `secure`, ADR-0015 §9), gönderen hesap `savak.spendgate@gmail.com`, uygulama şifresi.
+- **`.env`:** 14 ad dolu ve her biri bir kez: livecheck allowlist'inin 13 adı ve `HEARTBEAT_URL`. `ALERT_CHANNEL` yok.
+- **Issue:** yalnız #129 açıldı (ikinci öneri yok).
+- **#113 (yalnız bakıldı, değişmedi):** `ci.yml:86-99`'da `smoke` işinde `docker/login-action` adımı var (`if: env.DOCKERHUB_TOKEN != ''`, `DOCKERHUB_USERNAME` ve `DOCKERHUB_TOKEN` sırları). `gh secret list` boş döndü: depoda sır yok, adım şu an atlanıyor.
+
+### Son belge commit'inde düzeltilecekler (eklenen)
+
+- **USB → Apple Passwords + kâğıt, geçici kimlik dosyası yöntemi:**
+  - ADR-0015 §4 "Özel anahtar" (`:48`).
+  - RUNBOOK `:76`, `:79` (`/Volumes`), `:93` (`--identity` örneği).
+  - `.env.example` `:82`.
+  - CLAUDE.md Commands `:38` (`--identity /Volumes/<USB>/<identity>`).
+  - Bu dosyada B4 ve "Rev. 1'den hâlâ geçerli olanlar"daki USB cümleleri tarihsel plandır; değişmez.
+- **C9:** "Stok `age` ile `restore-offsite.sh`" maddesi "Passwords'ten alınan kimlikle restore" olur.
+- **Governance → compliance (B2 kovası):** ADR-0015 §4 "Kilit" (`:35`), "Sınır (K2)", "Canlı kontrol öneki" (`:39`); RUNBOOK `:78`, `:162`; `.env.example` `:76`. PRODUCT X11 (CI'daki MinIO) governance'ta kalır.
+- **Kod (not):** `scripts/restore-offsite.sh:6`, `:12` yorumları ve `:51` hata mesajı ("is the USB mounted?") USB der. Kapanış kuralı 1 gereği kod turu açılmaz; ürün sahibi karar verir.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
@@ -1334,6 +1369,7 @@ Kurallar:
 - #122: `.env.example`'da `ops` servisinin adları (`BACKUP_*`, `CERT_CHECK_URL`) yok (C8'de görüldü).
 - #123 (`idea`): `OFFSITE-SHA256SUMS` budanan kopyaların satırlarını tutuyor, günde bir satır büyüyor (D2'de görüldü).
 - #124 (`idea`): livecheck `--ops` uyarıları üretimle aynı alıcıya aynı konu biçimiyle gider (D3'te görüldü).
+- #129 (`idea`): Homebrew `age-keygen` varsayılan olarak PQ kimlik üretir; ileride PQ alıcıya geçiş (■ DUR #3'te görüldü).
 
 ## Patch (ürün sahibi uygular)
 
