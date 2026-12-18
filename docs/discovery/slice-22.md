@@ -1139,6 +1139,61 @@ Yok.
 
 ■ DUR #3: ürün sahibi Ö1 ve D-a…D-f için karar verir (düzelt, belgele ya da `idea` olarak park et).
 
+## Yeniden inceleme — kararlar (ürün sahibi, 2026-12-18)
+
+Kod yeni oturumda (D4) yazılır. Düzeltilecek her madde önce kırmızı testle başlar; yeşilden sonra mutasyonla kanıtlanır, mutasyon geri alınır.
+
+### Düzeltilecekler
+
+1. **Ö1, nesne adı.**
+   - Varsayılan compose `BACKUP_S3_OBJECT_KEY`'i hiç geçirmez. Üretimde ad her zaman varsayılandır (`spendgate/backup.tar.age`).
+   - Ad yalnız `docker-compose.livecheck*.yml`'de sabit olarak durur: `livecheck/backup.tar.age`. Bu, `ALERT_SUBJECT_TAG` ile aynı desendir.
+   - `restore-offsite --key` aynen kalır.
+2. **D-a, kilit.** Pid denetimi anlık görüntü işleminin ilk sorgusu olur.
+3. **D-b, ileri tarihli son başarı.**
+   - Son başarı 1 dakikadan fazla ileri tarihliyse yok sayılır. Kural `health.json`'dakiyle aynıdır.
+   - Bu kural `isDue`'da ve izlemenin bayat yedek koşulunda uygulanır.
+   - Budama tarafı (`selectLocalPrune`) ADR-0015'te bilinen sınır olarak belgelenir.
+4. **D-c, port koruması.**
+   - 80/443 doluyken mesaj port değiştirmeyi önermez; o portu kullanan şeyin kapatılmasını söyler.
+   - Belgelenir:
+     - Yoklama yalnız `127.0.0.1`'dedir.
+     - Açık bir livecheck'i yeniden `up` etmek reddedilir.
+     - PRODUCT X11'e TLS istisnası (80/443) yazılır.
+5. **D-d.** `LIVECHECK_HEARTBEAT_URL`, `secret-scan`'in gizli adlar listesine girer.
+6. **D-f.** `ALERT_SUBJECT_TAG`'in TLS yığınında da geçtiği test edilir.
+
+### Belgelenecek (kod yok)
+
+- **D-e.** `alerts.json` yazılamazsa aynı uyarı yeniden gidebilir; ilke "en az bir kez"dir. RUNBOOK ve ADR-0015'e yazılır.
+
+### D4'ten sonra
+
+1. Tam kapı.
+2. `npm run smoke`.
+3. `adversarial-reviewer` yalnız D4 farkını inceler. Reviewer, kapı koşarken test koşmaz ("Yeniden inceleme", Kapı).
+4. ■ DUR #3.
+
+## Devam noktası (D4 öncesi)
+
+- **HEAD:** `a4ebe79` (yeniden inceleme). D3b'nin kodu `ea3c272`'de, durumu `a739a93`'tedir. Bu bölüm ondan sonraki keşif commit'indedir.
+- **Kapı (`a739a93`, tek başına koşu):** 1482 test geçti, 1 atlandı. `test:replay` 34/34. `biome check .` uyarı vermiyor. Çalışma ağacı temiz.
+- **D4'ün kapsamı:** "Yeniden inceleme — kararlar"daki altı düzeltme (Ö1, D-a, D-b, D-c, D-d, D-f) ve D-e'nin belgesi.
+- **İlk adımlar ve dikkat edilecekler:**
+  - **Ö1:**
+    - `docker-compose.yml` ops bloğundaki `BACKUP_S3_OBJECT_KEY` satırı kalkar. `tests/compose.test.ts` ve `tests/env-example.test.ts` bu adı bugün istediği için beklentileri değişir; `.env.example` ve RUNBOOK'taki isteğe bağlı ad da kalkar.
+    - Livecheck adı `scripts/livecheck-env.mjs`'ten compose override dosyasına taşınır. `tests/livecheck-ops.test.ts`'teki `lckey` beklentisi de buna göre değişir.
+    - `ops`'un `BACKUP_S3_OBJECT_KEY` okuması ve `isObjectKey` doğrulaması kalır.
+    - Belgeler: CLAUDE.md Commands, PRODUCT X15, ADR-0015 §4.
+  - **D-a:** `src/db/backup-snapshot.ts`'te `lock.check()` yerine işlem içinde `pg_backend_pid()` ile `lock.pid` karşılaştırılır. Kırmızı test, kopuşu `check` ile `BEGIN` arasında yaratacak bir dikiş ister. Mevcut `afterLock` kopuşu `check`'ten önce yaratıyor.
+  - **D-b:** Saf kural `src/domain/backup-policy.ts`'tedir (`isDue`). Bayat yedek koşulu `src/domain/monitor.ts`'te. 1 dakika eşiği `src/db/ops-heartbeat.ts`'teki kayıt kuralıyla aynıdır; ortak sabit kullanılması değerlendirilir.
+  - **D-c:** `scripts/smoke-livecheck.mjs:116-120`'deki mesaj.
+  - **D-d:** `scripts/secret-scan.mjs:19-28`.
+  - **D-f:** `tests/compose.test.ts`. Dosya bugün 306 satır; ekleme 350'yi aşacaksa önce yalnız taşıma ile bölünür.
+  - **Boyut:** `src/server/monitor.ts` 220 satır, `src/db/ops-run.ts` 283 satır. `tests/env.test.ts` (321) ve `tests/compose.test.ts` (306) 300'ün üstünde; bunlara ekleme yapılmadan önce Pre-Feature bölmesi gerekir, ya da testler yeni dosyaya girer.
+- **Açık:** "Yeniden inceleme" bölümünde orkestrasyon hatası olarak geçen eşzamanlı test koşusu için issue açılıp açılmayacağı ürün sahibine soruldu, yanıt bekleniyor.
+- **Sonra:** "Yeniden inceleme — kararlar"daki "D4'ten sonra" sırası. Ayrıca `.env`'e ikinci Healthchecks denetimi (`LIVECHECK_HEARTBEAT_URL`) gerekir.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
