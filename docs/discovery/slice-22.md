@@ -6,7 +6,7 @@ Keşif 2026-12-17'de `main` (`13bc3fc`) üzerinde, `0 diff` iken yapıldı; `mai
 
 ## Ön koşullar
 
-- **G22.1** KARŞILANDI: Backblaze B2, AB bölgesi, S3 uyumlu arayüz. Sunucu anahtarı yalnız `listFiles` + `writeFiles` taşır ve tek kovaya bağlıdır; geri yükleme anahtarı (`listFiles` + `readFiles`) sunucunun dışında durur. Kova açılırken Object Lock açılır ve varsayılan saklama governance 30 gün olur (K2, B15). Yaşam döngüsünde yalnız `daysFromHidingToDeleting=30` tanımlanır. Uç adresi ve bölge yalnız yapılandırmadan okunur. | KALAN: C5b'de kova, iki anahtar ve yetkiler ölçüldü; ilk PUT B2'de 400 ile reddedildi ("C5b — durum"). Düzeltme commit'i ve B2'de başarılı PUT ile kapanır.
+- **G22.1** KARŞILANDI: Backblaze B2, AB bölgesi, S3 uyumlu arayüz. Sunucu anahtarı yalnız `listFiles` + `writeFiles` taşır ve tek kovaya bağlıdır; geri yükleme anahtarı (`listFiles` + `readFiles`) sunucunun dışında durur. Kova açılırken Object Lock açılır ve varsayılan saklama governance 30 gün olur (K2, B15). Yaşam döngüsünde yalnız `daysFromHidingToDeleting=30` tanımlanır. Uç adresi ve bölge yalnız yapılandırmadan okunur. C5b'de kova, iki anahtar ve yetkiler ölçüldü; başlıksız ilk PUT 400 aldı, `x-amz-checksum-sha256` düzeltmesinden sonra `s3Store.put` B2'de kabul edildi ("C5b — durum", "C5b — düzeltme").
 - **G22.2** KARŞILANDI: araç `age` (X25519). Ürün sahibi `brew install age` ve `age-keygen -o /Volumes/<USB>/spendgate-backup-identity.txt` çalıştırır; `age-keygen -y` çıktısı (`age1…`) `.env`'e `BACKUP_AGE_RECIPIENT` olarak girer. İkinci kopya Apple Passwords'tadır (E1). | KALAN: C9 (anahtar ■ DUR #3'te istenir)
 - **G22.3** KARŞILANDI: `savak.spendgate@gmail.com` hem gönderici hem uyarı adresidir ve yalnız yapılandırmadan okunur (`ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`). Uyarılar ayrı gönderici ayarıyla gider (`ALERT_SMTP_*`); onay e-postaları canlı kontrolde Mailpit'te kalır. | KALAN: C6b canlı ölçümü, `gate-runner` + `adversarial-reviewer` sonrası (uygulama parolası ■ DUR #3'te `.env`'e girer)
 - **G22.4 (isteğe bağlı)** satırı aşağıdadır; betik bu biçimi yakalamaz (#88, #104), yine de yanıtlanır.
@@ -1408,6 +1408,53 @@ Hesap adımları ve `.env` ürün sahibince tamamlandı. Değerler bu dosyaya ya
 ### Sıradaki adım
 
 ■ DUR: ürün sahibi düzeltme seçeneğini onaylar. Sonra düzeltme commit'i (önce kırmızı test, tam kapı, `npm run smoke`), B2'de tek PUT ölçümü, ardından C6b.
+
+## C5b — düzeltme (ürün sahibi onayı: seçenek 1, 2026-12-18)
+
+Kapanış kuralı 1: canlıda düşen AC'nin yalnız bu düzeltmesi. Öncesinde RUNBOOK'taki #126 cümlesi ayrı commit'lendi (`a55fbe1`), ağaç temizdi.
+
+### Kırmızı
+
+- `tests/offsite.test.ts` "no lock or checksum header" testi değişti ("…x-amz-checksum-sha256, and no lock header or trailer"):
+  - `x-amz-checksum-sha256` gövdenin SHA-256'sının base64'ü olmalı.
+  - Gitmemesi gerekenler: `x-amz-object-lock*`, başka `x-amz-checksum-*`, `content-md5`, `x-amz-sdk-checksum-algorithm`, `x-amz-trailer`, `x-amz-decoded-content-length`; `content-encoding` `aws-chunked` içermemeli.
+- Düzeltmeden önce beklenen nedenle düştü: `expected undefined to be 'c6maIS0g…'` (başlık hiç gitmiyordu).
+
+### Düzeltme
+
+- `src/db/offsite.ts` `s3Store.put`: `PutObjectCommand`'a `ChecksumSHA256: Buffer.from(meta.sha256, "hex").toString("base64")`. İstemci `WHEN_REQUIRED` kalır (`:268`'deki test değişmedi). Belge yorumu güncellendi: başlık depo kabulü içindir, bütünlük age kabı ve `SHA256SUMS`'tadır.
+- Testte SDK değeri düz başlık olarak gönderdi; iz başlığı ve `aws-chunked` yok, `x-amz-content-sha256` hâlâ imzalı gövde özeti.
+- Dosya 242 satır.
+
+### Mutasyonlar (ikisi de geri alındı; `git diff` yalnız düzeltmeyi gösteriyor, 26/26)
+
+- M1: base64 yerine onaltılık (`ChecksumSHA256: meta.sha256`) → test düştü (`expected '58808fb7…' to be 'WICPt9C6…'`).
+- M2: alan kaldırıldı → test düştü (`expected undefined to be 'XqzQs9SU…'`).
+
+### Kapı ve smoke (tek başına; başka iş koşmadı)
+
+- `npm run check`: çıkış 0. 1489 geçti, 1 atlandı; `test:replay` 34/34.
+- `npm run smoke`: çıkış 0. `smoke-offsite`: `ops` yükledi (MinIO başlığı doğrular), AC22.2 şifreli, AC22.4 `OFFSITE-SHA256SUMS` eşleşti, AC22.5 `restore-check` altı adım, AC22.9 başarısız koşu "current"ı değiştirmedi, ada göre silmeden sonra sürüm indirildi, sürüm silme, yaşam döngüsü, kilit, saklama kısaltma ve sürümleme değişiklikleri reddedildi. `down -v` yapıldı.
+
+### B2 (sunucu anahtarı, `s3Store.put`, `c5b/probe.bin`)
+
+- PUT kabul edildi (2xx): `versionId=…24139772`, 86 bayt.
+- Sürüm listesi: `…24139772` 86 bayt latest; `…22951029` 98 bayt (C5b'nin ilk sürümü). Silme işareti (`…22951283`) artık latest değil.
+- Yeni sürüm de compliance kilidinde 30 gün kalır. **G22.1'in KALAN'ı kapandı.**
+
+### Tek PUT (koddan doğrulandı)
+
+- Yükleme tek `PutObjectCommand`'dır (`src/db/offsite.ts:207`, çağıran `:158`). `@aws-sdk/lib-storage` bağımlılıklarda yok (`package.json:65` yalnız `@aws-sdk/client-s3`); `src/` ve `scripts/`'te `CreateMultipartUpload`, `UploadPart` ya da `Upload` geçmiyor. Çok parçalı yükleme kullanılmıyor.
+
+### ADR-0015'e eklenecekler (son belge commit'i)
+
+- C5b tablosu ve `listBuckets`'ın gerekmediği.
+- PUT'un checksum başlığı zorunluluğu (B2, varsayılan saklamalı kova) ve `x-amz-checksum-sha256` düzeltmesi; MinIO başlıksız PUT'u kabul eder, CI bunu yakalayamaz.
+- **Bilinen sınır:** yükleme tek PUT'tur; S3 tek PUT'ta nesne başına 5 GB sınırı koyar. Şifreli yedek 5 GB'ı aşarsa yükleme düşer ve koşu `upload_failed` olur (bayat yedek uyarısı 26 saatte gelir). Çok parçalı yükleme eklenmedi.
+
+### Sıradaki adım
+
+■ DUR: C6b'ye ürün sahibi söyleyince geçilir.
 
 ## Tuhaflıklar
 
