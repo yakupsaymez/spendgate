@@ -308,7 +308,9 @@ describe("S3 adapter: the PUT and the version listing on a loopback server", () 
   });
   afterAll(() => server.close());
 
-  it("PUTs path-style with the signed body hash and metadata, and no lock or checksum header", async () => {
+  // C5b: B2 refuses a PUT into a bucket with default retention unless Content-MD5 or an
+  // x-amz-checksum-* header is sent. The body's SHA-256 goes as a plain header, never as a trailer.
+  it("PUTs path-style with the signed body hash, metadata and x-amz-checksum-sha256, and no lock header or trailer", async () => {
     const { file } = await encrypted();
     const bytes = await readFile(file);
     const store = s3Store({ ...CFG, endpoint });
@@ -320,11 +322,19 @@ describe("S3 adapter: the PUT and the version listing on a loopback server", () 
     expect(put?.headers["x-amz-content-sha256"]).toBe(sha256(bytes));
     expect(put?.headers["x-amz-meta-sha256"]).toBe(sha256(bytes));
     expect(put?.headers["x-amz-meta-stamp"]).toBe("20261217T000000Z");
+    const sha256Base64 = createHash("sha256").update(bytes).digest("base64");
+    expect(put?.headers["x-amz-checksum-sha256"]).toBe(sha256Base64);
     const extra = Object.keys(put?.headers ?? {}).filter(
       (h) =>
-        h.startsWith("x-amz-object-lock") || h.startsWith("x-amz-checksum") || h === "content-md5",
+        h.startsWith("x-amz-object-lock") ||
+        (h.startsWith("x-amz-checksum") && h !== "x-amz-checksum-sha256") ||
+        h === "content-md5" ||
+        h === "x-amz-sdk-checksum-algorithm" ||
+        h === "x-amz-trailer" ||
+        h === "x-amz-decoded-content-length",
     );
     expect(extra).toEqual([]);
+    expect(put?.headers["content-encoding"] ?? "").not.toContain("aws-chunked");
   });
 
   it("lists only versions of the one object key", async () => {

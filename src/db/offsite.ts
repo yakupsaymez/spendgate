@@ -196,7 +196,11 @@ export function s3Client(cfg: S3Config): S3Client {
   });
 }
 
-/** The S3 adapter: PUT signs the body's SHA-256 (SigV4) and sends no Object Lock header (B15). */
+/**
+ * The S3 adapter: PUT signs the body's SHA-256 (SigV4), sends it again as x-amz-checksum-sha256
+ * (the depot's acceptance only; integrity rests on the age container and SHA256SUMS) and sends
+ * no Object Lock header (B15).
+ */
 export function s3Store(cfg: S3Config, client: S3Client = s3Client(cfg)): OffsiteStore {
   return {
     async put(key, file, meta) {
@@ -207,6 +211,8 @@ export function s3Store(cfg: S3Config, client: S3Client = s3Client(cfg)): Offsit
         ContentLength: meta.size,
         ContentType: "application/octet-stream",
         Metadata: { sha256: meta.sha256, stamp: meta.stamp },
+        // C5b: B2 requires a checksum header on PUTs into a bucket with default retention.
+        ChecksumSHA256: Buffer.from(meta.sha256, "hex").toString("base64"),
       });
       cmd.middlewareStack.add(
         (next) => (args) => {
