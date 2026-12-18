@@ -816,12 +816,57 @@ D1, D2 ve D3 onaylandı. Beş ayrıntının yanıtı:
 - **Belgeler:** PRODUCT X13/X14/X15, RUNBOOK (iki yedek türü, budama kuralı, kayıt dosyası, yarım kap, saatlik sertifika, kilit, geri dönüş yolu), DATA.md yedek satırı, ADR-0015 §2/§4/§7, bilinen sınır 4 ve 8.
 - **Sıradaki adım:** D3, inceleme sonrasında.
 
+## D2 — inceleme kararları (ürün sahibi, 2026-12-18)
+
+D2 onaylandı.
+- **Bulgu 1 (sınır 8, "no line"):** ADR-0015 §4 ve RUNBOOK'taki belge yeterli; kod değişmez.
+- **Bulgu 2:** #123 (`idea`) açıldı. `OFFSITE-SHA256SUMS` budanan kopyaların satırlarını tutuyor ve günde bir satır büyüyor. Bu dilimde düzeltilmez.
+
+## C9 — canlı kanıt listesi
+
+Bu dosyada ayrı bir C9 listesi yoktu. Maddeler dosyanın içine dağılmıştı; burada kaynak satırlarıyla toplandı. Yeni madde sonuncusudur.
+- G22.2: anahtar (`BACKUP_AGE_RECIPIENT`) ■ DUR #3'te istenir ve C9'da kapanır (`:10`).
+- `--livecheck up [--tls] --ops` ile canlı kalkış (`:234`, `:348`).
+- Stok `age` ile `restore-offsite.sh` (testte taklit kullanılır; `:255`, `:359`).
+- `secret-scan`'in gerçek docker ile koşusu (testte sahte `docker` kullanılır; `:279`, `:348`).
+- Deney (c): indirme kanıtı geri yükleme anahtarıyla alınır (`:904`).
+- Gmail 24 saat denetimi (B7), C6b'den en az 24 saat sonra (`:1038`).
+- **Varsayılan yığında `./backups/ops` (inceleme 2(a), D2):**
+  - Gerçek (varsayılan) yığında `./backups/ops`'un ilk açılışta oluştuğu gösterilir.
+  - `ops`'un oraya yazabildiği gösterilir: sahiplik ve izinler, makinede ve konteynerde `ls -ln` çıktısıyla, ilk koşudan sonra `<stamp>/`, `<stamp>.result.json` ve `OFFSITE-SHA256SUMS` ile.
+  - Livecheck adlı `backups` hacmini kullandığı için bu yolu sınamaz. Kanıt yalnız varsayılan yığından alınır.
+
+## Devam noktası (2026-12-18, D2 sonrası)
+
+- **HEAD:** `97a9fdf` (D2 durumu). D2'nin kodu `8aa738e`'dedir. Bu bölüm ondan sonraki keşif commit'indedir.
+- **Kapı (`8aa738e` ve `97a9fdf`, pre-commit):** 1452 test geçti, 1 atlandı. `biome check .` uyarı vermiyor. Çalışma ağacı temiz.
+- **D2 kapandı:** ürün sahibi onayladı. Bulgu 1 yalnız belgede kalır; bulgu 2 #123'tür.
+- **D3'ün ilk adımı:** kod yazmadan önce #106'daki çakışmanın gerçek kaynağı doğrulanır.
+  - Kaynaklar: `scripts/smoke*.mjs`, `docker-compose.livecheck*.yml`, `docker-compose.yml`, ayrıca `docker compose config` ile `docker compose -p spendgate-livecheck … config` çıktıları.
+  - Karşılaştırılacaklar: yayınlanan portlar, imaj etiketleri, adlı hacimler, ağlar ve konteyner adları.
+  - Bulunan neden ve seçilen koşul "D3 — sapma"ya yazılır.
+- **D3'ün onaylı ayrıntıları** ("İnceleme — kararlar", "Onay"):
+  1. **Nesne adı:** `BACKUP_S3_OBJECT_KEY`, varsayılanı `spendgate/backup.tar.age` (üretim değişmez). Ad yükleme, `restore-check` ve `restore-offsite`'a gider.
+  2. **Livecheck nesnesi:** `--ops` değeri `.env`'den değil betikten sabit verilir: `livecheck/backup.tar.age`. `.env`'deki `BACKUP_S3_OBJECT_KEY` livecheck'e geçmez.
+  3. **Nabız:**
+     - Allowlist'te `HEARTBEAT_URL`'in yerini `LIVECHECK_HEARTBEAT_URL` alır; ad sayısı 13 kalır.
+     - Değer yığına `HEARTBEAT_URL` adıyla geçer; `.env`'deki `HEARTBEAT_URL` livecheck'e hiç gitmez.
+  4. **Varsayılan proje koruması** yalnız çakışan kaynağa uygulanır. Kaynak büyük ihtimalle `--tls`'in 80/443'üdür. Çakışma bulunmazsa koruma yalnız `--tls`'e uygulanır ve bu bildirilir. Her livecheck'e uygulanmaz.
+  5. **`restore-offsite --key <nesne adı>`:** varsayılanı üretim adıdır. Kırmızı test iki ad kullanır; yalnız istenen iner.
+  - Bilinen sınır 8 ADR-0015 §4'e D2'de girdi. D3'te nesne adının yapılandırılabilirliği ve livecheck öneki aynı bölüme eklenir.
+  - Belgeler: CLAUDE.md Commands, RUNBOOK, PRODUCT X11/X15 ve ADR-0015 §4.
+- **D3'ten sonra:**
+  - `npm run smoke`, `--livecheck up/down` (`--ops` olmadan) ve `npm run drill:restore`.
+  - Ardından `gate-runner` + `adversarial-reviewer` ile yeniden inceleme, sonra ■ DUR #3.
+  - Ayrıca ikinci Healthchecks denetimi gerekir: `LIVECHECK_HEARTBEAT_URL`, `.env`'e.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
 - #120 (park): zamanlanmış `clean --apply` (ürün sahibi kararı 1).
 - #121: `ops` imajı `postgres:18`'in `VOLUME /var/lib/postgresql` bildirimini miras alır; her konteynere anonim hacim bağlanır (`down -v` siler, düz `down` bırakır). C8'de belgelendi ve park edildi; karar v3 mühründen (Dilim 24) önce.
 - #122: `.env.example`'da `ops` servisinin adları (`BACKUP_*`, `CERT_CHECK_URL`) yok (C8'de görüldü).
+- #123 (`idea`): `OFFSITE-SHA256SUMS` budanan kopyaların satırlarını tutuyor, günde bir satır büyüyor (D2'de görüldü).
 
 ## Patch (ürün sahibi uygular)
 
