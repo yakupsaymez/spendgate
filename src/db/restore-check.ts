@@ -12,13 +12,8 @@ import { describeError, SafeMessageError } from "../server/log-safe";
 import { verifyRestore } from "./backup-manifest";
 import { splitPassword } from "./backup-snapshot";
 import { checkMigrations } from "./migration-gate";
-import {
-  decryptBackup,
-  OBJECT_KEY,
-  type OffsiteReader,
-  restoreReaderFromEnv,
-  sha256File,
-} from "./offsite";
+import { decryptBackup, OBJECT_KEY, sha256File } from "./offsite";
+import { type OffsiteReader, restoreReaderFromEnv } from "./offsite-reader";
 
 /**
  * AC22.5 (ADR-0007 §10, ADR-0015 §4, B4): the off-site restore check. It needs the private age
@@ -30,6 +25,8 @@ import {
  */
 export type RestoreCheckOptions = {
   reader: OffsiteReader;
+  /** The object name (review 3); production's OBJECT_KEY when omitted. */
+  key?: string;
   identity: string;
   versionId?: string;
   /** Any database on the server; the drill database is created next to it. */
@@ -169,8 +166,9 @@ export async function restoreCheck(o: RestoreCheckOptions): Promise<{
   try {
     const file = join(dir, "backup.tar.age");
     const head = await at("download", async () => {
-      const h = await o.reader.head(OBJECT_KEY, o.versionId);
-      await o.reader.download(OBJECT_KEY, h.versionId, file);
+      const key = o.key ?? OBJECT_KEY;
+      const h = await o.reader.head(key, o.versionId);
+      await o.reader.download(key, h.versionId, file);
       return h;
     });
     const stamp = await at("meta", () => checkMeta(head, file));
@@ -213,20 +211,22 @@ export async function restoreCheck(o: RestoreCheckOptions): Promise<{
 /**
  * CLI (`node dist-server/restore-check.mjs`), run by the smoke in a clean ops container: reader
  * key RESTORE_S3_*, RESTORE_AGE_IDENTITY (a throwaway CI key), DATABASE_URL for the server the
- * drill database is made on, optional RESTORE_VERSION_ID. Exit 0 pass, 1 a failed step, 2 usage.
+ * drill database is made on, optional RESTORE_VERSION_ID and RESTORE_S3_OBJECT_KEY (review 3).
+ * Exit 0 pass, 1 a failed step, 2 usage.
  */
 async function cli(env: Record<string, string | undefined>): Promise<number> {
-  const { reader, missing } = restoreReaderFromEnv(env);
-  const names = [...missing];
+  const restore = restoreReaderFromEnv(env);
+  const names = [...restore.missing];
   if (!env.RESTORE_AGE_IDENTITY) names.push("RESTORE_AGE_IDENTITY");
   if (!env.DATABASE_URL) names.push("DATABASE_URL");
-  if (!reader || names.length > 0) {
+  if (!restore.reader || names.length > 0) {
     console.error(`restore-check: missing ${names.join(", ")}`);
     return 2;
   }
   try {
     await restoreCheck({
-      reader,
+      reader: restore.reader,
+      key: restore.key,
       identity: env.RESTORE_AGE_IDENTITY as string,
       versionId: env.RESTORE_VERSION_ID || undefined,
       adminUrl: env.DATABASE_URL as string,

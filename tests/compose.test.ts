@@ -142,6 +142,10 @@ describe("ops service in docker-compose.yml (ADR-0015 §3)", () => {
     expect(ops.environment?.HEARTBEAT_URL).toBe(tpl("#{HEARTBEAT_URL:-}"));
   });
 
+  it("passes BACKUP_S3_OBJECT_KEY with an empty default: production's name (review 3)", () => {
+    expect(ops.environment?.BACKUP_S3_OBJECT_KEY).toBe(tpl("#{BACKUP_S3_OBJECT_KEY:-}"));
+  });
+
   it("gets only the names it needs (least privilege): no LLM, SMTP, admin or alert secret", () => {
     const allowed =
       /^(NODE_ENV|DATABASE_URL|FILE_STORAGE_DIR|OPS_STATE_DIR|MONITOR_STATE_DIR|HEARTBEAT_URL|BACKUP_\w+|CERT_CHECK_\w+)$/;

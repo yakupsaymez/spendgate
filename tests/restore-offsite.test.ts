@@ -32,7 +32,16 @@ describe("scripts/restore-offsite.sh (B4)", () => {
   let shimDir = "";
   let container = Buffer.alloc(0);
   let n = 0;
+  // Review 3 (D3): two object names live in the bucket; every request path is recorded.
+  const KEYS = ["spendgate/backup.tar.age", "livecheck/backup.tar.age"];
+  const paths: string[] = [];
   const server = createServer((req, res) => {
+    const path = (req.url ?? "").split("?")[0] ?? "";
+    paths.push(path);
+    if (!KEYS.some((k) => path === `/spendgate-test/${k}`)) {
+      res.writeHead(404).end();
+      return;
+    }
     res
       .writeHead(200, {
         "x-amz-version-id": "ver-9",
@@ -90,14 +99,20 @@ describe("scripts/restore-offsite.sh (B4)", () => {
     rmSync(work, { recursive: true, force: true });
   });
 
-  async function run(sumsLines: string[] | null, env: Record<string, string> = {}) {
+  async function run(
+    sumsLines: string[] | null,
+    env: Record<string, string> = {},
+    args: string[] = [],
+  ) {
     const dir = join(work, `case-${++n}`);
     const backups = join(dir, "backups");
     mkdirSync(backups, { recursive: true });
     if (sumsLines) writeFileSync(join(backups, "OFFSITE-SHA256SUMS"), sumsLines.join(""));
     const out = join(dir, "restore-offsite");
+    paths.length = 0;
     // Async: a spawnSync would block the loopback S3 server living in this same process.
-    const child = spawn("bash", ["scripts/restore-offsite.sh", "--identity", identityFile], {
+    const script = ["scripts/restore-offsite.sh", "--identity", identityFile, ...args];
+    const child = spawn("bash", script, {
       env: {
         PATH: `${shimDir}:${process.env.PATH}`,
         HOME: process.env.HOME,
@@ -162,6 +177,26 @@ describe("scripts/restore-offsite.sh (B4)", () => {
     expect(res.status).not.toBe(0);
     expect(text).toContain("RESTORE_S3_SECRET_ACCESS_KEY");
     expect(text).not.toContain("placeholder-read-id");
+  });
+
+  it("downloads production's object by default and only it", async () => {
+    const { res, text } = await run(null);
+    expect(res.status, text).toBe(0);
+    expect(new Set(paths)).toEqual(new Set(["/spendgate-test/spendgate/backup.tar.age"]));
+  });
+
+  it("--key downloads the named object and only it", async () => {
+    const { res, out, text } = await run(null, {}, ["--key", "livecheck/backup.tar.age"]);
+    expect(res.status, text).toBe(0);
+    expect(new Set(paths)).toEqual(new Set(["/spendgate-test/livecheck/backup.tar.age"]));
+    expect(existsSync(join(out, STAMP, "manifest.json"))).toBe(true);
+  });
+
+  it("refuses an invalid --key before any request", async () => {
+    const { res, text } = await run(null, {}, ["--key", "../backup.tar.age"]);
+    expect(res.status, text).not.toBe(0);
+    expect(text).toContain("RESTORE_S3_OBJECT_KEY");
+    expect(paths).toEqual([]);
   });
 
   // Review 2(a), K1: ops writes OFFSITE-SHA256SUMS into backups/ops/. Checked on the script's text:

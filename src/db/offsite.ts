@@ -6,18 +6,12 @@ import { basename, dirname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
-import {
-  GetObjectCommand,
-  HeadObjectCommand,
-  ListObjectVersionsCommand,
-  PutObjectCommand,
-  S3Client,
-} from "@aws-sdk/client-s3";
+import { ListObjectVersionsCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { Decrypter, Encrypter } from "age-encryption";
 
 /**
  * ADR-0015 §4 (AC22.2–AC22.4): the scheduled backup leaves the machine only as one age (X25519)
- * container, uploaded as a new version of one fixed object key. The server holds the recipient
+ * container, uploaded as a new version of one object key (BACKUP_S3_OBJECT_KEY). The server holds the recipient
  * (public key) only; decryption here serves tests and CI, the live restore uses stock `age -d`.
  */
 
@@ -29,8 +23,16 @@ export const BACKUP_FILES = [
   "build-info.json",
   "SHA256SUMS",
 ] as const;
-/** One key with bucket versioning: the latest successful backup is always the current version. */
+/**
+ * One key with bucket versioning: the latest successful backup is always the current version.
+ * Production's name and the default of BACKUP_S3_OBJECT_KEY; the live check writes its own
+ * (`livecheck/backup.tar.age`, review 3).
+ */
 export const OBJECT_KEY = "spendgate/backup.tar.age";
+const KEY_SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+/** Slash-separated segments of letters, digits, `.`, `_`, `-`; none empty, none starting with `.`. */
+export const isObjectKey = (key: string): boolean =>
+  key.length <= 200 && key.split("/").every((s) => KEY_SEGMENT.test(s));
 
 type WebBytes = ReadableStream<Uint8Array>;
 const toWeb = (r: Readable) => Readable.toWeb(r) as unknown as WebBytes;
@@ -123,16 +125,6 @@ export type OffsiteRecord = {
   sha256: string;
 };
 
-/** B4: the restore side's port, used with a read-only key; the S3 adapter below, a fake in tests. */
-export type OffsiteReader = {
-  /** The current version without `versionId`. `sha256` and `stamp` are server-written metadata. */
-  head(
-    key: string,
-    versionId?: string,
-  ): Promise<{ versionId: string; size: number; sha256?: string; stamp?: string }>;
-  download(key: string, versionId: string, file: string): Promise<void>;
-};
-
 export async function sha256File(file: string): Promise<string> {
   const hash = createHash("sha256");
   await pipeline(
@@ -158,22 +150,20 @@ export async function uploadBackup(opts: {
   stamp: string;
   backupsDir: string;
   bucket: string;
+  key: string;
 }): Promise<OffsiteRecord> {
+  const { key } = opts;
   const { size } = await stat(opts.file);
   const sha256 = await sha256File(opts.file);
-  const { versionId } = await opts.store.put(OBJECT_KEY, opts.file, {
-    size,
-    sha256,
-    stamp: opts.stamp,
-  });
+  const { versionId } = await opts.store.put(key, opts.file, { size, sha256, stamp: opts.stamp });
   if (!versionId) throw new Error("upload: the depot returned no versionId (versioning off?)");
-  const found = (await opts.store.listVersions(OBJECT_KEY)).find((v) => v.versionId === versionId);
+  const found = (await opts.store.listVersions(key)).find((v) => v.versionId === versionId);
   if (!found) throw new Error(`upload: version ${versionId} is not in the listing`);
   if (!found.isLatest) throw new Error(`upload: version ${versionId} is not the current version`);
   if (found.size !== size) {
     throw new Error(`upload: listed size ${found.size} differs from ${size} bytes sent`);
   }
-  const rec: OffsiteRecord = { bucket: opts.bucket, key: OBJECT_KEY, versionId, size, sha256 };
+  const rec: OffsiteRecord = { bucket: opts.bucket, key, versionId, size, sha256 };
   await writeFile(
     join(opts.backupsDir, `${opts.stamp}.offsite.json`),
     `${JSON.stringify(rec, null, 2)}\n`,
@@ -241,57 +231,6 @@ export function s3Store(cfg: S3Config, client: S3Client = s3Client(cfg)): Offsit
           size: v.Size ?? -1,
           isLatest: v.IsLatest === true,
         }));
-    },
-  };
-}
-
-/** B4: the read-only restore key; set in a shell or a CI container, never in .env. */
-const RESTORE_S3_NAMES = [
-  "RESTORE_S3_ENDPOINT",
-  "RESTORE_S3_REGION",
-  "RESTORE_S3_BUCKET",
-  "RESTORE_S3_ACCESS_KEY_ID",
-  "RESTORE_S3_SECRET_ACCESS_KEY",
-] as const;
-
-/** The reader from RESTORE_S3_*, or the missing names (never a value). */
-export function restoreReaderFromEnv(
-  env: Record<string, string | undefined>,
-): { reader: OffsiteReader; missing: [] } | { reader: null; missing: string[] } {
-  const missing = RESTORE_S3_NAMES.filter((n) => !env[n]);
-  if (missing.length > 0) return { reader: null, missing };
-  const v = env as Record<(typeof RESTORE_S3_NAMES)[number], string>;
-  const reader = s3Reader({
-    endpoint: v.RESTORE_S3_ENDPOINT,
-    region: v.RESTORE_S3_REGION,
-    bucket: v.RESTORE_S3_BUCKET,
-    accessKeyId: v.RESTORE_S3_ACCESS_KEY_ID,
-    secretAccessKey: v.RESTORE_S3_SECRET_ACCESS_KEY,
-  });
-  return { reader, missing: [] };
-}
-
-/** B4: HEAD then GET of one version; the version HEAD named is the one downloaded. */
-export function s3Reader(cfg: S3Config, client: S3Client = s3Client(cfg)): OffsiteReader {
-  return {
-    async head(key, versionId) {
-      const out = await client.send(
-        new HeadObjectCommand({ Bucket: cfg.bucket, Key: key, VersionId: versionId }),
-      );
-      if (!out.VersionId) throw new Error("restore: the depot returned no versionId");
-      return {
-        versionId: out.VersionId,
-        size: out.ContentLength ?? -1,
-        sha256: out.Metadata?.sha256,
-        stamp: out.Metadata?.stamp,
-      };
-    },
-    async download(key, versionId, file) {
-      const out = await client.send(
-        new GetObjectCommand({ Bucket: cfg.bucket, Key: key, VersionId: versionId }),
-      );
-      if (!(out.Body instanceof Readable)) throw new Error("restore: the depot sent no body");
-      await pipeline(out.Body, createWriteStream(file, { flags: "wx" }));
     },
   };
 }

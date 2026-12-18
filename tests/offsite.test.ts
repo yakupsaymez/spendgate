@@ -11,12 +11,14 @@ import {
   BACKUP_FILES,
   decryptBackup,
   encryptBackup,
+  isObjectKey,
   OBJECT_KEY,
   type OffsiteStore,
   s3Client,
   s3Store,
   uploadBackup,
 } from "../src/db/offsite";
+import { restoreReaderFromEnv } from "../src/db/offsite-reader";
 
 const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const MANIFEST_MARKER = '"schemaVersion"';
@@ -110,7 +112,10 @@ describe("AC22.3: decryption fails closed and extracts nothing", () => {
 });
 
 type Put = { key: string; size: number; sha256: string; stamp: string };
-function fakeStore(list: (put: Put) => { versionId: string; size: number; isLatest: boolean }[]) {
+function fakeStore(
+  list: (put: Put) => { versionId: string; size: number; isLatest: boolean }[],
+  listed: string[] = [],
+) {
   const puts: Put[] = [];
   const store: OffsiteStore = {
     async put(key, _file, meta) {
@@ -118,12 +123,14 @@ function fakeStore(list: (put: Put) => { versionId: string; size: number; isLate
       return { versionId: "v2" };
     },
     async listVersions(key) {
-      expect(key).toBe(OBJECT_KEY);
+      listed.push(key);
       return list(puts.at(-1) as Put);
     },
   };
   return { store, puts };
 }
+const upload = (o: Omit<Parameters<typeof uploadBackup>[0], "bucket" | "key">) =>
+  uploadBackup({ ...o, bucket: "b", key: OBJECT_KEY });
 
 describe("AC22.4: upload, then prove it from the listing", () => {
   const STAMP = "20261217T000000Z";
@@ -132,14 +139,19 @@ describe("AC22.4: upload, then prove it from the listing", () => {
     const { file } = await encrypted();
     const backups = await mkdtemp(join(tmpdir(), "offsite-backups-"));
     const bytes = await readFile(file);
-    const { store, puts } = fakeStore((p) => [
-      { versionId: "v2", size: p.size, isLatest: true },
-      { versionId: "v1", size: 10, isLatest: false },
-    ]);
-    const rec = await uploadBackup({ store, file, stamp: STAMP, backupsDir: backups, bucket: "b" });
+    const listed: string[] = [];
+    const { store, puts } = fakeStore(
+      (p) => [
+        { versionId: "v2", size: p.size, isLatest: true },
+        { versionId: "v1", size: 10, isLatest: false },
+      ],
+      listed,
+    );
+    const rec = await upload({ store, file, stamp: STAMP, backupsDir: backups });
     expect(puts).toEqual([
       { key: OBJECT_KEY, size: bytes.length, sha256: sha256(bytes), stamp: STAMP },
     ]);
+    expect(listed).toEqual([OBJECT_KEY]);
     expect(rec).toEqual({
       bucket: "b",
       key: OBJECT_KEY,
@@ -158,7 +170,7 @@ describe("AC22.4: upload, then prove it from the listing", () => {
     for (const stamp of ["20261216T000000Z", "20261217T000000Z"]) {
       const { file } = await encrypted();
       const { store } = fakeStore((p) => [{ versionId: "v2", size: p.size, isLatest: true }]);
-      await uploadBackup({ store, file, stamp, backupsDir: backups, bucket: "b" });
+      await upload({ store, file, stamp, backupsDir: backups });
     }
     const lines = (await readFile(join(backups, "OFFSITE-SHA256SUMS"), "utf8")).split("\n");
     expect(lines.filter(Boolean).map((l) => l.split("  ")[1])).toEqual([
@@ -178,10 +190,69 @@ describe("AC22.4: upload, then prove it from the listing", () => {
     const { file } = await encrypted();
     const backups = await mkdtemp(join(tmpdir(), "offsite-backups-"));
     const { store } = fakeStore(list);
-    await expect(
-      uploadBackup({ store, file, stamp: STAMP, backupsDir: backups, bucket: "b" }),
-    ).rejects.toThrow();
+    await expect(upload({ store, file, stamp: STAMP, backupsDir: backups })).rejects.toThrow();
     expect(await readdir(backups)).toEqual([]);
+  });
+
+  // Review 3 (D3): the live check's object; production's name is only the default.
+  it("puts, lists and records under the given object key", async () => {
+    const { file } = await encrypted();
+    const backups = await mkdtemp(join(tmpdir(), "offsite-backups-"));
+    const listed: string[] = [];
+    const { store, puts } = fakeStore(
+      (p) => [{ versionId: "v2", size: p.size, isLatest: true }],
+      listed,
+    );
+    const key = "livecheck/backup.tar.age";
+    const rec = await uploadBackup({
+      store,
+      file,
+      stamp: STAMP,
+      backupsDir: backups,
+      bucket: "b",
+      key,
+    });
+    expect(puts.map((p) => p.key)).toEqual([key]);
+    expect(listed).toEqual([key]);
+    expect(rec.key).toBe(key);
+  });
+});
+
+describe("Review 3 (D3): the object key", () => {
+  it.each([
+    ["spendgate/backup.tar.age", true],
+    ["livecheck/backup.tar.age", true],
+    ["backup.tar.age", true],
+    ["", false],
+    ["/spendgate/backup.tar.age", false],
+    ["spendgate//backup.tar.age", false],
+    ["spendgate/../backup.tar.age", false],
+    [".hidden/backup.tar.age", false],
+    ["spendgate/backup tar", false],
+  ])("isObjectKey(%j) is %s", (key, ok) => {
+    expect(isObjectKey(key)).toBe(ok);
+  });
+
+  const READ = {
+    RESTORE_S3_ENDPOINT: "https://s3.example.invalid",
+    RESTORE_S3_REGION: "eu-central-003",
+    RESTORE_S3_BUCKET: "b",
+    RESTORE_S3_ACCESS_KEY_ID: "id",
+    RESTORE_S3_SECRET_ACCESS_KEY: "secret",
+  };
+
+  it("the restore side reads RESTORE_S3_OBJECT_KEY, production's name when unset", () => {
+    expect(restoreReaderFromEnv(READ)).toMatchObject({ key: OBJECT_KEY, missing: [] });
+    expect(restoreReaderFromEnv({ ...READ, RESTORE_S3_OBJECT_KEY: "" })).toMatchObject({
+      key: OBJECT_KEY,
+    });
+    const lc = restoreReaderFromEnv({ ...READ, RESTORE_S3_OBJECT_KEY: "livecheck/backup.tar.age" });
+    expect(lc).toMatchObject({ key: "livecheck/backup.tar.age", missing: [] });
+  });
+
+  it("an invalid RESTORE_S3_OBJECT_KEY is named, never used", () => {
+    const r = restoreReaderFromEnv({ ...READ, RESTORE_S3_OBJECT_KEY: "../x" });
+    expect(r).toMatchObject({ reader: null, missing: ["RESTORE_S3_OBJECT_KEY"] });
   });
 });
 

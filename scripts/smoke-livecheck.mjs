@@ -102,6 +102,27 @@ function portTaken(port) {
   });
 }
 
+/**
+ * #106, review 3 (D3): the default `spendgate` stack and the live check share no image, volume,
+ * network or container name (all carry the project name); they collide only on host ports (API
+ * 3200, and with --tls Mailpit 8125 and the proxy's 80/443). Every port the merged config would
+ * publish must be free, else the run stops before anything starts. A running production stack
+ * does not block a live check on other ports (`--port N`, `--mail-port N`).
+ */
+async function assertPortsFree(compose, stack, env) {
+  const config = JSON.parse(compose(stack, env, ["config", "--format", "json"], { capture: true }));
+  for (const [service, def] of Object.entries(config.services ?? {})) {
+    for (const { published } of def.ports ?? []) {
+      if (published && (await portTaken(Number(published)))) {
+        throw new Error(
+          `port ${published} (${service}) is in use on this machine; nothing was started. ` +
+            "Pick another with --port N (api) or --mail-port N (mailpit)",
+        );
+      }
+    }
+  }
+}
+
 /** One request to the proxy on 127.0.0.1, addressed (Host, SNI) to `host`; https verifies `ca`. */
 function proxyRequest({ host, scheme, path, method = "GET", headers = {}, body, ca }) {
   const lib = scheme === "https" ? https : http;
@@ -185,9 +206,6 @@ async function selfCheck(host, ca, admin, seeded) {
 
 async function upTls(argv, stack, env, tools) {
   const host = tlsHost(argv);
-  for (const port of [80, 443]) {
-    if (await portTaken(port)) throw new Error(`port ${port} is in use on this machine`);
-  }
   const tls = tlsStack(stack);
   const mailPort = flag(argv, "--mail-port") ?? "8125";
   if (!/^\d+$/.test(mailPort)) throw new Error("--mail-port needs a port number");
@@ -199,6 +217,7 @@ async function upTls(argv, stack, env, tools) {
   // the root exists, so its first run does not mail a "CA missing" failure.
   const ops = argv.includes("--ops");
   if (ops) tenv.CERT_CHECK_URL = `https://${host}`;
+  await assertPortsFree(tools.compose, tls, tenv);
   mkdirSync(dirname(ROOT_ON_HOST), { recursive: true });
   tools.compose(tls, tenv, ["up", "--build", "-d", ...(ops ? ["--scale", "ops=0"] : [])]);
   let seeded = true;
@@ -263,6 +282,7 @@ export async function livecheck(argv, port, tools) {
     await upTls(argv, stack, env, tools);
     return;
   }
+  await assertPortsFree(compose, stack, env);
   compose(stack, env, ["up", "--build", "-d"]);
   compose(stack, env, ["run", "--rm", "seed"]);
   console.log(`livecheck: ${appOrigin(stack, env)}`);

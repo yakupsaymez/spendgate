@@ -9,7 +9,14 @@ import { describeError } from "../server/log-safe";
 import { takeBackup } from "./backup-snapshot";
 import { createDb } from "./client";
 import { devGuard, retentionConfig } from "./file-retention";
-import { encryptBackup, type OffsiteStore, s3Store, uploadBackup } from "./offsite";
+import {
+  encryptBackup,
+  isObjectKey,
+  OBJECT_KEY,
+  type OffsiteStore,
+  s3Store,
+  uploadBackup,
+} from "./offsite";
 import { certTour } from "./ops-cert";
 import { opsHeartbeat } from "./ops-heartbeat";
 import {
@@ -53,6 +60,11 @@ const schema = z.object({
   BACKUP_LOCAL_KEEP: int(0, 365, 7),
   BACKUP_LOCK_WAIT_SEC: int(0, 86_400, 600),
   BACKUP_OFFSITE: z.preprocess(blankIsUnset, z.enum(["enabled", "disabled"]).default("enabled")),
+  // Review 3: production's name by default; the live check passes its own.
+  BACKUP_S3_OBJECT_KEY: z.preprocess(
+    blankIsUnset,
+    z.string().refine(isObjectKey).default(OBJECT_KEY),
+  ),
   CERT_CHECK_URL: z.preprocess(blankIsUnset, z.string().optional()),
   CERT_CHECK_CA: z.preprocess(blankIsUnset, z.string().default("var/tls/root.crt")),
   CERT_CHECK_ADDRESS: z.preprocess(blankIsUnset, z.string().optional()),
@@ -191,6 +203,7 @@ export async function runOnce(env: Env, deps: OpsDeps): Promise<RunState> {
         stamp,
         backupsDir: cfg.BACKUP_OUT_DIR,
         bucket: cfg.s3.BACKUP_S3_BUCKET,
+        key: cfg.BACKUP_S3_OBJECT_KEY,
       });
       state.versionId = rec.versionId;
     } catch (err) {

@@ -8,7 +8,13 @@ const compose = readFileSync("docker-compose.yml", "utf8");
 const opsBlock = compose.slice(compose.indexOf("\n  ops:\n"), compose.indexOf("\n  seed:\n"));
 const fromEnv = [...opsBlock.matchAll(/\$\{([A-Z0-9_]+):-\}/g)].map((m) => m[1] as string);
 const NAMES = [...new Set([...fromEnv, "OPS_STATE_DIR"])];
-const SECRETS = ["BACKUP_S3_ACCESS_KEY_ID", "BACKUP_S3_SECRET_ACCESS_KEY", "HEARTBEAT_URL"];
+const SECRETS = [
+  "BACKUP_S3_ACCESS_KEY_ID",
+  "BACKUP_S3_SECRET_ACCESS_KEY",
+  "HEARTBEAT_URL",
+  // Review 3 (D3): read only by the live check (scripts/livecheck-env.mjs), not by ops.
+  "LIVECHECK_HEARTBEAT_URL",
+];
 const comments = example.filter((l) => l.startsWith("#"));
 
 describe(".env.example covers the ops service (#122)", () => {

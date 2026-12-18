@@ -860,6 +860,30 @@ Bu dosyada ayrı bir C9 listesi yoktu. Maddeler dosyanın içine dağılmıştı
   - Ardından `gate-runner` + `adversarial-reviewer` ile yeniden inceleme, sonra ■ DUR #3.
   - Ayrıca ikinci Healthchecks denetimi gerekir: `LIVECHECK_HEARTBEAT_URL`, `.env`'e.
 
+## D3 — sapma
+
+- **#106'nın kaynağı (koddan ve `docker compose config`'ten, 2026-12-18).** Üç birleşim `config --format json` ile karşılaştırıldı: varsayılan (`-p spendgate`, `--profile tls` dahil), livecheck ve livecheck + TLS.
+  - **İmaj etiketleri ayrı:** varsayılan `spendgate:2.0.0` / `spendgate-ops:2.0.0`; livecheck `spendgate:smoke` / `spendgate-ops:smoke`. `postgres:18`, `axllent/mailpit:latest` ve Caddy imajı ortak ama yalnız okunur imajlardır.
+  - **Hacimler ve ağ ayrı:** hepsi proje adıyla önekli (`spendgate_pgdata` ↔ `spendgate-livecheck_pgdata`, `spendgate_default` ↔ `spendgate-livecheck_default`). `container_name` yok.
+  - **Makine yolları:** varsayılan `./var/compose/storage`, `./backups/ops`, `./var/compose/tls`; livecheck hiçbirini bağlamaz (adlı hacimler, TLS'te `./var/livecheck`). Ortak olan yalnız `./Caddyfile:ro`.
+  - **Çakışan tek kaynak makine portlarıdır:** API `127.0.0.1:3200` her livecheck'te (`--port` verilmezse) varsayılanla aynıdır. `--tls`'te ayrıca Mailpit `127.0.0.1:8125` ve vekilin `*:80`/`*:443`'ü; 80/443 yalnız varsayılan yığın da `tls` profiliyle açıksa çakışır.
+  - **Sonuç:** tahmin ("büyük ihtimalle `--tls`'in 80/443'ü") eksikti. `--tls`'siz livecheck de 3200'de çakışır. "Çakışma bulunmazsa yalnız `--tls`" dalı uygulanmadı.
+- **Seçilen koşul: proje değil, port koruması.**
+  - Her `--livecheck up` (düz ve `--tls`, `--ops`'lu ya da değil), `up`'tan önce birleşik yapılandırmayı (`compose config --format json`) okur. Yayınlanacak portlardan biri `127.0.0.1`'de doluysa hiçbir şey kaldırmadan durur ve portu servis adıyla basar.
+  - Üretim açıkken canlı kontrol `--port N` / `--mail-port N` ile yanında kalkar. Bu, onay 5'in gerekçesini karşılar (üretimi kapatmak gerekmez).
+  - `upTls`'teki eski sabit 80/443 denetimi bu genel denetime katıldı (aynı `portTaken`).
+  - `docker compose -p spendgate ps -q` koruması yazılmadı. CLAUDE.md'deki "`docker compose -p spendgate ps` must be empty first (#106)" metni ile RUNBOOK satırı kalktı. `--ops`'un veri çakışmaları (nesne ve nabız) ayrı adlarla giderildi.
+  - Port denetimi ile `up` arasında yarış penceresi vardır; o arada port dolarsa compose eskisi gibi bağlama hatasıyla düşer.
+- **Restore tarafında ad.** Planda yalnız "ad `restore-check` ve `restore-offsite`'a gider" yazıyordu. İkisi de adı `restoreReaderFromEnv`'den alır: `RESTORE_S3_OBJECT_KEY` (isteğe bağlı, boşsa üretimin adı, geçersizse adıyla reddedilir). `restore-offsite.sh --key` bu değişkeni ayarlar; varsayılanı üretimin adıdır ve kabuktan miras alınmaz (betik her zaman açıkça dışa aktarır).
+- **Ad doğrulaması.** `isObjectKey` (`src/db/offsite.ts`): eğik çizgiyle ayrılmış parçalar, her parça `[A-Za-z0-9_-][A-Za-z0-9._-]*`, en çok 200 karakter. `ops`'ta geçersiz `BACKUP_S3_OBJECT_KEY` `config_error`'dır (adıyla).
+- **Livecheck nesne adı.** Sabit ad `scripts/livecheck-env.mjs`'te durur (`.env` okuyan tek yer; ad oradan değil sabitten gelir). Allowlist 13 ad kaldı; `LIVECHECK_HEARTBEAT_URL` dönüşte `HEARTBEAT_URL` olur.
+- **Boyut (Pre-Feature) — sıra hatası.** `src/db/offsite.ts` 297 satırdı. Ekleme önce yapıldı ve dosyayı 308'e çıkardı; plan bölmeyi eklemeden önce istiyordu. Testler yeşilken yalnız taşıma ile okuma tarafı (`OffsiteReader`, `restoreReaderFromEnv`, `s3Reader`) yeni `src/db/offsite-reader.ts`'e alındı. Son boyutlar: `offsite.ts` 236, `offsite-reader.ts` 76. İçe aktarmalar `restore-check.ts`, `restore-offsite.ts`, `tests/offsite.test.ts` ve `tests/restore-check.test.ts`'te güncellendi; taşımadan sonra altı dosya yeşil kaldı (81 test).
+- **Compose ve `.env.example`.** `ops` bloğuna `BACKUP_S3_OBJECT_KEY: ${BACKUP_S3_OBJECT_KEY:-}` eklendi. Compose satırı testinden önce yazıldı; kırmızısı mutasyonla (satır silinince) gösterildi. `tests/env-example.test.ts` ops bloğunu okuduğu için yeni adı `.env.example`'da da ister; `LIVECHECK_HEARTBEAT_URL` de oraya ve gizli adlar listesine girdi.
+- **Fake `docker`.** `tests/livecheck-ops.test.ts`'teki sahte `docker`, `config` çağrısında testin verdiği birleşik yapılandırmayı basar. Varsayılanda port yoktur, böylece eski testler makinedeki 3200/80/443'e bağlı değildir. Eskiden TLS testleri makinedeki 80/443'ün boş olmasına bağlıydı.
+- **Kapsanmayan.** `restoreCheck`'in `key` seçeneğine ayrı test yazılmadı. `tests/restore-check.test.ts` 318 satır; ekleme Pre-Feature bölmesi gerektirirdi. CLI adı `restoreReaderFromEnv`'den alır, o da test edildi. Smoke üretimin adıyla koşar.
+- **Belge sonucu, plana ek.** Livecheck'in `OFFSITE-SHA256SUMS`'ı kendi adlı hacmindedir. `--key livecheck/…` geri dönüşü makinedeki `backups/ops/OFFSITE-SHA256SUMS`'ı okursa 2. adımda "no line" ile durur. RUNBOOK'a `RESTORE_OFFSITE_BACKUPS=$(mktemp -d)` yolu yazıldı; kod değişmedi.
+- **Tuhaflık:** #124. Livecheck `--ops` uyarıları üretimle aynı alıcıya aynı konu biçimiyle gider; ayırt edilemez.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
@@ -867,6 +891,7 @@ Bu dosyada ayrı bir C9 listesi yoktu. Maddeler dosyanın içine dağılmıştı
 - #121: `ops` imajı `postgres:18`'in `VOLUME /var/lib/postgresql` bildirimini miras alır; her konteynere anonim hacim bağlanır (`down -v` siler, düz `down` bırakır). C8'de belgelendi ve park edildi; karar v3 mühründen (Dilim 24) önce.
 - #122: `.env.example`'da `ops` servisinin adları (`BACKUP_*`, `CERT_CHECK_URL`) yok (C8'de görüldü).
 - #123 (`idea`): `OFFSITE-SHA256SUMS` budanan kopyaların satırlarını tutuyor, günde bir satır büyüyor (D2'de görüldü).
+- #124 (`idea`): livecheck `--ops` uyarıları üretimle aynı alıcıya aynı konu biçimiyle gider (D3'te görüldü).
 
 ## Patch (ürün sahibi uygular)
 

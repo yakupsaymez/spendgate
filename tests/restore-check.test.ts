@@ -9,14 +9,8 @@ import { join } from "node:path";
 import { generateX25519Identity, identityToRecipient } from "age-encryption";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  BACKUP_FILES,
-  decryptBackup,
-  encryptBackup,
-  OBJECT_KEY,
-  type OffsiteReader,
-  s3Reader,
-} from "../src/db/offsite";
+import { BACKUP_FILES, decryptBackup, encryptBackup, OBJECT_KEY } from "../src/db/offsite";
+import { type OffsiteReader, s3Reader } from "../src/db/offsite-reader";
 import { runOnce } from "../src/db/ops-run";
 import { restoreCheck } from "../src/db/restore-check";
 import { netInvoice } from "./fixtures";

@@ -26,10 +26,11 @@ const quiet = () => {};
 const T = (h: number) => new Date(`2026-12-17T0${h}:00:30Z`);
 const stamp = (h: number) => `20261217T0${h}0030Z`;
 
-function store(failPut: boolean): OffsiteStore {
+function store(failPut: boolean, keys: string[] = []): OffsiteStore {
   let size = 0;
   return {
-    async put(_key, _file, meta) {
+    async put(key, _file, meta) {
+      keys.push(key);
       if (failPut) throw new Error("depot unreachable");
       size = meta.size;
       return { versionId: "v1" };
@@ -150,5 +151,33 @@ describe("ops local pruning (review 2(b), 7)", () => {
     });
     expect(existsSync(join(backups, ".20261210T000000Z.tar.age"))).toBe(false);
     expect(readdirSync(backups)).toEqual(["note.txt"]);
+  });
+
+  // Review 3 (D3): the live check writes its own object; production's name is the default.
+  it.each([
+    ["unset", {}, "spendgate/backup.tar.age"],
+    ["empty", { BACKUP_S3_OBJECT_KEY: "" }, "spendgate/backup.tar.age"],
+    [
+      "the live check's",
+      { BACKUP_S3_OBJECT_KEY: "livecheck/backup.tar.age" },
+      "livecheck/backup.tar.age",
+    ],
+  ])(
+    "uploads under BACKUP_S3_OBJECT_KEY (%s)",
+    async (_name, extra, expected) => {
+      const keys: string[] = [];
+      const { env: e } = env(extra);
+      const st = await runOnce(e, { now: () => T(1), log: quiet, store: store(false, keys) });
+      expect(st).toMatchObject({ status: "ok" });
+      expect(keys).toEqual([expected]);
+    },
+    60_000,
+  );
+
+  it("an invalid BACKUP_S3_OBJECT_KEY is a configuration error by name", async () => {
+    const { env: e } = env({ BACKUP_S3_OBJECT_KEY: "/spendgate/backup.tar.age" });
+    await expect(runOnce(e, { now: () => T(1), log: quiet })).rejects.toThrow(
+      /invalid configuration: BACKUP_S3_OBJECT_KEY$/,
+    );
   });
 });

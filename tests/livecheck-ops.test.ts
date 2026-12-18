@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   chmodSync,
   existsSync,
@@ -8,6 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { type AddressInfo, createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -27,7 +29,8 @@ const ALLOWLIST: Record<string, string> = {
   ALERT_SMTP_PASS: "allow-fake-smtp-pass",
   ALERT_SMTP_FROM: "from@allow-fake.invalid",
   ALERT_EMAIL_TO: "to@allow-fake.invalid",
-  HEARTBEAT_URL: "https://hc.invalid/allow-fake-heartbeat",
+  // Review 3 (D3): the live check's own Healthchecks address; it reaches ops as HEARTBEAT_URL.
+  LIVECHECK_HEARTBEAT_URL: "https://hc.invalid/allow-fake-livecheck-heartbeat",
   BACKUP_S3_ENDPOINT: "https://s3.allow-fake.invalid",
   BACKUP_S3_REGION: "allow-fake-region",
   BACKUP_S3_BUCKET: "allow-fake-bucket",
@@ -42,6 +45,9 @@ const OUTSIDE: Record<string, string> = {
   SPENDGATE_ADMIN_PASSWORD: "deny-fake-admin",
   SMTP_PASS: "deny-fake-smtp",
   ALERT_CHANNEL: "disabled",
+  // Production's heartbeat and object name never reach the live check (review 3, D3).
+  HEARTBEAT_URL: "https://hc.invalid/deny-fake-production-heartbeat",
+  BACKUP_S3_OBJECT_KEY: "deny-fake/backup.tar.age",
 };
 
 const scratch: string[] = [];
@@ -51,23 +57,35 @@ afterEach(() => {
 
 const TLS_HOST = "livecheck.example";
 
+/** The merged config the fake `docker compose config` prints: no published port by default. */
+const CONFIG = { services: { api: { environment: { APP_ORIGIN: "http://localhost:1" } } } };
+const published = (port: number) => ({
+  services: {
+    api: { ...CONFIG.services.api, ports: [{ host_ip: "127.0.0.1", published: String(port) }] },
+  },
+});
+
 /**
  * Each docker call appends `args:<arguments>` (compose flags and paths only) and its environment
- * by name. `cp` writes an empty file at its destination, standing in for the exported root.
+ * by name. `cp` writes an empty file at its destination, standing in for the exported root;
+ * `config` prints `config` (the merged compose config).
  */
-function run(dotenv: string, args = ["--livecheck", "up", "--ops"]) {
+function run(dotenv: string, args = ["--livecheck", "up", "--ops"], config: object = CONFIG) {
   const dir = mkdtempSync(join(tmpdir(), "spendgate-livecheck-ops-"));
   scratch.push(dir);
   const bin = join(dir, "bin");
   mkdirSync(bin);
   const mark = join(dir, "docker-called");
+  writeFileSync(join(dir, "config.json"), JSON.stringify(config));
+  const lcBeat = `HEARTBEAT_URL=${ALLOWLIST.LIVECHECK_HEARTBEAT_URL}`;
   writeFileSync(
     join(bin, "docker"),
     [
       "#!/bin/sh",
       `echo "args:$*" >> '${mark}'`,
-      `env | awk -F= '{ print "name:" $1 } /allow-fake/ { print "allow:" $1 } /deny-fake/ { print "leak:" $1 } $0 == "ANTHROPIC_API_KEY=sk-ant-smoke-placeholder" { print "placeholder:" $1 } $0 == "CERT_CHECK_URL=https://${TLS_HOST}" { print "cert:" $1 }' >> '${mark}'`,
+      `env | awk -F= '{ print "name:" $1 } /allow-fake/ { print "allow:" $1 } /deny-fake/ { print "leak:" $1 } $0 == "ANTHROPIC_API_KEY=sk-ant-smoke-placeholder" { print "placeholder:" $1 } $0 == "CERT_CHECK_URL=https://${TLS_HOST}" { print "cert:" $1 } $0 == "${lcBeat}" { print "lcbeat:" $1 } $0 == "BACKUP_S3_OBJECT_KEY=livecheck/backup.tar.age" { print "lckey:" $1 }' >> '${mark}'`,
       'case " $* " in *" cp "*) for last; do :; done; : > "$last" ;; esac',
+      `case " $* " in *" config "*) cat '${join(dir, "config.json")}' ;; esac`,
       "exit 0",
       "",
     ].join("\n"),
@@ -97,10 +115,10 @@ function expectNoValue(output: string) {
 
 describe("livecheck --ops (B11, plan answer 9)", () => {
   it("stops before docker when an allowlisted value is missing, printing names only", () => {
-    const { HEARTBEAT_URL: _h, BACKUP_AGE_RECIPIENT: _a, ...partial } = ALLOWLIST;
+    const { LIVECHECK_HEARTBEAT_URL: _h, BACKUP_AGE_RECIPIENT: _a, ...partial } = ALLOWLIST;
     const { res, output, lines } = run(dotenv({ ...partial, ...OUTSIDE }));
     expect(res.status).not.toBe(0);
-    expect(res.stderr).toContain("HEARTBEAT_URL");
+    expect(res.stderr).toContain("LIVECHECK_HEARTBEAT_URL");
     expect(res.stderr).toContain("BACKUP_AGE_RECIPIENT");
     expectNoValue(output);
     expect(lines).toBeNull();
@@ -108,10 +126,13 @@ describe("livecheck --ops (B11, plan answer 9)", () => {
 
   it("counts an empty value as missing", () => {
     const { res, output, lines } = run(
-      dotenv({ ...ALLOWLIST, ...OUTSIDE }).replace(/^HEARTBEAT_URL=.*$/m, "HEARTBEAT_URL="),
+      dotenv({ ...ALLOWLIST, ...OUTSIDE }).replace(
+        /^LIVECHECK_HEARTBEAT_URL=.*$/m,
+        "LIVECHECK_HEARTBEAT_URL=",
+      ),
     );
     expect(res.status).not.toBe(0);
-    expect(res.stderr).toContain("HEARTBEAT_URL");
+    expect(res.stderr).toContain("LIVECHECK_HEARTBEAT_URL");
     expectNoValue(output);
     expect(lines).toBeNull();
   });
@@ -120,9 +141,15 @@ describe("livecheck --ops (B11, plan answer 9)", () => {
     const { output, lines } = run(dotenv({ ...ALLOWLIST, ...OUTSIDE }));
     expect(lines, output).not.toBeNull();
     const seen = lines ?? [];
+    // Review 3 (D3): LIVECHECK_HEARTBEAT_URL reaches compose as HEARTBEAT_URL, under no other name.
+    const as = (name: string) => (name === "LIVECHECK_HEARTBEAT_URL" ? "HEARTBEAT_URL" : name);
     for (const [name, value] of Object.entries(ALLOWLIST)) {
-      expect(seen).toContain(value.includes("allow-fake") ? `allow:${name}` : `name:${name}`);
+      expect(seen).toContain(value.includes("allow-fake") ? `allow:${as(name)}` : `name:${name}`);
     }
+    expect(seen).not.toContain("name:LIVECHECK_HEARTBEAT_URL");
+    expect(seen).toContain("lcbeat:HEARTBEAT_URL");
+    // …and the object name is the script's fixed live-check name, never .env's.
+    expect(seen).toContain("lckey:BACKUP_S3_OBJECT_KEY");
     expect(seen.filter((l) => l.startsWith("leak:"))).toEqual([]);
     expect(seen).toContain("placeholder:ANTHROPIC_API_KEY");
     // --ops turns the alert channel on: neither .env's nor the script's ALERT_CHANNEL reaches it.
@@ -193,5 +220,43 @@ describe("livecheck --tls --ops (B17)", () => {
     expect(ups, output).toHaveLength(1);
     expect(ups[0]?.args).not.toMatch(/--scale/);
     expect(all.flatMap((c) => c.env)).not.toContain("cert:CERT_CHECK_URL");
+  });
+});
+
+// Review 3 (D3), #106: the default stack and the live check collide only on host ports (images,
+// volumes and networks carry the project name). A port the merged config would publish that is
+// taken stops `up` before anything starts; a free one starts as before.
+describe("livecheck up: host port guard (#106)", () => {
+  const listening: Server[] = [];
+  afterEach(() => {
+    for (const s of listening.splice(0)) s.close();
+  });
+  async function takenPort() {
+    const server = createServer();
+    listening.push(server);
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    return (server.address() as AddressInfo).port;
+  }
+
+  it.each([
+    ["plain", ["--livecheck", "up"]],
+    ["TLS", ["--livecheck", "up", "--tls", "--host", TLS_HOST]],
+  ])("a taken published port stops the %s live check before up", async (_name, args) => {
+    const port = await takenPort();
+    const { res, output, lines } = run(dotenv(OUTSIDE), args, published(port));
+    expect(res.status, output).not.toBe(0);
+    expect(res.stderr).toContain(`port ${port}`);
+    expect(calls(lines).filter((c) => isUp(c.args))).toEqual([]);
+  });
+
+  it("a free published port starts as before", async () => {
+    const port = await takenPort();
+    for (const s of listening.splice(0)) await new Promise((r) => s.close(r));
+    const { output, lines } = run(dotenv(OUTSIDE), ["--livecheck", "up"], published(port));
+    expect(
+      calls(lines).filter((c) => isUp(c.args)),
+      output,
+    ).toHaveLength(1);
   });
 });

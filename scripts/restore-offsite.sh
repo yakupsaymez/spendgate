@@ -4,11 +4,13 @@
 #   RESTORE_S3_ENDPOINT=… RESTORE_S3_REGION=… RESTORE_S3_BUCKET=… \
 #   RESTORE_S3_ACCESS_KEY_ID=… RESTORE_S3_SECRET_ACCESS_KEY=… \
 #     bash scripts/restore-offsite.sh --identity /Volumes/<USB>/spendgate-backup-identity.txt \
-#       [--version-id <id>]
+#       [--version-id <id>] [--key <object name>]
 #
+# --key picks the object (default spendgate/backup.tar.age, production's; the live check's is
+# livecheck/backup.tar.age, ADR-0015 §4). The download refuses an invalid name before any request.
 # The read-only restore key (Apple Passwords) is set in this shell only, never in .env. The
 # private key is read from the USB where it lies; it is never copied. Steps:
-#   1. download the current version (or --version-id); size and sha256 must match the metadata
+#   1. download the current version of --key (or --version-id); size and sha256 must match the metadata
 #   2. if backups/ops/OFFSITE-SHA256SUMS exists (ops' own folder, K1), its one line for
 #      <stamp>.tar.age must verify (the other lines' containers are not here, so only that line
 #      is checked)
@@ -33,14 +35,19 @@ say() { echo "restore-offsite: $*" >&2; }
 
 IDENTITY=""
 VERSION_ID=""
+# Review 3: the object name; production's by default, never inherited from the shell.
+KEY="spendgate/backup.tar.age"
 while [ $# -gt 0 ]; do
   case "$1" in
     --identity) IDENTITY="${2:?--identity needs a file}" && shift 2 ;;
     --version-id) VERSION_ID="${2:?--version-id needs a value}" && shift 2 ;;
+    --key) KEY="${2:?--key needs an object name}" && shift 2 ;;
     *) fail "unknown argument: $1" ;;
   esac
 done
-[ -n "$IDENTITY" ] || fail "usage: restore-offsite.sh --identity <file> [--version-id <id>]"
+export RESTORE_S3_OBJECT_KEY="$KEY"
+[ -n "$IDENTITY" ] ||
+  fail "usage: restore-offsite.sh --identity <file> [--version-id <id>] [--key <object name>]"
 [ -f "$IDENTITY" ] || fail "identity file not found (is the USB mounted?)"
 command -v age >/dev/null || fail "stock age is not installed (brew install age)"
 
