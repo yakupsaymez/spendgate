@@ -929,6 +929,31 @@ Bu dosyada ayrı bir C9 listesi yoktu. Maddeler dosyanın içine dağılmıştı
   - Ardından `gate-runner` + `adversarial-reviewer` ile yeniden inceleme → ■ DUR #3.
   - `.env`'e ikinci Healthchecks denetimi (`LIVECHECK_HEARTBEAT_URL`) gerekir. Bu ad yokken `--livecheck up --ops` hiçbir şey kaldırmadan durur.
 
+## D3 — inceleme kararları (ürün sahibi, 2026-12-18)
+
+D3 onaylandı. Port düzeyindeki koruma doğru karar. D3b yeni bir oturumda yapılır; maddeleri aşağıdadır.
+1. **`restoreCheck`'in nesne adı seçeneğine kendi testi.**
+   - Önce `tests/restore-check.test.ts` (318 satır) yalnız taşıma ile bölünür ve yeşil kalır.
+   - Sonra sıra: kırmızı test → yeşil → mutasyon. Mutasyonda `restoreCheck` adı yok sayıp `OBJECT_KEY`'i kullanınca test düşmelidir.
+2. **#124 bu dilimde düzeltilir.**
+   - Livecheck `--ops`'un uyarı e-postasının konusu, betikten sabit verilen bir etiket taşır (örn. `SpendGate alert [livecheck]: <koşul>`).
+   - Üretimin konusu (`SpendGate alert: <koşul>`, `src/server/monitor.ts:181`) değişmez; etiket `.env`'den gelmez.
+   - Önce kırmızı test, sonra mutasyon.
+   - Belgeler: PRODUCT X16, RUNBOOK, CLAUDE.md. #124 PR ile kapanır.
+
+## Devam noktası (2026-12-18, D3 sonrası)
+
+- **HEAD:** `2a90503` (D3 durumu). D3'ün kodu `f886de6`'dadır. Bu bölüm ondan sonraki keşif commit'indedir.
+- **Kapı (`f886de6` ve `2a90503`, pre-commit):** 1477 test geçti, 1 atlandı. `biome check .` uyarı vermiyor. Çalışma ağacı temiz.
+- **D3 kapandı:** ürün sahibi onayladı.
+- **D3b (yeni oturum):** "D3 — inceleme kararları"ndaki 1 ve 2. Her madde önce kırmızı testle başlar; yeşilden sonra mutasyonla kanıtlanır ve mutasyon geri alınır.
+  - Madde 1'in ilk adımı yalnız taşımadır: `tests/restore-check.test.ts` bölünür.
+  - Madde 2'de etiketin yığına nasıl geçtiği (ad ve yol) ve sabit metin keşifte koddan belirlenir. Seçim "D3b — sapma"ya yazılır. Üretimin konusu ve `.env` dokunulmaz kalır.
+- **D3b'den sonra, aynı oturumda:**
+  - `npm run smoke`, `--livecheck up/down` (`--ops` olmadan) ve `npm run drill:restore` koşulur. Sonuçlar "D3b — durum"a yazılır.
+  - Ardından `gate-runner` + `adversarial-reviewer` ile yeniden inceleme, sonra ■ DUR #3.
+  - `.env`'e ikinci Healthchecks denetimi (`LIVECHECK_HEARTBEAT_URL`) gerekir.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
