@@ -993,6 +993,24 @@ D3 onaylandı. Port düzeyindeki koruma doğru karar. D3b yeni bir oturumda yap�
   - RUNBOOK: livecheck "Uyarı konusu (#124)".
   - CLAUDE.md Commands: livecheck uyarı konusu.
   - #124 PR ile kapanır.
+- **Commit:** `ea3c272`. Kapı (pre-commit `npm run check`): 1482 test geçti, 1 atlandı. D3'e göre +5, tam olarak yeni testler kadar (restore-check 1, monitor-inputs 1, env-alert-tag 2, compose 1). `test:replay` 34 test geçti, `eval:ci` ve `vite build` geçti.
+- **Canlı koşular** (sırayla, aynı oturumda, 2026-12-18):
+  1. **`npm run smoke` → çıkış 0.**
+     - Onay zinciri: `POST /documents 201 EXTRACTED source=EINVOICE_XML`, `SUBMIT 200 RESERVED`, `approval e-mail in Mailpit after 56165 ms`, `APPROVE 200 POSTED`, `second APPROVE 410`, `32 JSON log lines, no LLM extraction attempt`.
+     - Dış yedek: `ops uploaded 20261218T132304Z as version b81e14fb-…`. AC22.2 (age şifreli), AC22.4 (`OFFSITE-SHA256SUMS` satırı), AC22.5 (`restore-check` altı adım, `restore.ok`), AC22.9 (başarısız koşu "current"ı değiştirmedi) ve AC22.4 (ada göre silmeden sonra `versionId` ile indirme) satırları geçti.
+     - Beş reddedilen istek: sürüm silme (Object Lock), yaşam döngüsü (AccessDenied), Object Lock değişikliği (AccessDenied), saklama kısaltma (Object Lock), sürümleme askıya alma (AccessDenied).
+     - Bitiş satırları: `smoke-offsite: OK`, `smoke: OK`, ardından `down -v` (hacimler ve ağ silindi).
+  2. **`npm run smoke -- --livecheck up` (`--ops` yok) → çıkış 0.**
+     - Port koruması durdurmadı (3200 boştu): `livecheck: http://localhost:3200`.
+     - `curl http://127.0.0.1:3200/healthz` → HTTP 200, `{"status":"ok","db":true,"storage":true,"heartbeat":"none","alerts":"disabled","offsite":"disabled"}`.
+     - API konteynerinde `printenv`: `ALERT_SUBJECT_TAG=livecheck`, `ALERT_CHANNEL=disabled`. API `NODE_ENV=production`'da etiketle açıldı (#124'ün canlı kanıtı; e-posta kanalı kapalı olduğu için konu canlıda görülmedi, o `--ops` koşusunda C9'da görülür).
+  3. **`npm run smoke -- --livecheck down` → çıkış 0.** 11 `Removed` satırı. Sonra `spendgate-livecheck` adlı konteyner 0, hacim 0.
+  4. **`npm run drill:restore` → çıkış 0.**
+     - `backup: snapshot dump, manifest and 6 archived file(s)`. Geri yüklemede `manifest.json: OK` ve `files.tar.gz: OK`. Şema `identical (880 lines, restrict tokens filtered)`.
+     - Faz A: yedi koruma reddetti: `ledger_entries`, `audit_events` ve `admin_events`'te UPDATE ve DELETE, ayrıca USD belgenin EXTRACTED'a yükseltilmesi.
+     - Faz B: `npm run check: PASS` (1482 geçti, 1 atlandı); `npm run test:e2e: PASS` (52 geçti).
+     - Son satır: `restore-drill: PASS -> backups/20261218T132437Z`. Bu elle alınmış tatbikat yedeğidir; `backups/ops/`'a dokunulmadı.
+- **Sıradaki adım (ürün sahibi söyleyince):** `gate-runner` + `adversarial-reviewer` ile yeniden inceleme → ■ DUR #3. `.env`'e ikinci Healthchecks denetimi (`LIVECHECK_HEARTBEAT_URL`) hâlâ gerekir.
 
 ## Tuhaflıklar
 
