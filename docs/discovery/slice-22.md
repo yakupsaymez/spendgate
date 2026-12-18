@@ -528,6 +528,148 @@ C8'in "koddan doğrulanan" 1. ve 2. noktası incelemeye bırakılmaz. `gate-runn
   - **Sonraki oturum:** bulgu 1 ve 2 için ürün sahibi kararı → önce kırmızı testle düzeltme commit'i → tam kapı + `smoke` + `--livecheck up/down` → gerekirse yeniden inceleme → ■ DUR #3.
 - **İnceleme için not.** Yığın açılırken `ops`'un ilk koşusu izlemenin ilk turundan önce bitebilir; o zaman kayıt `missing` olur ve o koşu nabız atmaz. Bu durumda nabzı tur atar. Livecheck'te kayıt koşu bitmeden 40 ms önce yazıldı.
 
+## İnceleme — kararlar (ürün sahibi, 2026-12-18)
+
+İnceleme `8d02793` üzerinde yapıldı.
+- `gate-runner`: `npm run check` 0 ile çıktı (1436 geçti, 1 atlandı). `check-skips --changed main` 0 ile çıktı (22 dosya).
+- Biome iki uyarı verdi: `tests/smoke-offsite.test.ts:70:30`, `:93:45` (`noTemplateCurlyInString`).
+- `adversarial-reviewer` on bulgu verdi: kritik yok, 1–3 önemli, 4–10 düşük. 1, 2 ve 5'in kanıt satırları elle doğrulandı.
+
+**■ DUR #3, aşağıdaki düzeltmeler ve yeniden inceleme bitmeden yapılmaz.** Düzeltilecek her madde önce kırmızı testle başlar; yeşilden sonra mutasyonla kanıtlanır, mutasyon geri alınır.
+
+### Düzeltilecekler
+
+1. **Veritabanı düşükken `worker_failing` gitmiyor.**
+   - Bulgu: `src/server/monitor.ts:204-210` girdileri tek `Promise.all` ile okur. `deadLetters` (`src/server/index.ts:84-85`, veritabanı) reddedilince akış `catch`'e düşer ve hiçbir koşul değerlendirilmez.
+   - Karar:
+     - Tur girdileri ayrı ayrı okur. Okunamayan girdi yalnız kendi koşulunu değerlendirilemez kılar; öbür koşullar değerlendirilir ve e-postaları gider.
+     - Tur yine hatalı sayılır: `health.json` `beat:false` olur, nabız atılmaz.
+   - Kırmızı test: `deadLetters` reddedilirken işçi sayacı 3 → tek `worker_failing` e-postası.
+   - Belgeler: RUNBOOK ve PRODUCT X16'nın sınır metni.
+2. **(A) `ops` yerel budaması elle alınmış yedeklere dokunuyor.**
+   - Bulgu: `src/db/ops-local.ts:38-52` ile `src/domain/backup-policy.ts:54`'ün "başarılı" tanımı farklı; `./backups` paylaşılıyor.
+   - Karar (a): `ops` kendi alt klasörüne yazar ve elle alınmış yedeklere hiç dokunmaz.
+   - Karar (b): `ops`'un "başarılı" ölçütü koşunun kendi kaydıdır (`backup-policy.ts:54` tanımı: tam, doğrulanmış ve dış yedek kapalı değilse yüklenmiş).
+   - Budama yüklenmemiş kopyaları da sınırlar. En son başarılı yedek hiçbir koşulda silinmez (AC22.9).
+   - Belgeler: DATA, RUNBOOK ve PRODUCT X14 iki yedek türünü ayırır.
+3. **(B) `--livecheck up --ops` üretimin nesnesine ve nabzına yazıyor.**
+   - Karar:
+     - Livecheck `--ops` aynı kovada ayrı bir nesne adına yazar (ör. `livecheck/` öneki). Nesne adı yapılandırmadan okunur; üretimin varsayılanı değişmez.
+     - Nabız için ayrı adres kullanılır: `.env`'deki `LIVECHECK_HEARTBEAT_URL`, livecheck yığınına `HEARTBEAT_URL` adıyla geçer.
+     - Varsayılan proje (`spendgate`) çalışıyorsa livecheck kalkmaz. Bu kural koda girer (#106 artık yalnız metin değildir).
+     - `restore-offsite` önek ya da nesne adı seçimini destekler.
+5. **Sertifika koşulu gecikmeden kapanmıyor.**
+   - Karar: sertifika denetimi yedekten bağımsız olarak saatte bir koşar. Düzeltilen sertifikada koşul en geç bir saatte kapanır.
+6. **Kilit kaybı penceresi.**
+   - Karar: kilit bağlantısının ömrü sınırsızdır. Anlık görüntü işleminden önce kilit yoklanır.
+7. **Yarım şifreli kap ve eski kayıtlar birikiyor.**
+   - Karar:
+     - `ops` açılışta yarım kalmış `.<stamp>.tar.age` dosyalarını siler.
+     - Budama ilgili `<stamp>.offsite.json`'u da siler.
+     - PRODUCT X15 cümlesi buna göre düzeltilir.
+9. **SMTP yoklamaları üst üste binebiliyor.** Karar: aynı anda tek SMTP yoklaması koşar.
+10. **DATA.md nabız satırı.** Karar: `ops`'un koşu sonrası nabzı eklenir.
+- **Biome:** iki `noTemplateCurlyInString` uyarısı giderilir.
+
+### Belgelenecekler (kod yok)
+
+ADR-0015'e bilinen sınır olarak:
+- **4.** Sertifikası FAIL yazan koşu, ≤ 15 dk eski sağlıklı kayıtla bir kez nabız atabilir; alarm en çok bir tur gecikir.
+- **8.** Yüklemeden sonraki doğrulama (sürüm listesi, boyut) düşse de PUT edilen nesne "current" kalır ve koşu `upload_failed` olur. Bu nesne yerelde doğrulanmış tam bir yedektir.
+
+### Düzeltme önerisi: üç commit (onay bekliyor)
+
+Kod bu öneri onaylanınca yazılır.
+
+**Boyut durumu (Pre-Feature kuralı):**
+- `tests/monitor-shell.test.ts` 306 satır: yeni testlerden önce yalnız taşıma ile bölünür.
+- `src/server/monitor.ts` 290, `src/db/ops-run.ts` 290, `src/db/offsite.ts` 297 satır. Ekleme bir dosyayı 300'ün üstüne taşırsa ilgili sorumluluk önce yeşilken ayrı dosyaya alınır. Aday ayırmalar: `ops-run.ts`'ten sertifika zamanlaması (`src/db/ops-cert.ts`); `offsite.ts`'ten nesne adı yapılandırması.
+
+**D1: izleme (madde 1, 9, 10, Biome).**
+- Önce taşıma: `tests/monitor-shell.test.ts` → yeni bir kabuk test dosyası. İçerik değişmez, yeşil kalır.
+- Madde 1:
+  - Kod: `src/server/monitor.ts` (girdi başına `catch`; okunamayan girdi `activeConditions`'a "değerlendirilemez" olarak gider).
+  - Saf kural: `src/domain/monitor.ts` (bilinmeyen girdi o koşulu açmaz da kapatmaz da: bastırma kaydı korunur, tur hatalıdır).
+  - Kırmızı testler: yukarıdaki test; ayrıca `deadLetters` reddedilirken açık bir `dead_letters` bastırmasının unutulmadığını sınayan test.
+- Madde 9: `probe` uçuştayken ikinci çağrı yeni yoklama açmaz. Kırmızı test: 30 sn'den uzun süren `verify` sırasında zamanlayıcı yine tetiklenir → tek `verify` çağrısı ve `failures` bir artar.
+- Biome: `tests/smoke-offsite.test.ts:70`, `:93`.
+- Belgeler: PRODUCT X16 ve RUNBOOK (madde 1 sınırı); DATA.md `:36` (madde 10).
+
+**D2: `ops` yerel tarafı (madde 2, 5, 6, 7; ADR-0015 §7 ve bilinen sınır 4).**
+- Madde 2(a), alt klasör:
+  - Varsayılan compose'da `ops` bağlaması `./backups/ops:/app/backups` olur. `ops` makinedeki `./backups`'ın geri kalanını hiç görmez.
+  - Smoke ve livecheck adlı `backups` hacmini kullandığı için değişmez.
+  - Kırmızı test: `tests/compose.test.ts`.
+- Madde 2(b), başarı ölçütü:
+  - Her koşu sonucunu yedeğin yanına atomik olarak `<stamp>.run.json` (`{status, offsite}`) diye yazar.
+  - `pruneLocal` "başarılı"yı yalnız `status:"ok"` kaydından okur. Kaydı olmayan dizin başarısız sayılır, ama sayıya girer ve budanabilir.
+  - Budama her biten koşuda (yükleme düştüğünde de) koşar. Böylece yüklenmemiş kopyalar `BACKUP_LOCAL_KEEP` ile sınırlanır.
+  - En son başarılı yedek `selectLocalPrune` ile her zaman korunur.
+  - Kırmızı testler:
+    - `tests/ops-run.test.ts` ve `tests/backup-policy.test.ts`: yüklemesi düşmüş daha yeni koşular en son başarılıyı silmez.
+    - Kayıtsız dizin "başarılı" sayılmaz.
+    - Yükleme düşerken de budama sınırı uygulanır.
+  - Dikkat: bu, C5 parça 3'teki "dış depo düşükken yerel kopyalar silinmez" ayrıntısını değiştirir; yerine en son başarılı yedeğin korunması geçer.
+- Madde 7:
+  - Açılışta `BACKUP_OUT_DIR`'deki `.<stamp>.tar.age` dosyaları silinir (koşu üst üste binmez; açılışta uçuşta yükleme yoktur).
+  - Budama `<stamp>.offsite.json` ile `<stamp>.run.json`'u da siler.
+  - Kırmızı testler `tests/ops-run.test.ts`'te.
+- Madde 5:
+  - `ops` turu, yedekten bağımsız olarak son sertifika denetiminden 1 saat geçince denetler (saf karar `src/domain/backup-policy.ts`'te ya da yeni saf fonksiyonda; zaman parametredir).
+  - `runOnce`'taki sertifika adımı kalkar.
+  - Kırmızı test: FAIL'den sonra `root.crt` düzeltilir → 60 dk içinde `cert.json` `OK` olur, koşu başlamaz.
+- Madde 6:
+  - `src/db/ops-lock.ts`'te `max_lifetime: null`.
+  - `takeBackup`'ta `begin`'den önce `lock.check()`.
+  - Kırmızı test `tests/backup-snapshot.test.ts`'te: kilit alındıktan sonra, işlemden önce bağlantı kesilirse koşu anlık görüntü almadan düşer.
+- Bağlantılı değişiklikler:
+  - `scripts/restore-offsite.sh`: yerel özet `backups/ops/OFFSITE-SHA256SUMS`.
+  - `scripts/secret-scan.mjs`: düz yedek taraması `backups/ops/<stamp>`'i de kapsar.
+  - Testleri: `tests/restore-offsite.test.ts`, `tests/secret-scan.test.ts`.
+- Belgeler:
+  - DATA, RUNBOOK ve PRODUCT X14/X15 iki yedek türünü ayırır.
+  - ADR-0015 §7'de sertifika saatte bir; §4'te K1 yolu `backups/ops/OFFSITE-SHA256SUMS`.
+  - Bilinen sınır 4.
+
+**D3: livecheck ve nesne adı (madde 3; bilinen sınır 8).**
+- **Nesne adı:**
+  - Yeni ad `BACKUP_S3_OBJECT_KEY`, varsayılanı `spendgate/backup.tar.age` (üretim değişmez).
+  - Bu ad yükleme, `restore-check` ve `restore-offsite`'a gider.
+  - Livecheck `--ops` değeri `.env`'den değil betikten sabit verir: `livecheck/backup.tar.age`.
+  - Kırmızı testler:
+    - `tests/offsite.test.ts`: verilen adla PUT.
+    - `tests/livecheck-ops.test.ts`: compose'a giden ad `livecheck/…`; üretim adı ve `.env`'deki `BACKUP_S3_OBJECT_KEY` geçmez.
+- **Nabız:**
+  - Allowlist'te `HEARTBEAT_URL`'in yerini `LIVECHECK_HEARTBEAT_URL` alır. Ad sayısı 13 kalır; değer yığına `HEARTBEAT_URL` adıyla geçer.
+  - `.env`'deki `HEARTBEAT_URL` livecheck'e hiç gitmez.
+  - Kırmızı test `tests/livecheck-ops.test.ts`'te.
+- **Varsayılan proje koruması:**
+  - Her `--livecheck up`'ta (`--ops`'suz da) betik önce `docker compose -p spendgate ps -q` koşar. Çıktı boş değilse hiçbir şey kaldırmadan sıfırdan farklı kodla durur.
+  - Kırmızı test: sahte `docker` dolu çıktı verir → `up` çağrısı yok.
+- **`restore-offsite`:**
+  - `--key <nesne adı>` bayrağı alır; varsayılan üretim adıdır.
+  - Kırmızı test: `tests/restore-offsite.test.ts`'te iki ad, yalnız istenen iner.
+- **Belgeler:**
+  - CLAUDE.md Commands: `--ops` allowlist'i, #106'nın koda girmesi, `restore-offsite --key`.
+  - RUNBOOK, PRODUCT X11/X15.
+  - ADR-0015 §4: nesne adı yapılandırılabilir, livecheck öneki.
+  - Bilinen sınır 8.
+- **Not:** livecheck nesnesi de kovanın 30 günlük governance kilidine girer; kova alanı kullanır, üretim nesnesini etkilemez.
+- **■ DUR #3'e ek istek:** ikinci bir Healthchecks denetimi (`LIVECHECK_HEARTBEAT_URL`, `.env`'e).
+
+**Her commit'ten sonra:** tam kapı yeşil olur ve bu dosyaya durum yazılır.
+
+**D3'ten sonra:**
+- `npm run smoke`, `--livecheck up/down` (`--ops` olmadan) ve `npm run drill:restore`.
+- Ardından `gate-runner` + `adversarial-reviewer` ile yeniden inceleme → ■ DUR #3.
+
+**Onayda yanıt beklenen ayrıntılar:**
+- (i) Alt klasör adı `backups/ops/` ve buna bağlı K1 yolu (`backups/ops/OFFSITE-SHA256SUMS`).
+- (ii) Kayıt dosyasının adı ve biçimi: `<stamp>.run.json`.
+- (iii) Budamanın yükleme düştüğünde de koşması.
+- (iv) Nesne adının ortam adı `BACKUP_S3_OBJECT_KEY` ve livecheck değeri `livecheck/backup.tar.age`.
+- (v) Proje korumasının `--ops`'suz livecheck'e de uygulanması.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
