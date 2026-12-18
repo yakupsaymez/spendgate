@@ -271,12 +271,12 @@ describe("alert channel (ADR-0015 §5, B11)", () => {
       ALERT_SMTP_PASS: "",
     });
     expect(env.ALERT_SMTP_FROM).toMatch(/@smoke\.local>?$/);
-    expect(env.ALERT_CHANNEL).toBe("${ALERT_CHANNEL:-}");
+    expect(env.ALERT_CHANNEL).toBe(`\${ALERT_CHANNEL:-}`);
   });
 
   it("livecheck: the override sets no alert channel; the script disables it", () => {
     const env = apiEnv("docker-compose.livecheck.yml");
-    expect(env.ALERT_SMTP_HOST).toBe("${ALERT_SMTP_HOST:-}");
+    expect(env.ALERT_SMTP_HOST).toBe(`\${ALERT_SMTP_HOST:-}`);
     expect(env.ALERT_SMTP_ALLOW_PLAINTEXT).toBeUndefined();
   });
 });

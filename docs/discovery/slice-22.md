@@ -714,7 +714,10 @@ D1, D2 ve D3 onaylandı. Beş ayrıntının yanıtı:
   - `planAlerts` okunamayan koşulu yok sayınca koruma testi düştü: `failed: false … sent` ile ikinci e-posta.
   - Tur okunamayan girdide "hatasız" sayılınca üç test düştü.
   - Yoklama koruması kaldırılınca tek yoklama testi düştü (`got 2`).
-- **Biome:** `tests/smoke-offsite.test.ts`'teki iki dizgi, kaçışlı `\${…}` ile şablon dizgiye çevrildi. Uyarı kalmadı.
+- **Biome:** `tests/smoke-offsite.test.ts`'teki iki dizgi, kaçışlı `\${…}` ile şablon dizgiye çevrildi.
+  - `c4f4bad`'in kapısı aynı türden iki uyarı daha gösterdi: `tests/smoke.test.ts:274`, `:279`. İlk kapı raporu bunları göstermemişti.
+  - Bu ikisi ayrı bir commit'te aynı biçimde düzeltildi. `biome check .`: 406 dosya, uyarı yok.
+- **Kapı (`c4f4bad`, pre-commit):** 1440 geçti, 1 atlandı.
 - **Belgeler:**
   - PRODUCT X16: girdi başına okuma, bastırma kaydı sınırı, tek yoklama.
   - RUNBOOK: `input` alanı, `worker_failing` satırı, tek yoklama, sınır.
