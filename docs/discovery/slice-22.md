@@ -1194,6 +1194,108 @@ Kod yeni oturumda (D4) yazılır. Düzeltilecek her madde önce kırmızı testl
 - **Açık:** "Yeniden inceleme" bölümünde orkestrasyon hatası olarak geçen eşzamanlı test koşusu için issue açılıp açılmayacağı ürün sahibine soruldu, yanıt bekleniyor.
 - **Sonra:** "Yeniden inceleme — kararlar"daki "D4'ten sonra" sırası. Ayrıca `.env`'e ikinci Healthchecks denetimi (`LIVECHECK_HEARTBEAT_URL`) gerekir.
 
+## D4 — durum (2026-12-18)
+
+Kapsam: "Yeniden inceleme — kararlar"daki altı düzeltme ve D-e'nin belgesi. Commit'ler:
+- `2a4897c`: yalnız taşıma.
+- `512f8e7`: düzeltmeler ve belgeler.
+
+### Bölme (yalnız taşıma)
+
+- `tests/compose.test.ts` 306 satırdı. `config`, `tpl` ve `Service` `tests/compose-config.ts`'e, #124 bloğu `tests/compose-livecheck.test.ts`'e taşındı. Dosya 261 satıra indi.
+- Taşımadan önce de sonra da 16 `it` vardı. Pre-commit kapısı yeşildi: 1482 geçti, 1 atlandı.
+- `config` çok dosya alacak şekilde (`config(...overrides)`) ancak sonraki commit'te değişti.
+
+### Sapma
+
+- **D-b:** Karar yalnız son başarıyı yok saymayı söylüyordu. `isDue`'da bu tek başına etkisizdir: ileri tarihli başarının denemesi de ileri tarihlidir. `attempt < slot` hiç doğru olmaz, `now - attempt` de negatiftir; koşu yine saat yetişene kadar başlamaz.
+- Bu yüzden aynı 1 dakika kuralı `isDue`'da son denemeye de uygulandı. İzlemede yalnız son başarıya uygulandı.
+- Döngü yaratmaz: koşu `lastAttemptAt`'i her seferinde `now` ile yazar. Reviewer da bunu doğruladı.
+- Sabit tektir: `FUTURE_TOLERANCE_MS` (`src/domain/backup-policy.ts`). `src/db/ops-heartbeat.ts` artık bu sabiti kullanır; davranışı değişmedi.
+- **Boyut:** `scripts/smoke-livecheck.mjs` ilk yazımda 301 satıra çıktı. Bölmek yerine yorum kısaltıldı, dosya 298 satır. Sınırların ayrıntısı RUNBOOK ve ADR-0015 §4'tedir.
+
+### Kırmızılar (beklenen nedenle)
+
+- **Ö1:**
+  - `tests/compose-livecheck.test.ts`, varsayılan ve smoke compose ad geçirmez: `expected { …(21) } to not have property "BACKUP_S3_OBJECT_KEY"`.
+  - Düz ve TLS livecheck: `expected '${BACKUP_S3_OBJECT_KEY:-}' to be 'livecheck/backup.tar.age'`.
+  - `tests/env-example.test.ts`: `expected [ 'BACKUP_S3_OBJECT_KEY=' ] to deeply equal []`.
+  - `tests/livecheck-ops.test.ts`: `to not include 'name:BACKUP_S3_OBJECT_KEY'`.
+- **D-a:** `tests/backup-snapshot.test.ts`, kopuş `beforeBegin` dikişinde (`check()`'ten sonra, `BEGIN`'den önce): `promise resolved "{ status: 'complete', …(3) }" instead of rejecting`. Yedek kilitsiz bağlantıda tamamlanıyordu. Dikiş kırmızıdan önce, davranışı değiştirmeden eklendi.
+- **D-b:**
+  - `tests/backup-policy.test.ts`: `expected false to be true`, 3 gün ileri tarihli başarı ve deneme.
+  - `tests/monitor.test.ts`: `expected [] to deeply equal [ 'stale_backup' ]`.
+- **D-c:** `tests/livecheck-ops.test.ts`, vekil portu dolu: `expected 'smoke: port … (proxy) is in use o…' to match /stop what uses it/`.
+- **D-d:** `tests/secret-scan.test.ts`: `to contain 'LIVECHECK_HEARTBEAT_URL in backup 202…'`.
+- **D-f:** test ilk koşuda yeşildi. Bu beklenen bir sonuçtu, çünkü kod zaten doğruydu ("Yeniden inceleme", D-f). Kanıtı aşağıdaki M3 mutasyonudur.
+
+### Mutasyonlar (hepsi geri alındı; `git diff` boş)
+
+- **M1 (Ö1):** varsayılan compose'a `BACKUP_S3_OBJECT_KEY: ${BACKUP_S3_OBJECT_KEY:-}` geri eklendi. İki test düştü: compose (`to not have property`) ve `.env.example` (`expected [] to deeply equal [ 'BACKUP_S3_OBJECT_KEY=' ]`).
+- **M2 (Ö1):** livecheck compose'da ad `spendgate/backup.tar.age` yapıldı. Düz ve TLS testleri düştü.
+- **M3 (D-f):** TLS dosyasına `api.environment.ALERT_SUBJECT_TAG: ""` eklendi: `expected '' to be 'livecheck'`.
+- **M4 (D-a):** pid denetimi eski yerine, `BEGIN`'den önceki `lock.check()`'e taşındı. Yeni test aynı nedenle düştü (`promise resolved … instead of rejecting`).
+- **M5, M6 (D-b):** `isDue` ham `lastAttemptAt`'i, izleme ham `lastSuccessAt`'i kullandı. İki test düştü.
+- **M7 (D-b):** tolerans 0 yapıldı. 1 dakika içindeki durumlar düştü (`expected true to be false`, `expected [ 'stale_backup' ] to deeply equal []`).
+- **M8 (D-c):** vekil dalı hiç seçilmedi. Test düştü.
+- **M9 (D-d):** ad `LIVECHECK_HEARTBEAT` diye yanlış yazıldı. Test düştü.
+
+### Belgeler
+
+- **Ö1:** CLAUDE.md Commands, PRODUCT X15, ADR-0015 §4, RUNBOOK (geri dönüş, livecheck nesnesi, isteğe bağlı adlar), `.env.example` (satır kalktı, yerine açıklama).
+- **D-a:** ADR-0015 §2, PRODUCT X14, RUNBOOK.
+- **D-b:**
+  - ADR-0015 §3, ileri tarihli kayıt ve sapma.
+  - ADR-0015 §4, `selectLocalPrune` bilinen sınır olarak.
+  - ADR-0015 §5, bayat yedek.
+  - PRODUCT X14 ve X16.
+  - RUNBOOK: telafi, `stale_backup` satırı, budama sınırı ve elle silme.
+- **D-c:** PRODUCT X11 (80/443 istisnası), ADR-0015 §4, RUNBOOK, CLAUDE.md Commands.
+- **D-e:** RUNBOOK (Uyarılar), ADR-0015 §5, PRODUCT X16 ("en az bir kez").
+
+### Kapı (`512f8e7`, tek başına; başka iş koşmadı)
+
+- **Pre-commit ve ayrı `npm run check` → çıkış 0.**
+  - vitest: 1489 geçti, 1 atlandı.
+  - `check-skips` 7/7, `check-product-refs` 178 kural, `check-boundaries` 365 dosya + 11 stil dosyası, `check-ports` 12 port.
+  - `biome check .`: 416 dosya, uyarı yok. `knip` temiz.
+  - `test:replay` 34/34, `eval:ci` 7 vaka, `vite build` geçti.
+- `node scripts/check-skips.mjs --changed main` → çıkış 0 (29 değişen test dosyası).
+
+### Smoke (`512f8e7`)
+
+- `npm run smoke` → çıkış 0: `smoke: OK`, `smoke-offsite: OK`.
+- `ops` adı almadan varsayılan nesneye yükledi. AC22.2, AC22.4, AC22.5 (`restore-check` altı adım) ve AC22.9 geçti; Object Lock ve yetki retleri tamam. Her şey `down -v` ile kaldırıldı.
+
+### İnceleme (`adversarial-reviewer`, yalnız `94c11c0..512f8e7`, test koşmadı)
+
+- **Sonuç: CLEAN.** Kritik ya da önemli bulgu yok.
+- Doğrulananlar:
+  - Altı karar karşılanmış.
+  - `2a4897c` yalnız taşımadır.
+  - `beforeBegin` testi yanlış nedenle geçemez: kanca çağrılmasa yedek başarılı olur; "ops lock lost" mesajı başka yerden gelemez; `snapshots === 0` ayrıca denetleniyor.
+  - D-b sapması yerindedir ve döngü yaratmaz.
+  - Belgeler kodla tutarlı, 300 satırı aşan dosya yok, mutasyon kalıntısı yok.
+- **Düşük notlar (D4 kapsamı dışında, karar bekliyor):**
+  - **L1.** `src/domain/monitor.ts`: ileri tarihli `runningSince` hâlâ güvenilir sayılır, çünkü yaş negatif ve 1 saatten kısa görünür. Saat ileriyken `ops` bir koşunun ortasında ölür ve hiç kalkmazsa, `stale_backup` saat yetişene kadar bastırılır. `ops` ayaktaysa sonraki tur `run.json`'ı yeniden yazar ve durum kendiliğinden düzelir.
+  - **L2.** "Ad `.env`'den değiştirilemez" doğrudur. Ama operatörün kendi `docker-compose.override.yml`'si ya da `run -e` adı yine ayarlayabilir; `ops` değişkeni hâlâ okur. Bu kazara değil, bilerek yapılacak bir değişikliktir.
+- **Doğrulanamayanlar:** compose birleşimi ve postgres.js'in `begin()` sırasındaki yeniden bağlanma davranışı koddan akıl yürütülerek değerlendirildi. Kanıt olarak kapı ve smoke sonucu kullanıldı.
+
+### Tuhaflık: `restore-offsite` zaman aşımı
+
+- Bu durum commit'inin ilk pre-commit kapısı çıkış 1 ile bitti: 1488 geçti, 1 düştü.
+- Düşen test: `tests/restore-offsite.test.ts`, "checks only its own line of a multi-line OFFSITE-SHA256SUMS, decrypts and names the drill". Hata `TestTimeoutError: Test timed out in 5000ms`.
+- Aynı test önceki iki tam kapıda yaklaşık 1,1 sn sürdü. Dosya tek başına üç kez koşuldu; her seferinde 9/9 geçti, test 960 ms sürdü.
+- D4 farkı `restore-offsite`'a dokunmuyor. Olası neden: dosyanın ilk testi, tam kapının yükü altında soğuk başlangıç bedelini ödüyor (`npm run offsite:fetch` ve `age`). Doğrulanmadı.
+- Commit bir kez yeniden denendi; sonuç aşağıdaki commit'in kapısındadır. Issue açılıp açılmayacağı ürün sahibine bırakıldı.
+
+### Sıradaki adım
+
+■ DUR #3:
+- Ürün sahibi L1 ve L2 için karar verir: düzelt, belgele ya da `idea` olarak park et.
+- `restore-offsite` zaman aşımı için issue açılıp açılmayacağına karar verir.
+- "Devam noktası (D4 öncesi)"nde açık kalan soru hâlâ yanıt bekliyor: eşzamanlı test koşusu için issue açılacak mı?
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
