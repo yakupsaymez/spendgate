@@ -3,10 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { config, tpl } from "./compose-config";
 
 const compose = readFileSync("docker-compose.yml", "utf8");
-// Writes compose/shell placeholders as #{...} to keep them out of noTemplateCurlyInString.
-const tpl = (text: string) => text.replaceAll("#{", "${");
 
 describe("docker-compose.yml (ADR-0007)", () => {
   // The loopback-only rule for every published port lives in scripts/check-ports.mjs (AC14.5).
@@ -16,34 +15,6 @@ describe("docker-compose.yml (ADR-0007)", () => {
     );
   });
 });
-
-type Service = {
-  build?: { target?: string };
-  image?: string;
-  user?: string;
-  ports?: unknown[];
-  restart?: string;
-  depends_on?: Record<string, { condition?: string }>;
-  environment?: Record<string, string>;
-  volumes?: { type: string; source?: string; target: string; read_only?: boolean }[];
-};
-
-function config(override?: string): {
-  services: Record<string, Service>;
-  volumes?: Record<string, unknown>;
-} {
-  const files = ["-f", "docker-compose.yml", ...(override ? ["-f", override] : [])];
-  const res = spawnSync(
-    "docker",
-    [
-      ...["compose", "--env-file", "/dev/null", ...files, "--profile", "*"],
-      ...["config", "--no-interpolate", "--format", "json"],
-    ],
-    { encoding: "utf8" },
-  );
-  expect(res.status, res.stderr).toBe(0);
-  return JSON.parse(res.stdout);
-}
 
 // The ops stage's own lines, from `FROM … AS ops` to the next FROM.
 const opsStage = () => stage("ops");
@@ -257,22 +228,6 @@ describe.each(["docker-compose.yml", "docker-compose.smoke.yml", "docker-compose
     });
   },
 );
-
-describe("the live check's alert subject tag (#124)", () => {
-  it("is fixed in the live check's api only; production and the smoke never pass the name", () => {
-    // A merged `environment` can come back as `KEY=value` lines; both forms are read as a map.
-    const api = (file?: string): Record<string, string> => {
-      const env: unknown = config(file).services.api?.environment ?? {};
-      if (!Array.isArray(env)) return env as Record<string, string>;
-      return Object.fromEntries(
-        env.map((l: string) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
-      );
-    };
-    expect(api("docker-compose.livecheck.yml").ALERT_SUBJECT_TAG).toBe("livecheck");
-    expect(api()).not.toHaveProperty("ALERT_SUBJECT_TAG");
-    expect(api("docker-compose.smoke.yml")).not.toHaveProperty("ALERT_SUBJECT_TAG");
-  });
-});
 
 describe("scripts/pg-env.sh reads .env passwords the way docker compose does", () => {
   const passwordFrom = (envFile: string, pgpassword = "") => {
