@@ -1296,6 +1296,36 @@ Kapsam: "Yeniden inceleme — kararlar"daki altı düzeltme ve D-e'nin belgesi. 
 - `restore-offsite` zaman aşımı için issue açılıp açılmayacağına karar verir.
 - "Devam noktası (D4 öncesi)"nde açık kalan soru hâlâ yanıt bekliyor: eşzamanlı test koşusu için issue açılacak mı?
 
+## Kapanış kuralları (ürün sahibi, 2026-12-18)
+
+D4 kabul edildi; bu dilimin son kod turuydu. "D4 — durum"daki düşük notlar ve iki soru issue oldu:
+- #125: L1, ileri tarihli `runningSince` bayat yedek uyarısını bastırabilir (`idea`).
+- #126: L2, override dosyası ya da `run -e` ile nesne adı yine ayarlanabilir (`idea`). RUNBOOK'ta bir cümleyle belgelendi.
+- #127: `restore-offsite` testinin tam kapıda tek seferlik 5 sn zaman aşımı (`bug`).
+- #128: eşzamanlı test koşusu (`idea`). Reviewer'a test izni verilmez.
+
+Kurallar:
+1. **Yeni kod turu açılmaz.** Canlı kanıtta bir AC düşerse bu kritik sayılır ve yalnız o düzeltilir (önce kırmızı test).
+2. **B2 kovası Object Lock COMPLIANCE, 30 gün.** Web arayüzü yalnız bunu sundu; ürün sahibinin kararıyla korundu.
+   - Gerekçe: sunucu anahtarı için governance ile aynıdır (anahtarda `bypassGovernance` yok). Ana anahtar ya da hesap ele geçirilirse compliance daha güçlüdür, çünkü kimse kilidi kısaltamaz.
+   - Bedeli: yanlış bir yükleme ve deney nesneleri 30 gün silinemez.
+   - ADR-0015 (§4 "Kilit" ve "Sınır (K2)") ve RUNBOOK son belge commit'inde buna göre düzeltilir.
+   - CI'daki MinIO governance'ta kalır (PRODUCT X11).
+   - C5b deneyleri (K22.2 (a)–(d)) compliance kovasında okunur.
+3. **Kalan sıra:** hesap adımları → `.env` → C5b → C6b → C9 → son belge commit'i (ADR-0015 Accepted) → `/slice-finish` → PR → merge.
+
+## Devam noktası (■ DUR #3 sırasında)
+
+- **HEAD:** `9c20cba` ("D4 — durum"). D4'ün kodu `512f8e7`'de, taşıma `2a4897c`'dedir. Bu bölüm ondan sonraki keşif commit'indedir.
+- **Kapı (`512f8e7`, tek başına):** `npm run check` çıkış 0; 1489 geçti, 1 atlandı; `test:replay` 34/34. `npm run smoke` çıkış 0. `9c20cba`'nın pre-commit kapısı ikinci denemede 1489/1 ile geçti; ilk denemedeki zaman aşımı #127'dir.
+- **Açılan issue'lar:** #125, #126, #127, #128.
+- **Commit'lenmemiş:** RUNBOOK'taki #126 cümlesi ("Canlı kontrol ve yük", Nesne). Bu oturumda yalnız keşif dosyası commit'lendi; cümle son belge commit'ine girer.
+- **Sıradaki:** "Kapanış kuralları"ndaki sıra. Önce hesap adımları ve `.env` gelir. Ürün sahibi bunları "Onaylı plan ayrıntıları (rev. 2)" altındaki "■ DUR noktaları ve ürün sahibinden istenenler"de yazıldığı gibi hazırlar: B2 (compliance 30 gün, kural 2), Gmail, Healthchecks (`HEARTBEAT_URL`, `LIVECHECK_HEARTBEAT_URL`) ve age.
+- **C5b'nin ilk adımı:** `.env` hazır olunca, `check` ve `test:e2e` koşmazken (E5) yalnız sunucu anahtarıyla compliance kovasına ilk PUT yapılır.
+  - Ölçülecekler: `requestChecksumCalculation:"WHEN_REQUIRED"` ile `Content-MD5` ve checksum başlığı olmadan kabul edilip edilmediği; `listBuckets`'ın gerekip gerekmediği ("Açık işler").
+  - Sonra K22.2 deneyleri (a)–(d) gelir.
+  - Sonuçlar bu dosyaya ve ADR-0015'e yazılır. Gizli değerler hiçbir komutta ya da çıktıda görünmez.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
