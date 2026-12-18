@@ -884,6 +884,51 @@ Bu dosyada ayrı bir C9 listesi yoktu. Maddeler dosyanın içine dağılmıştı
 - **Belge sonucu, plana ek.** Livecheck'in `OFFSITE-SHA256SUMS`'ı kendi adlı hacmindedir. `--key livecheck/…` geri dönüşü makinedeki `backups/ops/OFFSITE-SHA256SUMS`'ı okursa 2. adımda "no line" ile durur. RUNBOOK'a `RESTORE_OFFSITE_BACKUPS=$(mktemp -d)` yolu yazıldı; kod değişmedi.
 - **Tuhaflık:** #124. Livecheck `--ops` uyarıları üretimle aynı alıcıya aynı konu biçimiyle gider; ayırt edilemez.
 
+## D3 — durum (2026-12-18)
+
+- **Commit:** `f886de6`.
+- **Kırmızılar** (21 test, dört dosya; uygulamadan önce koşuldu):
+  - `tests/offsite.test.ts`:
+    - Verilen adla PUT: `expected [ 'spendgate/backup.tar.age' ] to deeply equal [ 'livecheck/backup.tar.age' ]`.
+    - `isObjectKey is not a function` (9 test).
+    - `RESTORE_S3_OBJECT_KEY` okunması ve geçersiz adın reddi: dönüşte `key` yoktu, geçersiz ad kabul ediliyordu.
+  - `tests/ops-prune.test.ts`:
+    - Livecheck adıyla koşu yine `spendgate/backup.tar.age`'e yükledi.
+    - Geçersiz ad: `promise resolved … instead of rejecting`.
+  - `tests/restore-offsite.test.ts`:
+    - `--key` ile indirme: `FAIL: unknown argument: --key`.
+    - Geçersiz `--key`: aynı hata. Bu kırmızı bayrağın yokluğundan geldi; ayırt ediciliği M3 ve M4 ile gösterildi.
+  - `tests/livecheck-ops.test.ts`:
+    - Allowlist'te `LIVECHECK_HEARTBEAT_URL` yoktu (eksik ad mesajı, boş değer, `allow:HEARTBEAT_URL`).
+    - Düz livecheck dolu portta kalktı (`expected +0 not to be +0`).
+    - TLS livecheck port denetimi olmadan `up`'a geçti (`connect ECONNREFUSED`, beklenen `port <N>` yok).
+  - Compose satırı ile `.env.example` adları kırmızısız yazıldı; kanıtları M10 ve `env-example` testidir ("D3 — sapma").
+- **Mutasyonlar** (iki partide, hepsi geri alındı; `git diff` ile mutasyon kalıntısı arandı, yok):
+  - M1: `uploadBackup` adı yok sayıp `OBJECT_KEY`'e PUT edince iki test düştü (offsite, ops-prune).
+  - M2: `ops` adı geçirmeyince ops-prune'daki livecheck adı testi düştü.
+  - M3: `isObjectKey` gevşeyince (boş ve `.` ile başlayan parça kabul) beş doğrulama testi, geçersiz `RESTORE_S3_OBJECT_KEY` testi ve `ops`'taki geçersiz `BACKUP_S3_OBJECT_KEY` testi düştü.
+  - M4 (parti B, tek başına): okuma tarafı `RESTORE_S3_OBJECT_KEY`'i yok sayınca iki birim testi ve iki `--key` testi düştü.
+  - M5: `restore-offsite.sh` adı dışa aktarmayınca "`--key` downloads the named object" düştü. Aynı partideki "refuses an invalid `--key`" M3'le de düşebilirdi; bu testin ayırt ediciliği M4'le (parti B) tek başına gösterildi.
+  - M6: nabız yeniden adlandırılmayınca "hands compose the allowlist" düştü.
+  - M7: livecheck nesne adı konmayınca aynı test düştü (`lckey`).
+  - M8: düz livecheck'te port denetimi kaldırılınca düz koruma testi düştü.
+  - M9: TLS'te port denetimi kaldırılınca TLS koruma testi düştü.
+  - M10: compose'dan `BACKUP_S3_OBJECT_KEY` satırı silinince compose testi düştü.
+- **Kapı (`f886de6`, pre-commit `npm run check`):**
+  - 1477 test geçti, 1 atlandı; D2'ye göre +25, tam olarak yeni testler kadar (offsite 12, ops-prune 4, restore-offsite 3, livecheck 3, compose 1, env-example 2).
+  - `check-skips`: 7/7. `check-product-refs`: 178 kural. `check-boundaries`: 360 dosya + 11 stil dosyası.
+  - `biome check .`: 411 dosya, uyarı yok. `knip` temiz; `test:replay` 34 test; `eval:ci` ve `vite build` geçti.
+- **Belgeler:**
+  - CLAUDE.md Commands: allowlist'te `LIVECHECK_HEARTBEAT_URL`, livecheck nesnesi, port koruması (#106 metni kalktı), `restore-offsite --key`.
+  - RUNBOOK: varsayılan yığınla birlikte çalışma, livecheck nabzı ve nesnesi, `--key`, livecheck geri dönüşünde boş `RESTORE_OFFSITE_BACKUPS`, yükseltme notundaki isteğe bağlı adlar.
+  - PRODUCT X11 (canlı kontrol yığınının sınırı) ve X15 (yapılandırılabilir ad, `--key`).
+  - ADR-0015 §4: nesne adı, livecheck öneki ve nabzı, #106'nın kaynağı ve koruması.
+  - `.env.example`: `BACKUP_S3_OBJECT_KEY`, `LIVECHECK_HEARTBEAT_URL`.
+- **Sıradaki adım (ürün sahibi söyleyince):**
+  - `npm run smoke`, `--livecheck up/down` (`--ops` olmadan) ve `npm run drill:restore`.
+  - Ardından `gate-runner` + `adversarial-reviewer` ile yeniden inceleme → ■ DUR #3.
+  - `.env`'e ikinci Healthchecks denetimi (`LIVECHECK_HEARTBEAT_URL`) gerekir. Bu ad yokken `--livecheck up --ops` hiçbir şey kaldırmadan durur.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
