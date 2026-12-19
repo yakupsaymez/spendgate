@@ -1722,6 +1722,92 @@ Kapsam: "C9 — canlı kanıt listesi"nin tamamı ve ürün sahibinin 2026-12-19
 - Her maddenin zamanı ve kanıt satırları "C9 — durum"a yazılır.
 - RUNBOOK "Uyku" cümlesi, `restore-offsite.sh`'deki USB yorumları için ürün sahibi kararı ve ADR-0015 sayıları son belge commit'ine girer.
 
+## C9 — restore-offsite düşüşü (2026-12-19)
+
+### Bu noktaya kadar (saatler +03)
+
+- **Kararlar (ürün sahibi, 2026-12-19):**
+  - K1: `run.json` değiştirilir.
+  - K2: varsayılan yığın merge'den sonra, `--profile tls` olmadan açılır.
+  - K3: gündüz ≥ 40 dk uyku; gece telafi koşusu merge'den sonra.
+  - K4: özet kopyalanır.
+  - Gmail 24 saat, `./backups/ops` ve gece telafisi "KALAN: merge sonrası" olur ve tek takip issue'sunda toplanır.
+  - `ALERT_EMAIL_TO` C9'dan çıkar.
+- **Ön denetim (15:43:52):** yığın açık (`seed` `run --rm` olduğu için listede yok). `/healthz` üçü de `configured`. Kapı süreci yok, `age v1.4.0`, ağaç temiz. B2'de livecheck 1 sürüm, üretim 0 sürüm.
+- **K1 — yük altında yedek:**
+  - `load:xml` 12:44:00Z → 12:46:22Z, çıkış 0, `60/60 RESERVED`; taban 0 belge, son 60 belge.
+  - 12:44:34Z'de `run.json` değiştirildi; o anda 14 belge vardı.
+    - Eski `lastAttemptAt`: `2026-12-19T10:20:33.197Z`.
+    - Yeni: `2026-12-18T23:59:00.000Z` (`lastSuccessAt` korundu, geçici dosya + `rename`, konteyner içinde).
+  - Sonraki tur 12:44:39Z: `backup` → `build-info` → `verify` → `encrypt` → `upload` (12:44:39.676Z → 12:44:41.575Z) → `prune` → `mark` → `clean` (`ops.retention files:17 referenced:17`) → `ops.run status:"ok"` → `ops.heartbeat sent:true`.
+  - `20261219T124439Z.result.json` `status:"ok"`. Manifest: `public.documents` 17, `document_lines` 34, `reservations` 17, `outbox_messages` 17, 17 blob.
+  - Koşudan hemen sonra veritabanında 35 belge vardı, yük sonunda 60. `0 < 17 < 60`: koşu yükün ortasına düştü; anlık görüntüden sonra gelen belgeler yedekte yok.
+  - B2'de `livecheck/backup.tar.age` 2 sürüm. Yeni sürüm `…u01797684280445`, 123096 bayt, latest. `OFFSITE-SHA256SUMS` 2 satır (`4bbef3f2…b7c6  20261219T124439Z.tar.age`). `spendgate/backup.tar.age` 0 sürüm.
+- **`var/c9/c9-owner.sh` + `var/c9/c9-probe.mts`:** git yok sayar (`.gitignore:19`). Eleştirmen onayından sonra ürün sahibi koştu.
+- **Deney (c) (ürün sahibinin aktarımı):**
+  - `c5b/probe.bin`'in gizli sürümü geri yükleme anahtarıyla indi, 98 bayt. **Deney (c) kapandı.**
+  - Kilit tarihleri (`HeadObject` alanları ve `GetObjectRetention`) 403 döndü; ürün sahibi bunları B2 web arayüzünden okuyacak.
+  - Stok `age`'in PQ uyarısı beklenen davranıştır (#129); RUNBOOK'a bir cümle eklenecek (son belge commit'i).
+- **Düşen adım:** `restore-offsite: 3/4` → `FAIL: the container does not hold exactly the five backup files`. AC22.5'in elle geri dönüş yolu canlıda düştü (kapanış kuralı 1). İndirilen kap `var/restore-offsite/20261219T124439Z.tar.age` (123096 bayt) yerinde bırakıldı, düzeltmeden sonra yeniden kullanılacak.
+
+### Yeniden üretim (gizli değer yok)
+
+- Tek kullanımlık anahtarlar scratchpad'de üretildi (`age-keygen`; v1.4.0'ın varsayılanı PQ, ikinci anahtar `-pq=false` ile klasik). İş bitince `rm -P` ile silindi.
+- Kap, `ops`'un kullandığı aynı fonksiyonla kuruldu: konteynerde `dist-server/chunks/offsite-BpZgGLbr.mjs`'in `encryptBackup`'ı (dışa adı `i`), dizin `/app/backups/20261219T124439Z`. Kap `docker compose cp` ile Mac'e alındı. Konteynerdeki geçici dosyalar silindi (`ls /tmp | grep -c c9` → 0).
+- Ortamlar:
+  - `ops`: GNU tar 1.35, `LANG=en_US.utf8`.
+  - Mac: bsdtar 3.5.3 (libarchive 3.7.4), `LANG=en_NZ.UTF-8`.
+- Mac'te stok `age -d` ile çözüldü. `/usr/bin/tar -tf` çıktısı olduğu gibi:
+
+  ```
+  db.dump
+  manifest.json
+  files.tar.gz
+  build-info.json
+  SHA256SUMS
+  ```
+
+  - `od -c`: yalnız bu beş ad ve `\n`. `./` öneki, klasör, `PaxHeader` ya da başka girdi yok.
+  - Konteynerde GNU `tar -tvf`: beş düz dosya (`-rw-r--r-- postgres/postgres`).
+  - Ad sırası `BACKUP_FILES` dizisinin sırasıdır (`src/db/offsite.ts:19-25`, `:66`).
+- `restore-offsite.sh:83-85`'in karşılaştırması (`tar -tf | sort | tr '\n' ' '` = `"$FILES "`, `FILES="SHA256SUMS build-info.json db.dump files.tar.gz manifest.json"`), aynı kapla:
+
+  | `sort`'un yerel ayarı | Sonuç | Sıralanmış liste |
+  |---|---|---|
+  | kabuğun varsayılanı (`LANG=en_NZ.UTF-8`) | uyuşmuyor | `build-info.json db.dump files.tar.gz manifest.json SHA256SUMS` |
+  | `LC_ALL=C` | **uyuşuyor** | `SHA256SUMS build-info.json db.dump files.tar.gz manifest.json` |
+  | `LC_ALL=en_US.UTF-8` | uyuşmuyor | (ilk satır gibi) |
+  | `LC_ALL=tr_TR.UTF-8` | uyuşmuyor | (ilk satır gibi) |
+
+- `restore-check`'in yolu `decryptBackup` (`src/db/offsite.ts:99-103`): `tar -tf` çıktısını JS'te `.sort()` ile, yani UTF-16 kod birimine göre (C ile aynı) sıralar. Aynı klasik kapla:
+  - Mac'te `src/db/offsite.ts` (bsdtar): `ok: SHA256SUMS build-info.json db.dump files.tar.gz manifest.json`.
+  - `ops`'ta paketlenmiş `decryptBackup` (GNU tar): aynı satır, `ok`.
+
+### Neden
+
+- Kap doğru. `restore-offsite.sh`'deki `sort` yerel ayara bağlıdır. UTF-8 yerel ayarlarında (macOS'ta `en_*`, `tr_TR`) harmanlama büyük/küçük harf farkını ilk düzeyde yok sayar ve `SHA256SUMS`'u sona koyar. Beklenen dizi (`FILES`) ise C sırasıyla (büyük harf önce) yazılmıştır.
+- Ürün sahibinin Terminal'i (ve bu makinedeki her etkileşimli kabuk) UTF-8 yerel ayarındadır. Bu yüzden 3/4 her gerçek koşuda düşer. Kap içeriğinden bağımsızdır; PQ ya da klasik anahtar fark etmez.
+- `restore-check` (AC22.5'in `ops` içindeki ve smoke'taki yolu) etkilenmez, çünkü JS sıralaması yerel ayardan bağımsızdır.
+
+### Test neden yakalamadı
+
+- `tests/restore-offsite.test.ts:115-128` betiği sıfırdan kurulmuş bir `env` ile başlatır: `PATH`, `HOME`, `RESTORE_*`. `LANG`/`LC_*` geçmez, bu yüzden `sort` POSIX/C yerel ayarında koşar ve dizi uyuşur. Test makinede ve CI'da yeşildir, ama betiğin gerçek kabukta koştuğu koşulu hiç kurmaz.
+- `npm run smoke` ve `smoke-offsite` AC22.5'i `dist-server/restore-check.mjs` ile sınar (`scripts/smoke-offsite-client.mjs:79-84`); kabuk betiğini koşmaz.
+- Stok `age` ile canlı koşu planda bilerek C9'a bırakılmıştı (`:255`, `:359`). Düşüş de orada yakalandı.
+
+### Düzeltme önerisi (kod yazılmadı)
+
+- **Kırmızı test:** `tests/restore-offsite.test.ts`'te mutlu yol testi bir de `LC_ALL=en_US.UTF-8` (ve `LANG` aynı) ile koşar.
+  - Bu makinede düzeltmeden önce beklenen nedenle düşmeli: `the container does not hold exactly the five backup files`.
+  - Sınır: CI'daki Linux'ta `en_US.UTF-8` üretilmemişse `sort` sessizce C'ye düşer ve test orada kırmızı olmaz. Kırmızı kanıt bu makinededir. Test, `locale -a` ile yerel ayarın varlığını denetleyip yoksa bunu açıkça yazabilir (atlama değil, ek iddia). Ayrıntı düzeltme turunda kararlaştırılır.
+- **Düzeltme:** `scripts/restore-offsite.sh:83`'te yalnız `sort` → `LC_ALL=C sort`. Karşılaştırma aynı kalır: tam dizi eşitliği. Beş ad ve yalnız beş ad.
+  - Gevşeyen bir şey yok. Fazla girdi, yinelenen girdi ve `../` ya da `./` taşıyan ad eskisi gibi uyuşmazlıkla reddedilir.
+  - `tar -xf` yalnız uyuşmadan sonra koşar.
+- **Mutasyon:** düzeltme geri alınınca (çıplak `sort`) yeni test düşmeli. `LC_ALL=C` yalnız `tar -tf`'e taşınırsa da düşmeli; bu, yerel ayarın `sort`'ta olması gerektiğini gösterir.
+- **Kapsam dışı (bulgu, #130):** "link reddi" bugün iki yolda da yoktur. Denetim yalnız adlara bakar; beş addan birini taşıyan sembolik ya da sert bağ girdisi geçer. Fazla girdi, `../` adı ve bağ için hiçbir yolda test yoktur. Kapanış kuralı 1 gereği bu düzeltmeye girmez; #130 (`bug`) olarak açıldı.
+- **Düzeltmeden sonra:** `npm run check` tek başına koşar. Ardından ürün sahibi `c9-owner.sh`'in yalnız 4. maddesini, indirmeyi atlayarak yerel kapla yeniden koşar. Bunun yolu (betikte `--version-id` ile yeniden indirme ya da kabın yeniden kullanımı) düzeltme turunda önerilir.
+  - Sonra C9 planın kalanıyla sürer: tatbikat → `secret-scan` → gündüz uyku → livecheck iniş.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
@@ -1731,6 +1817,7 @@ Kapsam: "C9 — canlı kanıt listesi"nin tamamı ve ürün sahibinin 2026-12-19
 - #123 (`idea`): `OFFSITE-SHA256SUMS` budanan kopyaların satırlarını tutuyor, günde bir satır büyüyor (D2'de görüldü).
 - #124 (`idea`): livecheck `--ops` uyarıları üretimle aynı alıcıya aynı konu biçimiyle gider (D3'te görüldü).
 - #129 (`idea`): Homebrew `age-keygen` varsayılan olarak PQ kimlik üretir; ileride PQ alıcıya geçiş (■ DUR #3'te görüldü).
+- #130 (`bug`): kap denetimi iki yolda da yalnız adlara bakar; beş addan birini taşıyan bağ girdisi reddedilmez, fazla girdi ve `../` adı için test yok (C9 düşüşünün yeniden üretiminde görüldü).
 
 ## Patch (ürün sahibi uygular)
 
