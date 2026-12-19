@@ -1834,6 +1834,14 @@ Kapsam: "C9 — canlı kanıt listesi"nin tamamı ve ürün sahibinin 2026-12-19
 - `c5b/probe.bin` ve `livecheck/backup.tar.age` (`…u01797684280445`, 123096 bayt) için `headLockMode` / `headRetainUntil` `not returned`, `getObjectRetention` `refused (AccessDenied 403)`.
   - Geri yükleme anahtarında `readFileRetentions` yok. Kilit bitiş tarihleri bu anahtarla okunamaz.
   - **Ürün sahibi tarihleri B2 web arayüzünden okur**; okunan tarih ADR'ye değil, gerekirse #131'e yazılır.
+- **Kilit bitiş tarihleri (ürün sahibi, B2 web arayüzü, compliance):** her sürüm yükleme anından tam 30 gün sonra çıkar.
+  - `livecheck/backup.tar.age`:
+    - `…u01797675633764` (yükleme 2026-12-19 10:20 GMT, C6b) → 2027-01-18 10:20 GMT;
+    - `…u01797684280445` (yükleme 12:44 GMT, K1) → 2027-01-18 12:44 GMT.
+  - `c5b/probe.bin`:
+    - `…u01797622951029` (yükleme 2026-12-18 19:42 GMT, C5b'nin ilk sürümü, gizli) → 2027-01-17 19:42 GMT;
+    - `…24139772` (C5b düzeltmesinden sonraki PUT) → 2027-01-17 20:02 GMT.
+  - Bu tarihlere kadar dört sürüm de silinemez. Sonra gizlenmiş olanlar yaşam döngüsüyle (`daysFromHidingToDeleting=30`) gider.
 
 ### 4. `restore-offsite` — düşüş, düzeltme, yeniden koşu
 
@@ -1943,7 +1951,13 @@ Kapsam: "C9 — canlı kanıt listesi"nin tamamı ve ürün sahibinin 2026-12-19
   - #131 (merge sonrası): ilk üretim yüklemesi (önce `spendgate_pgdata` tablo başına satır sayısı), varsayılan yığında `./backups/ops`, ilk gece uykusu ve 03:00 telafisi, Gmail 24 saat. Varsayılan yığın `--profile tls` olmadan (K2).
   - #130 (`bug`): bağ girdisi reddi. Dilim 24'ten önce karar.
   - `ALERT_EMAIL_TO` (karar 2026-12-19): ürün sahibinin kişisel adresi, `.env`'de değiştirildi; savak yalnız gönderici. Telefon bildirimi elle sınandı (geldi, 17:17). G22.3, RUNBOOK ve ADR-0015 §5 buna göre yazıldı. C6b kanıtları (savak kutusuna tek e-posta) olduğu gibi kalır. Yeni alıcı ilk gerçek uyarıyla doğrulanır (#131, madde 5).
-  - Kilit bitiş tarihleri: ürün sahibi B2 arayüzünden okur.
+  - Kilit bitiş tarihleri okundu ("C9 — durum", 3): livecheck 2027-01-18 10:20 ve 12:44 GMT, `c5b/probe.bin` 2027-01-17 19:42 ve 20:02 GMT.
+- **`/slice-finish` canlı kontrol listesi (ürün sahibi kararı):** yeni canlı koşu istenmez. Kanıtlar bölüm adıyla:
+  - "C5b — durum", "C5b — düzeltme";
+  - "C6b — durum";
+  - "C9 — restore-offsite düşüşü", "C9 — durum".
+
+  Merge sonrası maddeler #131'dedir.
   - Healthchecks "Savak Live Check" Pause'tadır (ürün sahibi).
 - **Docker Hub (#113, `ci.yml:86-99`, değiştirilmedi):** `smoke` işindeki `docker/login-action` adımı iki GitHub Actions sırrı bekler: `DOCKERHUB_USERNAME` (`secrets.DOCKERHUB_USERNAME`, `username`) ve `DOCKERHUB_TOKEN` (`secrets.DOCKERHUB_TOKEN`, iş ortamında `env.DOCKERHUB_TOKEN`, `password`). Adım yalnız `env.DOCKERHUB_TOKEN != ''` iken koşar; sır yoksa atlanır.
 - **PR notları:**
