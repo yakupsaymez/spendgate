@@ -93,6 +93,10 @@ ADR-0001..0014 bu belgede açıkça değiştirilenler dışında aynen geçerlid
      - İzleme açılışta SMTP yoklamasından hemen sonra bir tur koşar; yeniden başlatmada nabız birkaç saniyede döner.
      - Livecheck ~3 sa 44 dk açık kaldı, `alert smtp probe failed` 0. Gmail'in 24 saatlik giriş denetimi merge sonrasıdır (#131).
    - Uyarı ayrı gönderici ayarıyla gider (`ALERT_SMTP_*`); onay e-postaları ayarı (`SMTP_*`) değişmez.
+   - **Alıcı (ürün sahibi kararı, 2026-12-19):** uyarıyı `savak.spendgate@gmail.com` gönderir, ürün sahibinin kişisel adresine (`ALERT_EMAIL_TO`) gider. Healthchecks alarmları da aynı adrese gider. Adres yalnız `.env`'dedir, repoya yazılmaz.
+     - C6b'de alıcı da gönderici hesaptı. Hesabın kendine gönderdiği uyarı kutuya düştü ama telefonda bildirim vermedi; alıcı bu yüzden değişti.
+     - Kişisel adrese giden postanın telefon bildirimi ürün sahibince elle sınandı.
+     - Yeni alıcı merge'den sonra ilk gerçek uyarıyla doğrulanır (#131).
    - **Production açılışı (E3):** `ALERT_SMTP_HOST`, `ALERT_SMTP_FROM`, `ALERT_EMAIL_TO` ya da açık `ALERT_CHANNEL=disabled`. Production paketini açan her yer bunu alır: `scripts/restore-drill.sh` (`healthz_on`), `ops` içindeki `restore-check`, smoke, livecheck, varsayılan compose.
 6. **`/healthz` yalnız sabit değerlerle genişler.** `heartbeat: configured|none`, `alerts: configured|disabled`, `offsite: configured|disabled|invalid|unknown`. URL, adres ya da anahtar yazılmaz; `HEARTBEAT_URL` gizli değerdir ve hiç loglanmaz.
 7. **Sertifika denetimi production paketine girer** (ADR-0014 §9'a ek): `dist-server/cert-check.mjs`. `ops` onu yedekten bağımsız olarak her 60 sn'lik turunda, son denetimden 1 saat geçtiyse koşar (inceleme 5). Kayıt yoksa, okunamıyorsa ya da ileri tarihliyse (saat geri sıçradıysa, B6) hemen koşar. Saf karar `isCertCheckDue`'dadır (`src/domain/backup-policy.ts`), tur tarafı `src/db/ops-cert.ts`'tedir. Sonuç `ops_state/cert.json`'a yazılır ve izleme onu §5'teki koşula bağlar. Düzeltilen sertifikada koşul en geç bir saat ve bir izleme turu içinde kapanır. Yedek koşusu sertifikayı denetlemez. `/healthz`'e sertifika girmez (ADR-0014 §9 aynen).
