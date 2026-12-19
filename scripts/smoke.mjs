@@ -46,6 +46,8 @@ const STACKS = {
     project: "spendgate-livecheck",
     override: "docker-compose.livecheck.yml",
     admin: { email: "finance@livecheck.local", password: "livecheck-pass-1234" },
+    // B11: without --ops no alert channel and no off-site store (local backups only).
+    env: { ALERT_CHANNEL: "disabled", BACKUP_OFFSITE: "disabled" },
   },
 };
 
@@ -64,6 +66,9 @@ function composeEnv(stack, inherited, httpPort) {
     SPENDGATE_ADMIN_EMAIL: stack.admin.email,
     SPENDGATE_ADMIN_PASSWORD: stack.admin.password,
   });
+  // ADR-0015 §5 (E3, B11): production needs an alert channel. Smoke's is Mailpit, set in its
+  // override; the live check without --ops disables it here.
+  Object.assign(env, stack.env);
   if (httpPort !== undefined) env.SPENDGATE_HTTP_PORT = String(httpPort);
   return env;
 }
@@ -124,11 +129,14 @@ function hostHealthz(stack, env) {
   );
 }
 
-function hostSmoke() {
+async function hostSmoke() {
   const stack = STACKS.smoke;
   const env = composeEnv(stack, process.env);
   let failed = false;
   try {
+    // ADR-0015 §4 (C7 part 3): host only, so the in-network client never loads it.
+    const offsite = await import("./smoke-offsite.mjs");
+    const keys = await offsite.prepareOffsite(stack, env, compose);
     compose(stack, env, ["up", "--build", "-d"]);
     hostHealthz(stack, env);
     assertMigrated(stack, env);
@@ -136,6 +144,7 @@ function hostSmoke() {
     const origin = appOrigin(stack, env);
     compose(stack, env, ["run", "--rm", "-e", `SMOKE_ORIGIN=${origin}`, "smoke"]);
     assertNoLlmCall(stack, env);
+    await offsite.checkOffsite(stack, env, compose, keys);
     console.log("smoke: OK");
   } catch (err) {
     failed = true;
@@ -184,6 +193,12 @@ async function client() {
   if (!origin || !email || !password) throw new Error("SMOKE_ORIGIN, SMOKE_EMAIL, SMOKE_PASSWORD");
   const ms = await waitForHealthz();
   console.log(`smoke: /healthz 200 after ${ms} ms (limit ${HEALTHZ_DEADLINE_MS} ms)`);
+  // ADR-0015 §6, B11: alerts go to Mailpit; smoke has no heartbeat.
+  const health = await (await fetch(`${API}/healthz`)).json();
+  if (health.alerts !== "configured" || health.heartbeat !== "none") {
+    throw new Error(`/healthz alerts=${health.alerts} heartbeat=${health.heartbeat}`);
+  }
+  console.log("smoke: /healthz alerts configured, heartbeat none");
   await assertNoEgress();
   console.log("smoke: no egress from the compose network");
 
@@ -238,7 +253,9 @@ function assertNoLlmCall(stack, env) {
 
 async function main(argv) {
   if (argv[0] === "--plan") {
-    const env = composeEnv(STACKS.smoke, process.env);
+    const stack = STACKS[argv[1] ?? "smoke"];
+    if (!stack) throw new Error(`unknown stack: ${argv[1]}`);
+    const env = composeEnv(stack, process.env);
     const plan = {
       env,
       endpoints: LIST_ENDPOINTS,
@@ -256,7 +273,7 @@ async function main(argv) {
     const portAt = argv.indexOf("--port");
     const port = portAt === -1 ? undefined : Number(argv[portAt + 1]);
     await livecheck(argv.slice(1), port, { STACKS, composeEnv, compose, appOrigin });
-  } else if (argv.length === 0) hostSmoke();
+  } else if (argv.length === 0) await hostSmoke();
   else throw new Error(`unknown arguments: ${argv.join(" ")}`);
 }
 

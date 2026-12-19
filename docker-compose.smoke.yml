@@ -12,12 +12,76 @@ services:
   api:
     image: spendgate:smoke
     ports: !reset []
+    # ADR-0015 §5 (B11): alerts go to Mailpit, which has no TLS and no credentials (PRODUCT S16).
+    environment:
+      ALERT_SMTP_HOST: mailpit
+      ALERT_SMTP_PORT: "1025"
+      ALERT_SMTP_USER: ""
+      ALERT_SMTP_PASS: ""
+      ALERT_SMTP_ALLOW_PLAINTEXT: "true"
+      ALERT_SMTP_FROM: SpendGate Ops <ops-sender@smoke.local>
+      ALERT_EMAIL_TO: ops@smoke.local
     volumes: !override
       - storage:/app/var/storage
+      - ops_state:/app/var/ops:ro
+      - monitor_state:/app/var/monitor
   seed:
     image: spendgate:smoke
+  # ADR-0015 §3, §4: own tag and only this project's named volumes, no host path. MinIO stands in
+  # for B2 with a writer key like the server's (B15, scripts/minio/writer-policy.json); every value
+  # is a placeholder. The age recipient is made per run by scripts/smoke-offsite.mjs.
+  ops:
+    image: spendgate-ops:smoke
+    environment:
+      BACKUP_S3_ENDPOINT: http://minio:9000
+      BACKUP_S3_REGION: us-east-1
+      BACKUP_S3_BUCKET: spendgate-smoke
+      BACKUP_S3_ACCESS_KEY_ID: smoke-writer
+      BACKUP_S3_SECRET_ACCESS_KEY: smoke-writer-placeholder
+    volumes: !override
+      - storage:/app/var/storage:ro
+      - ops_state:/app/var/ops
+      - backups:/app/backups
+      - monitor_state:/app/var/monitor:ro
   mailpit:
     ports: !reset []
+  # B14: MinIO, versioned bucket with Object Lock, default GOVERNANCE retention; data in memory.
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:3614fc2e165a6ac257b6481a0ce244522e3caeff331dae97ce80620cf1720486
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: smoke-root
+      MINIO_ROOT_PASSWORD: smoke-root-placeholder
+    tmpfs:
+      - /data:uid=65532,gid=65532
+    restart: "no"
+  # One-off `mc` commands (the image has no shell): bucket, retention, users and policies.
+  mc:
+    image: cgr.dev/chainguard/minio-client@sha256:691a77d4c8d07b48e5a3a7c5b0fb33345ac405c5dfc925ba2daeb6b55f117fc9
+    profiles: ["setup"]
+    environment:
+      MC_HOST_local: http://smoke-root:smoke-root-placeholder@minio:9000
+    volumes:
+      - ./scripts/minio:/policies:ro
+    restart: "no"
+  # AC22.2, AC22.4, AC22.5, AC22.9 inside the network, in a clean ops container: no backups volume,
+  # the reader key, and the per-run age identity handed over by `compose run -e` (never in a file).
+  offsite-check:
+    image: spendgate-ops:smoke
+    profiles: ["smoke"]
+    command: ["node", "/app/smoke-offsite-client.mjs"]
+    environment:
+      DATABASE_URL: postgres://spendgate:${POSTGRES_PASSWORD:-}@postgres:5432/spendgate
+      RESTORE_S3_ENDPOINT: http://minio:9000
+      RESTORE_S3_REGION: us-east-1
+      RESTORE_S3_BUCKET: spendgate-smoke
+      RESTORE_S3_ACCESS_KEY_ID: smoke-reader
+      RESTORE_S3_SECRET_ACCESS_KEY: smoke-reader-placeholder
+      SMOKE_WRITER_SECRET: smoke-writer-placeholder
+    volumes:
+      - ./scripts/smoke-offsite-client.mjs:/app/smoke-offsite-client.mjs:ro
+      - storage:/app/var/storage:ro
+    restart: "no"
   # Never started here (profile `tls`); reset so the smoke set publishes no port in any profile.
   proxy:
     ports: !reset []
@@ -46,3 +110,4 @@ networks:
 
 volumes:
   storage:
+  backups:

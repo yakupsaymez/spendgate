@@ -10,12 +10,31 @@ services:
     image: spendgate:smoke
   api:
     image: spendgate:smoke
+    # #124: a live check's alerts are told apart from production's by subject. Fixed here, never
+    # from .env; the default compose does not pass the name.
+    environment:
+      ALERT_SUBJECT_TAG: livecheck
     volumes: !override
       - storage:/app/var/storage
+      - ops_state:/app/var/ops:ro
+      - monitor_state:/app/var/monitor
   seed:
     image: spendgate:smoke
+  # ADR-0015 §3: own tag and only this project's named volumes, no host path.
+  ops:
+    image: spendgate-ops:smoke
+    # Review Ö1: the live check's own object, fixed here (the #124 pattern), never from .env; the
+    # default compose passes no name, so production always writes spendgate/backup.tar.age.
+    environment:
+      BACKUP_S3_OBJECT_KEY: livecheck/backup.tar.age
+    volumes: !override
+      - storage:/app/var/storage:ro
+      - ops_state:/app/var/ops
+      - backups:/app/backups
+      - monitor_state:/app/var/monitor:ro
   mailpit:
     ports: !reset []
 
 volumes:
   storage:
+  backups:

@@ -18,6 +18,35 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
 
+# ADR-0015 §3: the scheduled backup (`ops` service). pg_dump/pg_restore come from the same
+# PostgreSQL 18 image as the database; Node is copied from the same Debian 13 node image. Runs as
+# the image's postgres uid 999, not root; the store is mounted read-only. Not the default target.
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS ops-node
+
+FROM postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 AS ops
+COPY --from=ops-node /usr/local/bin/node /usr/local/bin/node
+# The only library node needs that the postgres image lacks (`ldd`, 2026-12-17); any arch.
+COPY --from=ops-node /usr/lib/*-linux-gnu/libatomic.so.1* /usr/lib/
+ENV NODE_ENV=production \
+    FILE_STORAGE_DIR=/app/var/storage \
+    BACKUP_OUT_DIR=/app/backups \
+    OPS_STATE_DIR=/app/var/ops
+WORKDIR /app
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=build /app/dist-server ./dist-server
+COPY drizzle ./drizzle
+COPY package.json ./
+# ops_state and backups are written; named volumes take this ownership when first created. The
+# store keeps the API's owner (node, uid 1000): a shared named volume may be filled from either
+# image first, and the API must still write to it (ops mounts it read-only). The same holds for
+# monitor_state (C8b): the API writes it, ops only reads the health record.
+RUN mkdir -p /app/var/storage /app/var/ops /app/var/tls /app/backups /app/var/monitor \
+ && chown 999:999 /app/var/ops /app/backups \
+ && chown 1000:1000 /app/var/storage /app/var/monitor
+USER 999:999
+ENTRYPOINT []
+CMD ["node", "dist-server/ops-run.mjs"]
+
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production \
     PORT=3000 \
@@ -28,8 +57,12 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-server ./dist-server
 COPY drizzle ./drizzle
 COPY package.json ./
-# The file store is the only path the process writes; compose mounts a volume over it.
-RUN mkdir -p /app/var/storage && chown -R node:node /app/var
+# The process writes the file store and the monitor state (ADR-0015 §5); compose mounts volumes
+# over them. /app/var/ops is ops' volume, read only here: same owner as the ops stage gives it,
+# since a new named volume takes its owner from whichever image mounts it first.
+RUN mkdir -p /app/var/storage /app/var/monitor /app/var/ops \
+ && chown -R node:node /app/var \
+ && chown 999:999 /app/var/ops
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \

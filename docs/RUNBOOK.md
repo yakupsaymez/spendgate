@@ -2,9 +2,11 @@
 
 Bu belge, kurulumdan sonra elle yapılan işletim adımlarını toplar. Dilim 20 saklama ve temizlik bölümüyle başlar; kurulum, yükseltme, yedek ve restore bölümleri Dilim 22–24'te eklenir (AC24.6).
 
-## Dosya saklama ve temizlik (ADR-0013 §3–§6)
+## Dosya saklama ve temizlik (ADR-0013 §3–§6, ADR-0015 §2, §8)
 
-İki iş vardır. **Saklama işi yalnız işaretler, temizlik işi yalnız siler.** İkisi de `--apply` verilmezse kuru çalışır: hiçbir şey yazmaz ya da silmez, yalnız sayıları ve kimlikleri basar. İşler zamanlanmamıştır; elle çalıştırılır.
+İki iş vardır. **Saklama işi yalnız işaretler, temizlik işi yalnız siler.** İkisi de `--apply` verilmezse kuru çalışır: hiçbir şey yazmaz ya da silmez, yalnız sayıları ve kimlikleri basar.
+
+Zamanlama: `ops` servisinin günlük koşusu, yedek ve yükleme başarılıysa `mark --apply` ve kuru `clean` çalıştırır. Kuru `clean`'in sayıları yalnız `ops` logundaki `msg:"ops.retention"` satırındadır (`docker compose logs ops`); e-posta gitmez. `mark` hatası koşuyu düşürmez, `ops.mark_failed` satırı olarak loglanır. **`clean --apply` elle kalır:** haftada bir, o günün yedeği yüklendikten sonra çalıştırılır (aşağıda "Haftalık temizlik").
 
 Compose kurulumunda (API ile aynı imaj, ortam ve depo hacmi):
 
@@ -26,10 +28,158 @@ Sıra ve kurallar:
 
 1. Önce `mark` kuru, sonra `mark --apply`. Rapordaki "no start event" satırları hiçbir zaman işaretlenmez; bu satırlar incelenmelidir.
 2. Sonra `clean` kuru; "orphan" listesine bakılır, sonra `clean --apply`. Atlanan (`skipped`) dosyalara dokunulmaz.
-3. **`clean`, yedek alınırken çalıştırılmaz.** Yedek, manifest ile arşiv arasında dosya sayısını karşılaştırır; arada silinen dosya yedeği düşürür.
+3. **`clean`, yedek alınırken çalışmaz.** Yedek ile `clean` aynı danışma kilidini ister. Kilit doluysa `clean` (kuru ya da `--apply`) hiçbir şey silmeden 4 koduyla çıkar: yedek bitince yeniden çalıştırılır. `clean` her silmeden önce kilidin hâlâ kendisinde olduğunu yoklar; değilse durur.
 4. İşaretli belgenin önizlemesi 410 döner. Aynı dosya yeniden yüklenebilir.
 
-Çıkış kodları: 0 başarılı, 1 kullanım ya da ayar hatası, 2 geliştirici verisinde `--apply` reddi.
+Çıkış kodları: 0 başarılı, 1 kullanım ya da ayar hatası, 2 geliştirici verisinde `--apply` reddi, 4 (yalnız `clean`) yedek kilidi tutuyor.
+
+### Haftalık temizlik
+
+1. O günün yedeği yüklenmiş mi: `docker compose exec ops cat /app/var/ops/run.json`. `status` `ok`, `lastSuccessAt` bugün olmalı.
+2. `docker compose run --rm --no-deps api node dist-server/file-retention.mjs clean`: "orphan" listesine bakılır.
+3. `docker compose run --rm --no-deps api node dist-server/file-retention.mjs clean --apply`. Çıkış 4 ise yedek koşuyordur; bitince tekrarlanır.
+
+## Zamanlanmış yedek: `ops` servisi (ADR-0015 §1–§4)
+
+`ops` compose'da `migrate` bittikten sonra kalkar ve sürekli çalışır (`restart: unless-stopped`); port yayınlamaz, depoyu salt okunur bağlar. 60 saniyede bir koşu zamanının gelip gelmediğine bakar:
+
+- Günlük slot `BACKUP_DAILY_AT` (Europe/Istanbul, `HH:MM`, varsayılan `03:00`). Son slottan beri deneme yoksa koşar; hiç koşu kaydı yokken (`ops_state` boş) ilk açılışta hemen koşar.
+- **Telafi:** son başarı 24 saatten eskiyse ve son deneme en az 1 saat önceyse yeniden dener. Makine uykudan uyandığında ya da saat sıçradığında, atlanan slot sayısı ne olursa olsun tek koşu yapılır. Saat geri alındıysa, 1 dakikadan fazla ileri tarihli son başarı ve son deneme yok sayılır; koşu beklemeden yapılır (inceleme D-b).
+
+Bir koşu sırasıyla şunları yapar: yedek (tek anlık görüntü), `build-info.json` (uygulama sürümü, son migration) ve `SHA256SUMS`, doğrulama, `tar` + age şifreleme, yükleme, koşu kaydı (`<stamp>.result.json`) ve yerel budama, `mark --apply`, kuru `clean` (bu ikisi yalnız başarılı koşuda), `ops_state/run.json`. Sertifika denetimi koşunun parçası değildir: tur onu yedekten bağımsız olarak saatte bir yapar ("Yerel ağdan HTTPS: `tls` profili"). Koşu git ve gh kullanmaz; `repo.bundle` ile GitHub dışa aktarımı yalnız elle `npm run backup`'tadır.
+
+- Yalnız tamamlanmış ve doğrulanmış yedek yüklenir. `INCOMPLETE` ya da kilit zaman aşımı (`BACKUP_LOCK_WAIT_SEC`, varsayılan 600 sn) koşuyu başarısız yapar.
+- Kilit bağlantısının ömür sınırı yoktur. Anlık görüntü işleminin ilk sorgusu kilidin hâlâ o bağlantıda olduğunu yoklar; bağlantı koptuysa koşu anlık görüntü almadan `backup_failed` ile düşer.
+- **İki tür yerel düz yedek vardır:**
+  - Elle yedek (`npm run backup`): `./backups/<stamp>/`. `ops` bu klasörü görmez ve hiçbir zaman budamaz; elle yedekler elle silinir.
+  - `ops`'un kopyaları: `./backups/ops/<stamp>/` (konteynerde `/app/backups`). Smoke ve livecheck yığınları kendi adlı `backups` hacimlerini kullanır.
+- Her `ops` koşusu, yedek dizini yazıldıysa yanına `backups/ops/<stamp>.result.json` (`{"status":"ok"|"failed","offsite":"configured"|"disabled"}`) yazar. Yalnız `status:"ok"` kaydı olan kopya başarılıdır (tam, doğrulanmış, dış yedek kapalı değilse yüklenmiş); kaydı olmayan dizin başarısız sayılır ama sayıya girer.
+- **Budama kuralı:** son `BACKUP_LOCAL_KEEP` (varsayılan 7) kopya ve en son başarılı yedek her zaman kalır. Budama her biten koşuda, yükleme düştüğünde de yapılır; böylece dış depo uzun süre düşükken yüklenmemiş kopyalar da `BACKUP_LOCAL_KEEP` ile sınırlanır. Budanan kopyanın `<stamp>.result.json` ve `<stamp>.offsite.json` kayıtları da silinir. **Sınır:** saat ileriyken alınmış başarılı bir kopya, saat düzelince damgası yüzünden "en son başarılı" sayılmaya devam eder (ADR-0015 §4). Böyle bir kopya varsa saat düzeltildikten sonra elle silinir.
+- Yarım şifreli kap (`backups/ops/.<stamp>.tar.age`, süreç yükleme sırasında öldüyse) `ops`'un sonraki açılışında silinir; logda `ops.partial_removed` (yalnız sayı).
+- Dış yedek: kova `.env`'de `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` ve `BACKUP_AGE_RECIPIENT` (`age1…`) ile tanımlanır. Yalnız yerel yedek için `BACKUP_OFFSITE=disabled`. Yükleme sonrası yerelde `backups/ops/OFFSITE-SHA256SUMS` (her satır `<sha256>  <stamp>.tar.age`) ve `backups/ops/<stamp>.offsite.json` (kova, anahtar, `versionId`, boyut) kalır; şifreli kap yerelde tutulmaz.
+- Eksik ya da hatalı yapılandırmada `ops` çıkmaz: eksik adları bir kez loglar (`ops.config_error`), `run.json`'a `config_error` yazar ve yedek almadan bekler. `/healthz` `offsite:"invalid"` gösterir. Düzeltip `docker compose up -d ops` ile yeniden yaratılır.
+- Durum: `docker compose exec ops cat /app/var/ops/run.json` (`status`: `running`, `ok`, `failed` + `reason`, `config_error` + `missing`). Adımlar logda `msg:"ops.step"` satırlarıdır.
+
+`ops` imajı `postgres:18`'in `VOLUME /var/lib/postgresql` bildirimini miras alır; her `ops` konteynerine boş, adsız bir hacim bağlanır. İçinde veri yoktur. `docker compose down -v` onu siler; düz `down` bırakır, `docker volume prune` ile temizlenir (#121, v3 mühründen önce karar).
+
+### Uyku
+
+Sunucu olan Mac adaptördeyken uyumamalıdır: `sudo pmset -c sleep 0`, ayrıca Ayarlar → Pil → "Ekran kapalıyken otomatik uykuyu engelle". Uyku sırasında nabız kesilir; o sırada gelen Healthchecks alarmı gerçektir. Uyanınca izleme turu nabzı döndürür. `ops` yalnız uyku günlük slotu (`BACKUP_DAILY_AT`, varsayılan 03:00) aştıysa tek telafi koşusu yapar; aşmadıysa koşu olmaz.
+
+### Elle yedek ve tatbikat
+
+`npm run backup` arayüzü aynıdır; çıkış 0 tam, 3 `INCOMPLETE`, 5 kilit zaman aşımı. `npm run drill:restore` fixture tatbikatıdır (ADR-0007 §10).
+
+## Anahtarlar (AC22.3, ADR-0015 §4)
+
+- Sunucuda yalnız age **alıcısı** (açık anahtar, `BACKUP_AGE_RECIPIENT`) durur.
+- **Özel anahtar** X25519'dur. Projenin `age-encryption` kütüphanesiyle bellekte üretildi ve diske hiç yazılmadı. Apple Passwords'te ve kâğıtta durur; iki kopya da alıcıyla eşleşerek sınandı.
+  - Makinede kalıcı kopyası yoktur. Geri yüklemede Passwords'ten yetkisi `700` olan bir `mktemp -d` klasörüne (dosya `600`) yazılır, iş bitince silinir ve silindiği denetlenir.
+  - Homebrew'daki `age-keygen` varsayılan olarak post-quantum kimlik (`age1pq…`) üretir. Yeni anahtar elle üretilecekse `age-keygen -pq=false` kullanılır (#129).
+- **Geri yükleme anahtarı** (kovada yalnız listeleme ve okuma yetkili) Apple Passwords'tadır; `.env`'e girmez, yalnız o kabukta ortam değişkeni olarak verilir.
+- Sunucu anahtarı (`BACKUP_S3_*`) yalnız yazar ve listeler; eski sürümleri kovanın varsayılan Object Lock saklaması (compliance, 30 gün) korur. Compliance'ta kimse, ana anahtar da, kilidi kısaltamaz. Bedeli: yanlış bir yükleme de 30 gün silinemez.
+- Bilinen sınır: Apple Passwords sunucu olan Mac'in anahtar zincirine de eşitlenir. Tarama anahtar zincirini kapsamaz; şifreleme depo tarafını korur, makinenin ele geçirilmesini değil.
+
+Tarama: `npm run secret-scan [-- --root <dir>] [--env-file <path>] [--no-docker]`. Ağaçta (`node_modules` ve `.git` hariç), ortamda, her konteynerin ortamı ve dosya sisteminde ve her hacimde özel anahtar desenini; `backups/<stamp>`, `backups/ops/<stamp>` ve `var/restore-offsite/<stamp>` düz yedeklerinin içinde ayrıca `.env`'deki gizli değerleri arar. Rapor yalnız yer ve değişken adı basar. Çıkış 0 temiz, 1 bulgu, 2 tarama düştü.
+
+## Dış yedekten geri dönüş (B4, AC22.5)
+
+İki adımdır; ikinci adımı kişi çalıştırır.
+
+1. İndir, doğrula, çöz. Okuma anahtarı yalnız bu kabukta verilir; gizli değer komut satırına yazılmaz:
+
+   ```sh
+   export RESTORE_S3_ENDPOINT=<uç> RESTORE_S3_REGION=<bölge> RESTORE_S3_BUCKET=<kova>
+   read -rs RESTORE_S3_ACCESS_KEY_ID && export RESTORE_S3_ACCESS_KEY_ID
+   read -rs RESTORE_S3_SECRET_ACCESS_KEY && export RESTORE_S3_SECRET_ACCESS_KEY
+   umask 077; D="$(mktemp -d)"; chmod 700 "$D"
+   read -rs K && printf '%s\n' "$K" > "$D/identity.txt"; unset K   # Passwords'ten yapıştır
+   bash scripts/restore-offsite.sh --identity "$D/identity.txt" [--version-id <id>] [--key <nesne adı>]
+   rm -P "$D/identity.txt"; rmdir "$D"; test ! -e "$D" && echo "identity removed"
+   ```
+
+   Değerler ekrana yansımaz. Anahtar kimliği 25, anahtar en az 31, özel anahtar 74 karakterdir (`AGE-SECRET-KEY-1…`); uzunluk tutmuyorsa yapıştırma eksiktir. Stok `age` çözerken "could be decrypted by a future quantum computer" uyarısı basar. Bu beklenir: alıcı X25519'dur, PQ'ya geçiş #129'dadır.
+
+   Nesne `--key` ile seçilir; varsayılanı üretimin adı `spendgate/backup.tar.age`'dir (üretimin `ops`'u her zaman bu adla yazar; livecheck'inki `livecheck/backup.tar.age`). Ad kabuktan miras alınmaz; geçersiz ad hiçbir istekten önce reddedilir. Varsayılan "current" sürümdür; eski bir sürüm `--version-id` ile seçilir (`versionId`'ler `backups/ops/<stamp>.offsite.json`'dadır; budanan kopyanın kaydı da silinir, eski sürümler B2 arayüzünden listelenir). Betik boyutu ve `sha256`'yı nesnenin meta verisiyle karşılaştırır. `backups/ops/OFFSITE-SHA256SUMS` (K1; `RESTORE_OFFSITE_BACKUPS` ile değişir) varsa yalnız o kabın satırını `shasum -a 256 -c` ile denetler. "no line" hatası, "current" sürümün yüklemesi sonradan doğrulanamamış bir koşudan geldiğini gösterir (ADR-0015 §4, bilinen sınır 8): önceki sürüm `--version-id` ile seçilir ya da `RESTORE_OFFSITE_BACKUPS=$(mktemp -d)` ile yalnız meta veri denetimi yapılır. Sonra stok `age -d` ile çözer (`brew install age`), tam beş dosyayı açar ve içerideki `SHA256SUMS`'ı doğrular. Çıktı `var/restore-offsite/<stamp>/`'tir. Eksik okuma anahtarı yalnız adıyla bildirilir; hata çıkışı 1'dir ve düz çıktı bırakılmaz.
+2. Betiğin bastığı komut: `bash scripts/restore-drill.sh --from var/restore-offsite/<stamp>`. Tatbikat `spendgate_restore_drill` veritabanına ve `var/storage/restore_drill`'e yükler, manifesti doğrular, migration kapısını ve production paketinin `/healthz`'ini denetler. Veritabanı parolasını `PGPASSWORD`'den, o yoksa `.env`'deki `POSTGRES_PASSWORD`'den okur. `.env` yoksa parola kabukta `read -rs PGPASSWORD && export PGPASSWORD` ile verilir; URL'ye yazılmış parola reddedilir. Sunucu `PG_BASE_URL`'dedir (varsayılan `postgres://localhost:5432`).
+
+Bu yol yedeğin geri dönebilir olduğunu kanıtlar. Production verisine geri dönüş adımları Dilim 24'te yazılır.
+
+### Makine yok
+
+1. Yeni makinede Docker, Node (`.nvmrc`), git ve `age` kurulur.
+2. Depo GitHub'dan klonlanır, `npm ci` çalıştırılır.
+3. Yukarıdaki 1. adım çalıştırılır. Yerel `OFFSITE-SHA256SUMS` olmadığı için yalnız meta veri denetimi yapılır.
+4. `var/restore-offsite/<stamp>/build-info.json`'daki `appVersion` ve `migration` okunur. O sürümün etiketine (`v<appVersion>`) ya da o migration'ı son migration olarak taşıyan commit'e geçilir.
+5. Bir PostgreSQL sunucusu açılır, 2. adım çalıştırılır.
+
+## Uyarılar ve dış nabız (ADR-0015 §5, §6)
+
+İzleme API sürecindedir ve yalnız işçi açıkken çalışır (`WORKER_ENABLED=true`; restore tatbikatı onu kapatır). `MONITOR_INTERVAL_MS` (varsayılan 5 dk) arayla dört koşula bakar. Her yeni koşul `ALERT_EMAIL_TO`'ya tek e-posta olur. Konu `SpendGate alert: <koşul>`'dur; gövde yalnız koşul adını, varsa sayıyı ve zamanı taşır. Aynı koşul kapanmadan ikinci e-posta gitmez; kapanıp yeniden çıkarsa gider. Uyarı gönderilemediyse SMTP dönünce gider. Teslim ilkesi "en az bir kez"dir: e-posta gittikten sonra `monitor_state/alerts.json` yazılamazsa sonraki tur aynı uyarıyı yeniden gönderir (inceleme D-e). `ALERT_CHANNEL=disabled` iken koşul yalnız ilk çıktığında `monitor conditions` satırıyla loglanır.
+
+Tur girdilerini ayrı ayrı okur. Okunamayan girdi `monitor tour failed` satırında `input` alanıyla görünür: `started`, `run`, `cert` ya da `dead_letters`. O girdinin koşulu o turda ne açılır ne kapanır; öbür koşullar değerlendirilir ve e-postaları gider. Tur yine hatalı sayılır, nabız atılmaz. Örneğin veritabanı düşükken `input:"dead_letters"` yazılır, `worker_failing` yine e-postalanır. `input` alanı olmayan `monitor tour failed` satırı, bastırma kayıtlarının (`monitor_state/alerts.json`, `logged.json`) okunamadığını gösterir: o turda hiç e-posta gitmez. Hacmin sahibini (`/app/var/monitor` 1000) ve dosyaların JSON olduğunu denetleyin.
+
+Uyarı kanalı `.env`'de `ALERT_SMTP_HOST`, `ALERT_SMTP_PORT` (varsayılan 587), `ALERT_SMTP_USER`, `ALERT_SMTP_PASS`, `ALERT_SMTP_FROM` ve `ALERT_EMAIL_TO` ile tanımlanır. Bunlar olmadan API production'da açılmaz; kanal istenmiyorsa açıkça `ALERT_CHANNEL=disabled` yazılır. Uyarıyı gönderici hesap (`savak.spendgate@gmail.com`, `ALERT_SMTP_*`) gönderir; alıcı (`ALERT_EMAIL_TO`) ürün sahibinin kişisel adresidir ve Healthchecks alarmları da aynı adrese gider. Adres yalnız `.env`'dedir. Gönderici hesabın kendine gönderdiği posta telefonda bildirim vermez; bu yüzden alıcı gönderici olmamalıdır. Aktarım şifrelidir (465'te TLS, başka portta STARTTLS zorunlu). Uyarı SMTP'si `ALERT_SMTP_PROBE_MS` (varsayılan 60 dk) arayla e-posta göndermeden yoklanır. Başarısızlıkta 30 sn arayla 3 deneme yapılır, sonra 5, 10, 20 ve 60 dk beklenir. Aynı anda tek yoklama koşar; yavaş bir yoklama sürerken zamanlayıcı yenisini açmaz.
+
+### Koşullar ve nasıl kapatılır
+
+| Koşul | Ne zaman | Nasıl kapatılır |
+|---|---|---|
+| `stale_backup` | Son başarılı `ops` koşusu `BACKUP_MAX_AGE_HOURS`'tan (varsayılan 26 saat) eski; hiç yoksa izlemenin ilk açılışından sayılır. 1 dakikadan fazla ileri tarihli son başarı (saat geri alındı) yok sayılır ve yine ilk açılıştan sayılır. 1 saatten yeni bir `running` kaydı koşulu erteler. | `docker compose ps ops` ve `docker compose logs ops`: `ops.config_error` varsa eksik adlar `.env`'e girer ve `docker compose up -d ops`; `ops.run_failed` varsa `reason` (`lock_timeout`, `incomplete`, `backup_failed`, `upload_failed`) giderilir. Telafi koşusu son denemeden en geç 1 saat sonra gelir; koşu başarıyla bitince koşul kapanır. |
+| `worker_failing` | İşçi üst üste `MONITOR_WORKER_FAILED_TOURS` (varsayılan 3) turda hata verdi. | `docker compose logs api` içinde `worker step failed` satırının `step` ve `err` alanları (çoğunlukla veritabanı bağlantısı). Veritabanı düşükken ölü mektup sayısı okunamaz (`input:"dead_letters"`), bu koşul yine e-postalanır. Neden giderilince ilk hatasız turda sayaç sıfırlanır, koşul kapanır. |
+| `dead_letters` | Kullanılabilir token'ın onay e-postası teslim edilemedi (Masa'daki teslim hatası, O5); gövdede sayı. | Masa'da hatanın alıcısı ve sınıfı görülür, onay SMTP'si düzeltilir, OPERATOR linki yeniden gönderir (A8: eski token geçersiz olur). Kimse göndermezse belge 72 saat dolunca EXPIRED olur ve koşul kendiliğinden kapanır; yani koşul 72 saate kadar açık kalabilir. |
+| `certificate` | `ops`'un son sertifika sonucu `WARN` (kök ≤ 30 gün) ya da `FAIL` (zincir geçersiz, süre dolmuş ya da `root.crt` yok) ve 48 saatten yeni. | `npm run cert:check -- --url https://<ana-makine> --ca var/compose/tls/root.crt` ile ayrıntı görülür. `root.crt` eksikse ya da kök yenilendiyse aşağıdaki "`root.crt`" adımı uygulanır. `ops` sertifikayı yedekten bağımsız olarak saatte bir denetler; düzeltmeden sonra en geç bir saatte `OK` yazar ve koşul sonraki izleme turunda kapanır. Beklemeden denetletmek için `docker compose exec ops rm /app/var/ops/cert.json`: kayıt yoksa sonraki tur (en geç 60 sn) denetler. `docker compose restart ops` yetmez; kayıt hacimde kalır. `ops` artık koşmuyorsa sonuç 48 saatte bayatlar ve yerine `stale_backup` uyarır. |
+
+Koşul açıkken nabız atılmaz. Koşul açıkken makine çökerse ayrıca haber gelmez; bu yüzden koşul gecikmeden kapatılır.
+
+### Dış nabız (AC22.7, AC22.8)
+
+`HEARTBEAT_URL` gizlidir; `.env`'e girer, loglanmaz, `/healthz` yalnız `heartbeat:"configured"` ya da `"none"` der. Compose onu hem `api`'ye hem `ops`'a verir. Nabzın iki kaynağı vardır.
+
+1. **İzleme turu (API):** her 5 dakikada bir, gövdesiz GET atar (zaman aşımı 10 sn). Şu koşullardan biri varsa nabız atılmaz:
+   - tur hata verdiyse;
+   - bir koşul açıksa;
+   - uyarı kanalı açık ama son 2 saatte başarılı yoklama ya da gönderim yoksa.
+
+   Tur bu kararı her seferinde `monitor_state/health.json`'a yazar (`at`, `beat`); dosya önce yanına yazılır, sonra yeniden adlandırılır.
+2. **Başarılı `ops` koşusu:** koşunun sonunda `health.json`'ı salt okunur okur. Kayıt `beat:true` diyorsa ve en çok 15 dakika eskiyse tek bir GET atar. Koşu başarısızsa ya da kayıt yok, bozuk, bayat (15 dakikadan eski ya da 1 dakikadan fazla ileri tarihli) veya sağlıksızsa nabız atmaz. Karar `ops` logunda tek satırdır: `ops.heartbeat` ve `record` (`healthy`, `unhealthy`, `stale`, `corrupt`, `missing`, `unreadable`) ile `sent`. `unreadable`, `ops`'un (uid 999) dosyayı okuyamadığını gösterir: `monitor_state` hacminin sahibini ve izinlerini denetleyin (`/app/var/monitor` 1000, dosya 0644 olmalı).
+
+`ops` kaydı yalnız okur; K3'ü ve uyarı SMTP'si koşulunu atlayamaz. API yeniden başlarken yoklama ilk turdan önce koşar, nabız kesilmez. Açılış yoklaması geçici olarak düşerse 30 sn arayla 3 deneme yapılır, sonra 5 dakika beklenir; nabız ilk sağlıklı turda döner (en kötü durumda yaklaşık 10 dakika). `WORKER_ENABLED=false` iken (ör. restore tatbikatı) izleme kapalıdır: uyarı gitmez, turdan nabız atılmaz, sağlık kaydı yazılmaz. Kayıt 15 dakikada bayatladığı için `ops`'un nabzı da durur.
+
+Healthchecks.io'da kontrolün süresi 5 dk, toleransı 30 dk'dır; alarm kişisel adrese gider. Uyarı SMTP'si gerçekten bozulursa nabız en geç yaklaşık 2 saat 35 dakika içinde kesilir: 2 saatlik pencere, 5 dakikalık tur ve 30 dakikalık tolerans.
+
+**Sınır:** `HEARTBEAT_URL` yoksa açılış logu `external heartbeat: none` der. O durumda içeriden uyarı SMTP'ye ve makinenin ayakta olmasına bağlıdır; makine tamamen kapanırsa ya da SMTP arızalanırsa hiçbir uyarı gitmez. Bastırma kayıtları okunamazsa da uyarı gitmez; tur hatalı olduğu için yalnız nabız kesilir.
+
+## Yükseltme notu (v2.0.0 → Dilim 22)
+
+Dilim 24 tatbikatı v2.0.0 `.env`'iyle başlar. Yeni sürüme geçişte `.env`'e eklenir:
+
+- `ALERT_SMTP_HOST`, `ALERT_SMTP_FROM`, `ALERT_EMAIL_TO` (gerekirse `ALERT_SMTP_PORT`, `ALERT_SMTP_USER`, `ALERT_SMTP_PASS`) ya da `ALERT_CHANNEL=disabled`. Bunsuz API production'da açılmaz ve varsayılan compose yığını kalkmaz.
+- `BACKUP_S3_*` ve `BACKUP_AGE_RECIPIENT` ya da `BACKUP_OFFSITE=disabled`. Bunsuz `ops` `config_error`'da bekler, yedek almaz ve 26 saat sonra `stale_backup` uyarır.
+- İsteğe bağlı: `HEARTBEAT_URL`; `--livecheck up --ops` için `LIVECHECK_HEARTBEAT_URL`; `tls` profilinde `CERT_CHECK_URL=https://<ana-makine>` ve `var/compose/tls/root.crt`.
+
+## Canlı kontrol ve yük
+
+- **Varsayılan yığınla birlikte (#106).** Livecheck'in imajı, hacimleri ve ağı proje adını taşır; varsayılan `spendgate` yığınıyla yalnız makine portlarında çakışır: API 3200, `--tls` ile ayrıca Mailpit 8125 ve vekilin 80/443'ü. Her `--livecheck up`, birleşik compose yapılandırmasının yayınlayacağı portlardan biri doluysa hiçbir şey kaldırmadan durur ve portu basar. Üretim açıkken başka port seçilir: `--port N` (API), `--tls` ile `--mail-port N`. 80/443 değiştirilemez; doluysa mesaj o portu kullananın kapatılmasını ister. Üretim `tls` profiliyle açıksa `--tls` livecheck için önce o kapatılır. Sınırlar (inceleme D-c):
+  - Yoklama yalnız `127.0.0.1`'e bağlanır. Yalnız LAN adresine ya da IPv6'ya bağlı bir dinleyici kaçar; o durumda compose eskisi gibi bağlama hatasıyla düşer.
+  - Koruma kendi projesini ayırmaz: açık bir livecheck'i yeniden `up` etmek kendi portu yüzünden reddedilir. Önce `npm run smoke -- --livecheck down`.
+- `npm run smoke -- --livecheck up [--tls] --ops`, `.env`'den yalnız 13 adı okur: `ALERT_SMTP_HOST`, `ALERT_SMTP_PORT`, `ALERT_SMTP_USER`, `ALERT_SMTP_PASS`, `ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`, `LIVECHECK_HEARTBEAT_URL`, `BACKUP_S3_*` (beş ad) ve `BACKUP_AGE_RECIPIENT`. Biri eksik ya da boşsa hiçbir şey kalkmadan adlar basılır.
+  - **Nabız:** `LIVECHECK_HEARTBEAT_URL` ikinci bir Healthchecks denetimidir; yığına `HEARTBEAT_URL` adıyla geçer. Üretimin `HEARTBEAT_URL`'i livecheck'e hiç gitmez, livecheck üretimin denetimini beslemez.
+  - **Uyarı konusu (#124):** livecheck'in uyarıları üretimle aynı alıcıya gider ama konu `SpendGate alert [livecheck]: <koşul>`'dur. Etiket `docker-compose.livecheck.yml`'de sabittir (`ALERT_SUBJECT_TAG: livecheck`); başka değer API'yi açılışta durdurur. Varsayılan compose bu adı geçirmez; üretimin konusu etiketsiz kalır.
+  - **Nesne:** livecheck'in `ops`'u aynı kovaya `livecheck/backup.tar.age` adıyla yazar. Ad `docker-compose.livecheck.yml`'de sabittir (#124'teki desen); varsayılan compose `BACKUP_S3_OBJECT_KEY`'i hiç geçirmez, üretim her zaman `spendgate/backup.tar.age`'e yazar ve üretimin "current" sürümü livecheck'ten etkilenmez (inceleme Ö1). `ops` adı hâlâ okuduğu için kendi `docker-compose.override.yml`'niz ya da `docker compose run -e BACKUP_S3_OBJECT_KEY=…` üretimi başka nesneye yöneltebilir; üretimde bu ikisinde ad verilmez (#126). Livecheck nesnesi de kovanın 30 günlük compliance kilidine girer; kova alanı kullanır. Geri dönüşü `RESTORE_OFFSITE_BACKUPS=$(mktemp -d) bash scripts/restore-offsite.sh --identity <dosya> --key livecheck/backup.tar.age` ile sınanır. Livecheck'in `OFFSITE-SHA256SUMS`'ı kendi `backups` hacmindedir; makinedeki `backups/ops/OFFSITE-SHA256SUMS` üretimindir ve o satırı taşımaz, boş klasör verilmezse 2. adım "no line" ile durur. `--tls --ops` ile `ops` ancak `root.crt` dışa aktarıldıktan sonra kalkar. `--ops` olmadan livecheck `ALERT_CHANNEL=disabled` ve `BACKUP_OFFSITE=disabled` ile kalkar, `.env` okumaz.
+- Yük: `read -rs LOAD_PASSWORD && export LOAD_PASSWORD`, sonra `npm run load:xml -- --origin <APP_ORIGIN> [--email <adres>] [--count 60] [--per-minute 25]` (varsayılan e-posta livecheck'in yer tutucu FINANCE hesabıdır). FINANCE bu koşuya özel departman, OPERATOR ve 2026-11 zarfını kurar; OPERATOR her seferinde yeni ETTN ve fatura numarasıyla e-Fatura XML'i yükleyip SUBMIT eder. `--tls` ile ayrıca `NODE_EXTRA_CA_CERTS=var/livecheck/root.crt` verilir. Şifre yalnız ortamdan okunur ve basılmaz. Dakikada 30 ve üstü istek atılmadan 2 koduyla reddedilir (#110).
+
+## İmaj digest'i güncelleme
+
+- **MinIO ve `mc` (CI smoke):** `docker buildx imagetools inspect cgr.dev/chainguard/minio:latest` ve `docker buildx imagetools inspect cgr.dev/chainguard/minio-client:latest` ile yeni digest alınır. `docker-compose.smoke.yml`'deki digest PR ile değiştirilir ve smoke yeşil olmalıdır. Eski digest çekilemez olursa CI smoke açıkça kırmızı olur.
+- **`postgres` ve `node` (`Dockerfile`, `ops` aşaması):** digest değişince eksik kütüphane denetlenir:
+
+  ```sh
+  docker build --target ops -t spendgate-ops:probe .
+  docker run --rm --entrypoint "" spendgate-ops:probe sh -c 'ldd /usr/local/bin/node | grep "not found"'
+  ```
+
+  Çıktı boş olmalıdır. Değilse eksik kütüphane aynı node digest'inden kopyalanır (bugünkü örnek: `libatomic.so.1`).
 
 ## Yerel ağdan HTTPS: `tls` profili (ADR-0014)
 
@@ -48,10 +198,12 @@ Sonra `docker compose --profile tls up -d`. Önce 80 ve 443'ün boş olduğu den
 Sertifika yerel sertifika makamındandır:
 
 - Kök sertifika ikinci cihaza elle kurulur: `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./root.crt`. iPhone'da profil kurulur, sonra Ayarlar → Genel → Hakkında → Sertifika Güven Ayarları'nda tam güven açılır.
-- Kökün ve aranın **özel anahtarı** yalnız `caddy_data` hacmindedir. Kopyalanmaz, git'e ve düz yedeğe girmez. Hacim silinirse Caddy yeni kök üretir; bütün cihazlar yeni kökü yeniden kurar.
+- Kökün ve aranın **özel anahtarı** yalnız `caddy_data` hacmindedir. Kopyalanmaz, git'e ve düz yedeğe girmez; hiçbir servis bu hacmi bağlamaz.
+- **`root.crt`:** `ops`'un saatlik sertifika denetimi (yedekten bağımsız) kökü `var/compose/tls/root.crt`'den okur (salt okunur) ve `.env`'de `CERT_CHECK_URL=https://sunucu.local` ister. Kurulumda ve kök her değiştiğinde: `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./var/compose/tls/root.crt`. Dosya yoksa sonuç `FAIL`'dir ve `certificate` uyarısı gider. `CERT_CHECK_URL` boşsa denetim "yapılandırılmamış"tır, uyarı üretmez.
+- **`caddy_data` kaybı:** Caddy yeni kök üretir. Kök yukarıdaki komutla yeniden dışa aktarılır, `var/compose/tls/root.crt`'ye ve bütün cihazlara yeniden kurulur. Eski kökle denetim `FAIL` verir; yeni kök yerleşince `ops` en geç bir saat içinde `OK` yazar.
 - Ömürler: kök 3600 gün, ara 7 gün, yaprak 12 saat. Ara ve yaprak kendiliğinden yenilenir.
 
-Denetim: `npm run cert:check -- --url https://sunucu.local --ca ./root.crt` (aynı makinede `--address 127.0.0.1` eklenebilir). Kökün kalan günü 30 ve altındaysa `WARN` (çıkış 1); zincir doğrulanmıyorsa `FAIL` (çıkış 2). Uyarının gönderilmesi Dilim 22'dedir.
+Denetim: `npm run cert:check -- --url https://sunucu.local --ca ./root.crt` (aynı makinede `--address 127.0.0.1` eklenebilir). Kökün kalan günü 30 ve altındaysa `WARN` (çıkış 1); zincir doğrulanmıyorsa `FAIL` (çıkış 2). Aynı denetimi `ops` saatte bir yapar; `WARN` ve `FAIL` `certificate` uyarısıdır ("Uyarılar ve dış nabız").
 
 Sınırlar:
 

@@ -35,10 +35,16 @@
     "handoff": "node scripts/handoff.mjs",
     "backup": "bash scripts/backup.sh",
     "drill:restore": "bash scripts/restore-drill.sh",
+    "offsite:fetch": "tsx src/db/restore-offsite.ts",
+    "secret-scan": "node scripts/secret-scan.mjs",
+    "load:xml": "node scripts/load-xml.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "test:replay": "SPENDGATE_TEST_EXTRACTOR=anthropic-replay vitest run tests/documents.test.ts tests/duplicates.test.ts"
   },
   "knip": {
+    "entry": [
+      "scripts/smoke-offsite-client.mjs"
+    ],
     "project": [
       "src/**/*.{ts,tsx}",
       "tests/**/*.ts",
@@ -47,6 +53,7 @@
     ],
     "ignoreBinaries": [
       "pg_dump",
+      "pg_restore",
       "shasum",
       "pbcopy",
       "scutil",
@@ -55,9 +62,11 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
+    "@aws-sdk/client-s3": "3.1192.0",
     "@hono/node-server": "^2.1.11",
     "@hono/zod-validator": "^0.9.1",
     "@tanstack/react-query": "^5.108.5",
+    "age-encryption": "0.3.1",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
     "nodemailer": "^10.6.4",

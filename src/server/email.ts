@@ -21,12 +21,22 @@ export class CapturingEmailSender implements EmailSenderPort {
   }
 }
 
-/** R5: every timeout comes from the domain, so one whole send fits inside one outbox lease. */
+const isLoopback = (host: string) =>
+  host === "localhost" || host === "::1" || host === "[::1]" || /^127(\.\d{1,3}){3}$/.test(host);
+
+/**
+ * R5: every timeout comes from the domain, so one whole send fits inside one outbox lease.
+ * PRODUCT S16 (ADR-0015 §9): port 465 is implicit TLS; any other port to a non-loopback host
+ * must upgrade with STARTTLS before AUTH, unless plain text was allowed for a credential-less
+ * catcher (env.ts refuses SMTP_ALLOW_PLAINTEXT together with credentials). Both senders use it.
+ */
 export function smtpTransportOptions(cfg: SmtpConfig) {
+  const secure = cfg.port === 465;
   return {
     host: cfg.host,
     port: cfg.port,
-    secure: cfg.port === 465,
+    secure,
+    requireTLS: !secure && !cfg.allowPlaintext && !isLoopback(cfg.host),
     auth: cfg.user ? { user: cfg.user, pass: cfg.pass ?? "" } : undefined,
     connectionTimeout: SMTP_TIMEOUTS.connectionMs,
     greetingTimeout: SMTP_TIMEOUTS.greetingMs,

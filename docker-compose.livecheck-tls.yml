@@ -7,3 +7,8 @@ services:
   mailpit:
     ports: !override
       - "127.0.0.1:${SPENDGATE_MAILPIT_PORT:-8125}:8025"
+  # B17: the exported public root (never root.key) for ops' daily cert-check (CERT_CHECK_CA).
+  # With --ops the script starts ops only after the export, so its first run sees the root.
+  ops:
+    volumes:
+      - ./var/livecheck:/app/var/tls:ro

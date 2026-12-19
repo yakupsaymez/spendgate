@@ -16,8 +16,10 @@ Prepare Slice `$ARGUMENTS` with the Dual-Filter flow. Filter 1 is read-only: cre
 
 **Plan output (max 35 lines; the precondition lines come first and do not count toward the 35-line / 15-file limits)**
 - Target branch `slice/<$ARGUMENTS lowercased>-<slug>` (e.g. `13A` → `slice/13a-<slug>`), `file:line` discovery summary, pre-split plan, seam decisions, files to create/edit (max 15), exact failing tests per AC, ASCII mockup if UI.
+- One checkpoint line written exactly `■ DUR ve SOR: <commit>` for every commit after which the agent stops and asks whether to hand off with /devir (`npm run handoff -- <n>`) (at least one; one after each heavy commit).
 - Ask ZERO routine questions; only flag genuine `docs/PRODUCT.md` contradictions. Then STOP and wait for user approval.
 
 **Filter 2 — after approval**
 7. Create the branch. Its first commit is `docs/discovery/slice-<$ARGUMENTS lowercased>.md` with the precondition lines and the `file:line` discovery facts (`scripts/check-slice-preconditions.mjs` fails `npm run check` on the branch otherwise). Then do any pre-split refactor first (green), write failing tests for the ACs, implement end-to-end, and run `gate-runner` autonomously.
+7a. At every `■ DUR ve SOR` checkpoint of the approved plan: commit green, then STOP and ask the user whether to hand off with /devir (`npm run handoff -- <n>`) before continuing.
 8. Do not `git push` or open a PR until live browser verification is approved.

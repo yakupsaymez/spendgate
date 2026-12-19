@@ -54,6 +54,26 @@ services:
       SMTP_USER: ""
       SMTP_PASS: ""
       SMTP_FROM: ${SMTP_FROM:-SpendGate <no-reply@spendgate.local>}
+      # PRODUCT S16: Mailpit has no TLS and no credentials; plain text is allowed only so.
+      SMTP_ALLOW_PLAINTEXT: "true"
+      # ADR-0015 §5 (E3): the operations alert sender; the API refuses to start without
+      # ALERT_SMTP_HOST, ALERT_SMTP_FROM and ALERT_EMAIL_TO, or an explicit ALERT_CHANNEL=disabled.
+      ALERT_CHANNEL: ${ALERT_CHANNEL:-}
+      ALERT_SMTP_HOST: ${ALERT_SMTP_HOST:-}
+      ALERT_SMTP_PORT: ${ALERT_SMTP_PORT:-}
+      ALERT_SMTP_USER: ${ALERT_SMTP_USER:-}
+      ALERT_SMTP_PASS: ${ALERT_SMTP_PASS:-}
+      ALERT_SMTP_FROM: ${ALERT_SMTP_FROM:-}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+      # ADR-0015 §5, §6: the monitor. HEARTBEAT_URL is a secret; empty = no heartbeat. Empty
+      # thresholds keep the B10 defaults (26 h, 3 tours, 5 min tour, 60 min probe).
+      HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+      BACKUP_MAX_AGE_HOURS: ${BACKUP_MAX_AGE_HOURS:-}
+      MONITOR_WORKER_FAILED_TOURS: ${MONITOR_WORKER_FAILED_TOURS:-}
+      MONITOR_INTERVAL_MS: ${MONITOR_INTERVAL_MS:-}
+      ALERT_SMTP_PROBE_MS: ${ALERT_SMTP_PROBE_MS:-}
+      OPS_STATE_DIR: /app/var/ops
+      MONITOR_STATE_DIR: /app/var/monitor
       # "true" only behind the `tls` proxy: the rightmost X-Forwarded-For counts (ADR-0014 §4).
       TRUST_PROXY: ${SPENDGATE_TRUST_PROXY:-false}
       WORKER_ENABLED: "true"
@@ -65,9 +85,12 @@ services:
       COMPANY_TAX_ID: ${COMPANY_TAX_ID:-}
     ports:
       - "127.0.0.1:${SPENDGATE_HTTP_PORT:-3200}:3000"
-    # Bind mount so scripts/backup.sh can archive the store from this machine.
+    # Bind mount so scripts/backup.sh can archive the store from this machine. ops_state is ops'
+    # run.json and cert.json (read only); monitor_state keeps the alert suppression and start (B9).
     volumes:
       - ./var/compose/storage:/app/var/storage
+      - ops_state:/app/var/ops:ro
+      - monitor_state:/app/var/monitor
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -83,6 +106,52 @@ services:
       timeout: 5s
       start_period: 15s
       retries: 5
+    restart: unless-stopped
+
+  # ADR-0015 §3: the scheduled backup (daily slot, catch-up run, offsite upload, retention mark,
+  # certificate check). No port, no LLM/SMTP/admin secret: only the names below. With offsite
+  # values missing (and no BACKUP_OFFSITE=disabled) it logs the names once, writes config_error
+  # to ops_state/run.json and waits without a backup; it never exits, so no restart loop (E3).
+  ops:
+    build:
+      context: .
+      target: ops
+    image: spendgate-ops:2.0.0
+    init: true
+    environment:
+      <<: *app-env
+      BACKUP_OUT_DIR: /app/backups
+      OPS_STATE_DIR: /app/var/ops
+      BACKUP_DAILY_AT: ${BACKUP_DAILY_AT:-}
+      BACKUP_LOCAL_KEEP: ${BACKUP_LOCAL_KEEP:-}
+      BACKUP_LOCK_WAIT_SEC: ${BACKUP_LOCK_WAIT_SEC:-}
+      BACKUP_OFFSITE: ${BACKUP_OFFSITE:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      # Review Ö1: no BACKUP_S3_OBJECT_KEY here, so production always writes its default object
+      # (spendgate/backup.tar.age); only docker-compose.livecheck.yml fixes another name.
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      # ADR-0015 §7 (B17): empty URL = not configured; behind the `tls` profile it is APP_ORIGIN.
+      CERT_CHECK_URL: ${CERT_CHECK_URL:-}
+      CERT_CHECK_ADDRESS: proxy
+      CERT_CHECK_CA: /app/var/tls/root.crt
+      # AC22.7 (C8b): after a successful run ops beats too, only when the monitor's last tour
+      # (monitor_state/health.json, read only) is healthy and at most 15 min old. A secret.
+      HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+      MONITOR_STATE_DIR: /app/var/monitor
+    volumes:
+      - ./var/compose/storage:/app/var/storage:ro
+      # Review 2(a): ops' own subfolder; the hand-taken backups in ./backups stay out of its reach.
+      - ./backups/ops:/app/backups
+      - ops_state:/app/var/ops
+      - ./var/compose/tls:/app/var/tls:ro
+      - monitor_state:/app/var/monitor:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   # One-off, never started by `up`: `docker compose run --rm seed`. The admin e-mail and password
@@ -129,3 +198,5 @@ services:
 volumes:
   pgdata:
   caddy_data:
+  ops_state:
+  monitor_state:

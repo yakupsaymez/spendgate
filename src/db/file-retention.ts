@@ -5,10 +5,11 @@ import { defaultStorageRoot } from "../server/blob-store";
 import { cleanOrphanFiles, markExpiredFiles } from "../server/file-retention";
 import { describeError, SafeMessageError } from "../server/log-safe";
 import { createDb, databaseUrl } from "./client";
+import { acquireOpsLock, OPS_LOCK_BUSY_EXIT_CODE } from "./ops-lock";
 
 /**
- * ADR-0013 §3: `retention:mark` and `retention:clean`, dry run unless `--apply`. Run by hand in
- * production (RUNBOOK); never by the worker, never while a backup runs. Reads only the variables
+ * ADR-0013 §3: `retention:mark` and `retention:clean`, dry run unless `--apply`. Never by the
+ * worker; `clean` never while a backup runs (ops lock, ADR-0015 §2). Reads only the variables
  * below plus DATABASE_URL and FILE_STORAGE_DIR, not `loadEnv`: no LLM or SMTP setting is needed.
  */
 const whole = (fallback: number) =>
@@ -86,7 +87,19 @@ export async function runRetention(
       for (const id of r.due) console.log(`due ${id}`);
       for (const id of r.noEvent) console.log(`no-event ${id}`);
     } else {
-      const r = await cleanOrphanFiles(db, { root, now, graceHours: config.graceHours, apply });
+      // ADR-0015 §2: never while a backup runs, dry or not; the lock is held to the last delete.
+      const lock = await acquireOpsLock(url, { waitMs: 0 });
+      if (!lock) {
+        console.error("refused: a backup holds the ops lock; run retention:clean after it ends");
+        return OPS_LOCK_BUSY_EXIT_CODE;
+      }
+      const r = await cleanOrphanFiles(db, {
+        root,
+        now,
+        graceHours: config.graceHours,
+        apply,
+        beforeDelete: lock.check,
+      }).finally(lock.release);
       console.log(`retention clean (${mode}, grace ${config.graceHours} h)`);
       console.log(`files ${r.files}, referenced ${r.referenced}, young ${r.young}`);
       console.log(`orphans ${r.orphans.length}, deleted ${r.deleted}, skipped ${r.skipped.length}`);

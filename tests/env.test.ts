@@ -19,7 +19,147 @@ const PROD = {
   ANTHROPIC_API_KEY: "sk-prod",
   ANTHROPIC_MODEL: "claude-opus-5-5",
   COMPANY_TAX_ID: "1234567890",
+  ALERT_CHANNEL: "disabled",
 };
+/** ADR-0015 §5 (E3): a configured operations alert channel, instead of ALERT_CHANNEL=disabled. */
+const ALERTS = {
+  ALERT_CHANNEL: undefined,
+  ALERT_SMTP_HOST: "smtp.gmail.com",
+  ALERT_SMTP_USER: "alerts@example.com",
+  ALERT_SMTP_PASS: "alert-app-password",
+  ALERT_SMTP_FROM: "SpendGate Ops <alerts@example.com>",
+  ALERT_EMAIL_TO: "alerts@example.com",
+};
+
+describe("ADR-0015 §5 (E3, B11): the operations alert channel", () => {
+  it("production refuses to start without it and names every missing variable at once", () => {
+    expect(() => loadEnv({ ...PROD, ALERT_CHANNEL: undefined })).toThrow(
+      /ALERT_SMTP_HOST, ALERT_SMTP_FROM, ALERT_EMAIL_TO required in production \(or ALERT_CHANNEL=disabled\)/,
+    );
+    expect(() => loadEnv({ ...PROD, ...ALERTS, ALERT_EMAIL_TO: "" })).toThrow(
+      /ALERT_EMAIL_TO required in production/,
+    );
+  });
+
+  it("ALERT_CHANNEL=disabled is the only explicit opt-out", () => {
+    expect(loadEnv(PROD).alerts).toBe("disabled");
+    expect(() => loadEnv({ ...PROD, ALERT_CHANNEL: "off" })).toThrow(/ALERT_CHANNEL/);
+  });
+
+  it("a configured channel is its own sender (port 587 by default), apart from SMTP_*", () => {
+    const env = loadEnv({ ...PROD, ...ALERTS });
+    expect(env.alerts).toEqual({
+      to: "alerts@example.com",
+      smtp: {
+        host: "smtp.gmail.com",
+        port: 587,
+        user: "alerts@example.com",
+        pass: "alert-app-password",
+        from: "SpendGate Ops <alerts@example.com>",
+        allowPlaintext: false,
+      },
+    });
+    expect(env.smtp?.host).toBe("smtp");
+  });
+
+  it("development without any ALERT_* is disabled; a partial setup is refused by name", () => {
+    expect(loadEnv({ NODE_ENV: "development", LLM_ADAPTER: "fake" }).alerts).toBe("disabled");
+    expect(() =>
+      loadEnv({ NODE_ENV: "development", LLM_ADAPTER: "fake", ALERT_SMTP_HOST: "mail" }),
+    ).toThrow(/ALERT_SMTP_FROM, ALERT_EMAIL_TO required/);
+  });
+
+  it("tests never build an alert sender", () => {
+    expect(loadEnv({ NODE_ENV: "test", ...ALERTS }).alerts).toBeNull();
+  });
+});
+
+describe("ADR-0015 §5, B10: monitor thresholds, state directories and the heartbeat", () => {
+  const HB = "https://hc-ping.com/0b8f6c2e-heartbeat-secret";
+
+  it("has the B10 defaults and no heartbeat unless HEARTBEAT_URL is set", () => {
+    expect(loadEnv(PROD).monitor).toEqual({
+      heartbeatUrl: undefined,
+      intervalMs: 300_000,
+      probeEveryMs: 3_600_000,
+      maxBackupAgeMs: 26 * 3_600_000,
+      workerFailedToursLimit: 3,
+      opsStateDir: "var/ops",
+      stateDir: "var/monitor",
+    });
+  });
+
+  it("reads every override", () => {
+    const env = loadEnv({
+      ...PROD,
+      HEARTBEAT_URL: HB,
+      MONITOR_INTERVAL_MS: "60000",
+      ALERT_SMTP_PROBE_MS: "600000",
+      BACKUP_MAX_AGE_HOURS: "720",
+      MONITOR_WORKER_FAILED_TOURS: "100",
+      OPS_STATE_DIR: "/app/var/ops",
+      MONITOR_STATE_DIR: "/app/var/monitor",
+    });
+    expect(env.monitor).toEqual({
+      heartbeatUrl: HB,
+      intervalMs: 60_000,
+      probeEveryMs: 600_000,
+      maxBackupAgeMs: 720 * 3_600_000,
+      workerFailedToursLimit: 100,
+      opsStateDir: "/app/var/ops",
+      stateDir: "/app/var/monitor",
+    });
+  });
+
+  it("refuses out-of-range thresholds by name", () => {
+    for (const [name, value] of [
+      ["BACKUP_MAX_AGE_HOURS", "0"],
+      ["BACKUP_MAX_AGE_HOURS", "721"],
+      ["MONITOR_WORKER_FAILED_TOURS", "0"],
+      ["MONITOR_WORKER_FAILED_TOURS", "101"],
+      ["MONITOR_INTERVAL_MS", "999"],
+      ["ALERT_SMTP_PROBE_MS", "59999"],
+    ] as const) {
+      expect(() => loadEnv({ ...PROD, [name]: value })).toThrow(new RegExp(name));
+    }
+  });
+
+  it("refuses a HEARTBEAT_URL that is not http(s), without echoing the value", () => {
+    for (const bad of ["hc-ping.com/heartbeat-secret", "ftp://hc-ping.com/heartbeat-secret"]) {
+      let message = "";
+      try {
+        loadEnv({ ...PROD, HEARTBEAT_URL: bad });
+      } catch (err) {
+        message = String(err);
+      }
+      expect(message).toMatch(/HEARTBEAT_URL/);
+      expect(message).not.toContain("heartbeat-secret");
+    }
+  });
+});
+
+describe("PRODUCT S16 (ADR-0015 §9): plain-text SMTP only without credentials", () => {
+  it("SMTP_ALLOW_PLAINTEXT=true is refused together with SMTP_USER or SMTP_PASS", () => {
+    expect(() => loadEnv({ ...PROD, SMTP_ALLOW_PLAINTEXT: "true", SMTP_USER: "u" })).toThrow(
+      /SMTP_ALLOW_PLAINTEXT/,
+    );
+    expect(() => loadEnv({ ...PROD, SMTP_ALLOW_PLAINTEXT: "true", SMTP_PASS: "p" })).toThrow(
+      /SMTP_ALLOW_PLAINTEXT/,
+    );
+  });
+
+  it("ALERT_SMTP_ALLOW_PLAINTEXT=true is refused together with credentials", () => {
+    expect(() => loadEnv({ ...PROD, ...ALERTS, ALERT_SMTP_ALLOW_PLAINTEXT: "true" })).toThrow(
+      /ALERT_SMTP_ALLOW_PLAINTEXT/,
+    );
+  });
+
+  it("without credentials it is accepted (Mailpit in compose) and off by default", () => {
+    const env = loadEnv({ ...PROD, SMTP_HOST: "mailpit", SMTP_ALLOW_PLAINTEXT: "true" });
+    expect(env.smtp?.allowPlaintext).toBe(true);
+    expect(loadEnv(PROD).smtp?.allowPlaintext).toBe(false);
+  });
+});
 
 describe("AC15.10 COMPANY_TAX_ID (ADR-0010 §6): the e-Fatura recipient", () => {
   it("production requires it and names it", () => {

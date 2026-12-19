@@ -132,6 +132,8 @@ describe("AC12.4 built server bundle refuses to start on an unmigrated database"
     FILE_STORAGE_DIR: storage,
     APP_ORIGIN: "http://localhost:3299",
     SMTP_HOST: "smtp.invalid",
+    // ADR-0015 §5 (E3): production needs the alert channel or this explicit opt-out.
+    ALERT_CHANNEL: "disabled",
     // Production refuses the fake adapter; this run never extracts, so the key is never used.
     ANTHROPIC_API_KEY: "gate-test-unused",
     ANTHROPIC_MODEL: "claude-opus-5-5",
