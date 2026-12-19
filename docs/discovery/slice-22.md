@@ -1808,6 +1808,113 @@ Kapsam: "C9 — canlı kanıt listesi"nin tamamı ve ürün sahibinin 2026-12-19
 - **Düzeltmeden sonra:** `npm run check` tek başına koşar. Ardından ürün sahibi `c9-owner.sh`'in yalnız 4. maddesini, indirmeyi atlayarak yerel kapla yeniden koşar. Bunun yolu (betikte `--version-id` ile yeniden indirme ya da kabın yeniden kullanımı) düzeltme turunda önerilir.
   - Sonra C9 planın kalanıyla sürer: tatbikat → `secret-scan` → gündüz uyku → livecheck iniş.
 
+## C9 — durum (2026-12-19, saatler +03)
+
+Ön denetim, K1 ve deney (c)'nin ilk kanıtı "C9 — restore-offsite düşüşü / Bu noktaya kadar"dadır; burada yalnız özetlenir.
+
+### Kararlar (ürün sahibi, 2026-12-19, plana göre değişenler)
+
+- K2: varsayılan yığın merge'den önce açılmaz.
+- K3: gündüz uykusu yapılmaz. Merge'den sonraki ilk gece uykusu hem Healthchecks DOWN/UP'ı hem 03:00 telafi koşusunu kanıtlar.
+- `ALERT_EMAIL_TO` C9'dan çıktı. Ürün sahibi `.env`'de değiştirir ve telefon bildirimini elle sınar.
+- Livecheck, ürün sahibi Healthchecks'te "Savak Live Check"i Pause ettikten sonra indi.
+
+### 1. Ön denetim — 15:43:52, geçti
+
+### 2. K1 — yük altında yedek, geçti
+
+- `load:xml` 60/60. Koşu 15:44:39'da `ok`.
+- Manifestte 17 belge; yük o anda 14 ile 35 arasındaydı, sonunda 60 (`0 < 17 < 60`).
+- B2'de livecheck 2 sürüm, yenisi `…u01797684280445`, 123096 bayt.
+- Ayrıntı ve eski/yeni `lastAttemptAt` "Bu noktaya kadar"dadır.
+
+### 3. Deney (c) ve kilit tarihleri — `c9-owner.sh` 2. koşu (ürün sahibinin aktarımı)
+
+- `{"probeDownload":"ok","versionId":"…_d20261218_m194231_…_u01797622951029","bytes":98,"sha256":"6634b1cf6077ee11e763cf20012d19f27592262924eef541c56db9b4261f6307"}`. Gizli ve kilitli sürüm geri yükleme anahtarıyla indi. **Deney (c) kapandı.**
+- `c5b/probe.bin` ve `livecheck/backup.tar.age` (`…u01797684280445`, 123096 bayt) için `headLockMode` / `headRetainUntil` `not returned`, `getObjectRetention` `refused (AccessDenied 403)`.
+  - Geri yükleme anahtarında `readFileRetentions` yok. Kilit bitiş tarihleri bu anahtarla okunamaz.
+  - **Ürün sahibi tarihleri B2 web arayüzünden okur**; okunan tarih ADR'ye değil, gerekirse #131'e yazılır.
+
+### 4. `restore-offsite` — düşüş, düzeltme, yeniden koşu
+
+- 1. koşu: 3/4'te düştü. Neden ve yeniden üretim "C9 — restore-offsite düşüşü"ndedir.
+- **Düzeltme `1859c1f`** (kapanış kuralı 1, AC22.5, ürün sahibi onayı):
+  - `scripts/restore-offsite.sh:83` → `tar -tf … | LC_ALL=C sort | …`. Beş adın birebir eşitliği aynen durur.
+  - Kırmızı test (`tests/restore-offsite.test.ts`, "passes in a UTF-8 locale whose sort order differs from C"):
+    - Önce ön koşul iddia edilir: `en_US.UTF-8`'de `sort` beş adı C'den farklı sıralamalıdır. Yerel ayar yoksa `sort` C'ye düşer (`xx_XX.UTF-8` ile gösterildi) ve test açık mesajla düşer.
+    - Sonra mutlu yol `LANG`/`LC_ALL=en_US.UTF-8` ile koşar.
+    - Düzeltmeden önce `FAIL: the container does not hold exactly the five backup files` ile düştü; sonra dosya 10/10.
+  - Mutasyonlar (ikisi de geri alındı; `git diff` yalnız düzeltmeyi gösterdi):
+    - M1, çıplak `sort`: düştü.
+    - M2, `LC_ALL=C tar -tf … | sort`: düştü.
+  - Tam kapı (tek başına): `npm run check` çıkış 0; 1490 geçti, 1 atlandı; `test:replay` 34/34. Commit'in pre-commit kapısı aynı sayılarla geçti. İlk commit denemesi kullanıcı tarafından kesildi; commit oluşmamıştı, aynı mesajla yeniden yapıldı.
+  - Düzeltmeden sonra 1. koşunun indirdiği kap (`var/restore-offsite/20261219T124439Z.tar.age`) silindi; ürün sahibi betiği baştan koştu.
+- 2. koşu (ürün sahibi, `bash var/c9/c9-owner.sh`, çıkış 0; çıktı satırları):
+  - `c9: identity dir mode 700`, `c9: identity file mode 600`.
+  - `restore-offsite: 1/4 download and metadata check` → `version …u01797684280445, size and sha256 match its metadata`.
+  - `2/4 local summary` → `c9: summary lines copied: 2`, `20261219T124439Z.tar.age: OK` (K4: livecheck özeti hacimden geçici klasöre kopyalandı; 2. adım sınandı).
+  - `3/4 decrypt with stock age, unpack the five files`. `age: warning: the encrypted file could be decrypted by a future quantum computer` beklenen davranıştır (#129).
+  - `4/4 inner SHA256SUMS` → `db.dump: OK`, `manifest.json: OK`, `files.tar.gz: OK`, `build-info.json: OK`. İç `SHA256SUMS` kendini listelemez; dört satır doğrudur, plandaki "beş `: OK`" yanlıştı.
+  - `restore-offsite: PASS -> var/restore-offsite/20261219T124439Z`.
+  - `c9: identity dir removed`, `c9: summary dir removed`, `c9: RESTORE_S3_* left in environment: 0`, `c9: exit 0`.
+  - Özel anahtar Passwords'ten girildi, yalnız `700` geçici klasörde durdu ve silindi. **G22.2'nin KALAN'ı kapandı** (`:10`).
+
+### 5. Tatbikat — 16:49:54 → 16:49:56, geçti
+
+- `bash scripts/restore-drill.sh --from var/restore-offsite/20261219T124439Z` çıkış 0. Port 3300 boştu.
+- Rapor (`commit: 1859c1f`, `pg_restore` 18.7):
+  - Satırlar: `documents` 17, `document_lines` 34, `reservations` 17, `outbox_messages` 17, `approval_tokens` 17, `audit_events` 34, `admin_events` 3, `budget_envelopes` 1, `departments` 1, `users` 2, `ledger_entries` 0.
+  - `net_ledger_minor … = 0`, `blobs verified: 17`, `restore verify: OK`.
+  - `migrations: journal=28 applied=28 gate=OK`.
+  - `healthz: 200 (built server, NODE_ENV=production, WORKER_ENABLED=false, port 3300)`.
+  - `restore-report.txt: OK`, `restore-drill: PASS`.
+- Yük altında alınan yedek uzaktan indirilip stok `age` ile çözüldü ve 0 farkla geri yüklendi.
+- Ardından `var/restore-offsite/` boşaltıldı: çözülmüş klasörün altı dosyası, klasör ve `.tar.age`. `ls -A var/restore-offsite | wc -l` → `0`.
+- Tatbikat hedefleri (`spendgate_restore_drill`, `var/storage/restore_drill`) betiğin sabit adlarıdır ve bir sonraki tatbikatta yeniden kurulur.
+
+### 6. `secret-scan` — 16:50:10 → 16:50:20, geçti
+
+- `npm run secret-scan` çıkış 0: `secret-scan: OK (14 backups, 5 containers, 7 volumes)`.
+- Sayılar `docker ps -aq` (5: livecheck `api`, `ops`, `migrate`, `postgres`, `mailpit`) ve `docker volume ls -q` (7: livecheck'in 5 hacmi, `spendgate_pgdata` ve bir hacim daha) ile aynı. Yedinci hacmin adı not edilmedi. İnişten sonra yalnız `spendgate_pgdata` kaldı; o hacim de `down -v` ile gitti. Büyük ihtimalle #121'deki anonim `ops` hacmidir (çıkarım).
+- Yeniden üretimin tek kullanımlık anahtarları taramadan önce silinmişti (konteyner `/tmp`'de `c9` girdisi 0).
+
+### 7. Gündüz uykusu — yapılmadı
+
+- Ürün sahibi kararı: merge sonrasına taşındı (K3).
+- Uyku öncesi kayıt (16:50:29):
+  - makine ve `ops` saati aynı (13:50:29Z);
+  - son nabız 16:48:37;
+  - son koşu 15:44:39 `ok`;
+  - B2'de livecheck 2, üretim 0 sürüm.
+
+### 8. Livecheck iniş — 17:04:47 → 17:04:48, geçti
+
+- Ürün sahibi "Savak Live Check"i Pause etti, sonra `npm run smoke -- --livecheck down` koştu (çıkış 0).
+- İnişten hemen önce: son nabız 17:03:37. Kalkıştan beri (13:20:34 → 17:04:47) `alert smtp probe failed` sayısı 0.
+- Sonra:
+  - `docker compose -p spendgate-livecheck ps -a` boş;
+  - livecheck hacmi 0;
+  - 3200'de dinleyen yok.
+- B2'deki livecheck sürümleri (2) compliance kilidi bitene kadar kalır.
+
+### KALAN: merge sonrası (#131)
+
+- **İlk üretim yüklemesi:** `spendgate/backup.tar.age` ilk sürümü, `ops.run ok`, üretim denetimi yeşil. Önce `spendgate_pgdata` tablo başına satır sayısı (compose ile, değer yok). `--profile tls` olmadan (K2).
+- **Varsayılan yığında `./backups/ops`:** `ls -ln` (makine ve konteyner), `<stamp>/`, `<stamp>.result.json`, `OFFSITE-SHA256SUMS`.
+- **İlk gece uykusu:** Healthchecks DOWN/UP saatleri, 03:00 telafi koşusu (tek koşu), fazladan e-posta yok.
+- **Gmail 24 saat denetimi (B7):** üretimin ilk açılışından en az 24 saat sonra; `alert smtp probe failed` 0 ve Google güvenlik etkinliklerinde kilit yok.
+
+### Kapanan
+
+- G22.2.
+- "C9 — canlı kanıt listesi"nde:
+  - `--ops` kalkışı (C6b);
+  - stok `age` ile geri yükleme (2. koşu);
+  - `secret-scan`;
+  - deney (c).
+- Ekler: yük (K1), tatbikat.
+- `./backups/ops` ve Gmail #131'dedir.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
