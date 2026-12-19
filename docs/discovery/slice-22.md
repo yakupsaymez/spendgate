@@ -1556,6 +1556,172 @@ Koşulan komutlar gizli değer basmadı. `api`/`ops` logları dosyaya alınıp `
 - Telefon bildirimi gelmedi. E-posta teslim edildi; bildirim telefondaki posta uygulamasının işidir, ürünün değil. Bu yüzden issue açılmadı.
 - Sıradaki: C9, son belge commit'i, `/slice-finish`.
 
+## C9 — koşu planı (taslak, ürün sahibi onayı bekleniyor)
+
+Kapsam: "C9 — canlı kanıt listesi"nin tamamı ve ürün sahibinin 2026-12-19 ekleri. Kod turu kapalıdır. Canlıda bir AC düşerse durulur, düzeltme yazılmadan karar beklenir. Gizli değer ekrana basılmaz; logda değer görünürse durulur. `check` ve `test:e2e` C9 boyunca koşmaz (E5).
+
+### Koddan çıkan bulgular (planı belirleyenler)
+
+- **Yük altında yedeği tetikleyecek yapılandırma yolu yok.**
+  - `ops` her 60 sn'lik turda `isDue`'ya bakar (`src/db/ops-run.ts:250-263`). Durum dosyası her turda `ops_state/run.json`'dan yeniden okunur (`:110-113`).
+  - `isDue` (`src/domain/backup-policy.ts:41-60`) yalnız şu iki durumda koşar:
+    - son deneme bugünkü slottan eskiyse (`attempt < slot`);
+    - son başarı 24 saatten eskiyse ve son deneme en az 1 saat önceyse.
+  - Slot `BACKUP_DAILY_AT`'tir (varsayılan `03:00`, `ops-run.ts:59`). Varsayılan compose onu `.env`'den geçirir (`docker-compose.yml:125`). Livecheck `--env-file /dev/null` ile koşar ve `.env`'den yalnız 13 adı alır; `BACKUP_DAILY_AT` bunların arasında değil.
+  - Bugünkü deneme 13:20:33'te, slottan (03:00) sonra yapıldı. Bu yüzden yığın açıkken bir sonraki koşu 2026-12-20 03:00'tedir. `ops`'u yeniden başlatmak da koşu açmaz.
+  - Kod yazmadan iki yol var:
+    - (a) `run.json`'daki `lastAttemptAt`'i bugünkü slottan önceye çekmek;
+    - (b) yükü 2026-12-20 03:00'te koşmak.
+  - **■ Karar K1.**
+- **`restore-drill.sh --from` yalnız iki adım koşar** (`scripts/restore-drill.sh:151-165`): `spendgate_restore_drill` ve `var/storage/restore_drill`'e geri yükler, manifesti ve `/healthz`'i doğrular, raporu mühürler. `check` ve `test:e2e` koşmaz (onlar yalnız fixture kipinin B evresindedir). Parola `PGPASSWORD`'den ya da `.env`'deki `POSTGRES_PASSWORD`'den, betiğin kendisi okur.
+- **`restore-offsite.sh` 2. adımı** `RESTORE_OFFSITE_BACKUPS/OFFSITE-SHA256SUMS` varsa o kopyanın satırını doğrular, yoksa "machine gone" der ve yalnız meta veri denetimine güvenir (`scripts/restore-offsite.sh:66-77`). Livecheck'in özeti makinede değil, `backups` hacmindedir. Önerilen yol: özet `docker compose cp` ile boş `mktemp -d` klasörüne kopyalanır, böylece 2. adım da sınanır. Kopyalanmazsa adım "machine gone" yolunu sınar. **■ Karar K4.**
+- **`secret-scan`** `docker ps -aq` ile bütün konteynerleri (durmuş `migrate`/`seed` dahil), `docker volume ls -q` ile bütün hacimleri tarar (`scripts/secret-scan.mjs:144-178`). Livecheck'in 5 hacmi ve `spendgate_pgdata` kapsamdadır.
+- **Uyku:** `pmset -g` → `sleep 1 (sleep prevented by caffeinate, powerd, sharingd, Claude, Aibo)`. Kendiliğinden uyku engelli; test elle uyutmayla yapılır (Apple menüsü → Uyku).
+  - RUNBOOK "Uyku" ("Uyanınca `ops` telafi koşusunu yapar") yalnız uyku slotu (03:00) aştıysa doğrudur; aşmadıysa koşu olmaz.
+  - Kod doğru. RUNBOOK cümlesi son belge commit'inde düzeltilir.
+- **Varsayılan yığın gerçek üretimdir.** `docker-compose.yml` `.env`'i olduğu gibi okur. Sonuçları:
+  - Üretimin `HEARTBEAT_URL`'i ilk kez ping alır; yığın sonra inerse üretim denetimi alarm verir.
+  - İlk `spendgate/backup.tar.age` sürümü `spendgate_pgdata`'daki veriyle yüklenir ve compliance kilidiyle 30 gün silinemez.
+  - Uyarılar etiketsiz gider.
+  - `spendgate-ops:2.0.0` imajı makinede yok, önce `docker compose build` gerekir. `./backups/ops` henüz yok; bu, ilk açılış kanıtı için iyidir.
+  - **■ Karar K2.**
+
+### Kararlar (onay bekleyen)
+
+- **K1 (yük):** (a) önerilir. 4. maddedeki komut `run.json`'u `ops` konteynerinin içinde geçici dosya + `rename` ile atomik yazar. Yalnız `lastAttemptAt` `2026-12-18T23:59:00.000Z` olur, `lastSuccessAt` korunur. Sonraki turda (≤ 60 sn) koşu açılır ve `ops` dosyayı kendi kaydıyla yeniden yazar. Bu bir durum düzenlemesidir, kod değil. (b) seçilirse 4. madde 2026-12-20 02:58'e kayar.
+- **K2 (varsayılan yığın):** 11. madde üretimi gerçekten başlatır. Ürün sahibi üç şeye karar verir: yığının açık kalıp kalmayacağı, `--profile tls` ile mi kalkacağı ve ilk üretim sürümünün o anki `spendgate_pgdata` verisiyle yüklenmesinin kabul edilip edilmediği.
+- **K3 (uyku):** iki seçenek var.
+  - Önerilen: gece uykusu. 03:00'ı aşar, telafi koşusunu kanıtlar.
+  - Alternatif: gündüz ≥ 40 dk uyku. Yalnız Healthchecks DOWN/UP'ı kanıtlar, koşu olmaz.
+- **K4 (özet kopyası):** kopyalanması önerilir (yukarıda).
+
+### Sıra
+
+#### 1. Ön denetim — ben
+
+- Komut: `docker compose -p spendgate-livecheck ps`; `curl -s localhost:3200/healthz`; `pgrep -fl "vitest|playwright"`; `age --version`; `git status --short`.
+- Ardından sunucu anahtarıyla B2 sürüm listesi: `npx tsx --env-file=.env <scratchpad>/c6b-list.mts`. Ortamda `RESTORE_S3_*` varsa betik durur.
+- Beklenen: 5 servis (`api`, `ops`, `postgres`, `mailpit` açık; `migrate`/`seed` çıkmış). `/healthz` üçü de `configured`. Kapı süreci yok. `age v1.4.0`. Ağaç temiz. `livecheck/backup.tar.age` 1 sürüm, `spendgate/backup.tar.age` 0 sürüm.
+- Bitti: hepsi beklendiği gibi. Değilse durulur.
+
+#### 2. Yük altında yedek (K1-a) — ben
+
+- Önce: `docker compose -p spendgate-livecheck exec -T postgres psql -U spendgate -d spendgate -Atc "select count(*) from documents"` (taban; beklenen 0).
+- Yük (arka planda): `LOAD_PASSWORD=livecheck-pass-1234 npm run load:xml -- --origin http://localhost:3200 --count 60 --per-minute 25`. Parola belgelenmiş placeholder'dır (CLAUDE.md); yaklaşık 2,4 dk sürer.
+- Yük başladıktan yaklaşık 30 sn sonra:
+  - Komut: `docker compose -p spendgate-livecheck exec -T ops node -e '<run.json oku; lastAttemptAt="2026-12-18T23:59:00.000Z"; .run.json.tmp yaz; rename>'`
+  - Konteyner yoludur, depo yolu değil. `guard-bash` engellerse ürün sahibi aynı komutu `!` ile koşar.
+- Beklenen kanıt:
+  - `ops.step backup` zamanı yükün başı ile sonu arasında, ardından `verify`, `encrypt`, `upload`, `ops.run status:"ok"`.
+  - `<stamp>.result.json` `status:"ok"`.
+  - `<stamp>/manifest.json` → `public.documents` = N, `0 < N <` yük sonundaki sayı (`select count(*) from documents`). Yük anlık görüntüden sonra da yazmaya devam etmiştir.
+  - B2'de `livecheck/backup.tar.age` 2 sürüm, yenisi latest. `OFFSITE-SHA256SUMS` 2 satır.
+  - `load:xml` çıkış 0.
+- Bitti: koşu `ok` ve örtüşme sayıyla gösterildi. Koşu `failed` ya da `INCOMPLETE` olursa AC22.1 düşmüştür → dur.
+
+#### 3. Deney (c) ve kilit tarihleri — ürün sahibi, kendi Terminal'inde
+
+- 4. maddeyle aynı betikte koşar; aşağıda.
+- Ben `<scratchpad>/c9-probe.mts`'i yazarım. Betik yalnız `RESTORE_S3_*`'ı okur ve projenin `s3Client`'ını kullanır. İki iş yapar:
+  - `c5b/probe.bin`'in `…22951029` ile biten gizli sürümünü (`ListObjectVersions` ile bulunur) `GetObject` ile indirir; boyut ve SHA-256 basar.
+  - Bu sürüm ile `livecheck/backup.tar.age`'in latest sürümüne `HeadObject` yapar; `ObjectLockMode` ve `ObjectLockRetainUntilDate` basar.
+- Hiçbir anahtar ya da uç adresi basılmaz.
+- Beklenen kanıt: `probe.bin` 98 bayt, indirme 200. İki sürümde `COMPLIANCE`; bitiş tarihleri sırasıyla yaklaşık 2027-01-17 ve yükleme tarihi + 30 gün.
+- Bitti: indirme başarılı ve iki kilit tarihi okundu (C5b'deki deney (c) kapanır).
+
+#### 4. Passwords'ten alınan kimlikle `restore-offsite` (livecheck nesnesi) — ürün sahibi, kendi Terminal'inde
+
+- Ben `<scratchpad>/c9-owner.sh`'i yazarım (gizli değer içermez). Ürün sahibi `bash <yol>` ile koşar. Betik kendi sürecinde şunları yapar, değerler süreç bitince gider:
+  1. `umask 077`; `D=$(mktemp -d)`; `chmod 700 "$D"`; `stat -f %Lp "$D"` → `700`.
+  2. Sırayla `IFS= read -rs` ile (ekrana yansımaz) `RESTORE_S3_ENDPOINT`, `RESTORE_S3_REGION`, `RESTORE_S3_BUCKET`, `RESTORE_S3_ACCESS_KEY_ID`, `RESTORE_S3_SECRET_ACCESS_KEY` ve özel anahtar istenir.
+     - Uzunluk korumaları: anahtar kimliği tam 25, anahtar ≥ 31, özel anahtar tam 74 ve `AGE-SECRET-KEY-1` ile başlar.
+     - Biri tutmazsa yalnız adı ve "uzunluk tutmadı" basılır, betik hiçbir şey indirmeden çıkar.
+  3. Özel anahtar `"$D/identity.txt"`'e yazılır (0600). Değişken hemen `unset` edilir.
+  4. `trap` (EXIT) her çıkışta kimlik dosyasını ve klasörü siler.
+  5. 3. madde: `npx tsx <scratchpad>/c9-probe.mts`.
+  6. `B=$(mktemp -d)`. K4 onaylıysa `docker compose -p spendgate-livecheck cp ops:/app/backups/OFFSITE-SHA256SUMS "$B/"`.
+  7. `RESTORE_OFFSITE_BACKUPS="$B" bash scripts/restore-offsite.sh --identity "$D/identity.txt" --key livecheck/backup.tar.age`
+  8. Temizlik: `rm -P "$D/identity.txt"`, `rmdir "$D"`; `test ! -e "$D" && echo "identity dir removed"`. `B` silinir. Betik sonunda `env | grep -c '^RESTORE_S3_'` → `0`.
+- Beklenen kanıt satırları:
+  - `restore-offsite: 1/4 download and metadata check`.
+  - `2/4 local summary` ve `<stamp>.tar.age: OK` (K4 kopyasız ise `no local OFFSITE-SHA256SUMS (machine gone)…`).
+  - `3/4 decrypt with stock age…`, `4/4 inner SHA256SUMS`, beş `: OK` satırı.
+  - `PASS -> var/restore-offsite/<stamp>`. `<stamp>` 2. maddenin damgasıdır.
+  - `identity dir removed`; `0`.
+- Bitti: PASS, klasörün silindiği denetlendi, ortamda `RESTORE_S3_*` yok. Ürün sahibi yalnız bu satırları bana aktarır. **G22.2'nin KALAN'ı kapanır.**
+
+#### 5. İndirilen yedekle tatbikat — ben
+
+- Komut: `bash scripts/restore-drill.sh --from var/restore-offsite/<stamp>` (port 3300 boş olmalı; `lsof -iTCP:3300`).
+- Beklenen kanıt: `restore-drill: 1/2 restoring …`, `2/2 sealing the report`, `restore-report.txt: OK`, `restore-drill: PASS -> …/restore-report.txt`. Raporda manifest 0 farkla doğrulanır ve `/healthz` 200 döner.
+- Bitti: çıkış 0. Düşerse AC22.5 düşmüştür → dur.
+
+#### 6. `secret-scan` gerçek docker ile — ben (4. madde temizlendikten sonra)
+
+- Önce `docker ps -a` ve `docker volume ls`'te livecheck'in konteynerleri ve 5 hacmi görülür.
+- Komut: `npm run secret-scan`
+- Beklenen kanıt: çıkış 0; özet satırı `…, <N> containers, <M> volumes`. N, `docker ps -aq | wc -l`'e; M, `docker volume ls -q | wc -l`'e eşit. Bulgu satırı yok.
+- Bitti: çıkış 0 ve sayılar eşit. Çıkış 1 olursa AC22.3 düşmüştür → dur. Çıkış 2 (tarama düştü) olursa durulur.
+
+#### 7. Uyku testi (K3) — uyutmayı ürün sahibi yapar, okumayı ben
+
+- Önce (ben): son `health.json`, `run.json`, B2 sürüm sayısı, `date -u` (makine) ve `docker compose -p spendgate-livecheck exec -T ops date -u` kaydedilir.
+- Ürün sahibi: Apple menüsü → Uyku. Gece seçeneğinde uyku 03:00'ı aşar; kalkınca bana yazar.
+- Uykuda beklenen: Healthchecks `DOWN | savak-livecheck` son nabız + 35 dk (kişisel adres). Savak kutusuna e-posta gelmez; konteynerler de uyur.
+- Uyanınca beklenen:
+  - İlk izleme turunda `health.json` `beat:true`, Healthchecks `UP`.
+  - Gece seçeneğinde `ops`: tek koşu (`ops.step backup` … `ops.run status:"ok"`) ve B2'de bir sürüm daha. Çift koşu yok.
+  - `stale_backup` ya da `worker_failing` e-postası yok. Son başarı < 26 saat; uyanışta tek tur işçi hatası olabilir, eşik 3'tür.
+  - Makine ile konteyner saati arasında birkaç saniyeden fazla fark yok.
+- Gözlem (ürün sahibi): DOWN ve UP e-postalarının saatleri, savak kutusunda e-posta olmadığı.
+- Bitti: DOWN/UP görüldü, gece seçeneğinde tek telafi koşusu loglandı, fazladan e-posta yok. Fazla ya da eksik e-posta olursa ya da nabız yanlış anda atılırsa → dur.
+
+#### 8. `ALERT_EMAIL_TO` yeniden sınama — bekler (ürün sahibi kararı)
+
+- Ön koşul: ürün sahibi adresi seçer ve `.env`'de `ALERT_EMAIL_TO`'yu kendisi değiştirir (ajan `.env`'i okumaz).
+- Yığın `.env`'i yalnız kalkışta okur. Karar livecheck inmeden gelirse `--livecheck down` + `up --ops` gerekir. Bu boş yeni kurulum demektir, yeni ilk yükleme sürümü oluşur ve 2–7. maddelerin kanıtları korunur. Karar 11. maddeden sonra gelirse sınama varsayılan yığında yapılır.
+- Komut (ben): `docker compose -p <proje> stop postgres`. Yaklaşık 8 dk sonra (koşul ~5–6 dk'da açılır) `start postgres`. 35 dakikayı aşmamak için en geç 25 dk içinde başlatılır.
+- Beklenen kanıt: `monitor conditions active:"worker_failing"`; tek e-posta yeni adrese. Konu livecheck'te `SpendGate alert [livecheck]: worker_failing`, varsayılanda `SpendGate alert: worker_failing`. Koşul kapanınca `beat:true`. Healthchecks alarmı yok.
+- Gözlem (ürün sahibi): yeni adreste tek e-posta (konu, saat), eski adrese gitmediği.
+- Bitti: tek e-posta doğru adreste.
+
+#### 9. Gmail 24 saat denetimi (B7) — ürün sahibi + ben, en erken 2026-12-20 13:20:34 (+03)
+
+- Ben: `docker compose -p spendgate-livecheck logs --no-color --since 2026-12-19T10:20:00Z api | grep -c "alert smtp probe failed"` → `0`.
+- Ürün sahibi: `savak.spendgate@gmail.com` → Google Hesabı → Güvenlik → "Son güvenlik etkinlikleri". Kilit, "şüpheli giriş engellendi" ya da uygulama parolası iptali olmamalı.
+- Bitti: ikisi de temiz.
+
+#### 10. Livecheck iniş — ben (9. maddeden sonra)
+
+- Komut: `npm run smoke -- --livecheck down`. `down -v` hacimleri siler; B2'deki livecheck sürümleri kilit bitene kadar kalır.
+- Beklenen: `docker compose -p spendgate-livecheck ps -a` boş; 3200 boş.
+- Bitti: ikisi de boş.
+
+#### 11. Varsayılan yığında `./backups/ops` (K2) — ben
+
+- Önce: `ls -ln backups/ops` → yok.
+- Komut: `docker compose build`, ardından `docker compose up -d` (K2'ye göre `--profile tls` eklenir; önce `nc -z 127.0.0.1 80/443` 1 dönmeli).
+- Beklenen kanıt:
+  - Makinede `ls -ln backups/ops`: klasör ilk açılışta oluştu.
+  - `docker compose exec -T ops ls -ln /app/backups`: `<stamp>/`, `<stamp>.result.json`, `<stamp>.offsite.json`, `OFFSITE-SHA256SUMS`; konteynerde uid 999 sahipliği ve makinedeki karşılığı.
+  - `result.json` `status:"ok"`. `ops` logunda `ops.run status:"ok"`.
+  - B2'de `spendgate/backup.tar.age` 1 sürüm.
+  - Gözlem (ürün sahibi): üretim denetimi Healthchecks'te yeşil.
+- Bitti: dosyalar makinede ve konteynerde görüldü. Yığının sonu K2'ye göredir.
+
+### Kapanacaklar
+
+- G22.2 (4. madde). "C9 — canlı kanıt listesi"nin bütün maddeleri:
+  - `--ops` kalkışı (C6b'de alındı);
+  - stok `age` ile geri yükleme (4);
+  - `secret-scan` (6);
+  - deney (c) (3);
+  - Gmail (9);
+  - `./backups/ops` (11).
+- Ekler: yük (2), tatbikat (5), uyku (7), `ALERT_EMAIL_TO` (8).
+- Her maddenin zamanı ve kanıt satırları "C9 — durum"a yazılır.
+- RUNBOOK "Uyku" cümlesi, `restore-offsite.sh`'deki USB yorumları için ürün sahibi kararı ve ADR-0015 sayıları son belge commit'ine girer.
+
 ## Tuhaflıklar
 
 - #119: `/slice-start` çok satırlı argümanı `$ARGUMENTS` yerine olduğu gibi koydu; dal ve dosya adı şablonları bozuldu.
