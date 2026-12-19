@@ -1,0 +1,116 @@
+# Dilim 23 — Keşif ve Ön Koşul Kanıtı
+
+Dal: `slice/23-einvoice-signature`. Bu dosya dalın ilk commit'idir (AC13B.5).
+Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YOK: <sonuç>`; sonradan tamamlanacak kanıt `| KALAN: <adım>` ile yazılır.
+Keşif 2026-12-19'da `main` (`910880c`) üzerinde, `0 diff` iken yapıldı. Plan rev. 2 ürün sahibince onaylandı (rev. 1'e dokuz düzeltme ve bir ek not; aşağıda "Ürün sahibi kararları").
+
+## Ön koşullar
+
+- **G23.1** KARŞILANDI: kaynaklar `~/spendgate-kaynak/imza-20261219/` altında (`KAYNAK.txt`; `shasum -a 256 -c SHA256SUMS` → 99/99, 2026-12-19). `gib/`: e-Fatura Uygulaması Entegrasyon Kılavuzu v1.10, Ek-3 Yazılım Standartları ve Nesne Yapısı v1.4, Özel Entegrasyon Kılavuzu v1.14 (PDF) ve e-FaturaPaketi. `kamusm-kok/`: 26 kök ve alt kök (`https://sertifikalar.kamusm.gov.tr`; SSL, EYP, şifreleme, ÖKC alınmadı). `kamusm-test/`: 12 test sertifikası; hiçbir zaman sabitlenmez. Ek kaynak `~/spendgate-kaynak/gib-20261209/` (UBL-TR 1.2.1 paketindeki örnekler imzasızdır; imzalı örnekler yalnız e-FaturaPaketi'ndedir). `~/Downloads` kullanılmadı.
+- **G23.2 (isteğe bağlı)** satırı aşağıdadır; betik bu biçimi yakalamaz (#88, #104), yine de yanıtlanır.
+- **G23.2** İSTEĞE BAĞLI YOK: gerçek imzalı mükellef faturası yok. Yükleme düzeyinde VALID yalnız repodaki test köküyle imzalanmış fixture'larla kanıtlanır; gerçek köke zincirlenen VALID yalnız doğrulayıcı çekirdeği düzeyinde kanıtlanır (aşağıda "Kanıt sınırı"). Sınır `docs/PRODUCT.md`'ye yazılır.
+- **K23.1** KARŞILANDI: birincil kaynak Ek-3 v1.4 s.6–7 ve Entegrasyon Kılavuzu v1.10 s.17: asgari biçim XAdES-BES, teknik "Enveloped" (Enveloping ve Detached kabul edilmez); SHA256 "önerilir"; iskelette `xades:SigningTime`, `SigningCertificate` (CertDigest + IssuerSerial), `KeyInfo/X509Data/X509Certificate` zorunlu; KeyInfo yalnız yaprak sertifikayı taşır, zincir taşımaz. Kılavuz kanonikleştirme URI'si vermez; GİB örneklerinin tamamı C14N 1.0 `#WithComments`, `rsa-sha256`, `xmlenc#sha256` kullanır. Ref1 `URI=""` + tek transform `enveloped-signature`; Ref2 `Type="http://uri.etsi.org/01903#SignedProperties"`, `URI="#<Id>"` (Id sabit değildir: `SignedProperties`, `Prop_Id_TST2013…`). İmza konumu örneklerden: `Invoice/ext:UBLExtensions/ext:UBLExtension/ext:ExtensionContent/ds:Signature`. Merkez imzanın varlığını denetler, doğrulamaz (v1.10 s.19, s.21). Özel entegratör faturayı kendi mali mührüyle onaylayabilir (v1.14 s.10) → AC23.7.
+- **K23.2** KARŞILANDI: sabitlenecek 26 dosya ve SHA-256 özetleri aşağıdaki "Kök listesi"ndedir. Zincirler (`openssl x509 -subject -issuer -dates`): KamuSM Kurumsal Kök S1 (RSA 4096, 2009–2030) → Mali Mühür ESHS S1 (2009–2019), S2 (2016–**2026-12-07**, doldu); Kurumsal Kök S2 (P-384, 2022–2042) → Mali Mühür ESHS S3 (P-384, 2023–2033); Kök S6 (2019–2029) → NES S6, Mobil S4; Kök S7 (P-384, **2025-09-24**–2035) → NES S7, Nitelikli Elektronik Mühür S1, Mobil S5; eski kuşaklar Kök v1–v5, NES v2–v5, Mobil Kök S1/S2, Mobil S2/S3. Süresi dolmuş kök ve alt kökler listede kalır (doğrulama zamanı imza anıdır, ADR-0016 §1).
+- **K23.3** KARŞILANDI: `xml-crypto` 6.4.0 (2026-10-14, MIT, haftalık ~10M; CVE-2024-32962 ve CVE-2025-29774/29775 düzeltmelerinin üstünde) + `@xmldom/xmldom` 0.8.15 (2026-08 advisory'lerinin düzeltildiği sürüm), lockfile'da sabit. C14N 1.0 ± WithComments ve exc-c14n var; RSA-SHA1/256/512 var, **ECDSA yok** → Node `crypto.verify` (`dsaEncoding: "ieee-p1363"`) ile özel algoritma kaydı. `getSignedReferences()` doğrulanmış kanonik referansları verir (sarmalama denetimi için). Zincir için Node `X509Certificate` (`checkIssued`, `verify`, `ca`, `keyUsage`, tarih) ile pinli kök döngüsü. `xmldsigjs`/`xadesjs` 3.1.0 elendi: kapsanan düğümleri vermez, ESM-only, WebCrypto kaydı ister. Diğer adaylar npm'de yok. Scratchpad provası aşağıda ("Çekirdek provası").
+
+`docs/ROADMAP.md` Dilim 23 bölümünde (`:305-329`) başka `G…`/`K…` kimliği yoktur.
+
+## Çekirdek provası (scratchpad, repoya dokunmadan)
+
+xml-crypto 6.4.0 + xmldom 0.8.15 scratchpad'e kuruldu; yalnız gömülü yaprak anahtarı verildi (`getCertFromKeyInfo: () => null`).
+
+| GİB örneği | Belge özeti (`URI=""`) | SignedProperties | SignatureValue |
+|---|---|---|---|
+| `4_KULLANICI_ACMA`, `5_KULLANICI_SILME`, `8_…ACMA`, `9_…SILME` | doğru | doğru | doğru |
+| `1_TEMEL_FATURA`, `2_/3_/7_TICARI_FATURA`, `6_…KDV_SIFIR`, `7_TEMEL_FATURA_IADE`, `3_UYGULAMA_YANITI_RED` | **tutmuyor** | doğru | doğru |
+| `*_ZARF` | tutmuyor | doğru | tutmuyor (zarf içinde kapsayıcı C14N bağlamı değişir; zarf alımı kapsam dışı) |
+
+- Bütün imzalı örneklerde aynı yaprak: `CN=e-Fatura Deneme A.Ş., serialNumber=9999999999`, issuer Mali Mühür ESHS S1, 2010-02-04 – 2015-02-03, RSA 2048, SHA-256 parmak izi `E2:90:90:1F:…:C7:C6`. `openssl verify -attime <2013-06-19>` Kurumsal Kök S1 + MMESHS S1 ile **OK**; bugüne göre "certificate has expired".
+- `1_TEMEL_FATURA` için bağımsız `xmllint --c14n` (enveloped transform uygulanmış kopya) xml-crypto ile aynı özeti verdi (`5nzl9AyL…`); imzadaki `DigestValue` `mlTwy1zN…`. Eleştirmen aynı sonucu lxml ve 4 C14N varyantıyla bağımsız buldu (hiçbiri DigestValue'ya eşit değil). Sonuç: GİB fatura örnekleri imzalandıktan sonra düzenlenmiştir; kanonikleştirme hatası değildir.
+- `tests/fixtures/einvoice/gib/1_TEMEL_FATURA.xml` GİB dosyasıyla bayt düzeyinde aynıdır (SHA-256 `083e4b11…`).
+
+### Kanıt sınırı
+
+- Gerçek KamuSM köküne zincirlenen VALID yalnız doğrulayıcı çekirdeği düzeyinde kanıtlanır (`4_KULLANICI_ACMA.xml`): kökü `Invoice` değildir, yüklense 415 `NOT_UBL_INVOICE` olur.
+- Yükleme düzeyinde VALID yalnız test köküyle kanıtlanır (ADR-0016 §9).
+- Gerçek kaynaklı INVALID yükleme düzeyinde kanıtlanır: GİB `1_TEMEL_FATURA.xml` → INVALID (kurcalama).
+- Gerçek bir ECDSA (P-384) imzalı örnek yoktur; ECDSA yalnız test zinciriyle kanıtlanır.
+
+## Ürün sahibi kararları (2026-12-19)
+
+1. **Test kökü (seçenek 1, a–e koşullarıyla):** a) `SIGNATURE_TEST_ROOT_FILE` yalnız smoke/livecheck compose'unda sabit; varsayılan compose geçirmez, `.env`'den okunmaz; override/`run -e` yolu #126 gibi bilinen sınır. b) Uygulama yalnız repoda özeti sabitlenmiş tek test kökünü kabul eder; özet tutmazsa açılış reddedilir. c) Test CA anahtarı ve imzalama kodu imaja ve `dist-server`'a girmez; secret-scan anahtarı test fixture'ı olarak tanır, imajda ya da hacimde bulursa düşer. d) Test köküne zincirlenen belge `signature_trust=TEST` taşır: audit, imzalayan kartı, onaycı ekranı "TEST KÖKÜ"; `/healthz` ve açılış logu "imza: test kökü etkin". e) Gerçek kök kanıtı yukarıdaki "Kanıt sınırı"dır.
+2. Plan düzeltmeleri: AC23.9/ADR-0016 dayanağı; SigningTime–IssueDate aralığı (−1…+7 gün); yol doğrulaması (CA bayrağı, keyUsage, ad zinciri) → UNTRUSTED; xmldom uyarı/hata → INVALID; imzalayan kişisel veridir (R1 maskeleme, R2, R3); INVALID notu sebebe göre ayrışır; X16 koşulu yalnız varsayılan yığında; kanıt sınırı; PARSE_FAILED satırında da hesaplanan `signature_status` yazılır.
+3. Ek not: `signer_cert_serial` NES'te tek bir gerçek kişiye bağlanabildiği için dolaylı kişisel veridir: `docs/DATA.md`'de listelenir, R2 log yasağı uygulanır, onaycı ekranında gösterilmez.
+
+## Keşif olguları (`dosya:satır`)
+
+### XML alımı
+- `src/server/einvoice/safe-parse.ts:4,60` saxes `SaxesParser({ xmlns: true })`; `:113` `safeParseXml(bytes)`; boyut `MAX_EINVOICE_XML_BYTES` 5 MiB (`src/contracts/documents.ts:170`), derinlik 32 (`:9`), eleman 50 000 (`:12`), öznitelik 256 (`:13`), UTF-8 zorunlu (`:49-57`), DOCTYPE reddi (`:73-75`); kök `Invoice` + UBL ns değilse 415 `NOT_UBL_INVOICE` (`:118-119`). Ağaç ham bayt ya da kanonik biçim tutmaz (`:17-25`).
+- Akış: `extract.ts:13` `extractEinvoice` → `safeParseXml` → `mapInvoice`; sonuç `REJECTED | PARSE_FAILED | MAPPED` (`:8-11`); kalıcılaştırma `persist.ts:12`; rota `src/server/documents.ts:134-136`.
+- `src/` içinde imza, `ds:` ya da `UBLExtensions` işleyen kod yok.
+
+### Durum makinesi ve sebepler
+- `QUARANTINE_REASONS` `src/contracts/documents.ts:19-26`; öncelik `docs/PRODUCT.md:48`.
+- XML kapısı `src/server/extraction-gate.ts:14-28`; `src/server/document-store.ts:225-227` (XML nedeni aritmetikten önce; PARSE_FAILED → `insertParseFailed`).
+- `canCorrect` yalnız ARITHMETIC_MISMATCH ve DUPLICATE_CONFLICT (`src/domain/document.ts:188-197`) → yeni sebep CORRECT'siz doğar; tek çıkış DISCARD (`PRODUCT.md:71`).
+- Arayüz: `src/client/screens/desk/einvoice.tsx:46-62` `XmlCauses` audit `after.causes`'tan okur; etiketler `src/client/i18n/{tr,en}/labels.ts:16-30`; açık #81/#84 not sorunları.
+
+### Şema
+- `documents` `src/db/schema-documents.ts:38-190`; `status`/`quarantine_reason` pg enum (`:34-36`); `source` text + CHECK (`:138-173`).
+- Son migration `drizzle/0027_file_purge.sql` (28 dosya). Enum'a değer ekleme deseni ayrı dosyada `ALTER TYPE … ADD VALUE` (`0023:1`).
+
+### İmzasız XML tüketicileri (MISSING etkisi)
+- `scripts/smoke-chain.mjs:8,120-126`: üretim imajında `temel-satis.xml` → EXTRACTED bekler (AC16.7).
+- `scripts/load-xml.mjs:14,63-74,111-115`: şablonu her istekte değiştirir, EXTRACTED bekler (#110).
+- `e2e/einvoice-upload.spec.ts:58,93` (`temel-satis.xml`, `ticari-satis-iskonto.xml`, `synthetic` varyantları).
+- `eval/synthetic/manifest.json:10-26`: XML yalnız oracle'dır, yüklenmez → etkilenmez.
+- Vitest yükleme testleri: `tests/einvoice-upload.test.ts`, `einvoice-ettn.test.ts`, `einvoice-correct.test.ts`, `load-xml.test.ts`, `file-retention-race.test.ts`, `log-privacy.test.ts`, `data-inventory.test.ts`, `smoke.test.ts`.
+- İmzalı fixture'lar: `gib/1_TEMEL_FATURA.xml`, `gib/IHRACAT.xml`, `reject/gib/1_TEMEL_FATURA_ZARF.xml`, `reject/gib/7_UYGULAMA_YANITI_IADE.xml`; geri kalan 27 fixture imzasız.
+
+### Sınırlar ve paketleme
+- `scripts/check-boundaries.mjs:19-28` saf çekirdekte `fs/http/https` yasak; `node:crypto` yakalanmaz (#57) → kripto yalnız `src/server/einvoice/signature/`.
+- `.dockerignore`: `tests/`, `e2e/`, `eval/`, `docs/` imaj bağlamına girmez.
+- `docker-compose.livecheck.yml:16` `ALERT_SUBJECT_TAG: livecheck` (sabit ad deseni); `src/server/env.ts:115` enum doğrulaması.
+- `src/server/app.ts:42-50` `createApp(..., intake: { companyTaxId? })` — güven listesi buradan geçer.
+- `src/server/ops.ts:31-44` `/healthz` ayrıntısı; `src/server/monitor.ts` izleme koşulları.
+- `src/domain/tax-id.ts:8` `maskTaxId`.
+
+### Satır bütçesi (`wc -l`)
+`env.ts` 293 (ön bölme: işletim değişkenleri `env-ops.ts`'e), `pane.tsx` 282 ve `document-store.ts` 275 (dokunulmaz), `schema-documents.ts` 237, `domain/document.ts` 238, `einvoice-upload.test.ts` 266, `monitor.ts` 220, `labels.ts` 224, `PRODUCT.md` 277, `safe-parse.ts` 125, `extract.ts` 25, `persist.ts` 27, `desk/einvoice.tsx` 101.
+
+## Kök listesi (`src/server/einvoice/signature/roots/`, dosya baytlarının SHA-256'sı)
+
+```
+f999dd7ac45a6eb9c213abea68b00d3aef2c50f21ee666784189f8967eac691d  KAMUESHS.crt
+398fe578e3185e7924387a18f18b9de049d65480b79b576014a35ae16e6659bc  KOKSHS.crt
+560ce5016645b9a96000ae3069131a10c18514afd9951b1e15ce5f3a155eb612  KOKSHS.v2.crt
+e4c73430d7a5b50925df43370a0d216e9a79b9d6db8373a0c69eb1cc31c7c52a  KOKSHS.v3.cer
+fb3d224bbc9b70b0d11929865e23d3993145b0d45b0cc54a3b8db0b55cd7c90c  kokshs.v4.crt
+0f41d3bdb0687fd825303974cd052ccaca0a03b4125a2fd4a18f5063512318f3  KOKSHS.V5.crt
+aa466d3b528dc947c7e1dca594c0deb4a1d2b987c119125fcd7435de92a23c60  kokshs.v6.crt
+23044f859844c23a2d082e518627fe8d69f5b21a7f7af30ce204434c4055387d  KOKSHS.V7.crt
+dc2c797ead271a061178fbf554f56a53bdbf8d54727d7c3a885e209a73d52aa8  Kurumsal-s1.crt
+ef0b1afc7fd53aeaea7302155e9c1c5997a0967df50edbf6e6271d3442a45f87  kurumsal-s2.crt
+1da842ec5b0fa6b937d84bf7fa968da166cda61c73d3bbd71626297faee6bfe7  mmeshs-s1.crt
+508e72a7bb212923fb034c3e75299255a0e54fcff4b0c70e3bb33faf633f03c1  mmeshs-s2.crt
+474535093ec3c25aa30f182eafe2f901879d55a881eb524ee80aa5a09f5d8487  mmeshs-s3.crt
+203173df542f993eb46beeb18a7746287351e5bbb293c6fe742a24b701899e64  mobil-s2.crt
+face2150aed7648e979707fc888fcf5fc0a644ebd17c2000215ca57bb1bcc577  mobil-s3.crt
+4df916232899b9ceecef3dab4167a85f0c9487a193e0693acece09700b9b667f  mobil-s4.crt
+ed9a702f0e1d619077ab04a69af9c79f2ee644e835b39f23a48addc83eca28b0  mobil-s5.crt
+5389509e125a7fc9e5c5f43288682904604a779b219120c0c3e5a158ed2e576b  mobilkok-s1.crt
+617a0c024936be638fcb2c88f861f25a90b9e196d91d2f09c53de3a183cb8b51  mobilkok-s2.crt
+ec5add2ae46a2a169fcc04088beea6c3ad92da62beb8100d569560374fe076f4  nemuhur.v1.crt
+ab80f53a37ff7d0ba7baf2026f46e10e59d2ea89db983fa39758697eb25304c2  NESHS.v2.crt
+9e7fe22e887fa8ba40ab0c274e0e39b533d69400cf91ae2baba1f860a56f2215  NESHS.v3.cer
+84f4f64dff20540661165eae45cb03fede2faa503b82437996f00a94218af435  neshs.v4.crt
+13d392f4d66d3635383caee51ddc82141457de2ed6ccf5810b392a5371228609  NESHS.v5.crt
+313874c305c5c071335be7a7404866b1310b5709f6bf80db0e29391fc437bfa7  NESHS.v6.crt
+1df4c49bf6b884e50af324023885e932946d64d1b9eadd55162b5aeb108653da  NESHS.v7.crt
+```
+
+Kökler `~/spendgate-kaynak/imza-20261219/kamusm-kok/`'tan bayt kopyasıyla alınır ve kaynak `SHA256SUMS`'a karşı denetlenir (N-notu, dosya yazım kuralının istisnası; Dilim 15 N12 deseni).
+
+## Commit sırası ve kontrol noktaları
+
+C1 bu dosya → C2 ADR-0016 + `env-ops.ts` ön bölmesi → **■ DUR ve SOR #1** → C3 doğrulayıcı çekirdeği, pinli kökler, `check-trust-roots` → **■ DUR ve SOR #2** → C4 migration'lar 0028/0029, kapı, kalıcılaştırma, arayüz, smoke/load/compose, PRODUCT/RUNBOOK/DATA → `gate-runner` + `adversarial-reviewer` (test koşmaz, #128) → **■ DUR ve SOR #3** → `/slice-finish`.
