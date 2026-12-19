@@ -64,7 +64,7 @@ Bir koşu sırasıyla şunları yapar: yedek (tek anlık görüntü), `build-inf
 
 ### Uyku
 
-Sunucu olan Mac adaptördeyken uyumamalıdır: `sudo pmset -c sleep 0`, ayrıca Ayarlar → Pil → "Ekran kapalıyken otomatik uykuyu engelle". Uyku sırasında nabız kesilir; o sırada gelen Healthchecks alarmı gerçektir. Uyanınca `ops` telafi koşusunu yapar, nabız döner.
+Sunucu olan Mac adaptördeyken uyumamalıdır: `sudo pmset -c sleep 0`, ayrıca Ayarlar → Pil → "Ekran kapalıyken otomatik uykuyu engelle". Uyku sırasında nabız kesilir; o sırada gelen Healthchecks alarmı gerçektir. Uyanınca izleme turu nabzı döndürür. `ops` yalnız uyku günlük slotu (`BACKUP_DAILY_AT`, varsayılan 03:00) aştıysa tek telafi koşusu yapar; aşmadıysa koşu olmaz.
 
 ### Elle yedek ve tatbikat
 
@@ -73,10 +73,12 @@ Sunucu olan Mac adaptördeyken uyumamalıdır: `sudo pmset -c sleep 0`, ayrıca 
 ## Anahtarlar (AC22.3, ADR-0015 §4)
 
 - Sunucuda yalnız age **alıcısı** (açık anahtar, `BACKUP_AGE_RECIPIENT`) durur.
-- **Özel anahtar** USB'dedir (`/Volumes/<USB>/spendgate-backup-identity.txt`, `age-keygen -o` ile üretilir). İkinci kopyası Apple Passwords'tadır. Makineye kopyalanmaz; çözme anahtarı USB'den okur. USB yalnız tatbikatta takılır.
+- **Özel anahtar** X25519'dur. Projenin `age-encryption` kütüphanesiyle bellekte üretildi ve diske hiç yazılmadı. Apple Passwords'te ve kâğıtta durur; iki kopya da alıcıyla eşleşerek sınandı.
+  - Makinede kalıcı kopyası yoktur. Geri yüklemede Passwords'ten yetkisi `700` olan bir `mktemp -d` klasörüne (dosya `600`) yazılır, iş bitince silinir ve silindiği denetlenir.
+  - Homebrew'daki `age-keygen` varsayılan olarak post-quantum kimlik (`age1pq…`) üretir. Yeni anahtar elle üretilecekse `age-keygen -pq=false` kullanılır (#129).
 - **Geri yükleme anahtarı** (kovada yalnız listeleme ve okuma yetkili) Apple Passwords'tadır; `.env`'e girmez, yalnız o kabukta ortam değişkeni olarak verilir.
-- Sunucu anahtarı (`BACKUP_S3_*`) yalnız yazar ve listeler; eski sürümleri kovanın varsayılan Object Lock saklaması (governance, 30 gün) korur.
-- Bilinen sınır: Apple Passwords sunucu olan Mac'in anahtar zincirine de eşitlenir. Tarama anahtar zincirini ve `/Volumes`'u kapsamaz; şifreleme depo tarafını korur, makinenin ele geçirilmesini değil.
+- Sunucu anahtarı (`BACKUP_S3_*`) yalnız yazar ve listeler; eski sürümleri kovanın varsayılan Object Lock saklaması (compliance, 30 gün) korur. Compliance'ta kimse, ana anahtar da, kilidi kısaltamaz. Bedeli: yanlış bir yükleme de 30 gün silinemez.
+- Bilinen sınır: Apple Passwords sunucu olan Mac'in anahtar zincirine de eşitlenir. Tarama anahtar zincirini kapsamaz; şifreleme depo tarafını korur, makinenin ele geçirilmesini değil.
 
 Tarama: `npm run secret-scan [-- --root <dir>] [--env-file <path>] [--no-docker]`. Ağaçta (`node_modules` ve `.git` hariç), ortamda, her konteynerin ortamı ve dosya sisteminde ve her hacimde özel anahtar desenini; `backups/<stamp>`, `backups/ops/<stamp>` ve `var/restore-offsite/<stamp>` düz yedeklerinin içinde ayrıca `.env`'deki gizli değerleri arar. Rapor yalnız yer ve değişken adı basar. Çıkış 0 temiz, 1 bulgu, 2 tarama düştü.
 
@@ -90,8 +92,13 @@ Tarama: `npm run secret-scan [-- --root <dir>] [--env-file <path>] [--no-docker]
    export RESTORE_S3_ENDPOINT=<uç> RESTORE_S3_REGION=<bölge> RESTORE_S3_BUCKET=<kova>
    read -rs RESTORE_S3_ACCESS_KEY_ID && export RESTORE_S3_ACCESS_KEY_ID
    read -rs RESTORE_S3_SECRET_ACCESS_KEY && export RESTORE_S3_SECRET_ACCESS_KEY
-   bash scripts/restore-offsite.sh --identity /Volumes/<USB>/spendgate-backup-identity.txt [--version-id <id>] [--key <nesne adı>]
+   umask 077; D="$(mktemp -d)"; chmod 700 "$D"
+   read -rs K && printf '%s\n' "$K" > "$D/identity.txt"; unset K   # Passwords'ten yapıştır
+   bash scripts/restore-offsite.sh --identity "$D/identity.txt" [--version-id <id>] [--key <nesne adı>]
+   rm -P "$D/identity.txt"; rmdir "$D"; test ! -e "$D" && echo "identity removed"
    ```
+
+   Değerler ekrana yansımaz. Anahtar kimliği 25, anahtar en az 31, özel anahtar 74 karakterdir (`AGE-SECRET-KEY-1…`); uzunluk tutmuyorsa yapıştırma eksiktir. Stok `age` çözerken "could be decrypted by a future quantum computer" uyarısı basar. Bu beklenir: alıcı X25519'dur, PQ'ya geçiş #129'dadır.
 
    Nesne `--key` ile seçilir; varsayılanı üretimin adı `spendgate/backup.tar.age`'dir (üretimin `ops`'u her zaman bu adla yazar; livecheck'inki `livecheck/backup.tar.age`). Ad kabuktan miras alınmaz; geçersiz ad hiçbir istekten önce reddedilir. Varsayılan "current" sürümdür; eski bir sürüm `--version-id` ile seçilir (`versionId`'ler `backups/ops/<stamp>.offsite.json`'dadır; budanan kopyanın kaydı da silinir, eski sürümler B2 arayüzünden listelenir). Betik boyutu ve `sha256`'yı nesnenin meta verisiyle karşılaştırır. `backups/ops/OFFSITE-SHA256SUMS` (K1; `RESTORE_OFFSITE_BACKUPS` ile değişir) varsa yalnız o kabın satırını `shasum -a 256 -c` ile denetler. "no line" hatası, "current" sürümün yüklemesi sonradan doğrulanamamış bir koşudan geldiğini gösterir (ADR-0015 §4, bilinen sınır 8): önceki sürüm `--version-id` ile seçilir ya da `RESTORE_OFFSITE_BACKUPS=$(mktemp -d)` ile yalnız meta veri denetimi yapılır. Sonra stok `age -d` ile çözer (`brew install age`), tam beş dosyayı açar ve içerideki `SHA256SUMS`'ı doğrular. Çıktı `var/restore-offsite/<stamp>/`'tir. Eksik okuma anahtarı yalnız adıyla bildirilir; hata çıkışı 1'dir ve düz çıktı bırakılmaz.
 2. Betiğin bastığı komut: `bash scripts/restore-drill.sh --from var/restore-offsite/<stamp>`. Tatbikat `spendgate_restore_drill` veritabanına ve `var/storage/restore_drill`'e yükler, manifesti doğrular, migration kapısını ve production paketinin `/healthz`'ini denetler. Veritabanı parolasını `PGPASSWORD`'den, o yoksa `.env`'deki `POSTGRES_PASSWORD`'den okur. `.env` yoksa parola kabukta `read -rs PGPASSWORD && export PGPASSWORD` ile verilir; URL'ye yazılmış parola reddedilir. Sunucu `PG_BASE_URL`'dedir (varsayılan `postgres://localhost:5432`).
@@ -159,7 +166,7 @@ Dilim 24 tatbikatı v2.0.0 `.env`'iyle başlar. Yeni sürüme geçişte `.env`'e
 - `npm run smoke -- --livecheck up [--tls] --ops`, `.env`'den yalnız 13 adı okur: `ALERT_SMTP_HOST`, `ALERT_SMTP_PORT`, `ALERT_SMTP_USER`, `ALERT_SMTP_PASS`, `ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`, `LIVECHECK_HEARTBEAT_URL`, `BACKUP_S3_*` (beş ad) ve `BACKUP_AGE_RECIPIENT`. Biri eksik ya da boşsa hiçbir şey kalkmadan adlar basılır.
   - **Nabız:** `LIVECHECK_HEARTBEAT_URL` ikinci bir Healthchecks denetimidir; yığına `HEARTBEAT_URL` adıyla geçer. Üretimin `HEARTBEAT_URL`'i livecheck'e hiç gitmez, livecheck üretimin denetimini beslemez.
   - **Uyarı konusu (#124):** livecheck'in uyarıları üretimle aynı alıcıya gider ama konu `SpendGate alert [livecheck]: <koşul>`'dur. Etiket `docker-compose.livecheck.yml`'de sabittir (`ALERT_SUBJECT_TAG: livecheck`); başka değer API'yi açılışta durdurur. Varsayılan compose bu adı geçirmez; üretimin konusu etiketsiz kalır.
-  - **Nesne:** livecheck'in `ops`'u aynı kovaya `livecheck/backup.tar.age` adıyla yazar. Ad `docker-compose.livecheck.yml`'de sabittir (#124'teki desen); varsayılan compose `BACKUP_S3_OBJECT_KEY`'i hiç geçirmez, üretim her zaman `spendgate/backup.tar.age`'e yazar ve üretimin "current" sürümü livecheck'ten etkilenmez (inceleme Ö1). `ops` adı hâlâ okuduğu için kendi `docker-compose.override.yml`'niz ya da `docker compose run -e BACKUP_S3_OBJECT_KEY=…` üretimi başka nesneye yöneltebilir; üretimde bu ikisinde ad verilmez (#126). Livecheck nesnesi de kovanın 30 günlük governance kilidine girer; kova alanı kullanır. Geri dönüşü `RESTORE_OFFSITE_BACKUPS=$(mktemp -d) bash scripts/restore-offsite.sh --identity <dosya> --key livecheck/backup.tar.age` ile sınanır. Livecheck'in `OFFSITE-SHA256SUMS`'ı kendi `backups` hacmindedir; makinedeki `backups/ops/OFFSITE-SHA256SUMS` üretimindir ve o satırı taşımaz, boş klasör verilmezse 2. adım "no line" ile durur. `--tls --ops` ile `ops` ancak `root.crt` dışa aktarıldıktan sonra kalkar. `--ops` olmadan livecheck `ALERT_CHANNEL=disabled` ve `BACKUP_OFFSITE=disabled` ile kalkar, `.env` okumaz.
+  - **Nesne:** livecheck'in `ops`'u aynı kovaya `livecheck/backup.tar.age` adıyla yazar. Ad `docker-compose.livecheck.yml`'de sabittir (#124'teki desen); varsayılan compose `BACKUP_S3_OBJECT_KEY`'i hiç geçirmez, üretim her zaman `spendgate/backup.tar.age`'e yazar ve üretimin "current" sürümü livecheck'ten etkilenmez (inceleme Ö1). `ops` adı hâlâ okuduğu için kendi `docker-compose.override.yml`'niz ya da `docker compose run -e BACKUP_S3_OBJECT_KEY=…` üretimi başka nesneye yöneltebilir; üretimde bu ikisinde ad verilmez (#126). Livecheck nesnesi de kovanın 30 günlük compliance kilidine girer; kova alanı kullanır. Geri dönüşü `RESTORE_OFFSITE_BACKUPS=$(mktemp -d) bash scripts/restore-offsite.sh --identity <dosya> --key livecheck/backup.tar.age` ile sınanır. Livecheck'in `OFFSITE-SHA256SUMS`'ı kendi `backups` hacmindedir; makinedeki `backups/ops/OFFSITE-SHA256SUMS` üretimindir ve o satırı taşımaz, boş klasör verilmezse 2. adım "no line" ile durur. `--tls --ops` ile `ops` ancak `root.crt` dışa aktarıldıktan sonra kalkar. `--ops` olmadan livecheck `ALERT_CHANNEL=disabled` ve `BACKUP_OFFSITE=disabled` ile kalkar, `.env` okumaz.
 - Yük: `read -rs LOAD_PASSWORD && export LOAD_PASSWORD`, sonra `npm run load:xml -- --origin <APP_ORIGIN> [--email <adres>] [--count 60] [--per-minute 25]` (varsayılan e-posta livecheck'in yer tutucu FINANCE hesabıdır). FINANCE bu koşuya özel departman, OPERATOR ve 2026-11 zarfını kurar; OPERATOR her seferinde yeni ETTN ve fatura numarasıyla e-Fatura XML'i yükleyip SUBMIT eder. `--tls` ile ayrıca `NODE_EXTRA_CA_CERTS=var/livecheck/root.crt` verilir. Şifre yalnız ortamdan okunur ve basılmaz. Dakikada 30 ve üstü istek atılmadan 2 koduyla reddedilir (#110).
 
 ## İmaj digest'i güncelleme

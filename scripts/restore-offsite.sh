@@ -3,13 +3,14 @@
 #
 #   RESTORE_S3_ENDPOINT=… RESTORE_S3_REGION=… RESTORE_S3_BUCKET=… \
 #   RESTORE_S3_ACCESS_KEY_ID=… RESTORE_S3_SECRET_ACCESS_KEY=… \
-#     bash scripts/restore-offsite.sh --identity /Volumes/<USB>/spendgate-backup-identity.txt \
+#     bash scripts/restore-offsite.sh --identity <700 mktemp dir>/identity.txt \
 #       [--version-id <id>] [--key <object name>]
 #
 # --key picks the object (default spendgate/backup.tar.age, production's; the live check's is
 # livecheck/backup.tar.age, ADR-0015 §4). The download refuses an invalid name before any request.
 # The read-only restore key (Apple Passwords) is set in this shell only, never in .env. The
-# private key is read from the USB where it lies; it is never copied. Steps:
+# private key comes from Apple Passwords into a temporary mode-700 folder (mktemp -d) for this run
+# only and is removed afterwards (RUNBOOK). Steps:
 #   1. download the current version of --key (or --version-id); size and sha256 must match the metadata
 #   2. if backups/ops/OFFSITE-SHA256SUMS exists (ops' own folder, K1), its one line for
 #      <stamp>.tar.age must verify (the other lines' containers are not here, so only that line
@@ -48,7 +49,7 @@ done
 export RESTORE_S3_OBJECT_KEY="$KEY"
 [ -n "$IDENTITY" ] ||
   fail "usage: restore-offsite.sh --identity <file> [--version-id <id>] [--key <object name>]"
-[ -f "$IDENTITY" ] || fail "identity file not found (is the USB mounted?)"
+[ -f "$IDENTITY" ] || fail "identity file not found"
 command -v age >/dev/null || fail "stock age is not installed (brew install age)"
 
 say "1/4 download and metadata check"

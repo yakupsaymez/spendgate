@@ -1,6 +1,7 @@
 # ADR 0014 — TLS Sonlandırıcı Vekil ve Yapılandırılmış İstek Logu
 
 - Durum: Accepted
+- Durum: Kısmen değiştirildi (ADR-0015 §7)
 - Tarih: 2026-12-16
 - Kabul: 2026-12-16, ürün sahibi (`docs/discovery/slice-21.md`, "Ürün sahibi kararları"; plan rev. 2 onayı, rev. 1 incelemesinin 9 maddesi dahil)
 

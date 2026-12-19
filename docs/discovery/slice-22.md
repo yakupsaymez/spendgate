@@ -6,11 +6,11 @@ Keşif 2026-12-17'de `main` (`13bc3fc`) üzerinde, `0 diff` iken yapıldı; `mai
 
 ## Ön koşullar
 
-- **G22.1** KARŞILANDI: Backblaze B2, AB bölgesi, S3 uyumlu arayüz. Sunucu anahtarı yalnız `listFiles` + `writeFiles` taşır ve tek kovaya bağlıdır; geri yükleme anahtarı (`listFiles` + `readFiles`) sunucunun dışında durur. Kova açılırken Object Lock açılır ve varsayılan saklama governance 30 gün olur (K2, B15). Yaşam döngüsünde yalnız `daysFromHidingToDeleting=30` tanımlanır. Uç adresi ve bölge yalnız yapılandırmadan okunur. C5b'de kova, iki anahtar ve yetkiler ölçüldü; başlıksız ilk PUT 400 aldı, `x-amz-checksum-sha256` düzeltmesinden sonra `s3Store.put` B2'de kabul edildi ("C5b — durum", "C5b — düzeltme").
-- **G22.2** KARŞILANDI: araç `age` (X25519). Ürün sahibi `brew install age` ve `age-keygen -o /Volumes/<USB>/spendgate-backup-identity.txt` çalıştırır; `age-keygen -y` çıktısı (`age1…`) `.env`'e `BACKUP_AGE_RECIPIENT` olarak girer. İkinci kopya Apple Passwords'tadır (E1). | KALAN: C9 (anahtar ■ DUR #3'te istenir)
-- **G22.3** KARŞILANDI: `savak.spendgate@gmail.com` hem gönderici hem uyarı adresidir ve yalnız yapılandırmadan okunur (`ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`). Uyarılar ayrı gönderici ayarıyla gider (`ALERT_SMTP_*`); onay e-postaları canlı kontrolde Mailpit'te kalır. C6b'de (2026-12-19) `worker_failing` uyarısı Gmail SMTP'den tek e-posta olarak 13:35'te geldi, konu `SpendGate alert [livecheck]: worker_failing`; aynı arıza için 7 tur boyunca ikinci e-posta gitmedi ("C6b — durum").
+- **G22.1** KARŞILANDI: Backblaze B2, AB bölgesi, S3 uyumlu arayüz. Sunucu anahtarı yalnız `listFiles` + `writeFiles` taşır ve tek kovaya bağlıdır; geri yükleme anahtarı (`listFiles` + `readFiles`) sunucunun dışında durur. Kova açılırken Object Lock açılır ve varsayılan saklama compliance 30 gün olur (K2, B15; plan governance diyordu, kapanış kuralı 2). Yaşam döngüsünde yalnız `daysFromHidingToDeleting=30` tanımlanır. Uç adresi ve bölge yalnız yapılandırmadan okunur. C5b'de kova, iki anahtar ve yetkiler ölçüldü; başlıksız ilk PUT 400 aldı, `x-amz-checksum-sha256` düzeltmesinden sonra `s3Store.put` B2'de kabul edildi ("C5b — durum", "C5b — düzeltme").
+- **G22.2** KARŞILANDI: araç `age` (X25519). Anahtar projenin `age-encryption` kütüphanesiyle bellekte üretildi, diske yazılmadı (planda `age-keygen -o /Volumes/<USB>/…` vardı; USB kullanılmadı). Alıcı (`age1…`) `.env`'e `BACKUP_AGE_RECIPIENT` olarak girdi. Özel anahtar Apple Passwords'te ve kâğıtta durur (E1, "■ DUR #3 — sonuç"). C9'da Passwords'ten `700` geçici klasöre alınan kimlikle stok `age` (`brew install age`, v1.4.0) livecheck yedeğini çözdü; `restore-offsite` ve tatbikat PASS ("C9 — durum").
+- **G22.3** KARŞILANDI: `savak.spendgate@gmail.com` hem gönderici hem uyarı adresidir ve yalnız yapılandırmadan okunur (`ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`). Uyarılar ayrı gönderici ayarıyla gider (`ALERT_SMTP_*`); onay e-postaları canlı kontrolde Mailpit'te kalır. C6b'de (2026-12-19) `worker_failing` uyarısı Gmail SMTP'den tek e-posta olarak 13:35'te geldi, konu `SpendGate alert [livecheck]: worker_failing`; aynı arıza için 7 tur boyunca ikinci e-posta gitmedi ("C6b — durum"). | KALAN: merge sonrası (#131: Gmail 24 saat denetimi, üretimin ilk açılışından en az 24 saat sonra)
 - **G22.4 (isteğe bağlı)** satırı aşağıdadır; betik bu biçimi yakalamaz (#88, #104), yine de yanıtlanır.
-- **G22.4** KARŞILANDI: dış nabız Healthchecks.io; alarm ürün sahibinin kişisel adresine gider (Healthchecks arayüzünde). Süre 5 dk, tolerans 30 dk (B7). C6b'de (2026-12-19) "Savak Live Check" yeşile döndü, iki kez DOWN oldu (son nabız + 35 dk, kişisel adrese e-posta) ve iki kez UP'a döndü; üretim denetimi hiç ping almadı ("C6b — durum").
+- **G22.4** KARŞILANDI: dış nabız Healthchecks.io; alarm ürün sahibinin kişisel adresine gider (Healthchecks arayüzünde). Süre 5 dk, tolerans 30 dk (B7). C6b'de (2026-12-19) "Savak Live Check" yeşile döndü, iki kez DOWN oldu (son nabız + 35 dk, kişisel adrese e-posta) ve iki kez UP'a döndü; üretim denetimi hiç ping almadı ("C6b — durum"). | KALAN: merge sonrası (#131: ilk üretim yüklemesi, varsayılan yığında `./backups/ops`, ilk gece uykusu DOWN/UP ve 03:00 telafi koşusu)
 - **K22.1** KARŞILANDI: yöntem "dump ile manifest aynı anlık görüntüden": kilit → `REPEATABLE READ READ ONLY` → `pg_export_snapshot()` → `pg_dump --snapshot` → aynı işlemde manifest → manifestteki blob listesinden arşiv → COMMIT. ADR-0015 §1. Ölçüm (C3, aşağıda): eski yol yük altında 10/10 düştü, yeni yol 0/10.
 - **K22.2** KARŞILANDI: B2 belgeleri (alıntılar aşağıda): gizleme `writeFiles` ile yapılabilir, sürüm silme `deleteFiles` ister, Object Lock silmeyi ve yaşam döngüsü silmesini durdurur. Belgeler kendi içinde çelişkilidir. C5b'de B2 compliance kovasında ölçüldü: ada göre silme silme işareti koyar, sürüm silme ve bütün yapılandırma değişiklikleri sunucu anahtarıyla 403 alır ("C5b — durum").
 
@@ -1914,6 +1914,47 @@ Kapsam: "C9 — canlı kanıt listesi"nin tamamı ve ürün sahibinin 2026-12-19
   - deney (c).
 - Ekler: yük (K1), tatbikat.
 - `./backups/ops` ve Gmail #131'dedir.
+
+## Devam noktası (/slice-finish öncesi)
+
+- **HEAD:** bu bölümü taşıyan son belge commit'i. Ondan önceki commit'ler:
+  - `a616b5c`: C9 durumu;
+  - `1859c1f`: `restore-offsite` düzeltmesi;
+  - `90291fb`: düşüşün nedeni.
+- **Kapı (son belge değişiklikleri üzerinde, tek başına):** `npm run check` çıkış 0; 1490 geçti, 1 atlandı; `test:replay` 34/34. Ayrıca `check-slice-preconditions` 5 ön koşul, `check-product-refs` 178 kural.
+- **Son belge commit'inin içeriği:**
+  - ADR-0015 Accepted (2026-12-19):
+    - §3 zamanlayıcı ve yük ölçümü;
+    - §4 compliance, PUT başlıkları (`x-amz-checksum-sha256`), `ListBuckets`, K22.2 (a)–(d), tek PUT 5 GB sınırı ve kilit tarihi sınırı;
+    - §4 özel anahtar (bellekte üretim, Passwords + kâğıt, `700` geçici klasör, PQ uyarısı) ve geri dönüş ölçümü (`LC_ALL=C` düzeltmesi, #130 sınırı);
+    - §5 C6b ölçümü.
+  - ADR-0007/0013/0014'e birer `Durum:` satırı: ADR-0015 §1; §2, §8; §7.
+  - PRODUCT X15: `x-amz-checksum-sha256` gönderir, kilit başlığı göndermez.
+  - RUNBOOK:
+    - anahtarlar (USB → Passwords + kâğıt, `-pq=false` notu);
+    - compliance (iki yer);
+    - geri dönüş örneği (geçici kimlik klasörü, uzunluklar, PQ uyarısı cümlesi);
+    - "Uyku" cümlesi (telafi yalnız slot aşıldıysa).
+  - `.env.example`: compliance, özel anahtar Passwords + kâğıt.
+  - CLAUDE.md Commands `restore-offsite` satırı.
+  - `scripts/restore-offsite.sh`: USB yorumları ve "is the USB mounted?" hata eki.
+  - Bu dosyada G22.1 (compliance) ve G22.2 (bellekte üretim, KALAN kapandı); G22.3 ve G22.4'e "KALAN: merge sonrası (#131)".
+- **Açık ve sonra yapılacaklar:**
+  - #131 (merge sonrası): ilk üretim yüklemesi (önce `spendgate_pgdata` tablo başına satır sayısı), varsayılan yığında `./backups/ops`, ilk gece uykusu ve 03:00 telafisi, Gmail 24 saat. Varsayılan yığın `--profile tls` olmadan (K2).
+  - #130 (`bug`): bağ girdisi reddi. Dilim 24'ten önce karar.
+  - `ALERT_EMAIL_TO`: ürün sahibi `.env`'de değiştirir, telefon bildirimini elle sınar.
+  - Kilit bitiş tarihleri: ürün sahibi B2 arayüzünden okur.
+  - Healthchecks "Savak Live Check" Pause'tadır (ürün sahibi).
+- **Docker Hub (#113, `ci.yml:86-99`, değiştirilmedi):** `smoke` işindeki `docker/login-action` adımı iki GitHub Actions sırrı bekler: `DOCKERHUB_USERNAME` (`secrets.DOCKERHUB_USERNAME`, `username`) ve `DOCKERHUB_TOKEN` (`secrets.DOCKERHUB_TOKEN`, iş ortamında `env.DOCKERHUB_TOKEN`, `password`). Adım yalnız `env.DOCKERHUB_TOKEN != ''` iken koşar; sır yoksa atlanır.
+- **PR notları:**
+  - PRODUCT X15 değişti; PR gövdesine "PRODUCT: değişmedi" yazılmaz.
+  - `## Gözlenen tuhaflıklar`: #119, #120, #121, #122, #123, #124, #125, #126, #127, #128, #129, #130 ve takip #131.
+- **Makinede kalanlar (git yok sayar):**
+  - `var/c9/c9-owner.sh` ve `var/c9/c9-probe.mts` (gizli değer yok);
+  - `var/restore-offsite/` boş;
+  - tatbikat hedefleri `spendgate_restore_drill` ve `var/storage/restore_drill` (livecheck yer tutucu verisi);
+  - `spendgate_pgdata` hacmi dokunulmadı.
+- **Sıradaki:** `/slice-finish` yeni oturumda. Canlı kontrol C9'dur; "Canlı kontrol onaylandı mı?" sorusu ürün sahibinindir.
 
 ## Tuhaflıklar
 

@@ -2,6 +2,7 @@
 
 - Durum: Accepted
 - Durum: Kısmen değiştirildi (ADR-0014 §5)
+- Durum: Kısmen değiştirildi (ADR-0015 §2, §8)
 - Tarih: 2026-12-16
 - Kabul: 2026-12-16, ürün sahibi (`docs/discovery/slice-20.md`, "Ürün sahibi kararları"; plan rev. 3 onayı, rev. 1 bulguları 1–13 ve rev. 2 bulguları 1–17 dahil)
 
