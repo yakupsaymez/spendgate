@@ -114,3 +114,11 @@ Kökler `~/spendgate-kaynak/imza-20261219/kamusm-kok/`'tan bayt kopyasıyla alı
 ## Commit sırası ve kontrol noktaları
 
 C1 bu dosya → C2 ADR-0016 + `env-ops.ts` ön bölmesi → **■ DUR ve SOR #1** → C3 doğrulayıcı çekirdeği, pinli kökler, `check-trust-roots` → **■ DUR ve SOR #2** → C4 migration'lar 0028/0029, kapı, kalıcılaştırma, arayüz, smoke/load/compose, PRODUCT/RUNBOOK/DATA → `gate-runner` + `adversarial-reviewer` (test koşmaz, #128) → **■ DUR ve SOR #3** → `/slice-finish`.
+
+## Devam noktası (2026-12-19)
+
+- Yapılan: C1 `d3f53a3` (bu dosya), C2 `32485c3` (`env.ts` → `env-ops.ts` ön bölmesi, davranış değişmedi; ADR-0016 taslağı). İkisinde de pre-commit'teki tam `npm run check` yeşil.
+- **Kontrol noktası #1 ürün sahibince onaylandı.** Oturum burada `npm run handoff -- 23` ile devredildi.
+- Eleştirmen ADR-0016'yı onaylı planla karşılaştırdı. 26 kök özetini indirilen dosyalardan bağımsız hesapladı: yukarıdaki "Kök listesi" ile 26/26 eşleşti.
+- ADR-0016 **Proposed** kalır; kabulü dilimin sonundadır.
+- Sıradaki iş C3: doğrulayıcı çekirdeği (`src/server/einvoice/signature/{verify,chain,ecdsa}.ts`), pinli kökler (`roots/` + `ROOTS.sha256`, kaynak `SHA256SUMS`'a karşı bayt kopyası) ve `scripts/check-trust-roots.mjs`. Önce kırmızı testler: çekirdek düzeyinde `4_KULLANICI_ACMA.xml` → VALID, `1_TEMEL_FATURA.xml` → INVALID, AC23.3/AC23.5, zaman aralığı ve xmldom testleri. Bağımlılıklar `xml-crypto@6.4.0`, `@xmldom/xmldom@0.8.15` (sabit sürüm) C3'te eklenir. Ardından **■ DUR ve SOR #2**.
