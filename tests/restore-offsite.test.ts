@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
@@ -150,6 +150,27 @@ describe("scripts/restore-offsite.sh (B4)", () => {
     expect(readdirSync(join(out, STAMP)).sort()).toEqual([...BACKUP_FILES].sort());
     expect(text).toContain(`bash scripts/restore-drill.sh --from ${join(out, STAMP)}`);
     expect(text).not.toContain("placeholder-read-secret");
+  });
+
+  // C9: the owner's shell is UTF-8, where sort ignores case first and SHA256SUMS sorts last. The
+  // precondition is asserted, so a machine without this locale fails loudly instead of passing.
+  it("passes in a UTF-8 locale whose sort order differs from C (C9, AC22.5)", async () => {
+    const UTF8 = "en_US.UTF-8";
+    const sorted = (lc: string) =>
+      spawnSync("sort", { input: `${BACKUP_FILES.join("\n")}\n`, env: { LC_ALL: lc } })
+        .stdout.toString()
+        .trim();
+    expect(
+      sorted(UTF8),
+      `precondition: sort under ${UTF8} must order the five names differently from C; is the locale installed?`,
+    ).not.toBe(sorted("C"));
+    const { res, out, text } = await run([line(sha256(container), STAMP)], {
+      LANG: UTF8,
+      LC_ALL: UTF8,
+    });
+    expect(res.status, text).toBe(0);
+    expect(text).toContain("4/4 inner SHA256SUMS");
+    expect(readdirSync(join(out, STAMP)).sort()).toEqual([...BACKUP_FILES].sort());
   });
 
   it("runs without a local OFFSITE-SHA256SUMS (the machine is gone) on the metadata check", async () => {

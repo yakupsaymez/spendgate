@@ -79,7 +79,8 @@ say "3/4 decrypt with stock age, unpack the five files"
 WORK="$(mktemp -d "$OUT/.$STAMP.partial-XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 age -d -i "$IDENTITY" -o "$WORK/backup.tar" "$CONTAINER" || fail "age could not decrypt"
-LISTED="$(tar -tf "$WORK/backup.tar" | sort | tr '\n' ' ')"
+# C9: FILES is in C order; a UTF-8 sort ignores case first and puts SHA256SUMS last.
+LISTED="$(tar -tf "$WORK/backup.tar" | LC_ALL=C sort | tr '\n' ' ')"
 [ "$LISTED" = "$FILES " ] || fail "the container does not hold exactly the five backup files"
 mkdir "$WORK/out"
 tar -xf "$WORK/backup.tar" -C "$WORK/out"
