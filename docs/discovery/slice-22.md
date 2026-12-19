@@ -8,9 +8,9 @@ Keşif 2026-12-17'de `main` (`13bc3fc`) üzerinde, `0 diff` iken yapıldı; `mai
 
 - **G22.1** KARŞILANDI: Backblaze B2, AB bölgesi, S3 uyumlu arayüz. Sunucu anahtarı yalnız `listFiles` + `writeFiles` taşır ve tek kovaya bağlıdır; geri yükleme anahtarı (`listFiles` + `readFiles`) sunucunun dışında durur. Kova açılırken Object Lock açılır ve varsayılan saklama governance 30 gün olur (K2, B15). Yaşam döngüsünde yalnız `daysFromHidingToDeleting=30` tanımlanır. Uç adresi ve bölge yalnız yapılandırmadan okunur. C5b'de kova, iki anahtar ve yetkiler ölçüldü; başlıksız ilk PUT 400 aldı, `x-amz-checksum-sha256` düzeltmesinden sonra `s3Store.put` B2'de kabul edildi ("C5b — durum", "C5b — düzeltme").
 - **G22.2** KARŞILANDI: araç `age` (X25519). Ürün sahibi `brew install age` ve `age-keygen -o /Volumes/<USB>/spendgate-backup-identity.txt` çalıştırır; `age-keygen -y` çıktısı (`age1…`) `.env`'e `BACKUP_AGE_RECIPIENT` olarak girer. İkinci kopya Apple Passwords'tadır (E1). | KALAN: C9 (anahtar ■ DUR #3'te istenir)
-- **G22.3** KARŞILANDI: `savak.spendgate@gmail.com` hem gönderici hem uyarı adresidir ve yalnız yapılandırmadan okunur (`ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`). Uyarılar ayrı gönderici ayarıyla gider (`ALERT_SMTP_*`); onay e-postaları canlı kontrolde Mailpit'te kalır. | KALAN: C6b canlı ölçümü, `gate-runner` + `adversarial-reviewer` sonrası (uygulama parolası ■ DUR #3'te `.env`'e girer)
+- **G22.3** KARŞILANDI: `savak.spendgate@gmail.com` hem gönderici hem uyarı adresidir ve yalnız yapılandırmadan okunur (`ALERT_SMTP_FROM`, `ALERT_EMAIL_TO`). Uyarılar ayrı gönderici ayarıyla gider (`ALERT_SMTP_*`); onay e-postaları canlı kontrolde Mailpit'te kalır. C6b'de (2026-12-19) `worker_failing` uyarısı Gmail SMTP'den tek e-posta olarak 13:35'te geldi, konu `SpendGate alert [livecheck]: worker_failing`; aynı arıza için 7 tur boyunca ikinci e-posta gitmedi ("C6b — durum").
 - **G22.4 (isteğe bağlı)** satırı aşağıdadır; betik bu biçimi yakalamaz (#88, #104), yine de yanıtlanır.
-- **G22.4** KARŞILANDI: dış nabız Healthchecks.io; alarm ürün sahibinin kişisel adresine gider (Healthchecks arayüzünde). Süre 5 dk, tolerans 30 dk (B7). | KALAN: C6b canlı ölçümü, `gate-runner` + `adversarial-reviewer` sonrası (`HEARTBEAT_URL` ■ DUR #3'te `.env`'e girer)
+- **G22.4** KARŞILANDI: dış nabız Healthchecks.io; alarm ürün sahibinin kişisel adresine gider (Healthchecks arayüzünde). Süre 5 dk, tolerans 30 dk (B7). C6b'de (2026-12-19) "Savak Live Check" yeşile döndü, iki kez DOWN oldu (son nabız + 35 dk, kişisel adrese e-posta) ve iki kez UP'a döndü; üretim denetimi hiç ping almadı ("C6b — durum").
 - **K22.1** KARŞILANDI: yöntem "dump ile manifest aynı anlık görüntüden": kilit → `REPEATABLE READ READ ONLY` → `pg_export_snapshot()` → `pg_dump --snapshot` → aynı işlemde manifest → manifestteki blob listesinden arşiv → COMMIT. ADR-0015 §1. Ölçüm (C3, aşağıda): eski yol yük altında 10/10 düştü, yeni yol 0/10.
 - **K22.2** KARŞILANDI: B2 belgeleri (alıntılar aşağıda): gizleme `writeFiles` ile yapılabilir, sürüm silme `deleteFiles` ister, Object Lock silmeyi ve yaşam döngüsü silmesini durdurur. Belgeler kendi içinde çelişkilidir. C5b'de B2 compliance kovasında ölçüldü: ada göre silme silme işareti koyar, sürüm silme ve bütün yapılandırma değişiklikleri sunucu anahtarıyla 403 alır ("C5b — durum").
 
@@ -1497,6 +1497,64 @@ Kapanış kuralı 1: canlıda düşen AC'nin yalnız bu düzeltmesi. Öncesinde 
 ### C6b'den sonra
 
 C6b durumu commit'lenir ve G22.4'ün KALAN'ı kapanır. Sonra C9 (geri yükleme anahtarı ve özel anahtar gerektiren adımlar ürün sahibine kopyalanabilir komutlarla verilir, uzunluk korumalı), son belge commit'i, `/slice-finish`.
+
+## C6b — durum (2026-12-19, saatler +03)
+
+**Değişiklik (ürün sahibi kararı, 2026-12-19):** 6. adımda yığın indirilmedi. Yalnız `api` ve `ops` durduruldu (`docker compose -p spendgate-livecheck stop api ops`). Alarm gelince ikisi yeniden başlatıldı. Yığın C9'a kadar açık kalır; Gmail 24 saat denetimi ve uyku testi bu yığında yapılır. Bu, "C6b adımları" 7. maddedeki notun kararıdır.
+
+Koşulan komutlar gizli değer basmadı. `api`/`ops` logları dosyaya alınıp `hc-ping`, `healthchecks.io`, `age1…`, `AGE-SECRET`, `backblazeb2.com` desenleriyle tarandı: 0 eşleşme. `check` ve `test:e2e` bu sırada koşmadı (E5).
+
+### 1. Ön denetim (13:19:04)
+
+- `-p spendgate` ve `-p spendgate-livecheck`: konteyner yok. Port 3200 boş. `vitest`/`playwright` süreci yok.
+
+### 2. Kalkış (13:19:10 → 13:20:34)
+
+- `npm run smoke -- --livecheck up --ops` çıkış 0. **Kalkış zamanı: 2026-12-19 13:20:34 (+03).**
+- `/healthz`: `{"status":"ok","db":true,"storage":true,"heartbeat":"configured","alerts":"configured","offsite":"configured"}`.
+- API açılış logu: `external heartbeat: configured` (`none` yok).
+
+### 3. İlk gerçek yükleme (13:20:33 → 13:20:34)
+
+- `ops.start offsite:"enabled"` → `ops.cert status:"unconfigured"` → adımlar `backup`, `build-info`, `verify`, `encrypt`, `upload` (10:20:33.267Z → 10:20:34.878Z), `prune`, `mark`, `clean` → `ops.retention` (0/0/0/0) → `ops.run status:"ok"` → `ops.heartbeat record:"healthy" sent:true` (10:20:34.897Z).
+- Hacim (`/app/backups`): `20261219T102033Z/`, `20261219T102033Z.result.json` (`{"status":"ok","offsite":"configured"}`), `20261219T102033Z.offsite.json`, `OFFSITE-SHA256SUMS` (`42edc273…f7036  20261219T102033Z.tar.age`).
+- `offsite.json`: anahtar `livecheck/backup.tar.age`, `versionId …u01797675633764`, 102616 bayt, SHA-256 `OFFSITE-SHA256SUMS` ile aynı.
+- B2 sürüm listesi (yalnız sunucu anahtarı, `tsx --env-file=.env`, depo dışı betik `c6b-list.mts`, projenin `s3Store.listVersions`'ı; ortamda `RESTORE_S3_*` yok):
+  - `livecheck/backup.tar.age`: 1 sürüm, `…u01797675633764`, 102616 bayt, latest.
+  - `spendgate/backup.tar.age`: 0 sürüm. Üretimin adı oluşmadı.
+
+### 4. Nabız yeşil
+
+- **Gözlem (ürün sahibi):** "Savak Live Check" yeşil; üretim denetimi gri, "last ping never".
+
+### 5. `worker_failing` (13:30:02 → 14:15:33)
+
+- 13:30:02 `stop postgres`.
+- 13:30:33 ilk izleme turu: `monitor tour failed input:"dead_letters" err:"DrizzleQueryError <- Error code=ENOTFOUND"`. Tur başarısız sayıldı, nabız atılmadı (`monitor.ts:107-111`, `shouldBeat` `tourFailed`). Son nabız 13:25:33'teki turdur.
+- 13:35:33 `monitor conditions active:"worker_failing"` (durdurmadan 5 dk 31 sn sonra). `monitor alert failed` yok.
+- **Gözlem (ürün sahibi):** `savak.spendgate@gmail.com` kutusuna tek e-posta, 13:35. Konu harfi harfine `SpendGate alert [livecheck]: worker_failing` (#124 doğru). Gövde: `Condition: worker_failing / Count: 5 / At: 2026-12-19T10:35:33.214Z / See docs/RUNBOOK.md for how to close it.` Telefonda bildirim sesi yoktu; e-posta kutuda görüldü.
+- 13:40:33'ten 14:10:33'e 7 tur daha koştu (hepsi yalnız `dead_letters` hatası). İkinci uyarı e-postası gitmedi.
+- **Gözlem (ürün sahibi):** Healthchecks `DOWN | savak-livecheck` 14:00:34, kişisel adrese, "grace time passed", son ping 35 dk önce (Success).
+  - Değerlendirme: K3'e uygun (ADR-0015 §5, "nabız yalnız aktif koşul yokken"). 13:25:33 + 5 dk + 30 dk = 14:00:33. Planda bu alarm 6. adımda bekleniyordu. Postgres 35 dakikadan uzun kapalı kaldığı için (ürün sahibinin gözlemi beklenirken) 5. adımda da geldi. Bir AC düşmedi.
+- 14:13:55 `start postgres`. 14:14:33 işçi turu hatasız. 14:15:33 izleme turu: koşul kapandı (`alerts.json` `notified:[]`, `logged.json` `logged:[]`), `health.json` `{"at":"…T11:15:33.261Z","beat":true}`.
+- **Gözlem (ürün sahibi):** `UP | savak-livecheck` 14:15:33, kesinti 14 dk 58 sn, toplam ping 4, "OK, all checks up".
+- İsteğe bağlı yeniden tetikleme (AC22.6) yapılmadı.
+
+### 6. Durdurma alarmı (`api` + `ops`; 14:25:07 → 15:23:37)
+
+- Son nabız 14:20:33 (`health.json` `beat:true`). 14:25:07 `stop api ops` (14:25:33 turundan önce). `postgres` ve `mailpit` açık kaldı.
+- **Gözlem (ürün sahibi):** `DOWN | savak-livecheck` 14:55:36, "Last Ping 35 minutes ago" (son nabız → alarm 35 dk 3 sn).
+- 15:18:36 `start api ops` (gözlem yanıtı geldikten sonra). `/healthz` yine üçü de `configured`. `ops.start offsite:"enabled"`; yedek koşmadı (son başarı 13:20, süresi gelmedi); 15:21:38 `ops.cert unconfigured`.
+- İzleme açılışta yoklamadan hemen sonra bir tur koşar (`monitor.ts:204-218`). 15:23:37 turunda `health.json` `beat:true`; koşul ve uyarı satırı yok.
+- **Gözlem (ürün sahibi):** `UP | savak-livecheck` 15:18:40, "The downtime lasted 23 minutes, 4 seconds", toplam ping 6; denetim yeşil. Değer önce başka bir Claude oturumunun notuyla geldi, ürün sahibi bu oturumda doğruladı.
+
+### Kapanan ve kalan
+
+- **G22.3 ve G22.4'ün KALAN'ları kapandı** (`:11`, `:13`).
+- Yığın `spendgate-livecheck` açık (`--ops`, `--tls` yok). C9'a kadar kalır.
+- **Gmail 24 saat denetimi (B7):** en erken **2026-12-20 13:20:34 (+03)**, C9'da. Gmail güvenlik sayfasında kilit ya da şüpheli giriş uyarısı olmamalı.
+- Telefon bildirimi gelmedi. E-posta teslim edildi; bildirim telefondaki posta uygulamasının işidir, ürünün değil. Bu yüzden issue açılmadı.
+- Sıradaki: C9, son belge commit'i, `/slice-finish`.
 
 ## Tuhaflıklar
 
