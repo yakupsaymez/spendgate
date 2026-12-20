@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createTrustStore, type Trust } from "../src/server/einvoice/signature/chain";
+import type { SignatureTrustClass as Trust } from "../src/domain/einvoice-signature";
+import { createTrustStore } from "../src/server/einvoice/signature/chain";
 import { parseStrict, topLevelSignatures } from "../src/server/einvoice/signature/dom";
 import { isUblInvoice, verifyInvoiceSignature } from "../src/server/einvoice/signature/verify";
 import { type VerifyOptions, verifyEnvelopedXades } from "../src/server/einvoice/signature/xades";

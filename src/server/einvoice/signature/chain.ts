@@ -2,17 +2,11 @@
 // signing time. Intermediates come only from the store, never from the document. Any failure here
 // is UNTRUSTED: the signature itself has already been verified.
 import { X509Certificate } from "node:crypto";
+import type {
+  SignatureTrustClass as Trust,
+  SignatureUntrustedCode as UntrustedCode,
+} from "../../../domain/einvoice-signature";
 import { type CertFacts, certFacts } from "./asn1";
-
-export type Trust = "PRODUCTION" | "TEST";
-
-export type UntrustedCode =
-  | "NO_PATH"
-  | "CERT_TIME"
-  | "NOT_CA"
-  | "PATH_LENGTH"
-  | "KEY_USAGE"
-  | "LEAF_IS_CA";
 
 type StoreCert = {
   cert: X509Certificate;

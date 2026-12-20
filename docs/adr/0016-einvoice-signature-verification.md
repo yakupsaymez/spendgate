@@ -47,7 +47,7 @@ ADR-0001..0015 bu belgede açıkça değiştirilenler dışında aynen geçerlid
 7. **Şema (expand-only).**
    - `0028`: `quarantine_reason` enum'una `SIGNATURE_INVALID` (ayrı migration; `ADD VALUE` aynı işlemde kullanılamaz).
    - `0029`: `signature_status` enum `NOT NULL DEFAULT 'NOT_CHECKED'`; `signer_name` (sertifika konusunun CN'i, `serialNumber` özniteliği çıkarılmış), `signer_id` (konu `serialNumber`: VKN ya da TCKN), `signer_cert_serial` (sertifika seri numarası), `signature_trust` (`PRODUCTION | TEST`).
-   - CHECK: `source <> 'EINVOICE_XML'` ⇒ `NOT_CHECKED` (AC23.9 ve bu ADR); `SIGNATURE_INVALID` ⇒ status ∈ {INVALID, UNTRUSTED, MISSING}; MISSING ve NOT_CHECKED ⇒ imzalayan kolonları ve `signature_trust` null.
+   - CHECK: `source <> 'EINVOICE_XML'` ⇒ `NOT_CHECKED` (AC23.9 ve bu ADR); `SIGNATURE_INVALID` ⇒ status ∈ {INVALID, UNTRUSTED, MISSING}; MISSING ve NOT_CHECKED ⇒ imzalayan kolonları ve `signature_trust` null; `signature_trust` yalnız VALID satırda doludur ve VALID satırda zorunludur (`PRODUCTION | TEST`): güven sınıfı yalnız kurulmuş bir yol için anlamlıdır, INVALID ve UNTRUSTED satırın imzalayan kolonları dolu olabilir ama güveni yoktur.
    - Dilim 23'ten önce alınmış XML satırları `NOT_CHECKED` kalır ve davranışları değişmez (AC23.9).
 8. **İmzalayan kişisel veridir.**
    - NES ile imzalayan gerçek kişide konu `serialNumber` 11 haneli TCKN'dir. `signer_id` PRODUCT R1'e girer: 11 haneyse Masa'da, onaycı ekranında ve e-Fatura önizlemesinde `maskTaxId` ile maskelenir.

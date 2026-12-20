@@ -3,6 +3,7 @@
 // type: the e-Fatura specifics (location, signed root) are in verify.ts.
 import { createHash, X509Certificate } from "node:crypto";
 import { SignedXml } from "xml-crypto";
+import type { SignatureVerdictInput } from "../../../domain/einvoice-signature";
 import {
   C14N_METHODS,
   DIGEST_METHODS,
@@ -12,29 +13,14 @@ import {
   SIGNATURE_METHODS,
 } from "./algorithms";
 import { certFacts } from "./asn1";
-import { type Trust, type TrustStore, type UntrustedCode, validatePath } from "./chain";
+import { type TrustStore, validatePath } from "./chain";
 import { childElements, DS_NS, idCount, XADES_NS } from "./dom";
 
-type InvalidCode =
-  | "PARSER"
-  | "PROFILE"
-  | "WRAPPING"
-  | "SIGNING_TIME"
-  | "SIGNING_CERTIFICATE"
-  | "WEAK_ALGORITHM"
-  | "DIGEST_MISMATCH"
-  | "SIGNATURE_MISMATCH";
-
-type Signer = { name: string | null; id: string | null; certSerial: string };
-
-export type SignatureVerdict =
-  | { status: "MISSING" }
-  | { status: "INVALID"; code: InvalidCode }
-  | ({ status: "UNTRUSTED"; code: UntrustedCode; signer: Signer } & SignedAt)
-  | ({ status: "VALID"; trust: Trust; signer: Signer } & SignedAt);
-
-/** `signingTimeNoOffset`: SigningTime carried no offset and was read as Istanbul time (§1). */
-type SignedAt = { signingTime: Date; signingTimeNoOffset: boolean };
+// The verdict shape and its codes live in the pure domain (ADR-0016 §6); SIGNING_TIME_RANGE is the
+// domain's own check. `signingTimeNoOffset`: SigningTime had no offset, read as Istanbul time (§1).
+export type SignatureVerdict = SignatureVerdictInput;
+type InvalidCode = Extract<SignatureVerdict, { status: "INVALID" }>["code"];
+type Signer = Extract<SignatureVerdict, { status: "VALID" }>["signer"];
 
 export type VerifyOptions = { store: TrustStore; receivedAt: Date };
 
