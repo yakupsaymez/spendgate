@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Container smoke test (AC14.1, AC14.2) and the empty-installation live check. Node built-ins only,
-// so CI runs it without `npm ci`.
+// Container smoke test (AC14.1, AC14.2) and the empty-installation live check. Node built-ins only;
+// the host-only smoke-einvoice.mjs (ADR-0016 §9) needs node_modules, so CI runs `npm ci` first.
 //
 //   node scripts/smoke.mjs                       build, start, seed, run the client, always `down -v`
 //   node scripts/smoke.mjs --client              inside the compose network (docker-compose.smoke.yml)
@@ -137,6 +137,8 @@ async function hostSmoke() {
     // ADR-0015 §4 (C7 part 3): host only, so the in-network client never loads it.
     const offsite = await import("./smoke-offsite.mjs");
     const keys = await offsite.prepareOffsite(stack, env, compose);
+    // ADR-0016 §9: host only too; the client uploads the signed copy compose mounts (AC16.7).
+    (await import("./smoke-einvoice.mjs")).writeSignedEinvoice();
     compose(stack, env, ["up", "--build", "-d"]);
     hostHealthz(stack, env);
     assertMigrated(stack, env);
