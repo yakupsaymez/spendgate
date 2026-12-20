@@ -160,6 +160,20 @@ C1 bu dosya → C2 ADR-0016 + `env-ops.ts` ön bölmesi → **■ DUR ve SOR #1*
 - **Test düzeneği.** Harness `uploadFile`, güvenli ayrıştırıcıdan geçen ve `<ext:ExtensionContent>` taşıyan baytı `signInPlace` ile test köküyle imzalar (yuvanın dışındaki her bayt korunur; SigningTime = IssueDate 10:20 +03:00); `sign: false` imzasız yükler. Baytı ya da özeti karşılaştıran testler (`document-file`, `file-retention-race`, `log-privacy`) önceden imzalayıp `false` geçer. `load-xml.mjs` imzalayıcıyı Node'un tip ayıklamasıyla `tests/` altından içe aktarır (betik repodan koşar, imaja girmez).
 - **Yan bulgu: test imzalayıcısındaki hata.** Belge özeti kök elemandan alınıyordu; `URI=""` bütün belgedir ve kökün dışındaki PI'yi (`xml-stylesheet`) kapsar. `xml-stylesheet.xml` ve `IadeFaturasiOrnegi.xml` bu yüzden `DIGEST_MISMATCH` verdi. Doğrulayıcı doğruydu; imzalayıcı `c14n.process(doc)` ile düzeltildi.
 - **GİB örnekleri ve test PKI.** GİB örneklerinin IssueDate'i 2009–2023; test PKI 2026-01-01'de başlar, bu yüzden harness imzası UNTRUSTED `CERT_TIME` olur ve SIGNATURE_INVALID öne geçer. AC15.3 (IADE → UNSUPPORTED_CONTENT) testinde IssueDate 2026-11-20'ye çekildi; `uzun-tip` audit beklentisine `signature` eklendi.
+- **C commit'i** `809d9c7` (tam `check`: 1573 geçti, 1 atlandı; replay 34).
+
+### Devam noktası (2026-12-20, C sonrası)
+
+- Yapılan: B `76ab088`, C `809d9c7`. Oturum bağlam eşiğine yaklaştığı için devredildi.
+- **Sıradaki: E'nin kalanı (her biri ayrı commit, durmadan):**
+  1. `docker-compose.smoke.yml` ve `docker-compose.livecheck.yml`: `api` ortamına `SIGNATURE_TEST_ROOT_FILE: /app/signature-test-root.pem`, `volumes: !override` listesine `./tests/fixtures/einvoice/signing/test-root.pem:/app/signature-test-root.pem:ro`. Varsayılan compose ve `scripts/livecheck-env.mjs` adı geçirmez (`tests/smoke.test.ts` / compose testi ile kanıtlanır).
+  2. Smoke zinciri (AC16.7): `scripts/smoke-chain.mjs` `/smoke/einvoice.xml`'i olduğu gibi yükler; `docker-compose.smoke.yml` `smoke` servisi şu an imzasız `temel-satis.xml`'i bağlıyor → MISSING olur. Plan: `scripts/smoke.mjs` (host) `signInPlace` ile (Node tip ayıklaması, `load-xml.mjs` deseni) `var/smoke/einvoice.xml` üretir, compose onu bağlar. Smoke konteyneri `/app/node_modules`'a erişemediği için imza konteynerde değil, host'ta atılır.
+  3. `/healthz` `signature: "production" | "test-root"` (`src/server/ops.ts` `HealthDetail`, `healthDetail(env)`; ADR-0015 §6 sabit değer deseni).
+  4. İzleme koşulu `signature_test_root`: test kökü etkin **ve** `ALERT_SUBJECT_TAG` yok (`src/server/monitor.ts`, `src/domain/monitor.ts`).
+  5. secret-scan: `tests/fixtures/einvoice/signing/test-leaf-*.key` "test fixture" olarak tanınır; imajda ya da hacimlerde bulunursa düşer.
+  6. E2E (`e2e/einvoice-upload.spec.ts`) XML yüklemeleri imzalanmalı; Playwright sunucusu `SIGNATURE_TEST_ROOT_FILE` ile başlamalı (`playwright.config.ts` webServer env).
+- Sonra F (PRODUCT kuralları ADR/AC referansıyla, RUNBOOK: kök listesi bakımı ve test kökü sınırı #126 deseni, DATA), ardından **D'den önce Eşik v4 ASCII taslağı sunulur ve durulur** (ürün sahibi kararı 2). Sonra `gate-runner` + `adversarial-reviewer` → ■ DUR ve SOR #3.
+- `npm run smoke` CI'da beşinci zorunlu iştir: E1–E2 bitmeden PR açılmaz (zaten canlı kontrol onayı gerekir).
 - **Dikkat:** migration'lar henüz `spendgate_dev`'e uygulanmadı. ADR-0006 provası `/slice-finish` 4a'da yapılır. O zamana kadar 0028/0029 serbestçe değiştirilebilir, sonrasında yalnız yeni migration ile.
 
 ## C3 — doğrulayıcı çekirdeği (2026-12-20)
