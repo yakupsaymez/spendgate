@@ -7,6 +7,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
 import { freshEttn, withKeys } from "../tests/fixtures/einvoice/keys";
+import { signInPlace } from "../tests/fixtures/einvoice/signing/sign";
 import { VARIANTS, variantXml } from "../tests/fixtures/einvoice/synthetic";
 import { openDepartment, openEnvelope, resetDocuments } from "./support/db";
 import {
@@ -24,10 +25,11 @@ test.beforeAll(resetDocuments);
 const FIXTURES = join(process.cwd(), "tests/fixtures/einvoice");
 const en = DICTIONARIES.en;
 const e = tr.documents.einvoice;
+/** ADR-0016 §9: every upload is signed with the test root the API server trusts. */
 const xmlFile = (name: string, text = readFileSync(join(FIXTURES, name), "utf8")) => ({
   name: name.split("/").pop() as string,
   mimeType: "application/xml",
-  buffer: Buffer.from(text),
+  buffer: Buffer.from(signInPlace(text)),
 });
 
 /** XML is never rendered: no iframe, object or img inside the file pane. */
@@ -207,7 +209,11 @@ test("AC16.1: an ETTN twin of the live temel-satis is DUPLICATE_CONFLICT with th
 
 test("UNSUPPORTED_CONTENT XML shows the raw cause and offers only DISCARD", async ({ page }) => {
   await login(page, E2E_OPERATOR);
-  const file = xmlFile("gib/IadeFaturasiOrnegi.xml");
+  // ADR-0016 §1: the test PKI starts on 2026-01-01; signed on the 2009 IssueDate the signature
+  // would be UNTRUSTED (CERT_TIME), which outranks UNSUPPORTED_CONTENT. Redated in memory only.
+  const iade = readFileSync(join(FIXTURES, "gib/IadeFaturasiOrnegi.xml"), "utf8");
+  const redated = iade.replace("<cbc:IssueDate>2009-01-09<", "<cbc:IssueDate>2026-11-20<");
+  const file = xmlFile("gib/IadeFaturasiOrnegi.xml", redated);
   await upload(page, file.name, "Operations", file);
   const pane = sheet(page);
   await expectStatus(pane, "QUARANTINED", "UNSUPPORTED_CONTENT");

@@ -70,6 +70,8 @@ export default defineConfig({
         APP_ORIGIN: `http://localhost:${WEB_PORT}`,
         TRUST_PROXY: "false",
         SMTP_HOST: "",
+        // ADR-0016 §9: specs sign their e-Fatura XML with the repository's test root.
+        SIGNATURE_TEST_ROOT_FILE: "tests/fixtures/einvoice/signing/test-root.pem",
       },
     },
     {
