@@ -161,6 +161,35 @@ describe("ADR-0016 §4 — priority and where the verdict is written", () => {
   });
 });
 
+// Review finding (DUR #3, fix 2): a document that maps but fails the extraction contract reached
+// PARSE_FAILED without `after.signature`, so a tampered one showed the STRUCTURE note and no code.
+describe("ADR-0016 §4 — after.signature on the contract PARSE_FAILED path (SG4)", () => {
+  /** Maps (map.ts only trims the date) but fails `invoiceDate: z.iso.date()`. */
+  const impossibleDate = () =>
+    fresh().replace("<cbc:IssueDate>2026-11-20<", "<cbc:IssueDate>2026-02-30<");
+  // The signer derives SigningTime from IssueDate; an impossible one would be INVALID by itself.
+  const signingTime = "2026-11-20T10:20:00+03:00";
+
+  it("a signed document is PARSE_FAILED with its verdict written and audited", async () => {
+    const { doc, after } = await upload(impossibleDate(), { signingTime });
+    expect(doc).toMatchObject({
+      quarantineReason: "PARSE_FAILED",
+      signatureStatus: "VALID",
+      signatureTrust: "TEST",
+    });
+    expect(after.signature).toEqual({ status: "VALID", trust: "TEST", causes: [] });
+  });
+
+  it("a tampered one keeps DIGEST_MISMATCH and the TAMPERED note on the detail", async () => {
+    const tamper: [string, string] = ["1950.15", "1950.16"];
+    const { doc, after } = await upload(impossibleDate(), { signingTime, tamper });
+    expect(doc).toMatchObject({ quarantineReason: "PARSE_FAILED", signatureStatus: "INVALID" });
+    expect(after.signature).toEqual({ status: "INVALID", causes: ["DIGEST_MISMATCH"] });
+    const detail = (await s.detail(doc.id)) as unknown as { signature: unknown };
+    expect(detail.signature).toMatchObject({ noteGroup: "TAMPERED", causes: ["DIGEST_MISMATCH"] });
+  });
+});
+
 describe("AC23.9 — the LLM path is NOT_CHECKED", () => {
   it("a PDF row carries no signature", async () => {
     const pdf = new File(["%PDF-1.4 imza yok"], `imza-pdf-${seq}.pdf`, { type: "application/pdf" });

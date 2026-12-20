@@ -69,8 +69,12 @@ export type XmlVerdict = {
 };
 const UPLOADED = { status: "UPLOADED", quarantineReason: null };
 
+/** ADR-0016 §4: every XML row's audit carries `after.signature`, PARSE_FAILED included (SG4). */
+const signatureAfter = (xml: XmlVerdict | undefined) =>
+  xml?.signature ? { signature: xml.signature.audit } : {};
+
 const xmlAfter = (xml: XmlVerdict | undefined) => ({
-  ...(xml?.signature ? { signature: xml.signature.audit } : {}),
+  ...signatureAfter(xml),
   ...(xml && xml.causes.length > 0 ? { causes: xml.causes } : {}),
   ...(xml && xml.zeroCharges > 0 ? { zeroCharges: xml.zeroCharges } : {}),
   ...(xml && xml.lineTaxMissing.length > 0 ? { lineTaxMissing: xml.lineTaxMissing } : {}),
@@ -180,7 +184,9 @@ export async function persistExtraction(
 ): Promise<Persisted> {
   // ADR-0010 §11: an XML cause is UNSUPPORTED_CONTENT, ahead of the arithmetic gate.
   const gate = gateExtraction(result, xml?.causes.length ?? 0);
-  if (gate.kind === "PARSE_FAILED") return insertParseFailed(db, base, { cause: gate.cause });
+  const parseFailed = (cause: string) =>
+    insertParseFailed(db, base, { cause, ...signatureAfter(xml) });
+  if (gate.kind === "PARSE_FAILED") return parseFailed(gate.cause);
   const { data, contentReason, lines } = gate;
   const invoiceNoNormalized = normalizeInvoiceNo(data.invoiceNo);
   try {
@@ -232,6 +238,6 @@ export async function persistExtraction(
     log("error", "extraction persist rejected; quarantining as PARSE_FAILED", {
       err: describeError(err),
     });
-    return insertParseFailed(db, base, { cause: "PERSIST_REJECTED" });
+    return parseFailed("PERSIST_REJECTED");
   }
 }

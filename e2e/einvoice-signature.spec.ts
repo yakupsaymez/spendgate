@@ -24,11 +24,18 @@ test.beforeAll(resetDocuments);
 
 const TEMEL = readFileSync(join(process.cwd(), "tests/fixtures/einvoice/temel-satis.xml"), "utf8");
 let seq = 0;
-/** temel-satis with its own keys; signed with the test root unless `sign` is false. */
-function xml(sign: SignOptions | false = {}, tamper?: [string, string]) {
+/**
+ * temel-satis with its own keys, `edit` applied before signing; signed with the test root unless
+ * `sign` is false; `tamper` replaces text after signing.
+ */
+function xml(
+  sign: SignOptions | false = {},
+  tamper?: [string, string],
+  edit: (text: string) => string = (t) => t,
+) {
   seq += 1;
   const invoiceNo = `SGF2026002320${String(seq).padStart(3, "0")}`;
-  const text = withKeys(TEMEL, { invoiceNo, ettn: freshEttn() });
+  const text = edit(withKeys(TEMEL, { invoiceNo, ettn: freshEttn() }));
   const signed = sign === false ? text : signInPlace(text, sign);
   const bytes = tamper ? signed.replace(tamper[0], tamper[1]) : signed;
   return {
@@ -156,4 +163,29 @@ test("TAMPERED: a byte changed after signing shows the note and the raw code", a
     "DIGEST_MISMATCH",
   );
   await expect(term(info(pane), "İmza")).toHaveText("Kurcalanmış");
+});
+
+// DUR #3 fix 2 (SG4): a tampered document that also fails the extraction contract is PARSE_FAILED,
+// which outranks SIGNATURE_INVALID. Owner decision: the gate shows both notes (two problems).
+test("PARSE_FAILED and TAMPERED: the reason note and the signature note together, with the code", async ({
+  page,
+}) => {
+  await login(page, E2E_OPERATOR);
+  const impossibleDate = (t: string) =>
+    t.replace("<cbc:IssueDate>2026-11-20<", "<cbc:IssueDate>2026-02-30<");
+  const file = xml(
+    { signingTime: "2026-11-20T10:20:00+03:00" },
+    ["1950.15", "1950.16"],
+    impossibleDate,
+  );
+  await upload(page, file.name, "Operations", file);
+  const pane = sheet(page);
+  await expectStatus(pane, "QUARANTINED", "PARSE_FAILED");
+  await expect(gate(pane)).toContainText(tr.labels.reason.PARSE_FAILED.note);
+  await expect(gate(pane)).toContainText(
+    `İmzadan sonra belgenin içeriği değişmiş: özet ya da imza değeri tutmuyor. ${DISCARD_ONLY} ${NO_REVOCATION}`,
+  );
+  await expect(gate(pane).getByRole("list", { name: "İmza ayrıntı kodları" })).toContainText(
+    "DIGEST_MISMATCH",
+  );
 });
