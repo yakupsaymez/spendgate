@@ -19,11 +19,24 @@ export const LIVE_STATUSES = ["EXTRACTED", "RESERVED", "EXPIRED", "POSTED"] as c
 // Listed in priority order: the first matching reason wins.
 export const QUARANTINE_REASONS = [
   "PARSE_FAILED",
+  "SIGNATURE_INVALID",
   "UNSUPPORTED_CONTENT",
   "ARITHMETIC_MISMATCH",
   "DUPLICATE_CONFLICT",
 ] as const;
 export type QuarantineReason = (typeof QUARANTINE_REASONS)[number];
+
+/** ADR-0016 §4: NOT_CHECKED for every non-XML row and for XML taken before Slice 23 (AC23.9). */
+export const SIGNATURE_STATUSES = [
+  "NOT_CHECKED",
+  "VALID",
+  "INVALID",
+  "UNTRUSTED",
+  "MISSING",
+] as const;
+/** ADR-0016 §9: TEST only for a chain to the repository test root. */
+export const SIGNATURE_TRUSTS = ["PRODUCTION", "TEST"] as const;
+export type SignatureTrust = (typeof SIGNATURE_TRUSTS)[number];
 
 export const AUDIT_EVENTS = [
   "EXTRACTED",

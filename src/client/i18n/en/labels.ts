@@ -17,6 +17,10 @@ export const labels: typeof tr = {
       label: "Could not be read",
       note: "The AI read no fields from this document. It cannot be corrected; discard it and upload a legible copy.",
     },
+    SIGNATURE_INVALID: {
+      label: "Signature not verified",
+      note: "The e-Fatura's seal signature is missing, broken or does not chain to a trusted root. It cannot be corrected; discard only. Revocation was not checked.",
+    },
     UNSUPPORTED_CONTENT: {
       label: "Unsupported content",
       note: "Non-TRY currency, an unsupported VAT rate or an unsupported withholding ratio. It cannot be corrected; discard only.",

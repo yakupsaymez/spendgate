@@ -24,6 +24,7 @@ const NOT_PERSONAL = new Set([
   "documents.source",
   "documents.einvoice_profile",
   "documents.einvoice_type",
+  "documents.signature_trust",
 ]);
 
 function textColumns(): string[] {

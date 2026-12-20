@@ -63,6 +63,12 @@ const SHAPES: Record<Exclude<DocumentStatus, "QUARANTINED"> | QuarantineReason, 
     </>
   ),
   PARSE_FAILED: <path d="M1.5 7h2.5l1.5-4 3 8 1.5-4h2.5" />,
+  SIGNATURE_INVALID: (
+    <>
+      <circle cx="7" cy="5.5" r="3.75" />
+      <path d="M4.75 8.5l-1 4 3.25-1.75 3.25 1.75-1-4M5.5 4l3 3M8.5 4l-3 3" />
+    </>
+  ),
 };
 
 /** A quarantined document is drawn by its reason; every other status by its own shape. */

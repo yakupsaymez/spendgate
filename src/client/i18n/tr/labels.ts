@@ -27,6 +27,10 @@ export const labels = {
       label: "Okunamadı",
       note: "AI bu belgeden alan okuyamadı. Düzeltilemez; elden çıkarıp okunaklı bir kopyasını yükleyin.",
     },
+    SIGNATURE_INVALID: {
+      label: "İmza doğrulanamadı",
+      note: "e-Fatura'nın mali mühür imzası eksik, bozuk ya da güvenilen bir köke bağlanmıyor. Düzeltilemez; yalnız elden çıkarılır. İptal durumu denetlenmedi.",
+    },
     UNSUPPORTED_CONTENT: {
       label: "Desteklenmeyen içerik",
       note: "TRY dışı para birimi, desteklenmeyen KDV oranı veya desteklenmeyen tevkifat oranı var. Düzeltilemez; yalnız elden çıkarılır.",
