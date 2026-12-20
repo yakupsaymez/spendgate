@@ -14,7 +14,7 @@ ADR-0001..0015 bu belgede açıkça değiştirilenler dışında aynen geçerlid
 ## Karar
 
 1. **Doğrulama zamanı imza anıdır (`xades:SigningTime`).**
-   - SigningTime imzalı özelliktir (SignedProperties referansıyla kapsanır). Yoksa ya da okunamıyorsa **INVALID**.
+   - SigningTime imzalı özelliktir (SignedProperties referansıyla kapsanır). Yoksa ya da okunamıyorsa **INVALID**. Okunabilir olan, saat dilimi ofseti (`Z` ya da `±hh:mm`) açıkça yazılmış `xsd:dateTime`'dır; ofsetsiz bir zaman tek bir ana karşılık gelmez ve INVALID'dir (GİB örneklerinin tamamı ofset taşır).
    - SigningTime alım anından en çok 5 dakika ileride olabilir; daha ilerisi INVALID.
    - Europe/Istanbul takvim gününe göre `IssueDate − 1 gün ≤ SigningTime ≤ IssueDate + 7 gün`; aksi INVALID (`SIGNING_TIME_RANGE`). Gerekçe: VUK 231/5 faturayı teslimden en geç 7 gün içinde düzenletir ve imza düzenlemede atılır; −1 gün saat dilimi ve gece yarısı payıdır. GİB örneklerinde fark 0 gündür. Sonuç: SigningTime yalnız imzalayanın beyanıdır, ama geriye tarihlenmiş bir imza eski bir fatura tarihi de ister ve o tarih zarf ve dönem kapısına takılır.
    - Zincirin her halkası SigningTime anında geçerli olmalıdır. Bugün süresi dolmuş kök ve alt kökler listede kalır (Mali Mühür ESHS S2 2026-12-07'de doldu; o tarihten önce atılmış imzalar geçerli kalır).
@@ -41,7 +41,8 @@ ADR-0001..0015 bu belgede açıkça değiştirilenler dışında aynen geçerlid
    - Belgede tam bir `ds:Signature` bulunur ve yeri sabittir: `Invoice/UBLExtensions/UBLExtension/ExtensionContent/Signature`.
    - SignedInfo tam iki referans taşır: `URI=""` (yalnız `enveloped-signature`, isteğe bağlı olarak ardından tek bir C14N transformu) ve `Type=…#SignedProperties` olan `#Id` (Id belgede tektir ve aynı imzanın `QualifyingProperties/SignedProperties` elemanıdır).
    - Doğrulamadan sonra `getSignedReferences()`'ın belge referansı yeniden ayrıştırılır; kökü UBL ad alanında `Invoice` olmalıdır. Uygulama yalnız güvenli ayrıştırıcının ağacını okur; ikisi aynı baytlardan ve aynı köke bağlıdır.
-   - `SigningCertificate` CertDigest ve IssuerSerial KeyInfo yaprağıyla eşleşir. Doğrulamaya anahtar olarak yalnız bu yaprak verilir; kütüphanenin KeyInfo'dan anahtar çekmesi kapalıdır.
+   - `SigningCertificate` CertDigest ve IssuerSerial KeyInfo yaprağıyla eşleşir. Doğrulamaya anahtar olarak yalnız bu yaprak verilir; kütüphanenin KeyInfo'dan anahtar çekmesi kapalıdır. CertDigest yaprağı bayt düzeyinde bağlar; IssuerSerial'den yalnız seri numarası karşılaştırılır, çünkü düzenleyen adı farklı DN yazımlarıyla gelir (GİB: `CN=…, C=TR`). Yaprak, imza yöntemiyle aynı anahtar türünü taşımalıdır (RSA ↔ `rsa-*`, EC ↔ `ecdsa-*`).
+   - Yaprakta keyUsage uzantısı hiç yoksa yol UNTRUSTED'dır (§2'nin keyUsage şartı karşılanmaz). Node `X509Certificate` keyUsage bitlerini ve pathLen'i vermez; ikisi DER'den okunur (`signature/asn1.ts`).
 6. **Katman.** Kriptografi yalnız `src/server/einvoice/signature/` altındadır. `src/domain/einvoice-signature.ts` saftır: doğrulayıcı sonucu ve eşleme sonucundan sebebi, SigningTime–IssueDate aralığını ve arayüz notu grubunu türetir. `node:crypto` domain'e girmez (#57: sınır betiği bunu henüz yakalamaz).
 7. **Şema (expand-only).**
    - `0028`: `quarantine_reason` enum'una `SIGNATURE_INVALID` (ayrı migration; `ADD VALUE` aynı işlemde kullanılamaz).

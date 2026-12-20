@@ -45,7 +45,7 @@ describe("e-Fatura schematron oracle (N9, AC15.12)", () => {
   });
 
   it("GİB sample fixtures are byte copies listed in SHA256SUMS, nothing extra", () => {
-    expectSums(FIXTURES, ["gib", "reject/gib"]);
+    expectSums(FIXTURES, ["gib", "reject/gib", "signing/gib"]);
   });
 
   it("K1 the committed SEF matches its manifest and the current compile inputs", () => {

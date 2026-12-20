@@ -11,7 +11,7 @@
     "check:oracle-fresh": "node scripts/check-oracle-fresh.mjs",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:process": "node scripts/check-skips.mjs && node scripts/check-product-refs.mjs && node scripts/check-slice-preconditions.mjs && node scripts/check-claude-refs.mjs && node scripts/check-eval-tracked.mjs",
-    "check": "tsc --noEmit && node scripts/check-boundaries.mjs && node scripts/check-ports.mjs && npm run check:process && biome check . && knip && node scripts/check-skips.mjs --reset vitest && vitest run --reporter=default --reporter=json --outputFile.json=var/reports/vitest.json && node scripts/check-skips.mjs --vitest && npm run test:replay && npm run eval:ci && vite build",
+    "check": "tsc --noEmit && node scripts/check-boundaries.mjs && node scripts/check-ports.mjs && node scripts/check-trust-roots.mjs && npm run check:process && biome check . && knip && node scripts/check-skips.mjs --reset vitest && vitest run --reporter=default --reporter=json --outputFile.json=var/reports/vitest.json && node scripts/check-skips.mjs --vitest && npm run test:replay && npm run eval:ci && vite build",
     "eval": "tsx src/eval/run.ts",
     "eval:ci": "npm run eval -- --adapter=fake --set=eval/synthetic/manifest.json --out=var/reports/eval/ci",
     "test": "vitest run",
@@ -66,6 +66,7 @@
     "@hono/node-server": "^2.1.11",
     "@hono/zod-validator": "^0.9.1",
     "@tanstack/react-query": "^5.108.5",
+    "@xmldom/xmldom": "0.8.15",
     "age-encryption": "0.3.1",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
@@ -74,6 +75,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "saxes": "6.0.0",
+    "xml-crypto": "6.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
