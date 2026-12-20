@@ -169,6 +169,27 @@ Dilim 24 tatbikatı v2.0.0 `.env`'iyle başlar. Yeni sürüme geçişte `.env`'e
   - **Nesne:** livecheck'in `ops`'u aynı kovaya `livecheck/backup.tar.age` adıyla yazar. Ad `docker-compose.livecheck.yml`'de sabittir (#124'teki desen); varsayılan compose `BACKUP_S3_OBJECT_KEY`'i hiç geçirmez, üretim her zaman `spendgate/backup.tar.age`'e yazar ve üretimin "current" sürümü livecheck'ten etkilenmez (inceleme Ö1). `ops` adı hâlâ okuduğu için kendi `docker-compose.override.yml`'niz ya da `docker compose run -e BACKUP_S3_OBJECT_KEY=…` üretimi başka nesneye yöneltebilir; üretimde bu ikisinde ad verilmez (#126). Livecheck nesnesi de kovanın 30 günlük compliance kilidine girer; kova alanı kullanır. Geri dönüşü `RESTORE_OFFSITE_BACKUPS=$(mktemp -d) bash scripts/restore-offsite.sh --identity <dosya> --key livecheck/backup.tar.age` ile sınanır. Livecheck'in `OFFSITE-SHA256SUMS`'ı kendi `backups` hacmindedir; makinedeki `backups/ops/OFFSITE-SHA256SUMS` üretimindir ve o satırı taşımaz, boş klasör verilmezse 2. adım "no line" ile durur. `--tls --ops` ile `ops` ancak `root.crt` dışa aktarıldıktan sonra kalkar. `--ops` olmadan livecheck `ALERT_CHANNEL=disabled` ve `BACKUP_OFFSITE=disabled` ile kalkar, `.env` okumaz.
 - Yük: `read -rs LOAD_PASSWORD && export LOAD_PASSWORD`, sonra `npm run load:xml -- --origin <APP_ORIGIN> [--email <adres>] [--count 60] [--per-minute 25]` (varsayılan e-posta livecheck'in yer tutucu FINANCE hesabıdır). FINANCE bu koşuya özel departman, OPERATOR ve 2026-11 zarfını kurar; OPERATOR her seferinde yeni ETTN ve fatura numarasıyla e-Fatura XML'i yükleyip SUBMIT eder. `--tls` ile ayrıca `NODE_EXTRA_CA_CERTS=var/livecheck/root.crt` verilir. Şifre yalnız ortamdan okunur ve basılmaz. Dakikada 30 ve üstü istek atılmadan 2 koduyla reddedilir (#110).
 
+## Test PKI'sini yenileme (ADR-0016 §9)
+
+`tests/einvoice-test-pki.test.ts`, `tests/fixtures/einvoice/signing/` altındaki bir sertifikanın bitişine bir yıldan az kalınca `check`'i düşürür. Smoke, `load:xml` ve E2E "şimdi" ile imzaladığından süresi dolan bir test sertifikası bütün kapıyı birden kırmızıya çevirir; test bunu bir yıl önceden yakalar. Bugünkü bitiş: tümü 2046-01-01.
+
+1. Scratchpad'de ya da `mktemp -d` ile açılan klasörde 13 sertifikanın hepsi yeniden üretilir. Konu, veren, `basicConstraints` ve `keyUsage` aynı kalır: yapı `tests/fixtures/einvoice/SOURCE.md` "İmza doğrulaması"nda, bugünkü değerler `openssl x509 -in <dosya> -noout -subject -issuer -ext basicConstraints,keyUsage` çıktısında. Geçerlilik en az 10 yıldır. İki yaprak anahtarı (`test-leaf-rsa.key`, `test-leaf-ec.key`) yeniden kullanılabilir; kök ve ara CA anahtarları üretimden sonra atılır, repoya girmez. Örnek, kök ve ondan bir yaprak:
+
+   ```sh
+   openssl req -x509 -newkey rsa:2048 -nodes -keyout root.key -out test-root.pem \
+     -subj "/C=TR/O=SpendGate Test/CN=SpendGate Test Root - NOT FOR PRODUCTION" \
+     -not_before 20460101000000Z -not_after 20660101000000Z \
+     -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
+   openssl req -new -key test-leaf-rsa.key -subj "/C=TR/CN=SpendGate Test Tedarikçi A.Ş./serialNumber=9000000001" -utf8 \
+     | openssl x509 -req -CA test-root.pem -CAkey root.key -out test-leaf-rsa.pem \
+       -not_before 20460101000000Z -not_after 20660101000000Z \
+       -extfile <(printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,nonRepudiation\n')
+   ```
+
+2. Üretilen dosyaların özeti klasörde `shasum -a 256 *.pem *.key > SHA256SUMS` ile alınır. Dosyalar `signing/`'e `cp` ile kopyalanır ve `shasum -a 256 -c` ile denetlenir. Bu bayt kopyası, dosya yazım kuralının kayıtlı istisnasıdır (N-notu); PR gövdesinde anılır.
+3. `src/server/einvoice/signature/test-root.sha256`, `shasum -a 256 tests/fixtures/einvoice/signing/test-root.pem` çıktısının özetiyle güncellenir (PEM dosyasının baytları). `scripts/check-trust-roots.mjs` bu özeti test kökünün sabit listeye hiç girmediğini denetlemek için kullanır.
+4. SOURCE.md'deki bitiş listesi (`- \`<dosya>\` bitiş <YYYY-MM-DD>`) yeni tarihlerle güncellenir. Ardından `npm run check` ve `npm run test:e2e` yeşil olmalıdır; smoke CI'da koşar.
+
 ## İmaj digest'i güncelleme
 
 - **MinIO ve `mc` (CI smoke):** `docker buildx imagetools inspect cgr.dev/chainguard/minio:latest` ve `docker buildx imagetools inspect cgr.dev/chainguard/minio-client:latest` ile yeni digest alınır. `docker-compose.smoke.yml`'deki digest PR ile değiştirilir ve smoke yeşil olmalıdır. Eski digest çekilemez olursa CI smoke açıkça kırmızı olur.

@@ -24,6 +24,20 @@ Kökteki türetilmiş dosyaların hiçbiri `ds:Signature` taşımaz (imza: yok).
   - `test-root.pem` — ADR-0016 §9'un tek test kökü (RSA). `test-leaf-rsa.pem` ondan, konu `serialNumber` 9000000001.
   - `test-ec-root.pem` → `test-ec-sub.pem` (CA, pathLen 0) → `test-leaf-ec.pem` (P-384, konu `serialNumber` 10000000146: Dilim 20'nin uydurma TCKN'si). Testlerde gerçek P-384 kuşağının (Kurumsal Kök S2, Kök S7) yerine geçer.
   - Negatif yollar (yaprak anahtarları paylaşılır): `rogue-root.pem` + `leaf-rogue.pem` (listede olmayan kök), `test-nonca-sub.pem` (CA:FALSE) + `leaf-under-nonca.pem`, `test-ec-sub2.pem` (pathLen ihlali) + `leaf-under-sub2.pem`, `leaf-no-sign-usage.pem` (yalnız keyEncipherment), `leaf-is-ca.pem` (CA:TRUE yaprak).
+- Sertifika bitiş tarihleri (UTC). `tests/einvoice-test-pki.test.ts` bu listeyi gerçek `notAfter` ile karşılaştırır ve bitişe bir yıldan az kalınca `check`'i düşürür. Yenileme adımı `docs/RUNBOOK.md` "Test PKI'sini yenileme"de.
+  - `test-root.pem` bitiş 2046-01-01
+  - `test-leaf-rsa.pem` bitiş 2046-01-01
+  - `test-ec-root.pem` bitiş 2046-01-01
+  - `test-ec-sub.pem` bitiş 2046-01-01
+  - `test-ec-sub2.pem` bitiş 2046-01-01
+  - `test-leaf-ec.pem` bitiş 2046-01-01
+  - `test-nonca-sub.pem` bitiş 2046-01-01
+  - `rogue-root.pem` bitiş 2046-01-01
+  - `leaf-rogue.pem` bitiş 2046-01-01
+  - `leaf-under-nonca.pem` bitiş 2046-01-01
+  - `leaf-under-sub2.pem` bitiş 2046-01-01
+  - `leaf-no-sign-usage.pem` bitiş 2046-01-01
+  - `leaf-is-ca.pem` bitiş 2046-01-01
 - `signing/sign.ts` — test imzalayıcı: GİB biçiminde XAdES-BES (Enveloped, SignedInfo C14N 1.0 `#WithComments`, iki referans). `src/` bunu hiçbir zaman içe aktarmaz; imaj bağlamında `tests/` yoktur.
 
 ## Türetilmiş — EXTRACTED (kök)
