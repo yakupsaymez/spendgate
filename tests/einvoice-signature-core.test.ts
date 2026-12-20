@@ -97,16 +97,40 @@ describe("signature core on GİB's real Mali Mühür sample", () => {
 });
 
 describe("SigningTime parsing (ADR-0016 §1)", () => {
+  const explicit = (iso: string) => ({ at: new Date(iso), noOffset: false });
+  const istanbul = (iso: string) => ({ at: new Date(iso), noOffset: true });
+
   it("reads xsd:dateTime with an offset or Z, fractions included", () => {
-    expect(parseSigningTime("2013-06-19T11:03:48.830+03:00")).toEqual(SIGNED_AT);
-    expect(parseSigningTime(" 2026-11-20T07:20:00Z ")).toEqual(new Date("2026-11-20T07:20:00Z"));
+    expect(parseSigningTime("2013-06-19T11:03:48.830+03:00")).toEqual({
+      at: SIGNED_AT,
+      noOffset: false,
+    });
+    expect(parseSigningTime(" 2026-11-20T07:20:00Z ")).toEqual(explicit("2026-11-20T07:20:00Z"));
   });
 
-  it("refuses a time without offset, an impossible date and free text", () => {
+  it("truncates a 7-digit .NET fraction to milliseconds", () => {
+    expect(parseSigningTime("2026-12-20T10:00:00.1234567+03:00")).toEqual(
+      explicit("2026-12-20T07:00:00.123Z"),
+    );
+    expect(parseSigningTime("2026-12-20T10:00:00.9999999")).toEqual(
+      istanbul("2026-12-20T07:00:00.999Z"),
+    );
+  });
+
+  it("reads a time without offset as Europe/Istanbul local time, by date", () => {
+    expect(parseSigningTime("2026-11-20T10:20:00")).toEqual(istanbul("2026-11-20T07:20:00Z"));
+    // Before 2016-09-07 Istanbul kept winter (+02:00) and summer (+03:00) time.
+    expect(parseSigningTime("2015-01-15T10:00:00")).toEqual(istanbul("2015-01-15T08:00:00Z"));
+    expect(parseSigningTime("2015-07-15T10:00:00")).toEqual(istanbul("2015-07-15T07:00:00Z"));
+    expect(parseSigningTime("2016-11-15T10:00:00")).toEqual(istanbul("2016-11-15T07:00:00Z"));
+  });
+
+  it("refuses an impossible date or offset and free text", () => {
     for (const text of [
-      "2026-11-20T10:20:00",
       "2026-02-30T10:20:00+03:00",
       "2026-11-20T24:00:00Z",
+      "2026-11-20T10:20:00+15:00",
+      "2026-11-20T10:20:00+03:60",
       "20 Kasım 2026",
       "",
     ]) {

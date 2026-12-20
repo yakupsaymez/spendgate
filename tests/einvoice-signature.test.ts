@@ -181,6 +181,21 @@ describe("algorithms and signed properties (ADR-0016 §1, §3)", () => {
     expect(check(later)).toEqual(invalid("SIGNING_TIME"));
   });
 
+  it("an explicit offset is reported as such", () => {
+    expect(check(signed())).toMatchObject({ status: "VALID", signingTimeNoOffset: false });
+  });
+
+  it("a SigningTime without offset → VALID, read as Istanbul time and flagged", () => {
+    expect(check(signed({ signingTime: "2026-11-20T10:20:00" }))).toMatchObject({
+      status: "VALID",
+      signingTime: new Date("2026-11-20T07:20:00Z"),
+      signingTimeNoOffset: true,
+    });
+    // The Istanbul reading feeds the 5-minute rule: 11:05:01 local is 08:05:01Z.
+    const later = signed({ signingTime: "2026-11-20T11:05:01" });
+    expect(check(later)).toEqual(invalid("SIGNING_TIME"));
+  });
+
   it("a CertDigest that matches no KeyInfo certificate → INVALID (SIGNING_CERTIFICATE)", () => {
     const xml = signed();
     const leaf = fixtureFile("test-leaf-rsa.pem").toString("utf8");

@@ -30,15 +30,18 @@ type Signer = { name: string | null; id: string | null; certSerial: string };
 export type SignatureVerdict =
   | { status: "MISSING" }
   | { status: "INVALID"; code: InvalidCode }
-  | { status: "UNTRUSTED"; code: UntrustedCode; signer: Signer; signingTime: Date }
-  | { status: "VALID"; trust: Trust; signer: Signer; signingTime: Date };
+  | ({ status: "UNTRUSTED"; code: UntrustedCode; signer: Signer } & SignedAt)
+  | ({ status: "VALID"; trust: Trust; signer: Signer } & SignedAt);
+
+/** `signingTimeNoOffset`: SigningTime carried no offset and was read as Istanbul time (§1). */
+type SignedAt = { signingTime: Date; signingTimeNoOffset: boolean };
 
 export type VerifyOptions = { store: TrustStore; receivedAt: Date };
 
 const SIGNED_PROPERTIES_TYPE = "http://uri.etsi.org/01903#SignedProperties";
 const MAX_FUTURE_MS = 5 * 60 * 1000; // §1: clock skew allowed past the receive time
-// xsd:dateTime with an explicit offset; a time without one has no single instant (§1).
-const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+// xsd:dateTime; the offset is optional (§1: without one, Europe/Istanbul local time).
+const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/;
 
 class Refusal extends Error {
   constructor(readonly code: InvalidCode) {
@@ -68,16 +71,55 @@ function transforms(ref: Element): string[] {
   return list.map((t) => t.getAttribute("Algorithm") ?? "");
 }
 
-export function parseSigningTime(text: string): Date | null {
+const ISTANBUL = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Europe/Istanbul",
+  hourCycle: "h23",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "numeric",
+  second: "numeric",
+});
+
+/** Istanbul's UTC offset in ms at `utcMs` (from tz data: +02:00/+03:00 before 2016-09-07). */
+function istanbulOffsetMs(utcMs: number): number {
+  const p = Object.fromEntries(ISTANBUL.formatToParts(utcMs).map((x) => [x.type, Number(x.value)]));
+  const wall = Date.UTC(p.year ?? 0, (p.month ?? 1) - 1, p.day, p.hour, p.minute, p.second);
+  return wall - (utcMs - (((utcMs % 1000) + 1000) % 1000));
+}
+
+type SigningTime = { at: Date; noOffset: boolean };
+
+/**
+ * xsd:dateTime. Without an offset the time is read as Europe/Istanbul local time and flagged
+ * (§1). Fractions past milliseconds are truncated; parsing never goes through `Date(string)`.
+ */
+export function parseSigningTime(text: string): SigningTime | null {
   const m = DATE_TIME.exec(text.trim());
   if (!m) return null;
   const [y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0] = m.slice(1, 7).map(Number);
   if (h > 23 || mi > 59 || s > 59) return null;
-  // Date would roll 2013-02-30 over to March; the written day must exist.
+  // Date.UTC would roll 2013-02-30 over to March; the written day must exist.
   const day = new Date(Date.UTC(y, mo - 1, d));
   if (day.getUTCMonth() !== mo - 1 || day.getUTCDate() !== d) return null;
-  const date = new Date(text.trim());
-  return Number.isNaN(date.getTime()) ? null : date;
+  const ms = Number((m[7] ?? ".").slice(1).padEnd(3, "0").slice(0, 3));
+  const wall = Date.UTC(y, mo - 1, d, h, mi, s, ms);
+  const zone = m[8];
+  if (zone === undefined) {
+    // Two passes settle the offset in force at that wall time.
+    let at = wall - istanbulOffsetMs(wall);
+    at = wall - istanbulOffsetMs(at);
+    return { at: new Date(at), noOffset: true };
+  }
+  let offsetMin = 0;
+  if (zone !== "Z") {
+    const oh = Number(zone.slice(1, 3));
+    const om = Number(zone.slice(4, 6));
+    if (om > 59 || oh * 60 + om > 14 * 60) return null; // xsd: −14:00…+14:00
+    offsetMin = (zone[0] === "-" ? -1 : 1) * (oh * 60 + om);
+  }
+  return { at: new Date(wall - offsetMin * 60_000), noOffset: false };
 }
 
 type Profile = { docRef: Element; signedProps: Element };
@@ -213,8 +255,9 @@ export function verifyEnvelopedXades(
     const { docRef, signedProps } = checkProfile(signature);
     const ssp = only(signedProps, XADES_NS, "SignedSignatureProperties");
     const timeEl = only(ssp, XADES_NS, "SigningTime", "SIGNING_TIME");
-    const signingTime = parseSigningTime(timeEl.textContent ?? "");
-    if (!signingTime) throw new Refusal("SIGNING_TIME");
+    const parsed = parseSigningTime(timeEl.textContent ?? "");
+    if (!parsed) throw new Refusal("SIGNING_TIME");
+    const { at: signingTime, noOffset: signingTimeNoOffset } = parsed;
     if (signingTime.getTime() > opts.receivedAt.getTime() + MAX_FUTURE_MS) {
       throw new Refusal("SIGNING_TIME");
     }
@@ -223,8 +266,9 @@ export function verifyEnvelopedXades(
     if (!coversDocument(canonical)) throw new Refusal("WRAPPING");
     const signer = signerOf(leaf);
     const path = validatePath(leaf, signingTime, opts.store);
-    if (!path.ok) return { status: "UNTRUSTED", code: path.code, signer, signingTime };
-    return { status: "VALID", trust: path.trust, signer, signingTime };
+    const time = { signingTime, signingTimeNoOffset };
+    if (!path.ok) return { status: "UNTRUSTED", code: path.code, signer, ...time };
+    return { status: "VALID", trust: path.trust, signer, ...time };
   } catch (err) {
     // Fail closed: anything unexpected from the library or a certificate is a refusal, not a 500.
     return { status: "INVALID", code: err instanceof Refusal ? err.code : "PROFILE" };
