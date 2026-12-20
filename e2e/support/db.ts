@@ -112,6 +112,12 @@ export const markFilePurged = (documentId: string) =>
     db.execute(sql`UPDATE documents SET file_purged_at = now() WHERE id = ${documentId}`),
   );
 
+/** ADR-0016 §8: stands in for an 11-digit (TCKN) signer on a VALID row; no test leaf carries one. */
+export const setSignerId = (documentId: string, signerId: string) =>
+  withTestDb((db) =>
+    db.execute(sql`UPDATE documents SET signer_id = ${signerId} WHERE id = ${documentId}`),
+  );
+
 /** A document from before file storage (Slice 9): its four file columns stay NULL. */
 export const insertFilelessDocument = (fileName: string) =>
   withTestDb(async (db) => {

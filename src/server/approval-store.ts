@@ -14,6 +14,7 @@ import { maskTaxIdOrNull } from "../domain/tax-id";
 import { loadApprovalLines, loadCorrections } from "./approval-view";
 import { fileOf } from "./document-read";
 import { hashToken } from "./session";
+import { approverSignatureOf } from "./signature-view";
 import { expireByToken, expireLocked, lockTokenRows } from "./sla-store";
 
 /** Unlocked token lookup: finds the rows to lock; never used for a decision on its own. */
@@ -84,6 +85,8 @@ export async function readApproval(db: Db, rawToken: string, now: Date) {
     einvoiceType: d.einvoiceType,
     supplierName: d.supplierName,
     ettn: d.ettn,
+    // ADR-0016 §8: only a VALID document reaches the approver; no certificate serial here.
+    signature: approverSignatureOf(d),
     expiresAt: t.expiresAt,
     lines,
     corrections,

@@ -78,6 +78,43 @@ export const documents: typeof tr = {
     duplicateNote:
       "The same invoice is held by another live document: same tax ID and invoice no, or the same e-Fatura ETTN. If it is a true duplicate, discard it; if the other document was discarded, discard this one too and upload the file again.",
     download: "Download the raw XML",
+    signature: {
+      label: "Signature",
+      signer: "Signer",
+      signerId: "Signer ID",
+      certSerial: "Certificate serial",
+      causes: "Signature detail codes",
+      testRoot: "TEST ROOT",
+      valid: { PRODUCTION: "Valid · KamuSM", TEST: "Valid · TEST ROOT" },
+      validMark: "Signature valid · KamuSM",
+      validNote: {
+        PRODUCTION: "Signature valid: chains to a KamuSM root.",
+        TEST: "Signature valid: chains to the TEST ROOT. Not a real financial seal.",
+      },
+      notSupplier: "The signer may not be the supplier (an integrator's seal).",
+      notSupplierShort: "The signer may not be the supplier.",
+      noRevocation: "Revocation status not checked.",
+      discardOnly: "Cannot be corrected; can only be discarded.",
+      state: {
+        TAMPERED: "Tampered",
+        WEAK_ALGORITHM: "Weak algorithm",
+        STRUCTURE: "Does not follow the profile",
+        UNTRUSTED: "Untrusted root",
+        MISSING: "No signature",
+      },
+      note: {
+        TAMPERED:
+          "The document changed after signing: a digest or the signature value does not hold.",
+        WEAK_ALGORITHM:
+          "Signed with an algorithm that is no longer accepted (SHA-1); this does not mean the content changed. Ask the supplier for a new XML signed with SHA-256.",
+        STRUCTURE:
+          "The signature does not follow the GİB profile (structure, signing time or a parser warning). Ask the supplier for a reissued XML.",
+        UNTRUSTED:
+          "The signature holds, but the certificate does not chain to the trusted KamuSM roots or was not valid when it signed.",
+        MISSING:
+          "This XML is unsigned. An e-Fatura that passed through GİB is signed with a financial seal or an e-signature; ask the supplier for the original.",
+      },
+    },
     ticari:
       "Approving or rejecting in SpendGate is not sent to GİB. A commercial invoice must be accepted or rejected separately, through the integrator or the GİB portal, within 8 days of its delivery to the buyer. SpendGate does not track this deadline.",
     preview: {

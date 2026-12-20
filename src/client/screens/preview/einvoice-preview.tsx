@@ -1,4 +1,5 @@
 import "./einvoice-preview.css";
+import type { ReactNode } from "react";
 import { formatCalendarDate } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
 import { Amount, Code } from "../../ui/marks";
@@ -30,7 +31,7 @@ type Head = Pick<
 >;
 
 /** Badge, scenario · type and supplier of an e-Fatura (AC15, AC16.5); nothing for the LLM path. */
-export function EinvoiceHead({ head }: { head: Head }) {
+export function EinvoiceHead({ head, children }: { head: Head; children?: ReactNode }) {
   const { t } = useI18n();
   const e = t.documents.einvoice;
   if (head.source !== "EINVOICE_XML") return null;
@@ -40,6 +41,7 @@ export function EinvoiceHead({ head }: { head: Head }) {
       {head.einvoiceProfile && head.einvoiceType && (
         <span>{e.scenario(head.einvoiceProfile, head.einvoiceType)}</span>
       )}
+      {children}
       {head.supplierName && head.supplierTaxId && (
         <span className="mute">{e.supplier(head.supplierName, head.supplierTaxId)}</span>
       )}

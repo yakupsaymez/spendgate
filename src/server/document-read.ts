@@ -3,6 +3,7 @@ import type { DocumentFields, UploadMime } from "../contracts/documents";
 import type { Db } from "../db/client";
 import { auditEvents, documentLines, documents } from "../db/schema";
 import type { Tx } from "./document-store";
+import { signatureOf } from "./signature-view";
 
 type Querier = Db | Tx;
 type DocumentRow = typeof documents.$inferSelect;
@@ -103,6 +104,7 @@ export async function loadDetail(q: Querier, id: string) {
     einvoiceProfile: doc.einvoiceProfile,
     einvoiceType: doc.einvoiceType,
     ettn: doc.ettn, // AC16.1, AC16.3 (E6): shown in the e-Fatura preview
+    signature: signatureOf(doc, audit), // ADR-0016 §4, §8: null for NOT_CHECKED
     file: fileOf(doc),
     fields: toFields(doc, lines),
     computedLines: lines.map((l) => ({ netMinor: l.netMinor, vatMinor: l.vatMinor })),

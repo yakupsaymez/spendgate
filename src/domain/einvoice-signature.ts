@@ -39,7 +39,12 @@ export type SignatureVerdictInput =
   | ({ status: "VALID"; trust: SignatureTrustClass; signer: Signer } & SignedAt);
 
 /** ADR-0016 §4 (AC23.6): the UI note a quarantined signature gets; null for VALID. */
-type SignatureNoteGroup = "TAMPERED" | "WEAK_ALGORITHM" | "STRUCTURE" | "UNTRUSTED" | "MISSING";
+export type SignatureNoteGroup =
+  | "TAMPERED"
+  | "WEAK_ALGORITHM"
+  | "STRUCTURE"
+  | "UNTRUSTED"
+  | "MISSING";
 
 type SignatureCause = SignatureInvalidCode | SignatureUntrustedCode | "SIGNING_TIME_NO_OFFSET";
 
@@ -89,9 +94,22 @@ export function signingTimeInRange(
 
 const TAMPERED: readonly string[] = ["DIGEST_MISMATCH", "SIGNATURE_MISMATCH"];
 
-function invalidGroup(code: SignatureInvalidCode): SignatureNoteGroup {
-  if (TAMPERED.includes(code)) return "TAMPERED";
+function invalidGroup(code: string | undefined): SignatureNoteGroup {
+  if (code !== undefined && TAMPERED.includes(code)) return "TAMPERED";
   return code === "WEAK_ALGORITHM" ? "WEAK_ALGORITHM" : "STRUCTURE";
+}
+
+/**
+ * ADR-0016 §4: the note group of a stored row, from its status and the audited detail codes
+ * (`after.signature.causes`, detail code first). No group is stored, so the UI note is derived
+ * here; an INVALID row without a known code still gets the STRUCTURE note, never none.
+ */
+export function signatureNoteGroup(
+  status: string,
+  causes: readonly string[],
+): SignatureNoteGroup | null {
+  if (status === "MISSING" || status === "UNTRUSTED") return status;
+  return status === "INVALID" ? invalidGroup(causes[0]) : null;
 }
 
 /**

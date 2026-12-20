@@ -19,6 +19,7 @@ import { GateChecks, gateChecks } from "../gate-checks";
 import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
 import { EinvoiceHead } from "../preview/einvoice-preview";
 import { FileSplit } from "../preview/file-preview";
+import { SignatureNote, TestRootMark } from "../preview/signature";
 import { Correction } from "./correction";
 import { DeliveryNotice } from "./delivery";
 import { stopOf } from "./desk-model";
@@ -140,7 +141,11 @@ export function DocPane({
           <h2 id="pn-h" tabIndex={-1}>
             {row.invoiceNo ? <Code>{row.invoiceNo}</Code> : row.fileName}
           </h2>
-          {facts && <EinvoiceHead head={facts} />}
+          {facts && (
+            <EinvoiceHead head={facts}>
+              <TestRootMark signature={doc.signature} />
+            </EinvoiceHead>
+          )}
           <p className="pn-amt">
             {row.netMinor !== null ? (
               <>
@@ -201,14 +206,19 @@ export function DocPane({
               {correct.isError && <ErrorNotice code={errorCodeOf(correct.error)} />}
               <section aria-labelledby="gt-h">
                 <h3 id="gt-h">{p.gate}</h3>
-                {doc.status === "QUARANTINED" && doc.quarantineReason && !(xml && editing) && (
-                  <p>{t.labels.reason[doc.quarantineReason].note}</p>
-                )}
+                {/* Slice 23: a signature quarantine gets its group note instead (SignatureNote). */}
+                {doc.status === "QUARANTINED" &&
+                  doc.quarantineReason &&
+                  !(xml && editing) &&
+                  !(doc.quarantineReason === "SIGNATURE_INVALID" && doc.signature) && (
+                    <p>{t.labels.reason[doc.quarantineReason].note}</p>
+                  )}
                 {/* Slice 16: an e-Fatura duplicate (D1 or ETTN) cannot be corrected; #84 for ARITHMETIC. */}
                 {xml && editing && doc.quarantineReason === "DUPLICATE_CONFLICT" && (
                   <p>{t.documents.einvoice.duplicateNote}</p>
                 )}
                 <XmlCauses doc={doc} />
+                <SignatureNote signature={doc.signature} />
                 {sentence && <p>{sentence}</p>}
                 <DeliveryNotice row={row} />
                 {!fields && doc.status === "QUARANTINED" && <p className="mute">{p.noFields}</p>}
