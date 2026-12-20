@@ -25,6 +25,8 @@ const healthy: MonitorInput = {
   workerFailedToursLimit: 3,
   deadLetters: 0,
   cert: { status: "OK", checkedAt: ago(HOUR) },
+  signatureTestRoot: false,
+  subjectTagged: false,
 };
 const ids = (input: MonitorInput) => activeConditions(input).map((c) => c.id);
 
@@ -80,6 +82,16 @@ describe("activeConditions (AC22.6, B10)", () => {
     expect(cert("FAIL", 47 * HOUR)).toEqual(["certificate"]);
     expect(cert("FAIL", 49 * HOUR)).toEqual([]);
     expect(ids({ ...healthy, cert: null })).toEqual([]);
+  });
+
+  // ADR-0016 §9: the pinned test root is expected only where the alert subject is tagged.
+  it("raises signature_test_root when the test root is enabled on an untagged stack", () => {
+    const sig = (signatureTestRoot: boolean, subjectTagged: boolean) =>
+      ids({ ...healthy, signatureTestRoot, subjectTagged });
+    expect(sig(true, false)).toEqual(["signature_test_root"]);
+    expect(sig(true, true)).toEqual([]);
+    expect(sig(false, false)).toEqual([]);
+    expect(sig(false, true)).toEqual([]);
   });
 });
 

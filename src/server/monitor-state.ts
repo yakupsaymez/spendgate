@@ -18,6 +18,7 @@ const CONDITION_IDS: readonly ConditionId[] = [
   "worker_failing",
   "dead_letters",
   "certificate",
+  "signature_test_root",
 ];
 
 async function readJson(path: string): Promise<unknown> {

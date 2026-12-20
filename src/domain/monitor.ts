@@ -18,7 +18,12 @@ const RETRY_MS = 30_000;
 const BACKOFF_MS = [5 * MIN, 10 * MIN, 20 * MIN, 60 * MIN];
 const QUICK_RETRIES = 3;
 
-export type ConditionId = "stale_backup" | "worker_failing" | "dead_letters" | "certificate";
+export type ConditionId =
+  | "stale_backup"
+  | "worker_failing"
+  | "dead_letters"
+  | "certificate"
+  | "signature_test_root";
 export type Condition = { id: ConditionId; count?: number };
 
 /** Review decision 1: an input the shell could not read; only its own condition goes unevaluated. */
@@ -36,6 +41,10 @@ export type MonitorInput = {
   /** ADR-0011 §1 dead letters (usable token, document RESERVED). */
   deadLetters: Known<number>;
   cert: Known<{ status: "OK" | "WARN" | "FAIL"; checkedAt: Date } | null>;
+  /** ADR-0016 §9: SIGNATURE_TEST_ROOT_FILE is set (the start already checked its digest). */
+  signatureTestRoot: boolean;
+  /** #124: ALERT_SUBJECT_TAG is set, i.e. the live check, where the test root is expected. */
+  subjectTagged: boolean;
 };
 
 const ageMs = (now: Date, at: Date) => now.getTime() - at.getTime();
@@ -49,7 +58,10 @@ export function unknownConditions(input: MonitorInput): ConditionId[] {
   return out;
 }
 
-/** The four closed conditions of AC22.6, in a fixed order; an unknown input raises nothing. */
+/**
+ * The four closed conditions of AC22.6 and ADR-0016 §9's test root, in a fixed order; an unknown
+ * input raises nothing.
+ */
 export function activeConditions(input: MonitorInput): Condition[] {
   const out: Condition[] = [];
   const { now, backup, startedAt } = input;
@@ -72,6 +84,7 @@ export function activeConditions(input: MonitorInput): Condition[] {
     ageMs(now, cert.checkedAt) <= CERT_RESULT_MAX_AGE_MS
   )
     out.push({ id: "certificate" });
+  if (input.signatureTestRoot && !input.subjectTagged) out.push({ id: "signature_test_root" });
   return out;
 }
 

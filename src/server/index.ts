@@ -84,6 +84,7 @@ if (env.workerEnabled) {
       ...env.monitor,
       now: () => new Date(),
       alerts: env.alerts,
+      signatureTestRoot: env.signatureTestRootFile !== undefined,
       workerFailedTours: worker.failedTours,
       deadLetters: async () =>
         [...(await deliveryFailures(db)).values()].reduce((n, list) => n + list.length, 0),

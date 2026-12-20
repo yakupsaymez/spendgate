@@ -147,6 +147,15 @@ describe("monitor shell (AC22.6, AC22.7, persistent start)", () => {
     expect(subjects().at(-1)).toBe("Subject: SpendGate alert: dead_letters");
   });
 
+  // ADR-0016 §9: an enabled test root alerts once (kept across a restart); a tagged stack never.
+  it("mails signature_test_root once on an untagged stack, never on the live check's", async () => {
+    await monitor({ signatureTestRoot: true, subjectTag: "livecheck" }).tour();
+    expect(mails()).toBe(0);
+    await monitor({ signatureTestRoot: true }).tour();
+    await monitor({ signatureTestRoot: true }).tour();
+    expect(subjects()).toEqual(["Subject: SpendGate alert: signature_test_root"]);
+  });
+
   it("logs a condition once while the channel is disabled, again on its return, not after a restart", async () => {
     writeRun({ status: "config_error", lastSuccessAt: null, lastAttemptAt: null });
     const disabled = () => monitor({ alerts: "disabled" });
