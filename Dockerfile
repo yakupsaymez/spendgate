@@ -35,6 +35,9 @@ WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist-server ./dist-server
 COPY drizzle ./drizzle
+# ADR-0016 §10: the restore drill starts dist-server/server.mjs here (AC22.5), which checks them.
+COPY src/server/einvoice/signature/roots ./src/server/einvoice/signature/roots
+COPY src/server/einvoice/signature/test-root.sha256 ./src/server/einvoice/signature/
 COPY package.json ./
 # ops_state and backups are written; named volumes take this ownership when first created. The
 # store keeps the API's owner (node, uid 1000): a shared named volume may be filled from either
