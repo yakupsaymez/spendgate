@@ -24,7 +24,12 @@ const appWith = (
     health,
   );
 /** AC22.8, ADR-0015 §6: what an installation without the C6 wiring reports. */
-const NO_DETAIL = { heartbeat: "none", alerts: "disabled", offsite: "unknown" };
+const NO_DETAIL = {
+  heartbeat: "none",
+  alerts: "disabled",
+  signature: "production",
+  offsite: "unknown",
+};
 
 describe("GET /healthz (AC12.1): database + file store", () => {
   const conn = createDb();
@@ -138,6 +143,15 @@ describe("GET /healthz detail (AC22.8, ADR-0015 §6): fixed values only", () => 
     }
     const off = await body(production({ ALERT_CHANNEL: "disabled", HEARTBEAT_URL: "" }));
     expect(off.json).toMatchObject({ heartbeat: "none", alerts: "disabled" });
+  });
+
+  // ADR-0016 §9, decision 1d: an enabled test root is visible on /healthz, by a fixed value only.
+  it("says which roots verify signatures: production, or the pinned test root", async () => {
+    expect((await body(production())).json.signature).toBe("production");
+    const file = "/app/signature-test-root.pem";
+    const test = await body(production({ SIGNATURE_TEST_ROOT_FILE: file }));
+    expect(test).toMatchObject({ code: 200, json: { signature: "test-root" } });
+    expect(JSON.stringify(test.json)).not.toContain(file);
   });
 
   it("maps every ops state to one of the four offsite values", async () => {

@@ -32,17 +32,26 @@ async function within(ms: number, probe: () => Promise<unknown>): Promise<boolea
 export type HealthDetail = {
   heartbeat: "configured" | "none";
   alerts: "configured" | "disabled";
+  /** ADR-0016 §9 (decision 1d): which roots verify signatures; never the file's path. */
+  signature: "production" | "test-root";
   /** `ops_state`, read on each request for `offsite`; null = unknown. */
   opsStateDir: string | null;
 };
 
-const NO_DETAIL: HealthDetail = { heartbeat: "none", alerts: "disabled", opsStateDir: null };
+const NO_DETAIL: HealthDetail = {
+  heartbeat: "none",
+  alerts: "disabled",
+  signature: "production",
+  opsStateDir: null,
+};
 
 /** The production path (index.ts); tests without an alert channel read as disabled. */
 export function healthDetail(env: AppEnv): HealthDetail {
   return {
     heartbeat: env.monitor.heartbeatUrl ? "configured" : "none",
     alerts: env.alerts && env.alerts !== "disabled" ? "configured" : "disabled",
+    // index.ts builds the trust store from the same name; a wrong file refuses the start.
+    signature: env.signatureTestRootFile ? "test-root" : "production",
     opsStateDir: env.monitor.opsStateDir,
   };
 }
@@ -73,7 +82,7 @@ export function healthRoutes(db: Db, blobs: BlobStore, detail: HealthDetail = NO
       offsiteState(detail.opsStateDir),
     ]);
     const ok = dbOk && storageOk;
-    const { heartbeat, alerts } = detail;
+    const { heartbeat, alerts, signature } = detail;
     return c.json(
       {
         status: ok ? "ok" : "unavailable",
@@ -81,6 +90,7 @@ export function healthRoutes(db: Db, blobs: BlobStore, detail: HealthDetail = NO
         storage: storageOk,
         heartbeat,
         alerts,
+        signature,
         offsite,
       },
       ok ? 200 : 503,

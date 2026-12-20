@@ -201,6 +201,9 @@ async function client() {
     throw new Error(`/healthz alerts=${health.alerts} heartbeat=${health.heartbeat}`);
   }
   console.log("smoke: /healthz alerts configured, heartbeat none");
+  // ADR-0016 §9: docker-compose.smoke.yml pins the test root; production says "production".
+  if (health.signature !== "test-root") throw new Error(`/healthz signature=${health.signature}`);
+  console.log("smoke: /healthz signature test-root");
   await assertNoEgress();
   console.log("smoke: no egress from the compose network");
 
