@@ -49,6 +49,8 @@ export type AppEnv = {
   llm: LlmConfig;
   /** AC15.10: required in production; unset elsewhere → XML quarantines RECIPIENT_UNCONFIGURED. */
   companyTaxId: string | undefined;
+  /** ADR-0016 §9: the repository test root, pinned by digest; set only by the smoke/livecheck compose. */
+  signatureTestRootFile: string | undefined;
   monitor: MonitorConfig;
 };
 
@@ -100,6 +102,7 @@ const schema = z.object({
       .regex(/^\d{10,11}$/, "must be a VKN (10 digits) or TCKN (11 digits)")
       .optional(),
   ),
+  SIGNATURE_TEST_ROOT_FILE: optional,
   ANTHROPIC_TIMEOUT_MS: z.preprocess(
     blankToUndefined,
     z
@@ -164,6 +167,7 @@ export function loadEnv(raw: Record<string, string | undefined>): AppEnv {
     // An explicit empty UI_DIST_DIR means API only; unset means the image's dist/.
     uiDistDir: production ? (raw.UI_DIST_DIR ?? PRODUCTION_UI_DIST_DIR) || null : null,
     companyTaxId: e.COMPANY_TAX_ID,
+    signatureTestRootFile: e.SIGNATURE_TEST_ROOT_FILE,
     monitor: monitorConfig(e),
   };
   if (e.NODE_ENV === "test") {

@@ -13,6 +13,8 @@ import type { BlobStore } from "./blob-store";
 import { budgetRoutes } from "./budget";
 import { readModelRoutes } from "./desk";
 import { documentRoutes } from "./documents";
+import type { TrustStore } from "./einvoice/signature/chain";
+import { buildTrustStore } from "./einvoice/signature/roots";
 import type { LLMExtractorPort } from "./llm/extractor";
 import { log, requestLog } from "./log";
 import { describeError } from "./log-safe";
@@ -37,6 +39,7 @@ const DUMMY_HASH =
  * file store (Slice 9), whose root follows the database so dev and test never share files.
  * `security` (Slice 11): the trusted origin, proxy trust and the rate-limit store the worker prunes.
  * `intake.companyTaxId` (ADR-0010 §6): the e-Fatura recipient; unset → RECIPIENT_UNCONFIGURED.
+ * `intake.trustStore` (ADR-0016 §9): the signature roots; unset → the pinned KamuSM list only.
  * `health` (ADR-0015 §6): the /healthz detail; index.ts passes `healthDetail(env)`.
  */
 export function createApp(
@@ -45,10 +48,12 @@ export function createApp(
   now: () => Date = () => new Date(),
   blobs: BlobStore,
   security: SecurityOptions = {},
-  intake: { companyTaxId?: string } = {},
+  intake: { companyTaxId?: string; trustStore?: TrustStore } = {},
   health?: HealthDetail,
 ) {
   const auth = createAuth(db);
+  // ADR-0016 §10: without a store given, the pinned list alone (a mismatch refuses the start).
+  const trustStore = intake.trustStore ?? buildTrustStore();
   const { requireSession } = auth;
   const { appOrigin = null, trustProxy = false, limiter = createRateLimiter() } = security;
 
@@ -92,7 +97,7 @@ export function createApp(
       const { email, role } = c.get("user");
       return c.json({ email, role }, 200);
     })
-    .route("/", documentRoutes(db, extractor, auth, { blobs, now }, intake.companyTaxId))
+    .route("/", documentRoutes(db, extractor, auth, { blobs, now }, { ...intake, trustStore }))
     .route("/", budgetRoutes(db, auth, now))
     .route("/", readModelRoutes(db, auth))
     .route("/", healthRoutes(db, blobs, health))

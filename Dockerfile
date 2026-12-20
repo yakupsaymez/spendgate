@@ -56,6 +56,9 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-server ./dist-server
 COPY drizzle ./drizzle
+# ADR-0016 §10: the pinned roots and the test-root digest, read and checked at start.
+COPY src/server/einvoice/signature/roots ./src/server/einvoice/signature/roots
+COPY src/server/einvoice/signature/test-root.sha256 ./src/server/einvoice/signature/
 COPY package.json ./
 # The process writes the file store and the monitor state (ADR-0015 §5); compose mounts volumes
 # over them. /app/var/ops is ops' volume, read only here: same owner as the ops stage gives it,

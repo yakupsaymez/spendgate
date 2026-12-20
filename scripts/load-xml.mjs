@@ -9,6 +9,7 @@
 // from the environment only and never printed; the OPERATOR's is random and never printed.
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { signInPlace } from "../tests/fixtures/einvoice/signing/sign.ts";
 import { login } from "./smoke-chain.mjs";
 
 const TEMPLATE = new URL("../tests/fixtures/einvoice/temel-satis.xml", import.meta.url);
@@ -59,12 +60,16 @@ function expectStatus(step, res, want) {
   if (res.status !== want) throw new Error(`${step}: ${res.status} (wanted ${want})`);
 }
 
-/** The template with this upload's own invoice number (3 letters, year, 9 digits) and ETTN. */
+/**
+ * The template with this upload's own invoice number (3 letters, year, 9 digits) and ETTN, signed
+ * with the repository test root (ADR-0016 §9): the stack must run with SIGNATURE_TEST_ROOT_FILE.
+ */
 function invoiceXml(template, prefix, i) {
   const id = `${prefix}2026${String(i).padStart(9, "0")}`;
-  return template
+  const keyed = template
     .replace(TEMPLATE_ID, `<cbc:ID>${id}</cbc:ID>`)
     .replace(TEMPLATE_UUID, `<cbc:UUID>${randomUUID().toUpperCase()}</cbc:UUID>`);
+  return signInPlace(keyed);
 }
 
 async function main() {

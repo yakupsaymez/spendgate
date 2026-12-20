@@ -10,6 +10,7 @@ import type { Db } from "../db/client";
 import { auditEvents, documentLines, documents } from "../db/schema";
 import { applyDuplicateGate } from "../domain/document";
 import type { UnsupportedCause } from "../domain/einvoice-gate";
+import { pickQuarantineReason } from "../domain/einvoice-signature";
 import { lockDepartment } from "./department-guard";
 import {
   type DuplicateKey,
@@ -112,17 +113,26 @@ export type NewDocument = {
    */
   storeFile?: () => Promise<unknown>;
   einvoice?: EinvoiceColumns;
+  /** ADR-0016 §4, §7: on every XML row, PARSE_FAILED included; kept when `einvoice` is dropped. */
+  signature?: SignatureColumns;
 };
+type SignatureColumns = Pick<
+  typeof documents.$inferInsert,
+  "signatureStatus" | "signerName" | "signerId" | "signerCertSerial" | "signatureTrust"
+>;
 /** ADR-0010 §10, §11: what the XML gate found; written to the outcome's audit `after`. */
 export type XmlVerdict = {
   causes: readonly UnsupportedCause[];
   zeroCharges: number;
   /** P2-4: lines whose VAT came from the document's single rate. */
   lineTaxMissing: readonly number[];
+  /** ADR-0016 §4: the signature's reason (by priority) and its audit `after.signature`. */
+  signature?: { reason: "SIGNATURE_INVALID" | null; audit: Record<string, unknown> };
 };
 const UPLOADED = { status: "UPLOADED", quarantineReason: null };
 
 const xmlAfter = (xml: XmlVerdict | undefined) => ({
+  ...(xml?.signature ? { signature: xml.signature.audit } : {}),
   ...(xml && xml.causes.length > 0 ? { causes: xml.causes } : {}),
   ...(xml && xml.zeroCharges > 0 ? { zeroCharges: xml.zeroCharges } : {}),
   ...(xml && xml.lineTaxMissing.length > 0 ? { lineTaxMissing: xml.lineTaxMissing } : {}),
@@ -130,7 +140,7 @@ const xmlAfter = (xml: XmlVerdict | undefined) => ({
 
 async function insertDocument(
   tx: Tx,
-  { file, einvoice, storeFile: _, ...base }: NewDocument,
+  { file, einvoice, signature, storeFile: _, ...base }: NewDocument,
   values: Omit<typeof documents.$inferInsert, keyof NewDocument>,
 ): Promise<string> {
   const [row] = await tx
@@ -138,6 +148,7 @@ async function insertDocument(
     .values({
       ...base,
       ...einvoice,
+      ...signature,
       ...values,
       fileSha256: file?.sha256 ?? null,
       fileMime: file?.mime ?? null,
@@ -183,7 +194,7 @@ const departmentOpen = async (tx: Tx, departmentId: string) =>
 function insertWithoutFields(
   db: Db,
   base: NewDocument,
-  reason: "PARSE_FAILED" | "UNSUPPORTED_CONTENT",
+  reason: "PARSE_FAILED" | "SIGNATURE_INVALID" | "UNSUPPORTED_CONTENT",
   detail: Record<string, unknown>,
 ): Promise<Persisted> {
   return db.transaction(async (tx): Promise<Persisted> => {
@@ -197,19 +208,26 @@ function insertWithoutFields(
   });
 }
 
-const insertParseFailed = (db: Db, base: NewDocument, detail: { cause: string }) =>
-  insertWithoutFields(db, { ...base, einvoice: undefined }, "PARSE_FAILED", detail);
+const insertParseFailed = (
+  db: Db,
+  base: NewDocument,
+  detail: { cause: string; [k: string]: unknown },
+) => insertWithoutFields(db, { ...base, einvoice: undefined }, "PARSE_FAILED", detail);
 
 /** ADR-0010 §5: an e-Fatura that is a UBL Invoice but cannot be mapped (201, never a 500). */
 export const persistXmlParseFailed = (
   db: Db,
   base: NewDocument,
   failure: { cause: string; field: string; head?: string; length?: number },
-) => insertParseFailed(db, base, failure);
+  signatureAudit: Record<string, unknown>,
+) => insertParseFailed(db, base, { ...failure, signature: signatureAudit });
 
-/** ADR-0010 §9, §11: causes found but the extraction was withheld (excess precision). */
+/**
+ * ADR-0010 §9, §11: causes found but the extraction was withheld (excess precision).
+ * ADR-0016 §4: SIGNATURE_INVALID outranks UNSUPPORTED_CONTENT; the causes are audited either way.
+ */
 export const persistXmlUnsupported = (db: Db, base: NewDocument, xml: XmlVerdict) =>
-  insertWithoutFields(db, base, "UNSUPPORTED_CONTENT", xmlAfter(xml));
+  insertWithoutFields(db, base, xml.signature?.reason ?? "UNSUPPORTED_CONTENT", xmlAfter(xml));
 
 /**
  * SYSTEM step: untrusted extractor output → Zod → domain gate → duplicate gate → EXTRACTED | QUARANTINED.
@@ -239,8 +257,14 @@ export async function persistExtraction(
             invoiceNoNormalized,
             ettn: base.einvoice?.ettn,
           };
-          const taken = forced ?? (contentReason === null ? await takenKey(tx, keys) : null);
-          const reason = applyDuplicateGate(contentReason, taken !== null);
+          // ADR-0016 §4: a quarantined signature outranks the content and duplicate gates.
+          const signed = xml?.signature?.reason ?? null;
+          const open = contentReason === null && signed === null;
+          const taken = forced ?? (open ? await takenKey(tx, keys) : null);
+          const reason = pickQuarantineReason([
+            signed,
+            applyDuplicateGate(contentReason, taken !== null),
+          ]);
           const id = await insertDocument(tx, base, {
             status: reason ? "QUARANTINED" : "EXTRACTED",
             quarantineReason: reason,

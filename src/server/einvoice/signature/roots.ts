@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createTrustStore, type TrustStore } from "./chain";
 
 const LIST = "ROOTS.sha256";
 const LINE = /^([0-9a-f]{64}) {2}([^/\\]+)$/;
@@ -27,6 +28,24 @@ export function loadPinnedRoots(dir: string): Buffer[] {
     if (sha256(bytes) !== digest) throw new Error(`trust roots: digest mismatch for ${name}`);
     return bytes;
   });
+}
+
+/** Relative to the working directory: the repository root in dev, `/app` in the image. */
+const SIGNATURE_DIR = "src/server/einvoice/signature";
+
+/**
+ * ADR-0016 §9, §10: the pinned KamuSM list as PRODUCTION, plus the repository test root as TEST
+ * only when a file is named (SIGNATURE_TEST_ROOT_FILE). Any mismatch throws: the start is refused.
+ */
+export function buildTrustStore(opts: { testRootFile?: string } = {}): TrustStore {
+  const dir = join(process.cwd(), SIGNATURE_DIR);
+  const entries = loadPinnedRoots(join(dir, "roots")).map((der) => ({
+    der,
+    trust: "PRODUCTION" as const,
+  }));
+  if (opts.testRootFile === undefined) return createTrustStore(entries);
+  const test = loadTestRoot(opts.testRootFile, join(dir, "test-root.sha256"));
+  return createTrustStore([...entries, { der: test, trust: "TEST" }]);
 }
 
 /** The test root file must be exactly the pinned one: the name cannot point at another root. */

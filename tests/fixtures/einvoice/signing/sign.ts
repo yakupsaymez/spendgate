@@ -34,6 +34,9 @@ export type SignOptions = {
   extraReference?: boolean;
 };
 
+/** ADR-0016 §9: the file SIGNATURE_TEST_ROOT_FILE names; its digest is test-root.sha256. */
+export const TEST_ROOT_FILE = join(SIGNING_DIR, "test-root.pem");
+
 export const fixtureFile = (name: string) => readFileSync(join(SIGNING_DIR, name));
 const fixtureCert = (name: string) => new X509Certificate(fixtureFile(name));
 
@@ -77,6 +80,29 @@ function setText(el: Element, value: string): void {
 
 /** Signs `xml` (a UBL Invoice with an ext:ExtensionContent) and returns the signed text. */
 export function signInvoice(xml: string, opts: SignOptions = {}): string {
+  const doc = signedDocument(xml, opts);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(doc.documentElement)}`;
+}
+
+const SLOT = /(<ext:ExtensionContent>)[\s\S]*?(<\/ext:ExtensionContent>)/;
+
+/**
+ * Signs like `signInvoice` but keeps every byte outside the first ext:ExtensionContent, so a test's
+ * own bytes (declaration, trailing newline) survive. SigningTime defaults to the invoice's
+ * IssueDate at 10:20 Istanbul time, inside ADR-0016 §1's range. Throws without that slot.
+ */
+export function signInPlace(xml: string, opts: SignOptions = {}): string {
+  if (!SLOT.test(xml)) throw new Error("signInPlace: no <ext:ExtensionContent> slot");
+  const issued = /<cbc:IssueDate>(\d{4}-\d{2}-\d{2})<\/cbc:IssueDate>/.exec(xml)?.[1];
+  const signingTime = issued === undefined ? undefined : `${issued}T10:20:00+03:00`;
+  const doc = signedDocument(xml, { signingTime, ...opts });
+  const signature = doc.getElementsByTagNameNS(DS, "Signature")[0];
+  if (!signature) throw new Error("signInPlace: no signature built");
+  const text = new XMLSerializer().serializeToString(signature);
+  return xml.replace(SLOT, (_, open: string, close: string) => `${open}${text}${close}`);
+}
+
+function signedDocument(xml: string, opts: SignOptions): Document {
   const key = opts.key ?? "rsa";
   const cert = fixtureCert(opts.cert ?? `test-leaf-${key}.pem`);
   const o = {
@@ -93,7 +119,8 @@ export function signInvoice(xml: string, opts: SignOptions = {}): string {
 
   // Enveloped transform: the document digest is taken with the Signature absent.
   const c14n = new C14nCanonicalization();
-  const docDigest = digest(o.digestMethod, c14n.process(doc.documentElement, {}));
+  // URI="" is the whole document: a processing instruction outside the root is covered too.
+  const docDigest = digest(o.digestMethod, c14n.process(doc, {}));
   const sigDoc = new DOMParser().parseFromString(signatureXml(o, cert), "text/xml");
   const signature = doc.importNode(sigDoc.documentElement, true) as Element;
   slot.appendChild(signature);
@@ -120,5 +147,5 @@ export function signInvoice(xml: string, opts: SignOptions = {}): string {
   );
   const signatureValue = signature.getElementsByTagNameNS(DS, "SignatureValue")[0] as Element;
   setText(signatureValue, value.toString("base64"));
-  return `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(doc.documentElement)}`;
+  return doc;
 }

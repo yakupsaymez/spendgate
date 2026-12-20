@@ -116,7 +116,11 @@ describe("AC15.1 / AC15.2 — XML becomes EXTRACTED without the LLM", () => {
 
 describe("UNSUPPORTED_CONTENT with every cause and its raw value (AC15.3–AC15.7, AC15.10)", () => {
   it("AC15.3 IADE: raw type code audited, header columns kept", async () => {
-    const { doc, audit } = await created(fixture("gib/IadeFaturasiOrnegi.xml"));
+    // ADR-0016 §1: the test PKI starts on 2026-01-01; a 2009 IssueDate would make the harness's
+    // signature UNTRUSTED (CERT_TIME), and SIGNATURE_INVALID outranks UNSUPPORTED_CONTENT.
+    const iade = fixture("gib/IadeFaturasiOrnegi.xml").toString("utf8");
+    const redated = iade.replace("<cbc:IssueDate>2009-01-09<", "<cbc:IssueDate>2026-11-20<");
+    const { doc, audit } = await created(redated);
     expect(doc).toMatchObject({
       status: "QUARANTINED",
       quarantineReason: "UNSUPPORTED_CONTENT",
@@ -196,6 +200,8 @@ describe("PARSE_FAILED: 201 with a quarantined row, never a 500 (ADR-0010 §5, �
       field: "InvoiceTypeCode",
       head: "A".repeat(64),
       length: 10_240,
+      // ADR-0016 §4: the verdict is written on PARSE_FAILED too (the harness signed it).
+      signature: { status: "VALID", trust: "TEST", causes: [] },
     });
     expect(JSON.stringify(audit).length).toBeLessThan(2000);
   });
