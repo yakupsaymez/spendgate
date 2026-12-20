@@ -48,6 +48,8 @@ const OUTSIDE: Record<string, string> = {
   // Production's heartbeat and object name never reach the live check (review 3, D3).
   HEARTBEAT_URL: "https://hc.invalid/deny-fake-production-heartbeat",
   BACKUP_S3_OBJECT_KEY: "deny-fake/backup.tar.age",
+  // ADR-0016 §9: the test root is fixed in the live check's compose file, never read from .env.
+  SIGNATURE_TEST_ROOT_FILE: "/deny-fake/test-root.pem",
 };
 
 const scratch: string[] = [];
@@ -150,6 +152,7 @@ describe("livecheck --ops (B11, plan answer 9)", () => {
     expect(seen).toContain("lcbeat:HEARTBEAT_URL");
     // …and no object name at all: the live check's is fixed in its compose file (review Ö1).
     expect(seen).not.toContain("name:BACKUP_S3_OBJECT_KEY");
+    expect(seen).not.toContain("name:SIGNATURE_TEST_ROOT_FILE");
     expect(seen.filter((l) => l.startsWith("leak:"))).toEqual([]);
     expect(seen).toContain("placeholder:ANTHROPIC_API_KEY");
     // --ops turns the alert channel on: neither .env's nor the script's ALERT_CHANNEL reaches it.

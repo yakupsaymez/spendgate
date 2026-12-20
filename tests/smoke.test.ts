@@ -53,6 +53,12 @@ const API_MOUNTS = [
     read_only: true,
   }),
   expect.objectContaining({ type: "volume", source: "monitor_state", target: "/app/var/monitor" }),
+  // ADR-0016 §9: the only host path, the pinned test root (tests/compose-livecheck.test.ts).
+  expect.objectContaining({
+    type: "bind",
+    target: "/app/signature-test-root.pem",
+    read_only: true,
+  }),
 ];
 
 function merged(override: string): Merged {
