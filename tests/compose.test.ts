@@ -65,6 +65,10 @@ describe("ops service in docker-compose.yml (ADR-0015 §3)", () => {
     expect(copies).toMatch(
       /^COPY src\/server\/einvoice\/signature\/test-root\.sha256 \.\/src\/server\/einvoice\/signature\/$/m,
     );
+    // ADR-0016 §9: the start check refuses a repository test certificate in the pinned folder.
+    expect(copies).toMatch(
+      /^COPY src\/server\/einvoice\/signature\/test-certs\.sha256 \.\/src\/server\/einvoice\/signature\/$/m,
+    );
   });
 
   it("publishes no port and restarts by itself (E3: a config error waits, never exits)", () => {

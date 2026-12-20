@@ -16,9 +16,11 @@ import { EINVOICE_FIXTURES } from "./fixtures/einvoice/synthetic.ts";
 // on GİB's 4_KULLANICI_ACMA.xml (root ProcessUserAccount, so never an upload). GİB's invoice
 // samples were edited after signing: 1_TEMEL_FATURA.xml is the real-source INVALID.
 
-const ROOTS_DIR = join(process.cwd(), "src/server/einvoice/signature/roots");
+const SIGNATURE_DIR = join(process.cwd(), "src/server/einvoice/signature");
 const production = createTrustStore(
-  loadPinnedRoots(ROOTS_DIR).map((der) => ({ der, trust: "PRODUCTION" as const })),
+  loadPinnedRoots(join(SIGNATURE_DIR, "roots"), join(SIGNATURE_DIR, "test-certs.sha256")).map(
+    (der) => ({ der, trust: "PRODUCTION" as const }),
+  ),
 );
 const opts: VerifyOptions = { store: production, receivedAt: new Date("2026-12-20T09:00:00Z") };
 const SIGNED_AT = new Date("2013-06-19T08:03:48.830Z");

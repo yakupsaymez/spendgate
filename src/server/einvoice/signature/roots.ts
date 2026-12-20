@@ -1,18 +1,42 @@
 // ADR-0016 §9, §10: the pinned KamuSM list and the single repository test root. Both are checked
-// byte for byte against digests in the repository at start; a mismatch refuses the start.
+// byte for byte against digests in the repository at start; a mismatch refuses the start. A
+// repository test certificate in the pinned folder refuses it too (test-certs.sha256).
 // scripts/check-trust-roots.mjs applies the same rules to the folder in `check` (AC23.8).
-import { createHash } from "node:crypto";
+import { createHash, X509Certificate } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTrustStore, type TrustStore } from "./chain";
 
 const LIST = "ROOTS.sha256";
 const LINE = /^([0-9a-f]{64}) {2}([^/\\]+)$/;
+const TEST_LINE = /^([0-9a-f]{64}) ([0-9a-f]{64}) {2}([^/\\]+)$/;
 
 const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
-/** Every file in `dir` is listed in ROOTS.sha256 with its digest, and every listed file exists. */
-export function loadPinnedRoots(dir: string): Buffer[] {
+/** The certificate and SubjectPublicKeyInfo digests: any encoding, and a re-issue with one key. */
+const digestsOf = (cert: X509Certificate) => [
+  sha256(cert.raw),
+  sha256(cert.publicKey.export({ type: "spki", format: "der" })),
+];
+
+/** test-certs.sha256: both digests of every repository test certificate (ADR-0016 §9). */
+function readTestDigests(file: string): Set<string> {
+  const digests = new Set<string>();
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    if (line === "") continue;
+    const m = TEST_LINE.exec(line);
+    if (!m) throw new Error("test-certs.sha256: malformed line");
+    digests.add(m[1] as string).add(m[2] as string);
+  }
+  return digests;
+}
+
+/**
+ * Every file in `dir` is listed in ROOTS.sha256 with its digest, every listed file exists, and none
+ * is a repository test certificate (`testCerts`, scripts/check-trust-roots.mjs keeps it exact).
+ */
+export function loadPinnedRoots(dir: string, testCerts: string): Buffer[] {
+  const tests = readTestDigests(testCerts);
   const listed = new Map<string, string>();
   for (const line of readFileSync(join(dir, LIST), "utf8").split("\n")) {
     if (line === "") continue;
@@ -26,6 +50,9 @@ export function loadPinnedRoots(dir: string): Buffer[] {
   return [...listed].map(([name, digest]) => {
     const bytes = readFileSync(join(dir, name)); // a listed file that is missing throws here
     if (sha256(bytes) !== digest) throw new Error(`trust roots: digest mismatch for ${name}`);
+    if (digestsOf(new X509Certificate(bytes)).some((d) => tests.has(d))) {
+      throw new Error(`trust roots: ${name} is a repository test certificate`);
+    }
     return bytes;
   });
 }
@@ -39,10 +66,12 @@ const SIGNATURE_DIR = "src/server/einvoice/signature";
  */
 export function buildTrustStore(opts: { testRootFile?: string } = {}): TrustStore {
   const dir = join(process.cwd(), SIGNATURE_DIR);
-  const entries = loadPinnedRoots(join(dir, "roots")).map((der) => ({
-    der,
-    trust: "PRODUCTION" as const,
-  }));
+  const entries = loadPinnedRoots(join(dir, "roots"), join(dir, "test-certs.sha256")).map(
+    (der) => ({
+      der,
+      trust: "PRODUCTION" as const,
+    }),
+  );
   if (opts.testRootFile === undefined) return createTrustStore(entries);
   const test = loadTestRoot(opts.testRootFile, join(dir, "test-root.sha256"));
   return createTrustStore([...entries, { der: test, trust: "TEST" }]);

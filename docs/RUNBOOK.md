@@ -204,7 +204,7 @@ Süresi dolan kök ya da alt kök listeden **çıkarılmaz**: doğrulama zamanı
    ```
 
 2. Üretilen dosyaların özeti klasörde `shasum -a 256 *.pem *.key > SHA256SUMS` ile alınır. Dosyalar `signing/`'e `cp` ile kopyalanır ve `shasum -a 256 -c` ile denetlenir. Bu bayt kopyası, dosya yazım kuralının kayıtlı istisnasıdır (N-notu); PR gövdesinde anılır.
-3. `src/server/einvoice/signature/test-root.sha256`, `shasum -a 256 tests/fixtures/einvoice/signing/test-root.pem` çıktısının özetiyle güncellenir (PEM dosyasının baytları). `scripts/check-trust-roots.mjs` bu özeti test kökünün sabit listeye hiç girmediğini denetlemek için kullanır.
+3. `src/server/einvoice/signature/test-root.sha256`, `shasum -a 256 tests/fixtures/einvoice/signing/test-root.pem` çıktısının özetiyle güncellenir (PEM dosyasının baytları). `src/server/einvoice/signature/test-certs.sha256` de yeniden yazılır: `signing/` altındaki her `.pem` için bir satır, `<sertifika DER SHA-256> <SubjectPublicKeyInfo DER SHA-256>  <dosya adı>`. `scripts/check-trust-roots.mjs` bu listeyi fixture'lardan yeniden hesaplar; eksik, fazla ya da farklı satır `check`'i düşürür. Liste, hiçbir test sertifikasının (hangi kodlamayla ya da aynı anahtarla yeniden düzenlenmiş olursa olsun) sabit kök klasörüne girmediğini hem `check`'te hem API açılışında denetlemek için kullanılır.
 4. SOURCE.md'deki bitiş listesi (`- \`<dosya>\` bitiş <YYYY-MM-DD>`) yeni tarihlerle güncellenir. Ardından `npm run check` ve `npm run test:e2e` yeşil olmalıdır; smoke CI'da koşar.
 
 ## İmaj digest'i güncelleme
