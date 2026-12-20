@@ -84,6 +84,27 @@ async function mailedToken(invoiceNo, recipient) {
   }
 }
 
+/**
+ * ADR-0016 §9, PRODUCT X16: smoke pins the test root and carries no subject tag, so the monitor's
+ * first tour mails `signature_test_root` to the smoke operator mailbox.
+ */
+export async function signatureAlertMailed() {
+  const subject = "SpendGate alert: signature_test_root";
+  const started = Date.now();
+  for (;;) {
+    const list = await call(`${CHAIN.mailpit}/api/v1/messages`);
+    expectStatus("Mailpit list", list, 200);
+    const hit = (list.data.messages ?? []).find(
+      (m) => m.Subject === subject && (m.To ?? []).some((t) => t.Address === "ops@smoke.local"),
+    );
+    if (hit) return Date.now() - started;
+    if (Date.now() - started > CHAIN.mailDeadlineMs) {
+      throw new Error(`no "${subject}" e-mail in Mailpit within ${CHAIN.mailDeadlineMs / 1000} s`);
+    }
+    await new Promise((r) => setTimeout(r, CHAIN.mailPollMs));
+  }
+}
+
 export async function approvalChain(api, origin, financeCookie) {
   const approver = "approver@smoke.local";
   const dept = await call(`${api}/admin/departments`, {

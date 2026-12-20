@@ -14,7 +14,7 @@
 // smoke network has no egress, so it is never sent anywhere. The livecheck stack DOES have egress
 // (#61): never upload a document there.
 import { spawnSync } from "node:child_process";
-import { approvalChain, CHAIN, login } from "./smoke-chain.mjs";
+import { approvalChain, CHAIN, login, signatureAlertMailed } from "./smoke-chain.mjs";
 
 const HEALTHZ_DEADLINE_MS = 120_000;
 
@@ -204,6 +204,8 @@ async function client() {
   // ADR-0016 §9: docker-compose.smoke.yml pins the test root; production says "production".
   if (health.signature !== "test-root") throw new Error(`/healthz signature=${health.signature}`);
   console.log("smoke: /healthz signature test-root");
+  const alertMs = await signatureAlertMailed();
+  console.log(`smoke: signature_test_root alert in Mailpit after ${alertMs} ms`);
   await assertNoEgress();
   console.log("smoke: no egress from the compose network");
 
