@@ -204,7 +204,58 @@ C1 bu dosya → C2 ADR-0016 + `env-ops.ts` ön bölmesi → **■ DUR ve SOR #1*
 - **Ürün sahibi kararları:** E'deki üç sapma kabul edildi (CI smoke işine `npm ci`, ADR-0016 §9 smoke cümlesi, ops imajına kökler). Sıra: E6 → F → D ASCII taslağı (dur, onay bekle) → D uygulaması → `gate-runner` + `adversarial-reviewer` → `npm run smoke` (konteynerde `/healthz` `signature:"test-root"` ve `signature_test_root` uyarısının smoke Mailpit'ine düşmesi) → ■ DUR ve SOR #3. E2E'de `IadeFaturasiOrnegi.xml`'in IssueDate'i Vitest'teki gibi yalnız bellekte 2026'ya çekilir; fixture diskte değişmez.
 - **E6 kırmızı kanıtı (#60).** Spec ve `playwright.config.ts` değişmeden `playwright test e2e/einvoice-upload.spec.ts`: 8 başarısız, 5 geçti. XML yükleyen sekiz testin hepsi `expectStatus`'ta `Received: "Karantinada: İmza doğrulanamadı"` ile düştü (beklenen `Kapıdan geçti`, `Desteklenmeyen içerik`, `Mükerrer`, `Aritmetik tutmuyor`). Geçenler: seed, `dangerouslySetInnerHTML` taraması, PDF yolu ve `first-run` ikilisi. Devir notu yalnız `:58,93`'ü anıyordu; spec'te sekiz XML yüklemesi vardı.
 - **E6 uygulaması.** `playwright.config.ts` API sunucusu `SIGNATURE_TEST_ROOT_FILE=tests/fixtures/einvoice/signing/test-root.pem` ile başlar. Spec'in `xmlFile` yardımcısı her yüklemeyi `signInPlace` ile imzalar (Playwright TS'i kendisi derler). ARITHMETIC_MISMATCH testi tutarı imzadan önce değiştirir; imza geçerli, aritmetik bozuk kalır. IADE: `<cbc:IssueDate>2009-01-09<` bellekte `2026-11-20`'ye çekilir (ikinci IssueDate, `2009-01-05`, fatura referansınındır ve dokunulmaz). Sonra spec 13/13; tam `npm run test:e2e` `koşan=52 geçen=52 atlanan=1 başarısız=0` (atlanan #46 design-audit). `git diff -- tests/fixtures` boş. Commit `c72cbf1` (tam `check`: 1590 geçti, 1 atlandı; replay 34).
-- **F, belgeler.** `PRODUCT.md`: `documents` varlık satırına imza kolonları; öncelik satırına `SIGNATURE_INVALID`; durum tablosuna `1a` satırı (mevcut numaralar "9 ile aynı" gibi atıflarla kullanıldığı için kaydırılmadı); CORRECT yasağına SIGNATURE_INVALID; yeni "e-Fatura imzası (SG)" bölümü SG1–SG9 (Q4/Q5'ten sonra; dosyada Q4/Q5 zaten EF8'in arkasındaydı, yerleri değişmedi); R1'e 11 haneli `signer_id` maskesi; X3 dördüncü sabit alan `signature`; X11 smoke XML'inin host'ta imzalanması, CI'da `npm ci`, `signature:"test-root"` ve smoke'ta `signature_test_root` uyarısının Mailpit'e gitmesi; X16 beşinci koşul; kapsam dışına CRL/OCSP ve XAdES-T. `check-product-refs`: 189 kural OK. İlk taslaktaki alt maddeli kurallar betiğin her `- ` satırını ayrı kural sayması yüzünden 21 hata verdi; dosyanın tek satırlık madde biçimine çevrildi. SG5 (her imza notunda "iptal durumu denetlenmedi") ve SG6 (imzalayan kartı, maske) arayüzü D'de gelir; PRODUCT dilimin sonundaki davranışı yazar. `RUNBOOK.md`: koşul tablosuna `signature_test_root`, yeni "e-Fatura imza kökleri" bölümü (AC23.8 bakım adımları, süresi dolan kök listede kalır, test kökü), secret-scan "test fixture" satırı. `DATA.md` C4-A'da güncellenmişti, değişmedi. `CLAUDE.md` Commands'taki secret-scan satırına test anahtarı notu.
+- **F, belgeler.** `PRODUCT.md`: `documents` varlık satırına imza kolonları; öncelik satırına `SIGNATURE_INVALID`; durum tablosuna `1a` satırı (mevcut numaralar "9 ile aynı" gibi atıflarla kullanıldığı için kaydırılmadı); CORRECT yasağına SIGNATURE_INVALID; yeni "e-Fatura imzası (SG)" bölümü SG1–SG9 (Q4/Q5'ten sonra; dosyada Q4/Q5 zaten EF8'in arkasındaydı, yerleri değişmedi); R1'e 11 haneli `signer_id` maskesi; X3 dördüncü sabit alan `signature`; X11 smoke XML'inin host'ta imzalanması, CI'da `npm ci`, `signature:"test-root"` ve smoke'ta `signature_test_root` uyarısının Mailpit'e gitmesi; X16 beşinci koşul; kapsam dışına CRL/OCSP ve XAdES-T. `check-product-refs`: 189 kural OK. İlk taslaktaki alt maddeli kurallar betiğin her `- ` satırını ayrı kural sayması yüzünden 21 hata verdi; dosyanın tek satırlık madde biçimine çevrildi. SG5 (her imza notunda "iptal durumu denetlenmedi") ve SG6 (imzalayan kartı, maske) arayüzü D'de gelir; PRODUCT dilimin sonundaki davranışı yazar. `RUNBOOK.md`: koşul tablosuna `signature_test_root`, yeni "e-Fatura imza kökleri" bölümü (AC23.8 bakım adımları, süresi dolan kök listede kalır, test kökü), secret-scan "test fixture" satırı. `DATA.md` C4-A'da güncellenmişti, değişmedi. `CLAUDE.md` Commands'taki secret-scan satırına test anahtarı notu. Commit `670059f` (tam `check` yeşil: 1590 geçti, 1 atlandı; replay 34).
+
+### Devam noktası (D öncesi, 2026-12-20)
+
+- Yapılan: E6 `c72cbf1`, F `670059f`. **Eşik v4 ASCII taslağı ürün sahibince iki düzeltmeyle onaylandı** (aşağıda düzeltmeler işlenmiş hâli). Oturum bağlam %57'de, D'ye başlamadan devredildi. Advisor KAPALI. Migration'lar hâlâ `spendgate_dev`'e uygulanmadı (ADR-0006 provası `/slice-finish` 4a).
+- **Sıra:** D uygulaması → `gate-runner` + `adversarial-reviewer` (#128: reviewer test koşturmaz) → `npm run smoke` (konteynerde `/healthz` `signature:"test-root"` ve `signature_test_root` uyarısının smoke Mailpit'ine düşmesi kanıtlanır) → ■ DUR ve SOR #3 → `/slice-finish`.
+- **Bilinen not:** PRODUCT SG5/SG6 arayüzü D'de gelir. PRODUCT'ta Q4/Q5 eskiden beri EF bölümünün içindedir (dokunulmadı; istenirse issue).
+
+#### Onaylı taslak (Eşik v4, mevcut Masa/onaycı düzeni, yeni bileşen yok)
+
+1) Masa sağ bölme, VALID, gerçek kök:
+
+```
+┌ başlık ─────────────────────────────────────────────────────────┐
+│ ✓ Kapıdan geçti                       [Onaya sun… S] [Elden çıkar… ⌫]
+│ SGF2026000000101                                                 │
+│ e-Fatura XML · TEMELFATURA · SATIS                               │
+│ 1.625,13  net · brüt 1.950,15                                    │
+└──────────────────────────────────────────────────────────────────┘
+ Kapı                                   │ Belge bilgisi
+ ...mevcut kapı cümlesi...              │ Dosya        temel-satis.xml
+ İmza geçerli: KamuSM köküne bağlı.     │ ...
+ İmzalayan tedarikçi olmayabilir        │ İmza         ✓ Geçerli · KamuSM
+ (özel entegratör mührü). İptal         │ İmzalayan    AAA Anonim Şirketi
+ durumu denetlenmedi.                   │ İmzalayan no 1288331521   (11 haneyse 123******45)
+ ▸ 7/7 kontrol geçti                    │ Sertifika no 1A2B…  (mono, yalnız Masa)
+```
+
+2) Aynı bölme, VALID, test kökü: başlıkta e-Fatura satırının yanında `--ink` kenarlıklı, renksiz "TEST KÖKÜ" kutusu (DESIGN §5.8 aciliyet kutusu deseni). Kapı notu: "İmza geçerli: TEST KÖKÜNE bağlı. Gerçek bir mali mühür değildir. İptal durumu denetlenmedi." Belge bilgisi: `İmza  ✓ Geçerli · TEST KÖKÜ`.
+
+3) Karantina `SIGNATURE_INVALID`: durum satırı "⊘ Karantinada: İmza doğrulanamadı", tek düğme Elden çıkar…. Kapı bölümünde genel sebep notu yerine gruba göre tek not, altında ham ayrıntı kodları (`XmlCauses` deseni, mono liste; `after.signature.causes`). Başlık ve satırlar önizleme için yazılmışsa gösterilir. Belge bilgisi: `İmza` satırı durumu söyler (ör. "Kurcalanmış"); INVALID/UNTRUSTED'da imzalayan kolonları varsa gösterilir; MISSING'de "İmza yok".
+
+Beş not grubu (TR; EN aynı yapıda). Hepsi "Düzeltilemez; yalnız elden çıkarılır. İptal durumu denetlenmedi." ile biter:
+
+- TAMPERED: "İmzadan sonra belgenin içeriği değişmiş: özet ya da imza değeri tutmuyor."
+- WEAK_ALGORITHM: "İmza artık kabul edilmeyen bir algoritmayla (SHA-1) atılmış; bu, içeriğin değiştiği anlamına gelmez. Tedarikçiden SHA-256 ile imzalı yeni XML isteyin."
+- STRUCTURE: "İmza GİB profiline uymuyor (yapı, imza zamanı ya da ayrıştırma uyarısı). Tedarikçiden yeniden düzenlenmiş XML isteyin."
+- UNTRUSTED: "İmza sağlam, ama sertifika güvenilen KamuSM köklerine bağlanmıyor ya da imza anında geçerli değildi."
+- MISSING (ürün sahibi düzeltmesi 1): "Bu XML imzasız. GİB'den geçen e-Fatura mali mühür ya da e-imzayla imzalıdır; aslını tedarikçiden isteyin." EN: "This XML is unsigned. An e-Fatura that passed through GİB is signed with a financial seal or an e-signature; ask the supplier for the original."
+
+4) Onaycı ekranı (yalnız VALID belge onaya gelir): `ap-marks` satırında "✓ Kapıdan geçti" yanında "✓ İmza geçerli · KamuSM" ya da "TEST KÖKÜ" kutusu. Belge bilgisi: İmzalayan, İmzalayan no (11 haneyse `123******45`), "İmzalayan tedarikçi olmayabilir. İptal durumu denetlenmedi." Sertifika no **yok**.
+
+Kurallar: kırmızı yalnız mevcut dur glifinde; TEST KÖKÜ renksiz; `NOT_CHECKED` (PDF, Dilim 23 öncesi XML) için hiçbir imza satırı yok.
+
+**Ürün sahibi düzeltmesi 2:** 11 haneli `signer_id` Masa'da da `maskTaxId` ile `123******45` maskelenir (ADR-0016 §8, PRODUCT R1/SG6). Test 11 haneli imzalayan örneğiyle hem Masa'yı hem onaycı ekranını kanıtlar.
+
+#### D'nin teknik kapsamı (önce kırmızı, #60: kırmızı çıktı özeti bu dosyaya yazılır)
+
+- **Sözleşme ve API:** `GET /documents/:id` detayına `signatureStatus`, `signatureTrust`, `signerName`, `signerId` (11 haneyse maskeli), `signerCertSerial`, not grubu (`TAMPERED | WEAK_ALGORITHM | STRUCTURE | UNTRUSTED | MISSING | null`) ve ayrıntı kodları. Onay ucu (`/approvals/:token`) aynı alanları **`signerCertSerial` olmadan** ve `signerId` maskeli verir. Not grubu domain'deki `judgeSignature` mantığıyla türetilir (status + `after.signature.causes`); kalıcı kolon eklenmez (şema değişmez). C4-A'da knip yüzünden kaldırılan `SignatureStatus` tipi kullanılınca `src/contracts/documents.ts`'e geri gelir.
+- **Arayüz:** `src/client/screens/desk/einvoice.tsx` (imza notu + kodlar; `XmlCauses` deseni), `pane-side.tsx` (Belge bilgisi satırları), `einvoice-preview.tsx` `EinvoiceHead` (TEST KÖKÜ kutusu), `approver/approval-page.tsx` (`ap-marks` ve Belge bilgisi). `pane.tsx` 282 satırdır: kapı bölümüne yalnız tek bileşen çağrısı eklenir; 300'ü geçecekse önce bölünür. Stil yalnız modüler CSS ve token'larla (`design-lock.mjs`); `screens.css` dokunulmaz. i18n TR/EN `documents.einvoice.signature.*`; mevcut `labels.reason.SIGNATURE_INVALID.note` genel not olarak kalır ya da grup notuyla değiştirilir (kapı bölümünde ikisi birden görünmez).
+- **Testler:** Vitest: detay ve onay uçlarının alanları (sertifika no onayda yok, 11 haneli maske ikisinde de, NOT_CHECKED'te alan yok), not grubu türetimi. E2E (`e2e/einvoice-upload.spec.ts` ya da yeni spec; 11 haneli imzalayan için yeni yaprak gerekmez: `test-leaf-ec.pem` konusu `serialNumber=10000000146` taşır, `signInPlace(xml, { key: "ec" })` ile imzalanır; RSA yaprağı 10 haneli `9000000001`'dir, maskesiz durumu kanıtlar): VALID TEST KÖKÜ Masa + onaycı; MISSING (`signInPlace` yok) ve TAMPERED (imzadan sonra bayt değişikliği) karantina notları; TR/EN.
+- Ardından `gate-runner` + `adversarial-reviewer`, sonra `npm run smoke`, sonra ■ DUR ve SOR #3.
 
 ## C3 — doğrulayıcı çekirdeği (2026-12-20)
 
