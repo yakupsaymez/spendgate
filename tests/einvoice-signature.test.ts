@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTrustStore, type Trust } from "../src/server/einvoice/signature/chain";
-import { verifyInvoiceSignature } from "../src/server/einvoice/signature/verify";
-import type { VerifyOptions } from "../src/server/einvoice/signature/xades";
+import { parseStrict, topLevelSignatures } from "../src/server/einvoice/signature/dom";
+import { isUblInvoice, verifyInvoiceSignature } from "../src/server/einvoice/signature/verify";
+import { type VerifyOptions, verifyEnvelopedXades } from "../src/server/einvoice/signature/xades";
 import {
   fixtureFile,
   RSA_SHA1,
@@ -104,6 +105,39 @@ describe("AC23.3 path validation → UNTRUSTED", () => {
 describe("AC23.4 missing signature", () => {
   it("an unsigned invoice → MISSING", () => {
     expect(check(base)).toEqual({ status: "MISSING" });
+  });
+});
+
+describe("AC23.5 WRAPPING defence (the signed reference must be the UBL Invoice)", () => {
+  // Profile checks stop every wrapping variant the test signer can build first, so the last line
+  // of defence is tested directly on canonical text.
+  const UBL = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
+
+  it("accepts only a UBL Invoice root", () => {
+    expect(isUblInvoice(`<Invoice xmlns="${UBL}"><a/></Invoice>`)).toBe(true);
+    expect(isUblInvoice(`<x:Invoice xmlns:x="${UBL}"/>`)).toBe(true);
+  });
+
+  it("refuses a wrong namespace, another root and text that does not parse", () => {
+    for (const text of [
+      "<Invoice/>",
+      `<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"/>`,
+      `<ApplicationResponse xmlns="${UBL}"/>`,
+      `<Wrapper><Invoice xmlns="${UBL}"/></Wrapper>`,
+      `<Invoice xmlns="${UBL}">`,
+      "",
+    ]) {
+      expect(isUblInvoice(text), text).toBe(false);
+    }
+  });
+
+  it("a coversDocument refusal → INVALID (WRAPPING), after the crypto passed", () => {
+    const xml = signed();
+    const doc = parseStrict(xml);
+    const [signature] = doc ? topLevelSignatures(doc) : [];
+    if (!signature) throw new Error("no signature");
+    expect(verifyEnvelopedXades(xml, signature, opts, () => true).status).toBe("VALID");
+    expect(verifyEnvelopedXades(xml, signature, opts, () => false)).toEqual(invalid("WRAPPING"));
   });
 });
 

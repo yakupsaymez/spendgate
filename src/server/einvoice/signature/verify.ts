@@ -29,7 +29,7 @@ function inSlot(signature: Element, doc: Document): boolean {
 }
 
 /** The verified URI="" reference must re-parse to a UBL Invoice root (AC23.5). */
-function isUblInvoice(canonical: string): boolean {
+export function isUblInvoice(canonical: string): boolean {
   const root = parseStrict(canonical)?.documentElement;
   return root?.namespaceURI === UBL_INVOICE_NS && root.localName === "Invoice";
 }
