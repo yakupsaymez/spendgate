@@ -24,6 +24,7 @@ const GROUP_ORDER: readonly GroupKey[] = [
   "DUPLICATE_CONFLICT",
   "ARITHMETIC_MISMATCH",
   "PARSE_FAILED",
+  "SIGNATURE_INVALID",
   "UNSUPPORTED_CONTENT",
   "EXTRACTED",
   "EXPIRED",
@@ -111,6 +112,7 @@ export type Reason =
   | { kind: "check"; check: NonNullable<DeskRow["failingCheck"]> }
   | { kind: "duplicate"; invoiceNo: string | null; holderDate: string | null }
   | { kind: "parse" }
+  | { kind: "signature" }
   | { kind: "unsupported" }
   | { kind: "reading" }
   | { kind: "after"; afterMinor: number }
@@ -144,6 +146,7 @@ export function reasonOf(row: DeskRow, now: Date): Reason {
   const p = row.precheck;
   if (row.status === "QUARANTINED") {
     if (row.quarantineReason === "PARSE_FAILED") return { kind: "parse" };
+    if (row.quarantineReason === "SIGNATURE_INVALID") return { kind: "signature" };
     if (row.quarantineReason === "UNSUPPORTED_CONTENT") return { kind: "unsupported" };
     if (row.quarantineReason === "DUPLICATE_CONFLICT") {
       return {

@@ -63,6 +63,7 @@ function ReasonText({ reason, t, lang }: { reason: Reason; t: Dictionary; lang: 
     case "reversal":
       return <span className="why">{r.reversal(formatMinor(reason.amountMinor, lang))}</span>;
     case "parse":
+    case "signature":
     case "unsupported":
     case "reading":
     case "released":

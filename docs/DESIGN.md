@@ -175,7 +175,7 @@ Ortak: köşe yarıçapı düğme 6 px, alan/çip/operatör 5 px, `kbd` ve "elle
 ### 6.5 Grup başlığı
 - Liste duruma göre gruplanır; başlık durumu bir kez söyler: glif + ad + `·` + sayı ("Aritmetik tutmuyor · 3").
 - 13 px, 600, `--ink`; nokta ve sayı `--mute`. İç boşluk 18 px üst, 16 px yan, 6 px alt.
-- Grup sırası: karantina (önce düzeltilebilir: mükerrer, aritmetik; sonra okunamadı, desteklenmeyen) → kapıdan geçti → onay süresi doldu → onay bekliyor (süresi en yakın önce) → okunuyor → kapananlar.
+- Grup sırası: karantina (önce düzeltilebilir: mükerrer, aritmetik; sonra okunamadı, imza doğrulanamadı, desteklenmeyen) → kapıdan geçti → onay süresi doldu → onay bekliyor (süresi en yakın önce) → okunuyor → kapananlar.
 - Satırlar `aria-labelledby` ile başlığa bağlıdır.
 
 ### 6.6 Liste satırı
