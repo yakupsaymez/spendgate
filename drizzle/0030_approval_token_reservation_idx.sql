@@ -1,0 +1,1 @@
+CREATE INDEX "approval_tokens_reservation_idx" ON "approval_tokens" USING btree ("reservation_id");

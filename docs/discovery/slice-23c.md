@@ -102,6 +102,9 @@ Her commit tam kapıdan geçer. Testler uygulamadan önce kırmızı yazılır. 
 - `0031` (`--custom`): `ledger_entries`, `audit_events`, `admin_events` için `BEFORE TRUNCATE … FOR EACH STATEMENT EXECUTE FUNCTION reject_append_only_mutation()`.
 - `truncateTestTables` tek işlemde: `current_database()` `_test` denetimi → `SET LOCAL session_replication_role = replica` → `TRUNCATE … CASCADE`. Katalog değişmez, ek kilit alınmaz, hata olursa ayar işlemle geri döner. Yalnız test kodundadır; `src/` ve `drizzle/` içine tetikleyiciyi kapatan yol girmez. Çağıranlar değişmez.
 - `restore-drill.sh` A aşamasına üç tablo için `TRUNCATE` reddi eklenir.
+- **C2 kararı (dış eleştirmen, 2026-12-22):** `src/db/backup-snapshot.ts` `REQUIRED_TOC` üç yeni tetikleyiciyi de koşulsuz ister (Dilim 19'daki `admin_events` deseni).
+  - Tetikleyici adları `<tablo>_no_truncate`'tir. `checkToc` dökümün listesinde `includes` ile arar; `<tablo>_append_only…` ile başlayan bir ad, eksik satır düzeyi tetikleyiciyi gizlerdi.
+  - Yan etki: yeni kodla `npm run backup`, 0031 uygulanmamış veritabanında `dump is missing` ile reddeder. Yükseltme öncesi yedek `pg_dump` ile ya da eski kodla alınır (C8'de RUNBOOK ve ADR-0019'a girer).
 - **Sıra:** üret → kopyada prova ve inceleme → C2 commit → temiz ağaçta restore tatbikatı → DUR.
   - Prova: `pg_dump --format=custom --file=backups/rehearsal-<UTC>.dump spendgate_dev` → `spendgate_dev_copy` → migrate → son migration kaydının raporu → kopya silinir. `spendgate_dev`'e uygulanmaz.
   - Tatbikat: `npm run drill:restore`; 5175 kapalı, ağaç temiz, aynı anda başka check, e2e ya da canlı kontrol yok.
@@ -162,18 +165,19 @@ Davranış:
 **C8 commit'inden önce DUR:** ADR-0019 metni ve `var/patches/slice-23c-roadmap.patch` (git dışı) gösterilir. Dış eleştirmen yamayı temiz kopyada dener, ürün sahibi uygular.
 
 - PRODUCT: L1, F1, H2, X12, X14, X15, X16 ve §6 başlığı. F1 sınırı açık yazar: 10 MiB üstü dosya türü okunmadan reddedilir ve sebebi loglanmaz.
-- RUNBOOK: C6 denetimi, `stale_backup` satırına bozuk `run.json` (`ops.state_corrupt`, 2 saat), girdi `unknown` metni.
+- RUNBOOK: C6 denetimi, `stale_backup` satırına bozuk `run.json` (`ops.state_corrupt`, 2 saat), girdi `unknown` metni; "Yükseltme notu"na şu cümle: "Yükseltme öncesi yedek `pg_dump` ile ya da eski kodla alınır."
 - ADR-0019:
   1. `corruptAt`, 2 saat kuralı ve 1 saatlik döngü sınırı (ADR-0015 §3, §5).
   2. Yedek kabında yalnız düz dosya girdisi; "bilinen sınır (#130)" kapanır (ADR-0015 §4).
   3. Açılışta red (ADR-0014 §4'e mekanizma ekler, IP kuralı değişmez).
   4. XML 413'ünün intake'te loglanması; AC23C.7 metni için ROADMAP yaması.
   5. Karar 6'daki sekiz issue ADR-0017 §6 listesine girer (40 → 48).
+  6. Yedek, üç `TRUNCATE` tetikleyicisi olmayan dökümü reddeder; 0031 uygulanmamış veritabanının yedeği `pg_dump` ile ya da eski kodla alınır (ADR-0007 §2).
 - ADR-0014, ADR-0015 ve ADR-0017'ye yalnız `Durum:` satırı eklenir.
 
 ## AC başına kırmızı testler
 
-- **AC23C.1** `tests/append-only-truncate.test.ts`: üç tabloda red ve satırlar kalır; boş tabloda red; `documents`/`users` CASCADE'i ile red; temizlikten sonra tetikleyici hâlâ etkin ve reddeder; temizlik yarıda düşünce de; `_test` olmayan veritabanında çözüm çalışmaz.
+- **AC23C.1** `tests/append-only-truncate.test.ts`: üç tabloda red ve satırlar kalır; boş tabloda red; `documents`/`users` CASCADE'i ile red; temizlikten sonra tetikleyici hâlâ etkin ve reddeder; temizlik yarıda düşünce de; `_test` olmayan veritabanında çözüm çalışmaz; üç tetikleyiciden biri düşürülmüş geçici `_test` veritabanında `takeBackup` `dump is missing` ile reddeder.
 - **AC23C.2** aynı dosya: migration uygulanmış şemanın `pg_indexes`'inde düz btree var; `approval_tokens_usable_role_idx` tanımı yukarıdaki ölçümle birebir aynı.
 - **AC23C.3** `tests/ops-state-corrupt.test.ts`:
   - geçersiz JSON, `null` ve okunamayan `lastAttemptAt` ayrı ayrı; boş dosya; okunamayan `lastSuccessAt`; dosya yok ≠ bozuk;
@@ -192,7 +196,7 @@ Bozulacak mevcut test: `tests/monitor.test.ts` `backup:` nesneleri (yeni zorunlu
 
 ## Dosyalar (`*` yeni)
 
-- Kaynak (14): `src/contracts/ops-run-state.ts*`; `src/db/`: `ops-run.ts`, `ops-config.ts*`, `ops-state.ts*`, `offsite.ts`, `schema-budget.ts`; `src/domain/`: `run-state.ts*`, `monitor.ts`; `src/server/`: `monitor-state.ts`, `env.ts`, `documents.ts`, `upload-intake.ts`, `einvoice/extract.ts`, `einvoice/safe-parse.ts` (son ikisi yalnız tip).
+- Kaynak (15): `src/contracts/ops-run-state.ts*`; `src/db/`: `backup-snapshot.ts`, `ops-run.ts`, `ops-config.ts*`, `ops-state.ts*`, `offsite.ts`, `schema-budget.ts`; `src/domain/`: `run-state.ts*`, `monitor.ts`; `src/server/`: `monitor-state.ts`, `env.ts`, `documents.ts`, `upload-intake.ts`, `einvoice/extract.ts`, `einvoice/safe-parse.ts` (son ikisi yalnız tip).
 - Migration: `0030*`, `0031*` ve üretilen meta.
 - Betik ve yapılandırma (4): `scripts/restore-drill.sh`, `scripts/restore-offsite.sh`, `docker-compose.yml`, `.env.example`.
 - Test (10): `db-guard.ts`, `tar-fixture.ts*` (bağ girdili tar'ı iki işletim sisteminde aynı üretir), `append-only-truncate.test.ts*`, `ops-state-corrupt.test.ts*`, `monitor-corrupt-run.test.ts*`, `backup-container.test.ts*`, `einvoice-reject-log.test.ts*`, `monitor.test.ts`, `restore-offsite.test.ts`, `tls-config.test.ts`; gerekirse `env-example.test.ts` ve `compose.test.ts`.
@@ -210,4 +214,4 @@ Bozulacak mevcut test: `tests/monitor.test.ts` `backup:` nesneleri (yeni zorunlu
 
 ## Durum
 
-- C0: bu commit. Sıradaki: C1, yeni oturumda.
+- C0: `a84c804`. C1: `5affe88`. C2: bu satırı ekleyen commit; migration'lar kopyada denendi, SQL dış eleştirmence onaylandı. Sıradaki: temiz ağaçta restore tatbikatı, sonra C3.
