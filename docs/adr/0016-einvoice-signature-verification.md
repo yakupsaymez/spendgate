@@ -1,7 +1,8 @@
 # ADR 0016 — e-Fatura İmza Doğrulaması (Mali Mühür)
 
-- Durum: Proposed
+- Durum: Accepted
 - Tarih: 2026-12-19
+- Kabul: 2026-12-21, ürün sahibi (`docs/discovery/slice-23.md`: plan rev. 2, kontrol noktaları #1–#3, "DUR #3 düzeltmeleri uygulaması", "Canlı kontrol sonucu (2026-12-21)"). Üretim `/healthz` `"signature":"production"` kanıtı merge sonrasıdır.
 
 ## Bağlam
 
