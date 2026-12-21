@@ -17,4 +17,27 @@ describe("CI (AC14.7)", () => {
     expect(ci).toMatch(/\n {2}check:\n/);
     expect(ci).toMatch(/\n {2}adr-gate:\n/);
   });
+
+  it("AC23B.10: check's postgres service pulls with credentials from the Docker Hub secrets", () => {
+    const check = ci.slice(ci.indexOf("\n  check:"), ci.indexOf("\n    steps:"));
+    expect(check).toContain(
+      [
+        "        image: postgres:18",
+        "        credentials:",
+        "          username: ${{ secrets.DOCKERHUB_USERNAME }}",
+        "          password: ${{ secrets.DOCKERHUB_TOKEN }}",
+      ].join("\n"),
+    );
+  });
+
+  it("AC23B.10: smoke always logs in to Docker Hub before any pull; no skip condition", () => {
+    const job = ci.slice(ci.indexOf("\n  smoke:"));
+    const login = job.slice(job.indexOf("- name: Docker Hub login"));
+    const step = login.slice(0, login.indexOf("\n      - ", 1));
+    expect(step).not.toMatch(/\bif:/);
+    expect(step).toContain("uses: docker/login-action@");
+    expect(step).toContain("username: ${{ secrets.DOCKERHUB_USERNAME }}");
+    expect(step).toContain("password: ${{ secrets.DOCKERHUB_TOKEN }}");
+    expect(job.indexOf("- name: Docker Hub login")).toBeLessThan(job.indexOf("run: npm run smoke"));
+  });
 });

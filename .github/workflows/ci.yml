@@ -11,7 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
+        # AC23B.10 (#113): the service container is pulled before any step, so it logs in here.
         image: postgres:18
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -84,20 +88,18 @@ jobs:
     name: smoke
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      # #113: anonymous Docker Hub pulls are rate-limited; without the secret the login is skipped.
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      # AC23B.10 (#113): anonymous Docker Hub pulls are rate-limited, so the login always runs. A run
+      # without the secrets (fork or Dependabot PR) fails here by design (accepted, slice 23B PR).
       - name: Docker Hub login (#113)
-        if: env.DOCKERHUB_TOKEN != ''
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ env.DOCKERHUB_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Compose version (C5 part 4 note, `!override` support)
         run: docker compose version
       - run: npm ci

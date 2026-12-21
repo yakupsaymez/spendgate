@@ -78,4 +78,6 @@ Sonuç: neden kapak uykusudur; kayıt eşleşir. O sırada `caffeinate -i` iddia
 - zsh `$P`/`$C` değişkenlerini sözcüklere bölmez; iki keşif komutu bu yüzden boşa koştu (E1a ve ilk B4 denemesi). Sonraki komutlar `bash -c` ile.
 - Son main CI koşusunda (`50840315546`) "Docker Hub login (#113)" adımı `skipped`; koşu, secret'ların gösterilmesinden önce başladı.
 - **guard-bash göreli yolu proje köküne göre çözer, komuttaki `cd`'yi izlemez (#149):** scratchpad klonunda `cd <klon> && git checkout -q -- .` ve `cd <worktree> && echo … > docs/ac23b3-live.md` engellendi. Düzeltilmedi (ürün sahibi kararı: yalnız kayıt). Yerine `git stash -u` ve `Write` kullanıldı; `stash -u` klonun izlenmeyen `node_modules` symlink'ini de aldı, symlink yeniden kuruldu.
-- Filtre 2'de bir kez daha zsh sözcük bölmeme hatası (`set -- $p`, CI log çekme) ve bir `sed -i` denemesi (guard-bash engelledi; düzenleme `Edit` ile yapıldı).
+- **guard-bash biçimleyicinin yazma bayrağını görmez (#150):** C4'te `biome check --write` `tests/handoff.test.ts`'i yeniden biçimledi (yalnız biçim); dosya yazımı Edit/Write dışında oldu ve koruma geçirdi. Düzeltilmedi (ürün sahibi kararı: yalnız kayıt).
+- RUNBOOK'a eklenen `pmset` teşhis tarifinin AC24.6 kapsamına girip girmediği Dilim 24'te sorulacak (#151, `idea`).
+- Filtre 2'de bir kez daha zsh sözcük bölmeme hatası (`set -- $p`, CI log çekme) ve iki `sed -i` denemesi (ikincisi bir C4 komutuna kaçmış anlamsız bir parça; guard-bash ikisini de engelledi, düzenleme `Edit` ile yapıldı).

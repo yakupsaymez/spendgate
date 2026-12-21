@@ -89,10 +89,9 @@ describe("CI smoke job (B14, #113)", () => {
   const ci = readFileSync(".github/workflows/ci.yml", "utf8");
   const job = ci.slice(ci.indexOf("\n  smoke:"));
 
-  it("logs in to Docker Hub with a SHA-pinned action, only when the secret exists", () => {
+  // AC23B.10 made the login unconditional; tests/ci-workflow.test.ts checks that.
+  it("logs in to Docker Hub with a SHA-pinned action before the smoke run", () => {
     expect(job).toMatch(/uses: docker\/login-action@[0-9a-f]{40} # v\d+\.\d+\.\d+\n/);
-    expect(job).toContain(`DOCKERHUB_TOKEN: \${{ secrets.DOCKERHUB_TOKEN }}`);
-    expect(job).toMatch(/if: env\.DOCKERHUB_TOKEN != ''\n/);
     expect(job.indexOf("docker/login-action")).toBeLessThan(job.indexOf("run: npm run smoke"));
   });
 });
