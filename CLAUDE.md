@@ -69,6 +69,7 @@ Each rule names the mechanism that enforces it, or is marked **yalnız metin** (
 
 ## Environment
 - **Local Dev vs E2E Isolation:** live dev runs at `spendgate.localhost:5175` + API `3000` (`spendgate_dev`, `var/storage/spendgate_dev`); its data is never reset, and it is never the live check place: live checks run only on the livecheck stack (`npm run smoke -- --livecheck up --port <N≠3200>`, `/slice-finish` step 5, #82). E2E uses `3100/5174` + `spendgate_test`. Mechanism: `tests/db-guard.ts` refuses non-`_test` databases in Vitest and Playwright.
+- **Lid during the gate (#138, AC23B.9):** kapı koşarken kapak kapatılmaz, `caffeinate -i` kapak uykusunu önlemez. A sleep during a full gate turns into a test or hook timeout on wake; the diagnosis recipe is in `docs/RUNBOOK.md`. **Yalnız metin.**
 - **Vite 8 Lock:** never run `npm run check` and `npm run test:e2e` in parallel. Port `5175` must be closed before `test:e2e` (single-server lock; `--bypass-lock` is forbidden). **Yalnız metin.**
 - New API route prefixes are added only to `src/contracts/api-prefixes.ts`; the `vite.config.ts` dev proxy is generated from that list (ADR-0007 §4). Mechanism: the generated proxy itself.
 

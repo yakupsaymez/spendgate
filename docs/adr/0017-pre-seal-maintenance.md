@@ -1,6 +1,7 @@
 # ADR 0017 — v3.0.0 Mührü Öncesi Bakım: Dilim 23B, 23C ve 23D
 
 - Durum: Accepted
+- Durum: Kısmen değiştirildi (ADR-0018 §2)
 - Tarih: 2026-12-21
 
 ## Bağlam
