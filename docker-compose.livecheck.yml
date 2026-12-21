@@ -6,10 +6,15 @@
 services:
   postgres:
     ports: !reset []
+  # AC23B.11 (#63): every :smoke image is local and never pulled. migrate and ops carry the build
+  # section (docker-compose.yml) and no pull_policy (with `build`, `compose run` would rebuild them);
+  # image-only services say `build`.
   migrate:
     image: spendgate:smoke
   api:
     image: spendgate:smoke
+    # Image-only: spendgate:smoke is built by migrate's build section, not pulled.
+    pull_policy: build
     # #124: a live check's alerts are told apart from production's by subject. Fixed here, never
     # from .env; the default compose does not pass the name.
     environment:
@@ -23,6 +28,8 @@ services:
       - ./tests/fixtures/einvoice/signing/test-root.pem:/app/signature-test-root.pem:ro
   seed:
     image: spendgate:smoke
+    # Image-only: spendgate:smoke is built by migrate's build section, not pulled.
+    pull_policy: build
   # ADR-0015 §3: own tag and only this project's named volumes, no host path.
   ops:
     image: spendgate-ops:smoke

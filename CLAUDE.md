@@ -22,7 +22,7 @@ Project rules come before user-level skills (proje kuralları kullanıcı düzey
 ## Non-Negotiable Architecture Rules
 Each rule names the mechanism that enforces it, or is marked **yalnız metin** (enforced only by tests and review).
 - **Money Invariant:** Store and compute all monetary amounts strictly as integer minor units (kurus/cents). Floating-point money math is forbidden. **Yalnız metin:** no script checks it; tests and review do.
-- **Functional Core (`src/domain/`):** Pure business logic and state machines (`fn(input, state)`). Zero HTTP, Hono, React, or raw process env coupling; time and randomness arrive as parameters. Mechanism: `scripts/check-boundaries.mjs` (imports, `process.env`, `new Date(`, `Date.now(`, `Math.random(`, `http`/`https`; AC13B.10).
+- **Functional Core (`src/domain/`):** Pure business logic and state machines (`fn(input, state)`). Zero HTTP, Hono, React, or raw process env coupling; time and randomness arrive as parameters. Mechanism: `scripts/check-boundaries.mjs` (imports, `process.env`, `new Date(`, `Date.now(`, `Math.random(`, `http`/`https`; AC13B.10; `crypto.randomUUID(`, `getRandomValues(`, `node:crypto`/`crypto` imports; AC23B.2).
 - **Imperative Shell (`src/server/`):** Thin routes handling auth, Zod validation, DB transaction boundaries, and HTTP status mapping. **Yalnız metin.**
 - **Untrusted AI Boundary:** LLM extraction outputs untrusted data; it must pass `src/domain/` arithmetic and duplicate checks before touching budgets. Mechanism: integration tests (`tests/documents.test.ts`, `test:replay`).
 - **File Size Cap:** Max 350 lines per file. Mechanism: `scripts/check-boundaries.mjs`.
@@ -69,6 +69,7 @@ Each rule names the mechanism that enforces it, or is marked **yalnız metin** (
 
 ## Environment
 - **Local Dev vs E2E Isolation:** live dev runs at `spendgate.localhost:5175` + API `3000` (`spendgate_dev`, `var/storage/spendgate_dev`); its data is never reset, and it is never the live check place: live checks run only on the livecheck stack (`npm run smoke -- --livecheck up --port <N≠3200>`, `/slice-finish` step 5, #82). E2E uses `3100/5174` + `spendgate_test`. Mechanism: `tests/db-guard.ts` refuses non-`_test` databases in Vitest and Playwright.
+- **Lid during the gate (#138, AC23B.9):** kapı koşarken kapak kapatılmaz, `caffeinate -i` kapak uykusunu önlemez. A sleep during a full gate turns into a test or hook timeout on wake; the diagnosis recipe is in `docs/RUNBOOK.md`. **Yalnız metin.**
 - **Vite 8 Lock:** never run `npm run check` and `npm run test:e2e` in parallel. Port `5175` must be closed before `test:e2e` (single-server lock; `--bypass-lock` is forbidden). **Yalnız metin.**
 - New API route prefixes are added only to `src/contracts/api-prefixes.ts`; the `vite.config.ts` dev proxy is generated from that list (ADR-0007 §4). Mechanism: the generated proxy itself.
 

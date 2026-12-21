@@ -126,6 +126,32 @@ describe("secret-scan: the private key pattern (AC22.3, K4)", () => {
     const { res, output } = scan(root, [], {}, fakeDocker(root, false));
     expect(res.status, output).toBe(0);
   });
+
+  it("AC23B.7: prints exit code and stderr length, never stderr text", () => {
+    const root = tree();
+    const bin = join(root, "bin");
+    mkdirSync(bin, { recursive: true });
+    const leak = "/srv/private/leaked-path-17";
+    writeFileSync(
+      join(bin, "docker"),
+      [
+        "#!/bin/sh",
+        'case "$1" in',
+        "  ps) echo c1 ;;",
+        `  inspect) printf '[{"Name":"/probe-c1","Config":{"Env":["PATH=/bin"]}}]' ;;`,
+        `  export) echo '${leak}' >&2; exit 3 ;;`,
+        "esac",
+        "",
+      ].join("\n"),
+    );
+    chmodSync(join(bin, "docker"), 0o755);
+    const { res, output } = scan(root, [], {}, bin);
+    expect(res.status).toBe(2);
+    expect(output).toContain(
+      `secret-scan: docker export exited 3, stderr ${Buffer.byteLength(`${leak}\n`)} bytes`,
+    );
+    expect(output).not.toContain(leak);
+  });
 });
 
 describe("secret-scan: inside the plain backups (AC22.3, plan answer 8)", () => {

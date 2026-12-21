@@ -2,8 +2,10 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { API_PREFIXES, isApiPath } from "../src/contracts/api-prefixes";
+import { config } from "./compose-config";
 
-// Static guarantees behind `npm run smoke` (AC14.1, AC14.2, AC14.7). The run itself is the CI job.
+// Static guarantees behind `npm run smoke` (AC14.1, AC14.2). The run itself is the CI job; the
+// workflow checks (AC14.7) are in tests/ci-workflow.test.ts.
 type Plan = {
   env: Record<string, string>;
   endpoints: string[];
@@ -288,19 +290,20 @@ describe("alert channel (ADR-0015 §5, B11)", () => {
   });
 });
 
-describe("CI (AC14.7)", () => {
-  const ci = readFileSync(".github/workflows/ci.yml", "utf8");
-
-  it("runs a `smoke` job next to check and adr-gate, with the same action versions", () => {
-    const job = ci.slice(ci.indexOf("\n  smoke:"));
-    expect(job).toMatch(/^\n {2}smoke:\n {4}name: smoke\n/);
-    expect(job).toContain("uses: actions/checkout@v4");
-    expect(job).toContain("uses: actions/setup-node@v4");
-    expect(job).toContain("run: npm run smoke");
-    // ADR-0016 §9: the host signs the AC16.7 XML with xml-crypto before the stack starts.
-    expect(job.indexOf("run: npm ci")).toBeGreaterThan(0);
-    expect(job.indexOf("run: npm ci")).toBeLessThan(job.indexOf("run: npm run smoke"));
-    expect(ci).toMatch(/\n {2}check:\n/);
-    expect(ci).toMatch(/\n {2}adr-gate:\n/);
+describe("local :smoke images are built, never pulled (AC23B.11, #63)", () => {
+  // A service with a build section must not also say `build`: `compose run` would rebuild it and
+  // print the build to stdout (the smoke's age key read, slice 23B C6).
+  it("every :smoke service has either a build section or pull_policy: build, never both", () => {
+    for (const override of ["docker-compose.smoke.yml", "docker-compose.livecheck.yml"]) {
+      const services = Object.entries(config(override).services);
+      const local = services.filter(([, s]) => s.image?.endsWith(":smoke"));
+      expect(local.length, override).toBeGreaterThanOrEqual(4);
+      for (const [name, s] of local) {
+        const how = [s.build ? "build section" : null, s.pull_policy === "build" ? "policy" : null];
+        expect(how.filter(Boolean), `${override} ${name}`).toHaveLength(1);
+      }
+      const built = local.filter(([, s]) => s.build).map(([n]) => n);
+      expect(built.sort(), override).toEqual(["migrate", "ops"]);
+    }
   });
 });

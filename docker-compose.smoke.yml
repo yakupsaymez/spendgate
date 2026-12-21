@@ -7,10 +7,15 @@
 services:
   postgres:
     ports: !reset []
+  # AC23B.11 (#63): every :smoke image is local and never pulled. migrate and ops carry the build
+  # section (docker-compose.yml) and no pull_policy: with `build`, `compose run ops` would rebuild
+  # and print the build to stdout, which smoke-offsite.mjs reads. Image-only services say `build`.
   migrate:
     image: spendgate:smoke
   api:
     image: spendgate:smoke
+    # Image-only: spendgate:smoke is built by migrate's build section, not pulled.
+    pull_policy: build
     ports: !reset []
     # ADR-0015 §5 (B11): alerts go to Mailpit, which has no TLS and no credentials (PRODUCT S16).
     environment:
@@ -30,6 +35,8 @@ services:
       - ./tests/fixtures/einvoice/signing/test-root.pem:/app/signature-test-root.pem:ro
   seed:
     image: spendgate:smoke
+    # Image-only: spendgate:smoke is built by migrate's build section, not pulled.
+    pull_policy: build
   # ADR-0015 §3, §4: own tag and only this project's named volumes, no host path. MinIO stands in
   # for B2 with a writer key like the server's (B15, scripts/minio/writer-policy.json); every value
   # is a placeholder. The age recipient is made per run by scripts/smoke-offsite.mjs.
@@ -71,6 +78,8 @@ services:
   # the reader key, and the per-run age identity handed over by `compose run -e` (never in a file).
   offsite-check:
     image: spendgate-ops:smoke
+    # Image-only: spendgate-ops:smoke is built by ops' build section, not pulled.
+    pull_policy: build
     profiles: ["smoke"]
     command: ["node", "/app/smoke-offsite-client.mjs"]
     environment:
@@ -94,6 +103,8 @@ services:
   # test root on the host by scripts/smoke-einvoice.mjs before this runs (ADR-0016 §9).
   smoke:
     image: spendgate:smoke
+    # Image-only: spendgate:smoke is built by migrate's build section, not pulled.
+    pull_policy: build
     profiles: ["smoke"]
     command: ["node", "/smoke/smoke.mjs", "--client"]
     environment:

@@ -15,14 +15,18 @@ const ROADMAP = [
   "- **AC13B.1** not a precondition",
   "## Dilim 14 — Smoke",
   "- **G14.1** ruleset",
+  "## Dilim 17 — Eval",
+  "- **G17.1 (isteğe bağlı)** old format: the suffix inside the bold text",
+  "- **G17.2** (isteğe bağlı) new format: the suffix right after the bold id",
+  "- **K17.1** plain",
   "",
 ].join("\n");
 
-function fixture(discovery: string | null) {
+function fixture(discovery: string | null, slice = "13b") {
   const root = mkdtempSync(join(tmpdir(), "sg-pre-"));
   roots.push(root);
   const files: Record<string, string> = { "docs/ROADMAP.md": ROADMAP };
-  if (discovery !== null) files["docs/discovery/slice-13b.md"] = discovery;
+  if (discovery !== null) files[`docs/discovery/slice-${slice}.md`] = discovery;
   for (const [rel, content] of Object.entries(files)) {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
     writeFileSync(join(root, rel), content);
@@ -94,5 +98,34 @@ describe("check-slice-preconditions (AC13B.5)", () => {
     expect(open.status).toBe(1);
     expect(open.output).toContain("G13B.1 has an open KALAN: Filtre 2 adım 7");
     expect(open.output).toContain("K13B.1 is ENGEL");
+  });
+
+  it("AC23B.1: collects both suffix formats and fails when either is unanswered", () => {
+    const none = run(fixture("- **K17.1** KARŞILANDI: plain\n", "17"), ["--branch", "slice/17-x"]);
+    expect(none.status).toBe(1);
+    expect(none.output).toContain("G17.1 has no");
+    expect(none.output).toContain("G17.2 has no");
+    expect(none.output).not.toContain("K17.1 has no");
+    const oldOnly = run(
+      fixture("- **G17.1** İSTEĞE BAĞLI YOK: x\n- **K17.1** KARŞILANDI: y\n", "17"),
+      ["--branch", "slice/17-x"],
+    );
+    expect(oldOnly.status).toBe(1);
+    expect(oldOnly.output).toContain("G17.2 has no");
+    expect(oldOnly.output).not.toContain("G17.1 has no");
+  });
+
+  it("AC23B.1: accepts answers written plain or with the suffix in either place", () => {
+    const answers = [
+      "- **G17.1 (isteğe bağlı)** İSTEĞE BAĞLI YOK: no key",
+      "- **G17.2** (isteğe bağlı) KARŞILANDI: key present",
+      "- **K17.1** KARŞILANDI: measured",
+    ].join("\n");
+    const res = run(fixture(`${answers}\n`, "17"), ["--branch", "slice/17-x", "--require-closed"]);
+    expect(res.status, res.output).toBe(0);
+    expect(res.output).toContain("answers 3 precondition(s)");
+    const plain =
+      "- **G17.1** İSTEĞE BAĞLI YOK: a\n- **G17.2** KARŞILANDI: b\n- **K17.1** ENGEL: c";
+    expect(run(fixture(plain, "17"), ["--branch", "slice/17-x"]).status).toBe(0);
   });
 });

@@ -84,13 +84,26 @@ function sliceMode(id) {
   const cites = (text) =>
     [...text.matchAll(/docs\/adr\/(\d{4})-|ADR-(\d{4})(?!\.\.)/g)].map((m) => m[1] ?? m[2]);
   const cited = new Set([...cites(all[0]), ...cites(section)]);
+  // AC23B.4 (#78): an ADR named in a `- Durum:` line of a selected ADR is selected too, until the
+  // chain ends (ADR-0008 → ADR-0010 …).
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const f of adrFiles.filter((name) => cited.has(name.slice(0, 4)))) {
+      const states = [...read(`docs/adr/${f}`).matchAll(/^- Durum: (.*)$/gm)].map((m) => m[1]);
+      for (const ref of states.flatMap(cites)) {
+        if (cited.has(ref)) continue;
+        cited.add(ref);
+        grew = true;
+      }
+    }
+  }
   const out = [`## Dilim ${id} (docs/ROADMAP.md)`, section.trimEnd(), ""];
   out.push(
     "## Ürün Şartnamesi (docs/PRODUCT.md, tam metin)",
     read("docs/PRODUCT.md").trimEnd(),
     "",
   );
-  out.push(`## Dilimin ve yol haritası girişinin andığı ADR'ler (tam metin)`);
+  out.push(`## Dilimin ve yol haritası girişinin andığı ADR'ler, Durum zincirleriyle (tam metin)`);
   for (const f of adrFiles.filter((name) => cited.has(name.slice(0, 4)))) {
     out.push(`### docs/adr/${f}`, read(`docs/adr/${f}`).trimEnd(), "");
   }

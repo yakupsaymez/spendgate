@@ -170,8 +170,9 @@ services:
         condition: service_completed_successfully
     restart: "no"
 
+  # AC23B.12 (#109): pinned by version and multi-arch index digest, never `latest`.
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     ports:
       - "127.0.0.1:${SPENDGATE_MAILPIT_PORT:-8125}:8025"
     restart: unless-stopped

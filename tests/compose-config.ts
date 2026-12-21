@@ -7,6 +7,7 @@ export const tpl = (text: string) => text.replaceAll("#{", "${");
 export type Service = {
   build?: { target?: string };
   image?: string;
+  pull_policy?: string;
   user?: string;
   ports?: unknown[];
   restart?: string;

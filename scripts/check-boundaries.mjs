@@ -26,6 +26,8 @@ const PURE_FORBIDDEN_SPECIFIERS = [
   /^(node:)?fs(\/|$)/,
   /^(node:)?http(\/|$)/,
   /^(node:)?https(\/|$)/,
+  // AC23B.2: randomness arrives as a parameter, never from the crypto module.
+  /^(node:)?crypto(\/|$)/,
 ];
 const PURE_FORBIDDEN_TEXT = [
   [/\bprocess\.env\b/, "process.env is forbidden in the functional core"],
@@ -34,6 +36,14 @@ const PURE_FORBIDDEN_TEXT = [
   [
     /\bMath\s*\.\s*random\s*\(/,
     "Math.random( is forbidden in the functional core; pass randomness as input",
+  ],
+  [
+    /\bcrypto\s*\.\s*randomUUID\s*\(/,
+    "crypto.randomUUID( is forbidden in the functional core; pass randomness as input",
+  ],
+  [
+    /\bgetRandomValues\s*\(/,
+    "getRandomValues( is forbidden in the functional core; pass randomness as input",
   ],
 ];
 // Call-form rules run on comment-stripped code (string contents kept: fail-safe toward false positives).
