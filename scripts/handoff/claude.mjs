@@ -55,15 +55,24 @@ export function projectClaudeSummary(root) {
   return out;
 }
 
+// A remembered rule keeps the command verbatim, env prefixes included (`DATABASE_URL=… npm …`).
+const ASSIGNMENT = /\b([A-Za-z_][A-Za-z0-9_]*)=("[^"]*"|'[^']*'|[^\s)]+)/g;
+const mask = (rule) => String(rule).replace(ASSIGNMENT, "$1=<gizli>");
+
 /** AC23B.5 (#86): whether settings.local.json exists and only its permission rules (no env). */
 function localPermissions(root) {
   const path = join(root, ".claude/settings.local.json");
   const out = ["### Yerel izin kuralları (.claude/settings.local.json)"];
   if (!existsSync(path)) return [...out, "- Dosya yok."];
-  const permissions = JSON.parse(readFileSync(path, "utf8")).permissions ?? {};
+  let permissions;
+  try {
+    permissions = JSON.parse(readFileSync(path, "utf8")).permissions ?? {};
+  } catch {
+    return [...out, "- settings.local.json okunamadı (geçersiz JSON)"];
+  }
   out.push("- Dosya var; yalnız allow/deny/ask basılır.");
   for (const kind of ["deny", "ask", "allow"]) {
-    for (const rule of permissions[kind] ?? []) out.push(`- ${kind}: ${rule}`);
+    for (const rule of permissions[kind] ?? []) out.push(`- ${kind}: ${mask(rule)}`);
   }
   return out;
 }

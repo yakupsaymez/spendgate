@@ -11,7 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        # AC23B.10 (#113): the service container is pulled before any step, so it logs in here.
+        # AC23B.10 (#113): the service container is pulled before any step, so it logs in here. A run
+        # without the secrets (fork or Dependabot PR) is expected to fail here too, but that was not
+        # measured; smoke fails at its login step for certain (accepted, slice 23B PR).
         image: postgres:18
         credentials:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -94,7 +96,8 @@ jobs:
         with:
           node-version-file: .nvmrc
       # AC23B.10 (#113): anonymous Docker Hub pulls are rate-limited, so the login always runs. A run
-      # without the secrets (fork or Dependabot PR) fails here by design (accepted, slice 23B PR).
+      # without the secrets (fork or Dependabot PR) fails here by design; check is expected to fail
+      # at its postgres service as well, not measured (accepted, slice 23B PR).
       - name: Docker Hub login (#113)
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:

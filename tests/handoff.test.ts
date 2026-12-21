@@ -216,6 +216,23 @@ describe("handoff (AC23B.4–6)", () => {
     );
   });
 
+  it("AC23B.5: masks every NAME=value in a local rule and survives invalid JSON", () => {
+    const allow = [
+      "Bash(DATABASE_URL=postgres://u:pw@h/db npm run db:migrate)",
+      "Bash(LOAD_PASSWORD='two words' FOO=\"q v\" npm run load:xml)",
+    ];
+    const out = handoffIn(
+      project({ ".claude/settings.local.json": JSON.stringify({ permissions: { allow } }) }),
+    );
+    expect(out).toContain("- allow: Bash(DATABASE_URL=<gizli> npm run db:migrate)");
+    expect(out).toContain("- allow: Bash(LOAD_PASSWORD=<gizli> FOO=<gizli> npm run load:xml)");
+    for (const hidden of ["u:pw@h", "two words", "q v"]) expect(out).not.toContain(hidden);
+    const broken = handoffIn(project({ ".claude/settings.local.json": '{"permissions": {' }));
+    expect(broken).toContain(
+      "### Yerel izin kuralları (.claude/settings.local.json)\n- settings.local.json okunamadı (geçersiz JSON)",
+    );
+  });
+
   it("AC23B.6: prints every .claude/rules file with its name and full text", () => {
     const rules = {
       ".claude/rules/alpha.md": "# Alpha\n\n- rule one\n- rule two\n",

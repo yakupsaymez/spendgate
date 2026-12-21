@@ -16,7 +16,7 @@ Kanıt dosyaları git'in yok saydığı `var/reports/k23b/` ve `var/reports/b4/`
 ## K23B.1 — #138 takılması
 
 Kayıt (1):
-- #138'in yorumu yok. 2026-12-20 oturum dökümü (`~/.claude/projects/-Users-yakupsaymez-projects-spendgate/fe622fdb-e33f-4890-b2f2-6bf6c538777a.jsonl`): kapı 17:20:24Z'de `git commit`'in pre-commit'i olarak başladı. Çıktı `| grep -E "Tests |Test Files|failed|error|skip|replay|built in"` ile süzüldüğü için düşen testin adı kayboldu. Bash aracının 600 s bildirimi 17:31:27.224Z'de geldi (beklenen 17:30:24Z); 17:31:50Z'de kapı bitmişti: `tests/budget.test.ts (7 tests | 1 failed) 557999ms`, 1560 geçti.
+- #138'in yorumu yok. 2026-12-20 oturum dökümü (`~/.claude/projects/<proje>/fe622fdb….jsonl`): kapı 17:20:24Z'de `git commit`'in pre-commit'i olarak başladı. Çıktı `| grep -E "Tests |Test Files|failed|error|skip|replay|built in"` ile süzüldüğü için düşen testin adı kayboldu. Bash aracının 600 s bildirimi 17:31:27.224Z'de geldi (beklenen 17:30:24Z); 17:31:50Z'de kapı bitmişti: `tests/budget.test.ts (7 tests | 1 failed) 557999ms`, 1560 geçti.
 - 17:15–17:33Z arasında başka Claude oturumu ya da alt ajan olayı yok. Dış psql ya da başka bir süreç kayıtla dışlanamaz.
 - `pmset -g log` (`var/reports/k23b/pmset-20261220-2015-2035.txt`): 20:21:41 (+03) "Clamshell Sleep … 2 secs"; **20:22:08 (17:22:08Z) "Entering Sleep state due to 'Clamshell Sleep' … 559 secs"**; **20:31:27 (17:31:27Z) DarkWake**; 20:31:57 yeniden uyku.
 - P0001 (17:21:56Z) budget'tan değil, `tests/admin-events.test.ts` AC19.3'ün kasıtlı tetikleyicisinden gelir; bugünkü her koşuda da görülür.
@@ -37,7 +37,7 @@ Sonuç: neden kapak uykusudur; kayıt eşleşir. O sırada `caffeinate -i` iddia
 ## K23B.2 — #127 soğuk başlangıç
 
 - Ölçüm: yukarıdaki üç tam kapı (pre-commit ile aynı komut, makine başka iş yapmıyorken). `tests/restore-offsite.test.ts` 6209/5797/5812 ms; ilk test (`offsite:fetch` + `age`) 1072/941/931 ms; sonraki spawn testleri 520–752 ms → soğuk başlangıç ≈ +250–400 ms; vitest sınırı 5000 ms.
-- #127 penceresi: 2026-12-18 14:16:51Z–14:18:52Z (`e389eeac-8d6f-4791-81b9-649af3c97c63.jsonl`: commit çağrısı → `exit=1` sonucu; o koşuda dosya `9757ms`).
+- #127 penceresi: 2026-12-18 14:16:51Z–14:18:52Z (`e389eeac….jsonl`: commit çağrısı → `exit=1` sonucu; o koşuda dosya `9757ms`).
   - `pmset` (`pmset-20261218-1705-1725.txt`): uyku ya da DarkWake yok.
   - Reviewer alt ajanı 14:16:12Z'de bitmişti ve yalnız grep/git çalıştırdı; `npm run smoke` 14:12:58Z'de başlayıp 14:14:20Z'den önce bitmişti; arka plana alınmış iş yok.
   - #128'in eşzamanlı vitest olayı ayrı: oturum `2299326f`, gate-runner `npm run check` 13:31:46Z, reviewer vitest 13:33:40Z.
@@ -71,12 +71,12 @@ Sonuç: neden kapak uykusudur; kayıt eşleşir. O sırada `caffeinate -i` iddia
 - AC23B.9: belgeyle kapanır. ROADMAP metni yalnız "RUNBOOK uyku kayıtlarına bakma tarifini verir, CLAUDE.md kapak satırını yalnız metin olarak taşır, kod ve test değişmez" der; komut ve kalıp yalnız `docs/RUNBOOK.md`'de. Patch ADR-0018 ile aynı pakette; eleştirmenin temiz kopyasında denenmeden ürün sahibine gitmez.
 - #144: biçim bulgusu çıktığı için v3 sonrasına kalır; ADR-0018'de ayrı madde (ADR-0017 §6 listesine eklenir); ROADMAP bu yüzden değişmez. Ölçüm ve karar #144 yorumunda.
 - AC23B.8: test dosyasına dokunulmaz; kanıt son kodla ardışık üç tam kapı. #127 kapanış yorumu dürüst yazılır, kapatma ürün sahibinde.
-- AC23B.11: v4; Filtre 2'de smoke'ta düşünce seçenek 1 (politika yalnız build bölümü olmayan `:smoke` servislerinde; ROADMAP değişmez).
+- AC23B.11: v4; Filtre 2'de smoke'ta düşünce seçenek 1 (politika yalnız build bölümü olmayan `:smoke` servislerinde). Review H1 üzerine (2026-12-21) sapma ADR-0018 §3'e yazıldı ve AC23B.11 metni için ROADMAP patch'i hazırlandı (`var/reports/23b/roadmap-ac11.patch`, ürün sahibi uygular).
 - Lock_timeout ve süreli kapanış plandan çıkarıldı (neden kilit değil).
 
 ## Gözlenen tuhaflıklar
 
-- **Üretim kabında `docker exec`:** keşifte mailpit sürümünü okumak için `docker exec spendgate-mailpit-1 /mailpit version` çalıştırıldı (ayrıca `docker inspect spendgate-mailpit-1`). Kapta bir süreç başlattı; durum değiştirmedi ama salt okunur değildi. Ürün sahibi talimatı: bundan sonra `spendgate-` ile başlayan kaplarda `exec`, `inspect`, `logs` dahil hiçbir komut çalıştırılmaz.
+- **Üretim kabında `docker exec` (#155):** keşifte mailpit sürümünü okumak için `docker exec spendgate-mailpit-1 /mailpit version` çalıştırıldı (ayrıca `docker inspect spendgate-mailpit-1`). Kapta bir süreç başlattı; durum değiştirmedi ama salt okunur değildi. Ürün sahibi talimatı: bundan sonra `spendgate-` ile başlayan kaplarda `exec`, `inspect`, `logs` dahil hiçbir komut çalıştırılmaz.
 - zsh `$P`/`$C` değişkenlerini sözcüklere bölmez; iki keşif komutu bu yüzden boşa koştu (E1a ve ilk B4 denemesi). Sonraki komutlar `bash -c` ile.
 - Son main CI koşusunda (`50840315546`) "Docker Hub login (#113)" adımı `skipped`; koşu, secret'ların gösterilmesinden önce başladı.
 - **guard-bash göreli yolu proje köküne göre çözer, komuttaki `cd`'yi izlemez (#149):** scratchpad klonunda `cd <klon> && git checkout -q -- .` ve `cd <worktree> && echo … > docs/ac23b3-live.md` engellendi. Düzeltilmedi (ürün sahibi kararı: yalnız kayıt). Yerine `git stash -u` ve `Write` kullanıldı; `stash -u` klonun izlenmeyen `node_modules` symlink'ini de aldı, symlink yeniden kuruldu.
@@ -84,7 +84,8 @@ Sonuç: neden kapak uykusudur; kayıt eşleşir. O sırada `caffeinate -i` iddia
 - **log-privacy port yarışı (#152):** C6'da AC23B.11 commit'inin tam kapısı `tests/log-privacy.test.ts` beforeAll'da `listen EADDRINUSE :::65348` ile düştü (`var/reports/23b/c6c-commit.log`). `freePort()` portu `127.0.0.1`'de deneyip bırakıyor, API `::`'da dinliyor. Değişiklikle ilgisiz; düzeltilmedi, commit yeniden denendi.
 - RUNBOOK'a eklenen `pmset` teşhis tarifinin AC24.6 kapsamına girip girmediği Dilim 24'te sorulacak (#151, `idea`).
 - Filtre 2'de bir kez daha zsh sözcük bölmeme hatası (`set -- $p`, CI log çekme) ve iki `sed -i` denemesi (ikincisi bir C4 komutuna kaçmış anlamsız bir parça; guard-bash ikisini de engelledi, düzenleme `Edit` ile yapıldı).
-- **AC23B.11 v4 smoke'ta düştü** (Keşif bulguları B4 maddesi): `compose run ops` yeniden derleyip stdout'u kirletti; ürün sahibi seçenek 1'i seçti. Commit edilmiş `tests/ci-workflow.test.ts`'teki 4 `noTemplateCurlyInString` uyarısı aynı commit'te `tpl()` ile giderildi.
+- **AC23B.11 v4 smoke'ta düştü** (Keşif bulguları B4 maddesi; kayıt ADR-0018 §3, issue yok): `compose run ops` yeniden derleyip stdout'u kirletti; ürün sahibi seçenek 1'i seçti. Commit edilmiş `tests/ci-workflow.test.ts`'teki 4 `noTemplateCurlyInString` uyarısı aynı commit'te `tpl()` ile giderildi.
+- **Review bulguları (adversarial-reviewer, `/slice-finish` 2. adım):** H1 (AC23B.11 sapması belgesizdi) ADR-0018 §3 ve ROADMAP patch'iyle; M1 (devir paketi yerel kuraldaki `NAME=değer`'i ve bozuk JSON'u ele almıyordu), M2 (gerçek depo ref karşılaştırması arka plan `fetch`'ine açıktı), L3 (`TEMP_REPO_TESTS` gerekçeyle örtüşmüyordu), L6 (ev yolları, oturum kimlikleri) ve M3 (`ci.yml` yorumu: secret'sız PR'da `smoke` giriş adımında kesin düşer; `check`'in postgres servisinde düşmesi beklenir, ölçülmedi) bu dalda düzeltildi. Düzeltilmeyenler issue: L2 #153 (`idea`, crypto yeniden adlandırma sınır denetimini atlatır), L1 #154 (`idea`, `.claude/rules` alt dizinleri basılmaz).
 
 ## Kalan işler (devir)
 
@@ -97,13 +98,13 @@ Bağlam %60'ı geçti; kalan işler yeni oturumda yapılır. C0–C6 commit edil
 4. **PR gövdesi** `var/reports/23b/pr-notes.md`'den kurulur:
    - AC23B.3 kutusu: elle koşu ve hook'lu commit'in `vitest:` satırları yan yana.
    - AC23B.10: PR CI'da giriş adımının koştuğu ve `pull access denied` olmadığı log satırıyla; secret'sız PR'ların (fork, Dependabot) kırmızı olması bilinçli kabul. G23B.1 token kanıtı bu kutudadır.
-   - AC23B.11 kutusu: uygulanan şekil açıkça (politika yalnız build bölümü olmayan `:smoke` servislerinde; `migrate`/`ops` politikasız; ROADMAP değişmedi; v4'ün neden düştüğü).
-   - `PRODUCT: değişmedi — kapı/test/CI bakımı`; "Gözlenen tuhaflıklar" bu dosyanın listesi (#149, #150, #151, #152, `docker exec` olayı dahil).
+   - AC23B.11 kutusu: uygulanan şekil açıkça (politika yalnız build bölümü olmayan `:smoke` servislerinde; `migrate`/`ops` politikasız; ADR-0018 §3 ve ROADMAP patch'i; v4'ün neden düştüğü).
+   - `PRODUCT: değişmedi — kapı/test/CI bakımı`; "Gözlenen tuhaflıklar" bu dosyanın listesi (#149, #150, #151, #152, #153, #154, #155 dahil).
    - PR CI smoke kırmızıysa durulur ve sorulur.
 5. **Merge sonrası (ürün sahibi):** üretimdeki mailpit kabı yenilenir.
 
-**Kanıt yolları** (git'e girmez): `var/reports/23b/` (kırmızı/yeşil loglar, commit kapıları, `ac3-live-*`, `final-smoke-v5.log`, `final-livecheck-up.log`/`-down.log`, `roadmap.patch`, `pr-notes.md`), `var/reports/k23b/` (K23B.1/K23B.2), `var/reports/b4/` (B4 varyantları). Scratchpad klonu (`/private/tmp/claude-501/s/782230106250/scratchpad/b4v/clone`, worktree `wt-live`) atılabilir; içindeki stash yalnız deneme dosyalarıdır.
+**Kanıt yolları** (git'e girmez): `var/reports/23b/` (kırmızı/yeşil loglar, commit kapıları, `ac3-live-*`, `final-smoke-v5.log`, `final-livecheck-up.log`/`-down.log`, `roadmap.patch`, `pr-notes.md`), `var/reports/k23b/` (K23B.1/K23B.2), `var/reports/b4/` (B4 varyantları). Scratchpad klonu (o oturumun scratchpad'inde `b4v/clone`, worktree `wt-live`) atılabilir; içindeki stash yalnız deneme dosyalarıdır.
 
-**Açık kararlar:** #127'nin kapatılması ürün sahibindedir (kapanış yorumu dürüst yazılır: neden kanıtlanmadı, #138 ile aynı sınıf değil, üç kapının sonucu). Açık issue'lar: #148 (`idea`, uyku tespiti), #149, #150, #151 (`idea`), #152.
+**Açık kararlar:** #127'nin kapatılması ürün sahibindedir (kapanış yorumu dürüst yazılır: neden kanıtlanmadı, #138 ile aynı sınıf değil, üç kapının sonucu). Açık issue'lar: #148 (`idea`, uyku tespiti), #149, #150, #151 (`idea`), #152, #153 (`idea`), #154 (`idea`), #155.
 
-**Plan dosyası:** `/Users/yakupsaymez/.claude/plans/pasted-content-id-3765-slice-peppy-kahn-of-ad4d4659-44ee-4013-9e7b-2c98d9cc2fd7.md` (rev. 2; AC23B.11 sapması ve ADR-0018 Durum §2 sapması bu dosyada ve yukarıda).
+**Plan dosyası:** `~/.claude/plans/…-peppy-kahn-of-ad4d4659….md` (rev. 2; AC23B.11 sapması ve ADR-0018 Durum §2 sapması bu dosyada ve yukarıda).
