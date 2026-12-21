@@ -51,6 +51,32 @@ export function projectClaudeSummary(root) {
     out.push("", `### İzin kuralları: ${kind} (${rules.length})`);
     for (const rule of rules) out.push(`- ${rule}`);
   }
+  out.push("", ...localPermissions(root), "", ...ruleFiles(root));
+  return out;
+}
+
+/** AC23B.5 (#86): whether settings.local.json exists and only its permission rules (no env). */
+function localPermissions(root) {
+  const path = join(root, ".claude/settings.local.json");
+  const out = ["### Yerel izin kuralları (.claude/settings.local.json)"];
+  if (!existsSync(path)) return [...out, "- Dosya yok."];
+  const permissions = JSON.parse(readFileSync(path, "utf8")).permissions ?? {};
+  out.push("- Dosya var; yalnız allow/deny/ask basılır.");
+  for (const kind of ["deny", "ask", "allow"]) {
+    for (const rule of permissions[kind] ?? []) out.push(`- ${kind}: ${rule}`);
+  }
+  return out;
+}
+
+/** AC23B.6 (#142): every .claude/rules file with its name and full text. */
+function ruleFiles(root) {
+  const dir = join(root, ".claude/rules");
+  const files = list(dir).filter((f) => f.endsWith(".md"));
+  const out = ["### Kural dosyaları (.claude/rules, tam metin)"];
+  if (files.length === 0) return [...out, "- Yok."];
+  for (const file of files) {
+    out.push(`#### .claude/rules/${file}`, readFileSync(join(dir, file), "utf8").trimEnd(), "");
+  }
   return out;
 }
 

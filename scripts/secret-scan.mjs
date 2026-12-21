@@ -76,9 +76,10 @@ function scanStream(stream, needles) {
 /** Streams a command's stdout through scanStream; a non-zero exit fails the scan. */
 async function scanCommand(cmd, args, needles, env = process.env) {
   const child = spawn(cmd, args, { env, stdio: ["ignore", "pipe", "pipe"] });
-  let stderr = "";
+  // AC23B.7: stderr may quote a path; only its length is ever printed (names only, AC22.3).
+  let stderrBytes = 0;
   child.stderr.on("data", (d) => {
-    stderr += d;
+    stderrBytes += d.length;
   });
   const exited = new Promise((resolve, reject) => {
     child.on("error", reject);
@@ -86,7 +87,7 @@ async function scanCommand(cmd, args, needles, env = process.env) {
   });
   const found = await scanStream(child.stdout, needles);
   const code = await exited;
-  if (code !== 0) throw new Error(`${cmd} ${args[0]} exited ${code}: ${stderr.slice(0, 200)}`);
+  if (code !== 0) throw new Error(`${cmd} ${args[0]} exited ${code}, stderr ${stderrBytes} bytes`);
   return found;
 }
 

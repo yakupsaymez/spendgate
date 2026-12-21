@@ -123,11 +123,111 @@ describe("handoff (AC13B.11)", () => {
     }
   });
 
+  it("AC23B.5/6: the real repository prints the local settings line and every rule file", () => {
+    const out = handoff();
+    expect(out).toContain("### Yerel izin kuralları (.claude/settings.local.json)");
+    for (const file of readdirSync(".claude/rules").filter((f) => f.endsWith(".md"))) {
+      expect(out, file).toContain(`#### .claude/rules/${file}`);
+      expect(out, file).toContain(readFileSync(join(".claude/rules", file), "utf8").trimEnd());
+    }
+  });
+
   it("reports the line count of the text it hands over, as wc -l counts it", () => {
     for (const mode of [[], ["13b"]]) {
       const { out, err } = handoffWithReport(...mode);
       const reported = /HAZIR: (\d+) satırlık/.exec(err)?.[1];
       expect(reported, err).toBe(String(out.split("\n").length - 1));
     }
+  });
+});
+
+// AC23B.4–6 against a throwaway project root: the chain, the local settings and the rule files
+// are set up exactly, independent of the repository's own ADRs and .claude/ contents.
+const ADR = (n: string, durum: string[]) =>
+  `# ADR-${n}: fixture ${n}\n\n${durum.map((d) => `- Durum: ${d}`).join("\n")}\n\nBody of ADR-${n}.\n`;
+const LOCAL_SECRET = "local-env-secret-value-xyz";
+
+function project(files: Record<string, string>) {
+  const root = mkdtempSync(join(tmpdir(), "sg-handoff-root-"));
+  const base: Record<string, string> = {
+    "docs/ROADMAP.md":
+      "# Plan\n\n## Özet\n| x |\n\n## Dilim 9 — Fixture\n- **AC9.1** cites ADR-0001\n",
+    "docs/PRODUCT.md": "# Product\n",
+    "docs/DESIGN.md": "- screens/screens.css frozen\n- Renk yalnız tokens\n",
+    "CLAUDE.md": "# Rules\n",
+    "package.json": '{"scripts":{}}\n',
+    "docs/adr/0001-first.md": ADR("0001", ["Accepted", "Kısmen değiştirildi (ADR-0002 §1)"]),
+    "docs/adr/0002-second.md": ADR("0002", ["Accepted", "Kısmen değiştirildi (ADR-0003 §2, §4)"]),
+    "docs/adr/0003-third.md": ADR("0003", ["Accepted"]),
+    "docs/adr/0004-unrelated.md": ADR("0004", ["Accepted", "Kısmen değiştirildi (ADR-0001 §9)"]),
+    ".claude/settings.json": '{"permissions":{"deny":["Bash(rm -rf *)"]}}\n',
+  };
+  for (const [rel, content] of Object.entries({ ...base, ...files })) {
+    mkdirSync(dirname(join(root, rel)), { recursive: true });
+    writeFileSync(join(root, rel), content);
+  }
+  return root;
+}
+
+function handoffIn(root: string, ...args: string[]) {
+  const res = spawnSync(process.execPath, [SCRIPT, ...args, "--print", "--offline"], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, HOME: home },
+  });
+  rmSync(root, { recursive: true, force: true });
+  expect(res.status, res.stderr).toBe(0);
+  return res.stdout;
+}
+
+describe("handoff (AC23B.4–6)", () => {
+  it("AC23B.4: slice mode follows every Durum chain of a cited ADR to its end, in full text", () => {
+    const out = handoffIn(project({}), "9");
+    for (const [file, n] of [
+      ["0001-first.md", "0001"],
+      ["0002-second.md", "0002"],
+      ["0003-third.md", "0003"],
+    ]) {
+      expect(out, file).toContain(`### docs/adr/${file}`);
+      expect(out, file).toContain(`Body of ADR-${n}.`);
+    }
+    // 0004 points at 0001, not the other way round: it is not part of the chain.
+    expect(out).not.toContain("### docs/adr/0004-unrelated.md");
+    expect(out).not.toContain("Body of ADR-0004.");
+  });
+
+  it("AC23B.5: prints only allow/deny/ask of settings.local.json, or that the file is absent", () => {
+    const local = {
+      permissions: { allow: ["Bash(git pull*)"], deny: ["Read(./x)"], ask: ["Bash(gh api *)"] },
+      env: { SECRET_TOKEN: LOCAL_SECRET },
+      model: "local-model-name",
+    };
+    const out = handoffIn(project({ ".claude/settings.local.json": JSON.stringify(local) }));
+    const section = out.split("### Yerel izin kuralları (.claude/settings.local.json)")[1] ?? "";
+    expect(section.split("\n### ")[0]).toMatch(
+      /^\n- Dosya var; yalnız allow\/deny\/ask basılır\.\n- deny: Read\(\.\/x\)\n- ask: Bash\(gh api \*\)\n- allow: Bash\(git pull\*\)\n/,
+    );
+    for (const hidden of [LOCAL_SECRET, "SECRET_TOKEN", "local-model-name"]) {
+      expect(out).not.toContain(hidden);
+    }
+    const absent = handoffIn(project({}));
+    expect(absent).toContain(
+      "### Yerel izin kuralları (.claude/settings.local.json)\n- Dosya yok.",
+    );
+  });
+
+  it("AC23B.6: prints every .claude/rules file with its name and full text", () => {
+    const rules = {
+      ".claude/rules/alpha.md": "# Alpha\n\n- rule one\n- rule two\n",
+      ".claude/rules/beta.md": "---\npaths: src/**\n---\n# Beta\nline\n",
+    };
+    const out = handoffIn(project(rules));
+    expect(out).toContain("### Kural dosyaları (.claude/rules, tam metin)");
+    for (const [rel, text] of Object.entries(rules)) {
+      expect(out).toContain(`#### ${rel}\n${text.trimEnd()}`);
+    }
+    expect(handoffIn(project({}))).toContain(
+      "### Kural dosyaları (.claude/rules, tam metin)\n- Yok.",
+    );
   });
 });
