@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { loadEnv } from "../src/server/env";
 
 // Static guarantees behind the `tls` profile (ADR-0014, AC21.1–AC21.3). The live run is the
 // TLS live check (`npm run smoke -- --livecheck up --tls`), which checks 308, /healthz and the
@@ -93,6 +94,53 @@ describe("tls profile in docker-compose.yml (ADR-0014 §1, AC14.5)", () => {
     for (const name of ["api", "postgres", "mailpit"]) {
       for (const p of tls[name]?.ports ?? []) expect(p.host_ip, name).toBe("127.0.0.1");
     }
+  });
+});
+
+// K23C.1 (#108): behind the proxy every client shares its address, so without proxy trust they
+// would all share one rate-limit bucket. The API refuses to start instead.
+describe("a TLS host needs proxy trust (AC23C.6)", () => {
+  const PROD = {
+    NODE_ENV: "production",
+    APP_ORIGIN: "https://host-a.local",
+    SMTP_HOST: "smtp",
+    DATABASE_URL: "postgres://db:5432/spendgate",
+    FILE_STORAGE_DIR: "/app/var/storage",
+    ANTHROPIC_API_KEY: "sk-prod",
+    ANTHROPIC_MODEL: "claude-opus-5-5",
+    COMPANY_TAX_ID: "1234567890",
+    ALERT_CHANNEL: "disabled",
+  };
+  const TLS = { ...PROD, SPENDGATE_TLS_HOST: "host-a.local" };
+  const MESSAGE =
+    "SPENDGATE_TLS_HOST is set: SPENDGATE_TRUST_PROXY=true is required in .env (the API reads it as TRUST_PROXY)";
+
+  it.each([
+    ["false", { TRUST_PROXY: "false" }],
+    ["empty", { TRUST_PROXY: "" }],
+    ["unset", {}],
+  ])("refuses to start when TRUST_PROXY is %s", (_name, trust) => {
+    expect(() => loadEnv({ ...TLS, ...trust })).toThrow(MESSAGE);
+  });
+
+  it("starts with the host and proxy trust", () => {
+    expect(loadEnv({ ...TLS, TRUST_PROXY: "true" }).trustProxy).toBe(true);
+  });
+
+  it.each([
+    ["unset", {}],
+    ["empty", { SPENDGATE_TLS_HOST: "" }],
+  ])("starts as before when the host is %s, whatever TRUST_PROXY says", (_name, host) => {
+    expect(loadEnv({ ...PROD, ...host }).trustProxy).toBe(false);
+    expect(loadEnv({ ...PROD, ...host, TRUST_PROXY: "false" }).trustProxy).toBe(false);
+    expect(loadEnv({ ...PROD, ...host, TRUST_PROXY: "true" }).trustProxy).toBe(true);
+  });
+
+  it("docker-compose.yml passes the host to the API, empty by default", () => {
+    const hostOf = (env: Record<string, string>) =>
+      config(["docker-compose.yml"], env).services.api?.environment?.SPENDGATE_TLS_HOST;
+    expect(hostOf({})).toBe("");
+    expect(hostOf({ SPENDGATE_TLS_HOST: "host-a.local" })).toBe("host-a.local");
   });
 });
 

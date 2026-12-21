@@ -7,7 +7,7 @@ Keşif 2026-12-22'de `main` (`3851a29`) üzerinde, `0 diff` iken yapıldı. Plan
 ## Ön koşullar
 
 - **G23C.1** KARŞILANDI: #82 kapalı; yama `480e62b` (#146), 23B'den (`3851a29`) önce girdi; canlı kontrol şablonu `.claude/skills/slice-finish/SKILL.md:13-18`.
-- **K23C.1** KARŞILANDI: açılışta red seçildi; ölçüm ve gerekçe aşağıda "K23C.1 — vekil güveni" | KALAN: Filtre 2, C6 testleri
+- **K23C.1** KARŞILANDI: açılışta red seçildi; ölçüm ve gerekçe aşağıda "K23C.1 — vekil güveni"; Filtre 2 tamam, kanıt C6 testleri: `tests/tls-config.test.ts` "a TLS host needs proxy trust (AC23C.6)" (host var + `false`/boş/yok → red; host var + `true` ve host yok/boş → açılır; compose adı `api`'ye geçirir)
 - **K23C.2** KARŞILANDI: temizlik `TRUNCATE … CASCADE` iledir ve yalnız `tests/db-guard.ts:24`'tedir; tetikleyici bunu kırar, çözüm aşağıda "K23C.2 — test temizliği"; C2 testleri `tests/append-only-truncate.test.ts`'tedir; gerçek restore tatbikatı `3277ad5` üzerinde PASS: A aşamasında üç `TRUNCATE` reddi, B aşamasında check 1678 ve e2e 57 geçti (`backups/20261221T224758Z/drill-report.txt`, `var/reports/23c/drill-restore.log`; ikisi de git dışı)
 
 `docs/ROADMAP.md` Dilim 23C bölümünde başka `G…`/`K…` kimliği yoktur.
@@ -228,4 +228,5 @@ Bozulacak mevcut test: `tests/monitor.test.ts` `backup:` nesneleri (yeni zorunlu
 - C0: `a84c804`. C1: `5affe88`. C2: `3277ad5`; migration'lar kopyada denendi, SQL dış eleştirmence onaylandı, restore tatbikatı PASS (K23C.2).
 - C3: `701407e`.
 - C4: `ef530e0`, onaylandı. Dosya listesine iki küçük ek: `src/domain/backup-policy.ts` (`RETRY_AFTER_MS` dışa açıldı) ve `src/server/monitor.ts` (`readBackup`'a `now` geçer).
-- C5: bu satırı ekleyen commit. Kırmızı kanıt: eski betik, iç `SHA256SUMS`'ı tutan sembolik ve sabit bağlı kabı `PASS` ile açıyordu; fazla girdi ve `../` iki yolda da ad denetimiyle zaten reddediliyordu.
+- C6: bu satırı ekleyen commit. Hata metni, öbür açılış redleri gibi `invalid environment: ` önekiyle başlar.
+- C5: `850a251`. Kırmızı kanıt: eski betik, iç `SHA256SUMS`'ı tutan sembolik ve sabit bağlı kabı `PASS` ile açıyordu; fazla girdi ve `../` iki yolda da ad denetimiyle zaten reddediliyordu.
