@@ -42,6 +42,23 @@ describe("check-boundaries purity (AC13B.10)", () => {
     }
   });
 
+  it("AC23B.2: rejects crypto.randomUUID(, getRandomValues( and node:crypto in src/domain", () => {
+    const crypto: [string, string][] = [
+      ["export const id = crypto.randomUUID();", "crypto.randomUUID( is forbidden"],
+      ["export const id = globalThis.crypto . randomUUID ();", "crypto.randomUUID( is forbidden"],
+      ["crypto.getRandomValues(new Uint8Array(4));", "getRandomValues( is forbidden"],
+      ['import { randomUUID } from "node:crypto";', 'forbidden import "node:crypto"'],
+      ['import { createHash } from "crypto";', 'forbidden import "crypto"'],
+    ];
+    for (const [code, message] of crypto) {
+      const res = run({ "src/domain/x.ts": `export const a = 1;\n${code}\n` });
+      expect(res.status, code).toBe(1);
+      expect(res.output).toContain(`src/domain/x.ts:2: ${message}`);
+    }
+    const shell = 'import { randomUUID } from "node:crypto";\nexport const id = randomUUID();\n';
+    expect(run({ "src/server/x.ts": shell }).status).toBe(0);
+  });
+
   it("allows the same text in comments and in the shell layer", () => {
     const quiet = [
       "// Date.now() and Math.random() are passed in",

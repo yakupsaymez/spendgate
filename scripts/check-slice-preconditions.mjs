@@ -38,9 +38,11 @@ const roadmap = existsSync(join(ROOT, "docs/ROADMAP.md"))
   : "";
 const section = roadmap.split(/^(?=## )/m).find((s) => new RegExp(`^## Dilim ${ID}\\b`).test(s));
 if (!section) errors.push(`docs/ROADMAP.md: no "## Dilim ${ID}" section for branch ${branch}`);
-const ids = [
-  ...new Set([...(section ?? "").matchAll(/\*\*([GK]\d+[A-Z]?\.\d+)\*\*/g)].map((m) => m[1])),
-];
+// AC23B.1: a parenthesized suffix ("isteğe bağlı") may sit inside the bold text (old format,
+// **G17.1 (isteğe bağlı)**) or right after it (**G17.1** (isteğe bağlı)); both are the same id.
+const SUFFIX = String.raw`(?:\s*\([^)\n]*\))?`;
+const ID_RE = new RegExp(String.raw`\*\*([GK]\d+[A-Z]?\.\d+)${SUFFIX}\*\*`, "g");
+const ids = [...new Set([...(section ?? "").matchAll(ID_RE)].map((m) => m[1]))];
 
 if (!existsSync(join(ROOT, discovery))) {
   errors.push(`${discovery} is missing: it must be the first commit of ${branch}`);
@@ -48,7 +50,7 @@ if (!existsSync(join(ROOT, discovery))) {
   const lines = readFileSync(join(ROOT, discovery), "utf8").split("\n");
   for (const pid of ids) {
     const answer = new RegExp(
-      `^\\s*-\\s*\\*\\*${pid.replace(".", "\\.")}\\*\\*\\s+(KARŞILANDI|ENGEL|İSTEĞE BAĞLI YOK):\\s*\\S`,
+      `^\\s*-\\s*\\*\\*${pid.replace(".", "\\.")}${SUFFIX}\\*\\*${SUFFIX}\\s+(KARŞILANDI|ENGEL|İSTEĞE BAĞLI YOK):\\s*\\S`,
     );
     const line = lines.find((l) => answer.test(l));
     if (!line) {

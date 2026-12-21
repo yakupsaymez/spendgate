@@ -22,7 +22,7 @@ Project rules come before user-level skills (proje kuralları kullanıcı düzey
 ## Non-Negotiable Architecture Rules
 Each rule names the mechanism that enforces it, or is marked **yalnız metin** (enforced only by tests and review).
 - **Money Invariant:** Store and compute all monetary amounts strictly as integer minor units (kurus/cents). Floating-point money math is forbidden. **Yalnız metin:** no script checks it; tests and review do.
-- **Functional Core (`src/domain/`):** Pure business logic and state machines (`fn(input, state)`). Zero HTTP, Hono, React, or raw process env coupling; time and randomness arrive as parameters. Mechanism: `scripts/check-boundaries.mjs` (imports, `process.env`, `new Date(`, `Date.now(`, `Math.random(`, `http`/`https`; AC13B.10).
+- **Functional Core (`src/domain/`):** Pure business logic and state machines (`fn(input, state)`). Zero HTTP, Hono, React, or raw process env coupling; time and randomness arrive as parameters. Mechanism: `scripts/check-boundaries.mjs` (imports, `process.env`, `new Date(`, `Date.now(`, `Math.random(`, `http`/`https`; AC13B.10; `crypto.randomUUID(`, `getRandomValues(`, `node:crypto`/`crypto` imports; AC23B.2).
 - **Imperative Shell (`src/server/`):** Thin routes handling auth, Zod validation, DB transaction boundaries, and HTTP status mapping. **Yalnız metin.**
 - **Untrusted AI Boundary:** LLM extraction outputs untrusted data; it must pass `src/domain/` arithmetic and duplicate checks before touching budgets. Mechanism: integration tests (`tests/documents.test.ts`, `test:replay`).
 - **File Size Cap:** Max 350 lines per file. Mechanism: `scripts/check-boundaries.mjs`.
