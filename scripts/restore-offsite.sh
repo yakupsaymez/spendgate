@@ -83,6 +83,10 @@ age -d -i "$IDENTITY" -o "$WORK/backup.tar" "$CONTAINER" || fail "age could not 
 # C9: FILES is in C order; a UTF-8 sort ignores case first and puts SHA256SUMS last.
 LISTED="$(tar -tf "$WORK/backup.tar" | LC_ALL=C sort | tr '\n' ' ')"
 [ "$LISTED" = "$FILES " ] || fail "the container does not hold exactly the five backup files"
+# AC23C.5: five plain files (`-`); a link (`l`, `h`) with a right name would point outside of it.
+TYPES="$(LC_ALL=C tar -tvf "$WORK/backup.tar" | LC_ALL=C cut -c1 | tr -d '\n')" ||
+  fail "tar could not list the container"
+[ "$TYPES" = "-----" ] || fail "the container holds an entry that is not a plain file"
 mkdir "$WORK/out"
 tar -xf "$WORK/backup.tar" -C "$WORK/out"
 

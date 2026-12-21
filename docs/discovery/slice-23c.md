@@ -148,7 +148,12 @@ Davranış:
 - **Yarış:** ops en geç 60 sn'de onardığı için izleme bozuk dosyayı çoğunlukla göremez. 2 saatlik pencerede en az bir izleme turu vardır. Bastırma kaydı yalnız gönderim başarılı olunca yazılır; toplamda tek e-posta gider.
 - **Kalan sınır (X16'ya yazılır):** API ya da uyarı SMTP'si, bozukluğu izleyen 2 saatin tamamında kapalıysa ve yedek başarılıysa e-posta gitmez. Nabız kesildiği için Healthchecks ayrıca DOWN bildirir; "tek uyarı" izlemenin e-postasıdır.
 
-■ DUR ve SOR: C4
+**Kabul edilen sınırlar (ürün sahibi, C4 onayı, 2026-12-22; kod değişmez):**
+1. `run.json` koşu sürerken bozulursa koşu sonundaki yazma onu bellekteki doğru kayıtla düzeltir. Arada izleme turu olmazsa uyarı gitmez. Veri kaybı yoktur.
+2. Yapılandırma hatası sürerken ops turu koşmaz, bu yüzden ileri tarihli `corruptAt` çekilmez. Hata düzelip ops yeniden başlayınca ilk tur düzeltir.
+3. Bozuk ve yazılamayan `run.json`'da `ops.state_corrupt` ile `ops.tour` her turda loglanır.
+
+■ DUR ve SOR: C4 (onaylandı)
 
 ### C5 — AC23C.5
 
@@ -176,6 +181,7 @@ Davranış:
   4. XML 413'ünün intake'te loglanması; AC23C.7 metni için ROADMAP yaması.
   5. Karar 6'daki sekiz issue ADR-0017 §6 listesine girer (40 → 48).
   6. Yedek, üç `TRUNCATE` tetikleyicisi olmayan dökümü reddeder; 0031 uygulanmamış veritabanının yedeği `pg_dump` ile ya da eski kodla alınır (ADR-0007 §2).
+- C4'te kabul edilen sınırlar: 1 ve 2 PRODUCT X16'ya ve ADR-0019'a, 3 RUNBOOK'a yazılır.
 - ADR-0014, ADR-0015 ve ADR-0017'ye yalnız `Durum:` satırı eklenir.
 
 ## AC başına kırmızı testler
@@ -221,4 +227,5 @@ Bozulacak mevcut test: `tests/monitor.test.ts` `backup:` nesneleri (yeni zorunlu
 
 - C0: `a84c804`. C1: `5affe88`. C2: `3277ad5`; migration'lar kopyada denendi, SQL dış eleştirmence onaylandı, restore tatbikatı PASS (K23C.2).
 - C3: `701407e`.
-- C4: bu satırı ekleyen commit. Dosya listesine iki küçük ek: `src/domain/backup-policy.ts` (`RETRY_AFTER_MS` dışa açıldı) ve `src/server/monitor.ts` (`readBackup`'a `now` geçer). Sıradaki: DUR ve SOR, sonra C5.
+- C4: `ef530e0`, onaylandı. Dosya listesine iki küçük ek: `src/domain/backup-policy.ts` (`RETRY_AFTER_MS` dışa açıldı) ve `src/server/monitor.ts` (`readBackup`'a `now` geçer).
+- C5: bu satırı ekleyen commit. Kırmızı kanıt: eski betik, iç `SHA256SUMS`'ı tutan sembolik ve sabit bağlı kabı `PASS` ile açıyordu; fazla girdi ve `../` iki yolda da ad denetimiyle zaten reddediliyordu.
