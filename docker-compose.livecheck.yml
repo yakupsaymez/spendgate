@@ -6,10 +6,14 @@
 services:
   postgres:
     ports: !reset []
+  # AC23B.11 (#63): every :smoke image is local, so compose builds it and never tries a pull.
   migrate:
     image: spendgate:smoke
+    pull_policy: build
   api:
     image: spendgate:smoke
+    # Image-only: spendgate:smoke is built by migrate's build section, not pulled.
+    pull_policy: build
     # #124: a live check's alerts are told apart from production's by subject. Fixed here, never
     # from .env; the default compose does not pass the name.
     environment:
@@ -23,9 +27,12 @@ services:
       - ./tests/fixtures/einvoice/signing/test-root.pem:/app/signature-test-root.pem:ro
   seed:
     image: spendgate:smoke
+    # Image-only: spendgate:smoke is built by migrate's build section, not pulled.
+    pull_policy: build
   # ADR-0015 §3: own tag and only this project's named volumes, no host path.
   ops:
     image: spendgate-ops:smoke
+    pull_policy: build
     # Review Ö1: the live check's own object, fixed here (the #124 pattern), never from .env; the
     # default compose passes no name, so production always writes spendgate/backup.tar.age.
     environment:

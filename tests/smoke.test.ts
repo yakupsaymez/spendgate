@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { API_PREFIXES, isApiPath } from "../src/contracts/api-prefixes";
+import { config } from "./compose-config";
 
 // Static guarantees behind `npm run smoke` (AC14.1, AC14.2). The run itself is the CI job; the
 // workflow checks (AC14.7) are in tests/ci-workflow.test.ts.
@@ -286,5 +287,16 @@ describe("alert channel (ADR-0015 §5, B11)", () => {
     const env = apiEnv("docker-compose.livecheck.yml");
     expect(env.ALERT_SMTP_HOST).toBe(`\${ALERT_SMTP_HOST:-}`);
     expect(env.ALERT_SMTP_ALLOW_PLAINTEXT).toBeUndefined();
+  });
+});
+
+describe("local :smoke images are built, never pulled (AC23B.11, #63)", () => {
+  it("every :smoke service in the merged smoke and live-check sets has pull_policy: build", () => {
+    for (const override of ["docker-compose.smoke.yml", "docker-compose.livecheck.yml"]) {
+      const services = Object.entries(config(override).services);
+      const local = services.filter(([, s]) => s.image?.endsWith(":smoke"));
+      expect(local.length, override).toBeGreaterThanOrEqual(4);
+      for (const [name, s] of local) expect(s.pull_policy, `${override} ${name}`).toBe("build");
+    }
   });
 });
