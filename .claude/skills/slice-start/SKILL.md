@@ -1,13 +1,15 @@
 ---
 name: slice-start
-description: Plan vertical slice $ARGUMENTS via the Dual-Filter flow (0 diff Plan Mode discovery, approval before any branch or code).
+description: Plan a vertical slice via the Dual-Filter flow (0 diff Plan Mode discovery, approval before any branch or code). Argument: the slice id, optionally followed by a brief.
 disable-model-invocation: true
 ---
-Prepare Slice `$ARGUMENTS` with the Dual-Filter flow. Filter 1 is read-only: create NO branch, migration, test, or file edit until the user approves the plan.
+Arguments: `$ARGUMENTS`. The slice id `<id>` is the first whitespace-separated token of the arguments (e.g. `23B`); everything after it, on the same line or on following lines, is the brief and never part of a name (#119). Every branch, file and section name below is built from `<id>` only.
+
+Prepare Slice `<id>` with the Dual-Filter flow. Filter 1 is read-only: create NO branch, migration, test, or file edit until the user approves the plan.
 
 **Filter 1 — `0 diff` Plan Mode discovery**
 1. Verify `git status --porcelain` is empty (`0 diff`) on `main`. If dirty, STOP and report.
-2. Read `docs/PRODUCT.md`, `docs/ROADMAP.md` (Slice `$ARGUMENTS`), `docs/MILESTONES.md`, and `docs/adr/`; read `docs/DESIGN.md` if UI changes.
+2. Read `docs/PRODUCT.md`, `docs/ROADMAP.md` (Slice `<id>`), `docs/MILESTONES.md`, and `docs/adr/`; read `docs/DESIGN.md` if UI changes.
 2a. Preconditions (AC13B.5): for every `G…` and `K…` id in the slice's `docs/ROADMAP.md` section write one line: `KARŞILANDI: <evidence>`, `ENGEL: <what is missing>` or `İSTEĞE BAĞLI YOK: <consequence>`. Evidence that can only be completed inside the slice or after merge is written `KARŞILANDI: <evidence so far> | KALAN: <Filter 2 step | merge sonrası>`. A single `ENGEL` → STOP: no plan, no branch; report what is missing.
 3. Run `xray-explorer` on every affected existing flow and record exact `file:line` facts (contracts, schema, routes, tests).
 4. Line budget: run `wc -l` on every file to be touched. Any file at `300+` lines (cap `350`) gets a pre-split plan (Pre-Feature Safe Refactoring, done first while tests are green).
@@ -15,11 +17,11 @@ Prepare Slice `$ARGUMENTS` with the Dual-Filter flow. Filter 1 is read-only: cre
 6. If UI changes: draw an Eşik v4 ASCII mockup. Styles go in a new modular `.css` file (`screens.css` is frozen) under `scripts/boundaries/design-lock.mjs`.
 
 **Plan output (max 35 lines; the precondition lines come first and do not count toward the 35-line / 15-file limits)**
-- Target branch `slice/<$ARGUMENTS lowercased>-<slug>` (e.g. `13A` → `slice/13a-<slug>`), `file:line` discovery summary, pre-split plan, seam decisions, files to create/edit (max 15), exact failing tests per AC, ASCII mockup if UI.
+- Target branch `slice/<id lowercased>-<slug>` (e.g. `13A` → `slice/13a-<slug>`), `file:line` discovery summary, pre-split plan, seam decisions, files to create/edit (max 15), exact failing tests per AC, ASCII mockup if UI.
 - One checkpoint line written exactly `■ DUR ve SOR: <commit>` for every commit after which the agent stops and asks whether to hand off with /devir (`npm run handoff -- <n>`) (at least one; one after each heavy commit).
 - Ask ZERO routine questions; only flag genuine `docs/PRODUCT.md` contradictions. Then STOP and wait for user approval.
 
 **Filter 2 — after approval**
-7. Create the branch. Its first commit is `docs/discovery/slice-<$ARGUMENTS lowercased>.md` with the precondition lines and the `file:line` discovery facts (`scripts/check-slice-preconditions.mjs` fails `npm run check` on the branch otherwise). Then do any pre-split refactor first (green), write failing tests for the ACs, implement end-to-end, and run `gate-runner` autonomously.
+7. Create the branch. Its first commit is `docs/discovery/slice-<id lowercased>.md` with the precondition lines and the `file:line` discovery facts (`scripts/check-slice-preconditions.mjs` fails `npm run check` on the branch otherwise). Then do any pre-split refactor first (green), write failing tests for the ACs, implement end-to-end, and run `gate-runner` autonomously.
 7a. At every `■ DUR ve SOR` checkpoint of the approved plan: commit green, then STOP and ask the user whether to hand off with /devir (`npm run handoff -- <n>`) before continuing.
 8. Do not `git push` or open a PR until live browser verification is approved.
