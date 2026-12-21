@@ -68,8 +68,9 @@ export function activeConditions(input: MonitorInput): Condition[] {
   if (backup !== UNKNOWN && startedAt !== UNKNOWN) {
     // Review D-b (B6): a last success more than a minute in the future is not trusted.
     const since = trustedPast(backup.lastSuccessAt, now) ?? startedAt;
-    const running =
-      backup.runningSince !== null && ageMs(now, backup.runningSince) < RUNNING_GRACE_MS;
+    // AC23C.4: the same rule for a running record, else a clock step back defers it for too long.
+    const runningSince = trustedPast(backup.runningSince, now);
+    const running = runningSince !== null && ageMs(now, runningSince) < RUNNING_GRACE_MS;
     if (ageMs(now, since) > input.maxBackupAgeMs && !running) out.push({ id: "stale_backup" });
   }
   if (input.workerFailedTours >= input.workerFailedToursLimit)

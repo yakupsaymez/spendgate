@@ -67,6 +67,15 @@ describe("activeConditions (AC22.6, B10)", () => {
     ]);
   });
 
+  // AC23C.4 (#125): the running record passes the same one minute rule as the last success.
+  it("does not defer for a run recorded more than a minute in the future", () => {
+    const at = (runningSince: Date) =>
+      ids({ ...healthy, backup: { lastSuccessAt: ago(30 * HOUR), runningSince } });
+    expect(at(ago(-MIN))).toEqual([]);
+    expect(at(ago(-MIN - 1))).toEqual(["stale_backup"]);
+    expect(at(ago(-72 * HOUR))).toEqual(["stale_backup"]);
+  });
+
   it("raises failing worker tours at the limit and dead letters above zero, with counts only", () => {
     expect(ids({ ...healthy, workerFailedTours: 2 })).toEqual([]);
     expect(activeConditions({ ...healthy, workerFailedTours: 3, deadLetters: 2 })).toEqual([
