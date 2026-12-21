@@ -7,6 +7,8 @@
 //      var/restore-offsite/<stamp>: db.dump through
 //      `pg_restore -f -`, *.tar.gz through `tar -xzO`, other files as they are), the key pattern
 //      and the .env values of SECRET_NAMES that have at least 8 characters.
+// The test PKI's leaf keys (ADR-0016 §9) are looked for in the same places: at their fixture path
+// they are named "test fixture"; anywhere else, in a backup, an image or a volume, they are found.
 // Exit 0 clean, 1 something found, 2 the scan itself failed. /Volumes and the keychain are out of
 // scope (K4, E1).
 import { spawn, spawnSync } from "node:child_process";
@@ -35,6 +37,18 @@ const BACKUP_DIRS = ["backups", "backups/ops", "var/restore-offsite"];
 // The Dockerfile's ops base: has tar, and is already on this machine after a build.
 const TAR_IMAGE =
   "postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328";
+
+// ADR-0016 §9 (decision 1c): the test PKI's two leaf keys are repository fixtures. They are
+// recognised at that path only; anywhere else (a file, a backup, an image, a volume) is a finding.
+const TEST_KEY_LABEL = "test signing key";
+const TEST_KEY_DIR = "tests/fixtures/einvoice/signing";
+const TEST_KEY_FILES = ["test-leaf-rsa.key", "test-leaf-ec.key"];
+/** One base64 line of each key, read from this checkout (not --root); absent keys are skipped. */
+const TEST_KEYS = TEST_KEY_FILES.map((f) => new URL(`../${TEST_KEY_DIR}/${f}`, import.meta.url))
+  .filter((url) => existsSync(url))
+  .map((url) => needle(TEST_KEY_LABEL, readFileSync(url, "utf8").split("\n")[1] ?? ""))
+  .filter((n) => n.text.length >= 32);
+const TEST_KEY_PATHS = new Set(TEST_KEY_FILES.map((f) => `${TEST_KEY_DIR}/${f}`));
 
 /** Needles are compared on latin1 text, so every byte stays one character. */
 function needle(label, value) {
@@ -86,8 +100,11 @@ function* walk(dir) {
 
 async function scanTree(root, report) {
   for (const file of walk(root)) {
-    if ((await scanStream(createReadStream(file), [KEY])).size > 0) {
-      report(`private key in file ${relative(root, file)}`);
+    const path = relative(root, file);
+    for (const label of await scanStream(createReadStream(file), [KEY, ...TEST_KEYS])) {
+      if (label === TEST_KEY_LABEL && TEST_KEY_PATHS.has(path)) {
+        console.log(`secret-scan: test fixture ${path}`);
+      } else report(`${label} in file ${path}`);
     }
   }
   for (const [name, value] of Object.entries(process.env)) {
@@ -107,7 +124,7 @@ function secretValues(envFile) {
 }
 
 async function scanBackups(root, envFile, report) {
-  const needles = [KEY, ...secretValues(envFile)];
+  const needles = [KEY, ...TEST_KEYS, ...secretValues(envFile)];
   let count = 0;
   for (const base of BACKUP_DIRS) {
     const dir = join(root, base);
@@ -151,8 +168,8 @@ async function scanDocker(report) {
         if (KEY.re.test(line.slice(at + 1)))
           report(`private key in container ${name} env ${line.slice(0, at)}`);
       }
-      if ((await scanCommand("docker", ["export", ids[i]], [KEY])).size > 0) {
-        report(`private key in container ${name} file system`);
+      for (const label of await scanCommand("docker", ["export", ids[i]], [KEY, ...TEST_KEYS])) {
+        report(`${label} in container ${name} file system`);
       }
     }
   }
@@ -171,9 +188,9 @@ async function scanDocker(report) {
     const found = await scanCommand(
       "docker",
       [...args, TAR_IMAGE, "-cf", "-", "-C", "/v", "."],
-      [KEY],
+      [KEY, ...TEST_KEYS],
     );
-    if (found.size > 0) report(`private key in volume ${volume}`);
+    for (const label of found) report(`${label} in volume ${volume}`);
   }
   return { containers: ids.length, volumes: volumes.length };
 }

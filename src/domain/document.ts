@@ -178,7 +178,7 @@ export function validateExtraction(input: ValidationInput): ValidationResult {
 export function applyDuplicateGate(
   reason: ValidationResult["reason"],
   keyTaken: boolean,
-): QuarantineReason | null {
+): NonNullable<ValidationResult["reason"]> | "DUPLICATE_CONFLICT" | null {
   if (reason !== null) return reason;
   return keyTaken ? "DUPLICATE_CONFLICT" : null;
 }

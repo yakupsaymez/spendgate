@@ -22,6 +22,9 @@ import {
   EINVOICE_CODE_MAX,
   LIVE_STATUSES,
   QUARANTINE_REASONS,
+  SIGNATURE_STATUSES,
+  SIGNATURE_TRUSTS,
+  type SignatureTrust,
   SUPPLIER_NAME_MAX,
   UPLOAD_MIMES,
 } from "../contracts/documents";
@@ -34,6 +37,7 @@ const CODE_PATTERN = `'^[A-Z0-9_]{1,${EINVOICE_CODE_MAX}}$'`;
 export const documentStatus = pgEnum("document_status", DOCUMENT_STATUSES);
 export const quarantineReason = pgEnum("quarantine_reason", QUARANTINE_REASONS);
 export const auditEvent = pgEnum("audit_event", AUDIT_EVENTS);
+export const signatureStatus = pgEnum("signature_status", SIGNATURE_STATUSES);
 
 export const documents = pgTable(
   "documents",
@@ -81,6 +85,12 @@ export const documents = pgTable(
     // AC20.4 (Slice 20, ADR-0013 §5): set once by the retention job; the file is then "expected
     // missing" for previews (410), backups and restores. Only the cleanup job deletes files.
     filePurgedAt: timestamp("file_purged_at", { withTimezone: true }),
+    // ADR-0016 §7–§8 (Slice 23): the e-Fatura signature. Signer columns are personal data (R1–R3).
+    signatureStatus: signatureStatus("signature_status").notNull().default("NOT_CHECKED"),
+    signerName: text("signer_name"),
+    signerId: text("signer_id"),
+    signerCertSerial: text("signer_cert_serial"),
+    signatureTrust: text("signature_trust").$type<SignatureTrust>(),
   },
   (t) => [
     index("documents_created_at_idx").on(t.createdAt),
@@ -171,6 +181,27 @@ export const documents = pgTable(
     check(
       "documents_xml_not_manually_corrected",
       sql`${t.source} <> 'EINVOICE_XML' OR ${t.manuallyCorrected} = false`,
+    ),
+    // ADR-0016 §7, AC23.9: only an e-Fatura is checked. The new enum value is compared as text:
+    // the migrator runs pending files in one transaction, where 0028's value is not yet usable.
+    check(
+      "documents_signature_xml_only",
+      sql`${t.source} = 'EINVOICE_XML' OR ${t.signatureStatus} = 'NOT_CHECKED'`,
+    ),
+    check(
+      "documents_signature_reason_status",
+      sql`${t.quarantineReason}::text IS DISTINCT FROM 'SIGNATURE_INVALID'
+        OR ${t.signatureStatus} IN ('INVALID', 'UNTRUSTED', 'MISSING')`,
+    ),
+    check(
+      "documents_signer_only_when_signed",
+      sql`${t.signatureStatus} NOT IN ('NOT_CHECKED', 'MISSING')
+        OR num_nonnulls(${t.signerName}, ${t.signerId}, ${t.signerCertSerial}, ${t.signatureTrust}) = 0`,
+    ),
+    check(
+      "documents_signature_trust_valid_only",
+      sql`(${t.signatureStatus} = 'VALID') = (${t.signatureTrust} IS NOT NULL)
+        AND (${t.signatureTrust} IS NULL OR ${t.signatureTrust} IN (${sql.raw(quoted(SIGNATURE_TRUSTS))}))`,
     ),
     // D2: only live documents hold the key; DISCARDED/REJECTED/REVERSED/QUARANTINED free it.
     uniqueIndex("documents_duplicate_key_idx")

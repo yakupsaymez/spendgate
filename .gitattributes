@@ -9,3 +9,9 @@ tests/oracle/skeleton/** -text
 tests/oracle/compiled/validator.sef.json -text
 tests/fixtures/einvoice/gib/** -text
 tests/fixtures/einvoice/reject/gib/** -text
+# ADR-0016 §10: pinned roots are checked byte for byte against ROOTS.sha256 (DER and PEM).
+src/server/einvoice/signature/roots/** -text
+tests/fixtures/einvoice/signing/gib/** -text
+# ADR-0016 §9: test-root.sha256 pins the test root's bytes.
+tests/fixtures/einvoice/signing/*.pem -text
+tests/fixtures/einvoice/signing/*.key -text

@@ -13,6 +13,7 @@ import {
   visibleRows,
 } from "../src/client/screens/desk/desk-model";
 import type { DeskRow } from "../src/contracts/desk";
+import { DOCUMENT_STATUSES, QUARANTINE_REASONS } from "../src/contracts/documents";
 
 let seq = 0;
 function row(overrides: Partial<DeskRow>): DeskRow {
@@ -76,6 +77,38 @@ describe("desk model (DESIGN §6.5–§6.7, §7.7)", () => {
     const soon = row({ status: "RESERVED", expiresAt: "2026-12-08T00:00:00.000Z" });
     const ids = sortRows([late, passed, parse, soon, expired, arith, dup]).map((r) => r.id);
     expect(ids).toEqual([dup, arith, parse, passed, expired, soon, late].map((r) => r.id));
+  });
+
+  // DUR #3 fix 3: SIGNATURE_INVALID had no place in the order and sorted before the fixable groups.
+  it("puts a signature quarantine with the dead ones, right after PARSE_FAILED", () => {
+    const sig = row({ status: "QUARANTINED", quarantineReason: "SIGNATURE_INVALID" });
+    const parse = row({ status: "QUARANTINED", quarantineReason: "PARSE_FAILED" });
+    const unsupported = row({ status: "QUARANTINED", quarantineReason: "UNSUPPORTED_CONTENT" });
+    const arith = row({ status: "QUARANTINED", quarantineReason: "ARITHMETIC_MISMATCH" });
+    const dup = row({ status: "QUARANTINED", quarantineReason: "DUPLICATE_CONFLICT" });
+    const passed = row({});
+    const ids = sortRows([sig, passed, unsupported, arith, parse, dup]).map((r) => r.id);
+    expect(ids).toEqual([dup, arith, parse, sig, unsupported, passed].map((r) => r.id));
+  });
+
+  it("gives every quarantine reason and status a place in the order", () => {
+    const first = row({ status: "QUARANTINED", quarantineReason: "DUPLICATE_CONFLICT" });
+    const keys = [
+      ...QUARANTINE_REASONS.filter((r) => r !== "DUPLICATE_CONFLICT").map((r) =>
+        row({ status: "QUARANTINED", quarantineReason: r }),
+      ),
+      ...DOCUMENT_STATUSES.filter((s) => s !== "QUARANTINED").map((s) => row({ status: s })),
+    ];
+    for (const other of keys) {
+      expect(sortRows([other, first])[0]?.id, `${other.status} ${other.quarantineReason}`).toBe(
+        first.id,
+      );
+    }
+  });
+
+  it("names a signature quarantine in the reason column", () => {
+    const sig = row({ status: "QUARANTINED", quarantineReason: "SIGNATURE_INVALID" });
+    expect(reasonOf(sig, now)).toEqual({ kind: "signature" });
   });
 
   it("never repeats a group heading", () => {

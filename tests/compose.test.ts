@@ -54,6 +54,23 @@ describe("ops service in docker-compose.yml (ADR-0015 §3)", () => {
     ).toMatch(/AS runtime/);
   });
 
+  // ADR-0016 §5: the server refuses to start without its pinned roots; the restore drill starts
+  // dist-server/server.mjs inside ops (AC22.5), so every stage that holds the bundle holds them.
+  it.each(["runtime", "ops"])("the %s stage copies the pinned roots next to the bundle", (name) => {
+    const copies = stage(name);
+    expect(copies).toContain("COPY --from=build /app/dist-server ./dist-server");
+    expect(copies).toMatch(
+      /^COPY src\/server\/einvoice\/signature\/roots \.\/src\/server\/einvoice\/signature\/roots$/m,
+    );
+    expect(copies).toMatch(
+      /^COPY src\/server\/einvoice\/signature\/test-root\.sha256 \.\/src\/server\/einvoice\/signature\/$/m,
+    );
+    // ADR-0016 §9: the start check refuses a repository test certificate in the pinned folder.
+    expect(copies).toMatch(
+      /^COPY src\/server\/einvoice\/signature\/test-certs\.sha256 \.\/src\/server\/einvoice\/signature\/$/m,
+    );
+  });
+
   it("publishes no port and restarts by itself (E3: a config error waits, never exits)", () => {
     expect(ops.ports ?? []).toEqual([]);
     expect(ops.restart).toBe("unless-stopped");

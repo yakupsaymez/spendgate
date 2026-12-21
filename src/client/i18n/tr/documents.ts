@@ -80,6 +80,43 @@ export const documents = {
     duplicateNote:
       "Aynı fatura başka canlı bir belgede: VKN ve fatura no ya da e-Fatura ETTN'i aynı. Gerçek mükerrerse elden çıkarın; diğer belge elden çıkarıldıysa bu belgeyi de elden çıkarıp dosyayı yeniden yükleyin.",
     download: "Ham XML'i indir",
+    /** Slice 23 (ADR-0016 §4, §8, §11; PRODUCT SG4–SG6): the embedded signature. */
+    signature: {
+      label: "İmza",
+      signer: "İmzalayan",
+      signerId: "İmzalayan no",
+      certSerial: "Sertifika no",
+      causes: "İmza ayrıntı kodları",
+      testRoot: "TEST KÖKÜ",
+      valid: { PRODUCTION: "Geçerli · KamuSM", TEST: "Geçerli · TEST KÖKÜ" },
+      validMark: "İmza geçerli · KamuSM",
+      validNote: {
+        PRODUCTION: "İmza geçerli: KamuSM köküne bağlı.",
+        TEST: "İmza geçerli: TEST KÖKÜNE bağlı. Gerçek bir mali mühür değildir.",
+      },
+      notSupplier: "İmzalayan tedarikçi olmayabilir (özel entegratör mührü).",
+      notSupplierShort: "İmzalayan tedarikçi olmayabilir.",
+      noRevocation: "İptal durumu denetlenmedi.",
+      discardOnly: "Düzeltilemez; yalnız elden çıkarılır.",
+      state: {
+        TAMPERED: "Kurcalanmış",
+        WEAK_ALGORITHM: "Zayıf algoritma",
+        STRUCTURE: "Profile uymuyor",
+        UNTRUSTED: "Güvenilmeyen kök",
+        MISSING: "İmza yok",
+      },
+      note: {
+        TAMPERED: "İmzadan sonra belgenin içeriği değişmiş: özet ya da imza değeri tutmuyor.",
+        WEAK_ALGORITHM:
+          "İmza artık kabul edilmeyen bir algoritmayla (SHA-1) atılmış; bu, içeriğin değiştiği anlamına gelmez. Tedarikçiden SHA-256 ile imzalı yeni XML isteyin.",
+        STRUCTURE:
+          "İmza GİB profiline uymuyor (yapı, imza zamanı ya da ayrıştırma uyarısı). Tedarikçiden yeniden düzenlenmiş XML isteyin.",
+        UNTRUSTED:
+          "İmza sağlam, ama sertifika güvenilen KamuSM köklerine bağlanmıyor ya da imza anında geçerli değildi.",
+        MISSING:
+          "Bu XML imzasız. GİB'den geçen e-Fatura mali mühür ya da e-imzayla imzalıdır; aslını tedarikçiden isteyin.",
+      },
+    },
     /** AC16.4: fixed, only for TICARIFATURA. */
     ticari:
       "SpendGate'teki onay ya da ret GİB'e iletilmez. Ticari faturaya kabul ya da red yanıtı, faturanın alıcıya iletilmesinden itibaren 8 gün içinde entegratörden ya da GİB portalından ayrıca verilmelidir. SpendGate bu süreyi izlemez.",

@@ -46,6 +46,8 @@ export type MonitorDeps = {
   deadLetters: () => Promise<number>;
   /** #124: `[tag]` after "SpendGate alert" in the subject; production has none. */
   subjectTag?: string;
+  /** ADR-0016 §9: SIGNATURE_TEST_ROOT_FILE is set; alerts unless `subjectTag` is. */
+  signatureTestRoot?: boolean;
   log?: typeof defaultLog;
 };
 
@@ -136,6 +138,8 @@ export function createMonitor(deps: MonitorDeps) {
         workerFailedToursLimit: deps.workerFailedToursLimit,
         deadLetters: await readInput("dead_letters", () => deps.deadLetters()),
         cert: await readInput("cert", () => readCert(deps.opsStateDir)),
+        signatureTestRoot: deps.signatureTestRoot === true,
+        subjectTagged: Boolean(deps.subjectTag),
       };
       const active = activeConditions(input);
       const unknown = unknownConditions(input);

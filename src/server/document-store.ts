@@ -1,18 +1,12 @@
-import { eq } from "drizzle-orm";
-import {
-  type DocumentFields,
-  type DocumentSource,
-  normalizeInvoiceNo,
-  type QuarantineReason,
-  type UploadMime,
-} from "../contracts/documents";
+import { type DocumentSource, normalizeInvoiceNo, type UploadMime } from "../contracts/documents";
 import type { Db } from "../db/client";
-import { auditEvents, documentLines, documents } from "../db/schema";
+import { auditEvents, documents } from "../db/schema";
 import { applyDuplicateGate } from "../domain/document";
 import type { UnsupportedCause } from "../domain/einvoice-gate";
+import { pickQuarantineReason } from "../domain/einvoice-signature";
 import { lockDepartment } from "./department-guard";
+import { headerOf, statusEvent, writeLines } from "./document-rows";
 import {
-  type DuplicateKey,
   FILE_SHA_INDEX,
   fileHolder,
   isUniqueViolation,
@@ -27,61 +21,6 @@ import { log } from "./log";
 import { describeError } from "./log-safe";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-type LineInput = DocumentFields["lines"][number];
-
-/** Replaces the document's lines with the read values plus the domain-computed values. */
-export async function writeLines(
-  tx: Tx,
-  documentId: string,
-  lines: readonly LineInput[],
-  computed: readonly { netMinor: number; vatMinor: number }[],
-): Promise<void> {
-  await tx.delete(documentLines).where(eq(documentLines.documentId, documentId));
-  await tx.insert(documentLines).values(
-    lines.map((l, position) => ({
-      documentId,
-      position,
-      description: l.description,
-      quantityMilli: l.quantityMilli,
-      unitPriceMinor: l.unitPriceMinor,
-      discountMinor: l.discountMinor,
-      vatRate: l.vatRate,
-      withholdingTenths: l.withholdingTenths,
-      netMinorRead: l.netMinor,
-      vatMinorRead: l.vatMinor,
-      netMinor: computed[position]?.netMinor ?? 0,
-      vatMinor: computed[position]?.vatMinor ?? 0,
-    })),
-  );
-}
-
-/** Header amounts as read (M4: `netMinor` stays the only budget amount). */
-export const headerOf = (f: Omit<DocumentFields, "departmentId">) => ({
-  documentDiscountMinor: f.documentDiscountMinor,
-  netMinor: f.netMinor,
-  vatMinor: f.vatMinor,
-  grossMinor: f.grossMinor,
-  withheldVatMinor: f.withheldVatMinor,
-  payableMinor: f.payableMinor,
-});
-
-export function statusEvent(
-  documentId: string,
-  actorId: string | null,
-  before: { status: string; quarantineReason: QuarantineReason | null },
-  reason: QuarantineReason | null,
-  duplicateKey: DuplicateKey | null = null,
-) {
-  // E9 (Slice 16): a DUPLICATE_CONFLICT names the key it collided on.
-  const key = reason === "DUPLICATE_CONFLICT" && duplicateKey ? { duplicateKey } : {};
-  return {
-    documentId,
-    actorId,
-    event: reason ? ("QUARANTINED" as const) : ("EXTRACTED" as const),
-    before,
-    after: { status: reason ? "QUARANTINED" : "EXTRACTED", quarantineReason: reason, ...key },
-  };
-}
 
 /** Slice 9: the stored upload; absent only for documents written without a file (demo seed). */
 export type StoredFile = {
@@ -112,17 +51,30 @@ export type NewDocument = {
    */
   storeFile?: () => Promise<unknown>;
   einvoice?: EinvoiceColumns;
+  /** ADR-0016 §4, §7: on every XML row, PARSE_FAILED included; kept when `einvoice` is dropped. */
+  signature?: SignatureColumns;
 };
+type SignatureColumns = Pick<
+  typeof documents.$inferInsert,
+  "signatureStatus" | "signerName" | "signerId" | "signerCertSerial" | "signatureTrust"
+>;
 /** ADR-0010 §10, §11: what the XML gate found; written to the outcome's audit `after`. */
 export type XmlVerdict = {
   causes: readonly UnsupportedCause[];
   zeroCharges: number;
   /** P2-4: lines whose VAT came from the document's single rate. */
   lineTaxMissing: readonly number[];
+  /** ADR-0016 §4: the signature's reason (by priority) and its audit `after.signature`. */
+  signature?: { reason: "SIGNATURE_INVALID" | null; audit: Record<string, unknown> };
 };
 const UPLOADED = { status: "UPLOADED", quarantineReason: null };
 
+/** ADR-0016 §4: every XML row's audit carries `after.signature`, PARSE_FAILED included (SG4). */
+const signatureAfter = (xml: XmlVerdict | undefined) =>
+  xml?.signature ? { signature: xml.signature.audit } : {};
+
 const xmlAfter = (xml: XmlVerdict | undefined) => ({
+  ...signatureAfter(xml),
   ...(xml && xml.causes.length > 0 ? { causes: xml.causes } : {}),
   ...(xml && xml.zeroCharges > 0 ? { zeroCharges: xml.zeroCharges } : {}),
   ...(xml && xml.lineTaxMissing.length > 0 ? { lineTaxMissing: xml.lineTaxMissing } : {}),
@@ -130,7 +82,7 @@ const xmlAfter = (xml: XmlVerdict | undefined) => ({
 
 async function insertDocument(
   tx: Tx,
-  { file, einvoice, storeFile: _, ...base }: NewDocument,
+  { file, einvoice, signature, storeFile: _, ...base }: NewDocument,
   values: Omit<typeof documents.$inferInsert, keyof NewDocument>,
 ): Promise<string> {
   const [row] = await tx
@@ -138,6 +90,7 @@ async function insertDocument(
     .values({
       ...base,
       ...einvoice,
+      ...signature,
       ...values,
       fileSha256: file?.sha256 ?? null,
       fileMime: file?.mime ?? null,
@@ -183,7 +136,7 @@ const departmentOpen = async (tx: Tx, departmentId: string) =>
 function insertWithoutFields(
   db: Db,
   base: NewDocument,
-  reason: "PARSE_FAILED" | "UNSUPPORTED_CONTENT",
+  reason: "PARSE_FAILED" | "SIGNATURE_INVALID" | "UNSUPPORTED_CONTENT",
   detail: Record<string, unknown>,
 ): Promise<Persisted> {
   return db.transaction(async (tx): Promise<Persisted> => {
@@ -197,19 +150,26 @@ function insertWithoutFields(
   });
 }
 
-const insertParseFailed = (db: Db, base: NewDocument, detail: { cause: string }) =>
-  insertWithoutFields(db, { ...base, einvoice: undefined }, "PARSE_FAILED", detail);
+const insertParseFailed = (
+  db: Db,
+  base: NewDocument,
+  detail: { cause: string; [k: string]: unknown },
+) => insertWithoutFields(db, { ...base, einvoice: undefined }, "PARSE_FAILED", detail);
 
 /** ADR-0010 §5: an e-Fatura that is a UBL Invoice but cannot be mapped (201, never a 500). */
 export const persistXmlParseFailed = (
   db: Db,
   base: NewDocument,
   failure: { cause: string; field: string; head?: string; length?: number },
-) => insertParseFailed(db, base, failure);
+  signatureAudit: Record<string, unknown>,
+) => insertParseFailed(db, base, { ...failure, signature: signatureAudit });
 
-/** ADR-0010 §9, §11: causes found but the extraction was withheld (excess precision). */
+/**
+ * ADR-0010 §9, §11: causes found but the extraction was withheld (excess precision).
+ * ADR-0016 §4: SIGNATURE_INVALID outranks UNSUPPORTED_CONTENT; the causes are audited either way.
+ */
 export const persistXmlUnsupported = (db: Db, base: NewDocument, xml: XmlVerdict) =>
-  insertWithoutFields(db, base, "UNSUPPORTED_CONTENT", xmlAfter(xml));
+  insertWithoutFields(db, base, xml.signature?.reason ?? "UNSUPPORTED_CONTENT", xmlAfter(xml));
 
 /**
  * SYSTEM step: untrusted extractor output → Zod → domain gate → duplicate gate → EXTRACTED | QUARANTINED.
@@ -224,7 +184,9 @@ export async function persistExtraction(
 ): Promise<Persisted> {
   // ADR-0010 §11: an XML cause is UNSUPPORTED_CONTENT, ahead of the arithmetic gate.
   const gate = gateExtraction(result, xml?.causes.length ?? 0);
-  if (gate.kind === "PARSE_FAILED") return insertParseFailed(db, base, { cause: gate.cause });
+  const parseFailed = (cause: string) =>
+    insertParseFailed(db, base, { cause, ...signatureAfter(xml) });
+  if (gate.kind === "PARSE_FAILED") return parseFailed(gate.cause);
   const { data, contentReason, lines } = gate;
   const invoiceNoNormalized = normalizeInvoiceNo(data.invoiceNo);
   try {
@@ -239,8 +201,14 @@ export async function persistExtraction(
             invoiceNoNormalized,
             ettn: base.einvoice?.ettn,
           };
-          const taken = forced ?? (contentReason === null ? await takenKey(tx, keys) : null);
-          const reason = applyDuplicateGate(contentReason, taken !== null);
+          // ADR-0016 §4: a quarantined signature outranks the content and duplicate gates.
+          const signed = xml?.signature?.reason ?? null;
+          const open = contentReason === null && signed === null;
+          const taken = forced ?? (open ? await takenKey(tx, keys) : null);
+          const reason = pickQuarantineReason([
+            signed,
+            applyDuplicateGate(contentReason, taken !== null),
+          ]);
           const id = await insertDocument(tx, base, {
             status: reason ? "QUARANTINED" : "EXTRACTED",
             quarantineReason: reason,
@@ -270,6 +238,6 @@ export async function persistExtraction(
     log("error", "extraction persist rejected; quarantining as PARSE_FAILED", {
       err: describeError(err),
     });
-    return insertParseFailed(db, base, { cause: "PERSIST_REJECTED" });
+    return parseFailed("PERSIST_REJECTED");
   }
 }

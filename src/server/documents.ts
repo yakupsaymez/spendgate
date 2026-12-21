@@ -20,7 +20,8 @@ import { loadDetail } from "./document-read";
 import { persistExtraction } from "./document-store";
 import { fileHolder } from "./duplicate-key";
 import { extractEinvoice } from "./einvoice/extract";
-import { persistEinvoice } from "./einvoice/persist";
+import { judgeEinvoiceSignature, persistEinvoice } from "./einvoice/persist";
+import type { TrustStore } from "./einvoice/signature/chain";
 import type { ExtractionRequest, ExtractionResult, LLMExtractorPort } from "./llm/extractor";
 import type { Auth, Env } from "./session";
 import { inspectUpload } from "./upload-intake";
@@ -38,13 +39,16 @@ const uploadLimit = bodyLimit({
 
 const XML: UploadMime = "application/xml";
 
-/** `companyTaxId` (ADR-0010 §6, AC15.10): the recipient every e-Fatura must name; unset in dev/test. */
+/**
+ * `companyTaxId` (ADR-0010 §6, AC15.10): the recipient every e-Fatura must name; unset in dev/test.
+ * `trustStore` (ADR-0016 §9, §10): the roots an e-Fatura signature must chain to.
+ */
 export function documentRoutes(
   db: Db,
   extractor: LLMExtractorPort,
   auth: Auth,
   files: Omit<FileDeps, "db">,
-  companyTaxId: string | undefined,
+  { companyTaxId, trustStore }: { companyTaxId?: string; trustStore: TrustStore },
 ) {
   const { requireSession, requireRole } = auth;
   const operatorOnly = requireRole("OPERATOR");
@@ -132,8 +136,11 @@ export function documentRoutes(
           };
           let persisted: Awaited<ReturnType<typeof persistExtraction>>;
           if (xml) {
-            // AC15.1: the e-Fatura path never calls the LLM adapter.
-            persisted = await persistEinvoice(db, { ...base, source: "EINVOICE_XML" }, xml);
+            // AC15.1: the e-Fatura path never calls the LLM adapter. ADR-0016 §1: received now.
+            const verify = { store: trustStore, receivedAt: files.now() };
+            const signature = judgeEinvoiceSignature(intake.bytes, xml, verify);
+            const einvoiceBase = { ...base, source: "EINVOICE_XML" as const };
+            persisted = await persistEinvoice(db, einvoiceBase, xml, signature);
           } else {
             // The extractor runs outside any transaction; only its validated outcome is persisted.
             const { mime } = intake.file;

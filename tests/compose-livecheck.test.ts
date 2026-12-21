@@ -28,6 +28,33 @@ describe("the live check's alert subject tag (#124)", () => {
   });
 });
 
+// ADR-0016 §9, decision 1a: the pinned test root is fixed in the smoke and live-check compose
+// files only (the #124 pattern); production never passes the name nor mounts the file.
+describe("the signature test root (ADR-0016 §9)", () => {
+  const TARGET = "/app/signature-test-root.pem";
+  const mount = (files: string[]) =>
+    (config(...files).services.api?.volumes ?? []).find((v) => v.target === TARGET);
+
+  it("is never passed or mounted by the default compose", () => {
+    expect(environment("api")).not.toHaveProperty("SIGNATURE_TEST_ROOT_FILE");
+    expect(mount([])).toBeUndefined();
+  });
+
+  it.each([
+    ["smoke", ["docker-compose.smoke.yml"]],
+    ["plain live check", LIVECHECK],
+    ["TLS live check", LIVECHECK_TLS],
+  ])("is fixed and mounted read-only from the repository in the %s", (_name, files) => {
+    expect(environment("api", files).SIGNATURE_TEST_ROOT_FILE).toBe(TARGET);
+    const found = mount(files);
+    expect(found?.type).toBe("bind");
+    expect(found?.source?.replace(`${process.cwd()}/`, "")).toBe(
+      "tests/fixtures/einvoice/signing/test-root.pem",
+    );
+    expect(found?.read_only).toBe(true);
+  });
+});
+
 // Review Ö1: production always writes its default object; only the live check's compose files
 // carry a name, fixed there (the #124 pattern), so no .env value can point production elsewhere.
 describe("the off-site object name (review Ö1)", () => {

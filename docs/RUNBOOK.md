@@ -82,6 +82,8 @@ Sunucu olan Mac adaptördeyken uyumamalıdır: `sudo pmset -c sleep 0`, ayrıca 
 
 Tarama: `npm run secret-scan [-- --root <dir>] [--env-file <path>] [--no-docker]`. Ağaçta (`node_modules` ve `.git` hariç), ortamda, her konteynerin ortamı ve dosya sisteminde ve her hacimde özel anahtar desenini; `backups/<stamp>`, `backups/ops/<stamp>` ve `var/restore-offsite/<stamp>` düz yedeklerinin içinde ayrıca `.env`'deki gizli değerleri arar. Rapor yalnız yer ve değişken adı basar. Çıkış 0 temiz, 1 bulgu, 2 tarama düştü.
 
+Tarama ayrıca test imza anahtarlarını arar (ADR-0016 §9). Ağaçtaki tek yerleri `tests/fixtures/einvoice/signing/test-leaf-*.key`'dir. Orada bulunurlarsa rapor `secret-scan: test fixture <yol>` satırı basar; bu bir bulgu değildir. Aynı anahtar başka bir dosyada, düz yedekte, konteyner dosya sisteminde ya da hacimde `test signing key in …` bulgusudur ve çıkış 1 olur.
+
 ## Dış yedekten geri dönüş (B4, AC22.5)
 
 İki adımdır; ikinci adımı kişi çalıştırır.
@@ -115,7 +117,7 @@ Bu yol yedeğin geri dönebilir olduğunu kanıtlar. Production verisine geri d�
 
 ## Uyarılar ve dış nabız (ADR-0015 §5, §6)
 
-İzleme API sürecindedir ve yalnız işçi açıkken çalışır (`WORKER_ENABLED=true`; restore tatbikatı onu kapatır). `MONITOR_INTERVAL_MS` (varsayılan 5 dk) arayla dört koşula bakar. Her yeni koşul `ALERT_EMAIL_TO`'ya tek e-posta olur. Konu `SpendGate alert: <koşul>`'dur; gövde yalnız koşul adını, varsa sayıyı ve zamanı taşır. Aynı koşul kapanmadan ikinci e-posta gitmez; kapanıp yeniden çıkarsa gider. Uyarı gönderilemediyse SMTP dönünce gider. Teslim ilkesi "en az bir kez"dir: e-posta gittikten sonra `monitor_state/alerts.json` yazılamazsa sonraki tur aynı uyarıyı yeniden gönderir (inceleme D-e). `ALERT_CHANNEL=disabled` iken koşul yalnız ilk çıktığında `monitor conditions` satırıyla loglanır.
+İzleme API sürecindedir ve yalnız işçi açıkken çalışır (`WORKER_ENABLED=true`; restore tatbikatı onu kapatır). `MONITOR_INTERVAL_MS` (varsayılan 5 dk) arayla beş koşula bakar. Her yeni koşul `ALERT_EMAIL_TO`'ya tek e-posta olur. Konu `SpendGate alert: <koşul>`'dur; gövde yalnız koşul adını, varsa sayıyı ve zamanı taşır. Aynı koşul kapanmadan ikinci e-posta gitmez; kapanıp yeniden çıkarsa gider. Uyarı gönderilemediyse SMTP dönünce gider. Teslim ilkesi "en az bir kez"dir: e-posta gittikten sonra `monitor_state/alerts.json` yazılamazsa sonraki tur aynı uyarıyı yeniden gönderir (inceleme D-e). `ALERT_CHANNEL=disabled` iken koşul yalnız ilk çıktığında `monitor conditions` satırıyla loglanır.
 
 Tur girdilerini ayrı ayrı okur. Okunamayan girdi `monitor tour failed` satırında `input` alanıyla görünür: `started`, `run`, `cert` ya da `dead_letters`. O girdinin koşulu o turda ne açılır ne kapanır; öbür koşullar değerlendirilir ve e-postaları gider. Tur yine hatalı sayılır, nabız atılmaz. Örneğin veritabanı düşükken `input:"dead_letters"` yazılır, `worker_failing` yine e-postalanır. `input` alanı olmayan `monitor tour failed` satırı, bastırma kayıtlarının (`monitor_state/alerts.json`, `logged.json`) okunamadığını gösterir: o turda hiç e-posta gitmez. Hacmin sahibini (`/app/var/monitor` 1000) ve dosyaların JSON olduğunu denetleyin.
 
@@ -129,6 +131,7 @@ Uyarı kanalı `.env`'de `ALERT_SMTP_HOST`, `ALERT_SMTP_PORT` (varsayılan 587),
 | `worker_failing` | İşçi üst üste `MONITOR_WORKER_FAILED_TOURS` (varsayılan 3) turda hata verdi. | `docker compose logs api` içinde `worker step failed` satırının `step` ve `err` alanları (çoğunlukla veritabanı bağlantısı). Veritabanı düşükken ölü mektup sayısı okunamaz (`input:"dead_letters"`), bu koşul yine e-postalanır. Neden giderilince ilk hatasız turda sayaç sıfırlanır, koşul kapanır. |
 | `dead_letters` | Kullanılabilir token'ın onay e-postası teslim edilemedi (Masa'daki teslim hatası, O5); gövdede sayı. | Masa'da hatanın alıcısı ve sınıfı görülür, onay SMTP'si düzeltilir, OPERATOR linki yeniden gönderir (A8: eski token geçersiz olur). Kimse göndermezse belge 72 saat dolunca EXPIRED olur ve koşul kendiliğinden kapanır; yani koşul 72 saate kadar açık kalabilir. |
 | `certificate` | `ops`'un son sertifika sonucu `WARN` (kök ≤ 30 gün) ya da `FAIL` (zincir geçersiz, süre dolmuş ya da `root.crt` yok) ve 48 saatten yeni. | `npm run cert:check -- --url https://<ana-makine> --ca var/compose/tls/root.crt` ile ayrıntı görülür. `root.crt` eksikse ya da kök yenilendiyse aşağıdaki "`root.crt`" adımı uygulanır. `ops` sertifikayı yedekten bağımsız olarak saatte bir denetler; düzeltmeden sonra en geç bir saatte `OK` yazar ve koşul sonraki izleme turunda kapanır. Beklemeden denetletmek için `docker compose exec ops rm /app/var/ops/cert.json`: kayıt yoksa sonraki tur (en geç 60 sn) denetler. `docker compose restart ops` yetmez; kayıt hacimde kalır. `ops` artık koşmuyorsa sonuç 48 saatte bayatlar ve yerine `stale_backup` uyarır. |
+| `signature_test_root` | API `SIGNATURE_TEST_ROOT_FILE` ile açıldı (e-Fatura imzalarında test kökü etkin) ve `ALERT_SUBJECT_TAG` yok. `/healthz` `signature:"test-root"` der. Canlı kontrolde etiket sabit olduğu için açılmaz. Smoke'ta açılır ve uyarı yığının kendi Mailpit'ine gider; bu beklenen durumdur. | Üretimde hiç açılmamalıdır. Varsayılan compose bu adı geçirmez ve `.env`'den okumaz. Açıldıysa ad bir `docker-compose.override.yml`'den ya da `docker compose run -e`/`up` ortamından geliyordur (#126 deseni). O kaynak kaldırılır ve `docker compose up -d api` çalıştırılır. Açılış logu `signature: production roots`, `/healthz` `signature:"production"` dediğinde koşul sonraki turda kapanır. O sürede yüklenen ve `TEST KÖKÜ` taşıyan belgeler DISCARD edilir. |
 
 Koşul açıkken nabız atılmaz. Koşul açıkken makine çökerse ayrıca haber gelmez; bu yüzden koşul gecikmeden kapatılır.
 
@@ -168,6 +171,41 @@ Dilim 24 tatbikatı v2.0.0 `.env`'iyle başlar. Yeni sürüme geçişte `.env`'e
   - **Uyarı konusu (#124):** livecheck'in uyarıları üretimle aynı alıcıya gider ama konu `SpendGate alert [livecheck]: <koşul>`'dur. Etiket `docker-compose.livecheck.yml`'de sabittir (`ALERT_SUBJECT_TAG: livecheck`); başka değer API'yi açılışta durdurur. Varsayılan compose bu adı geçirmez; üretimin konusu etiketsiz kalır.
   - **Nesne:** livecheck'in `ops`'u aynı kovaya `livecheck/backup.tar.age` adıyla yazar. Ad `docker-compose.livecheck.yml`'de sabittir (#124'teki desen); varsayılan compose `BACKUP_S3_OBJECT_KEY`'i hiç geçirmez, üretim her zaman `spendgate/backup.tar.age`'e yazar ve üretimin "current" sürümü livecheck'ten etkilenmez (inceleme Ö1). `ops` adı hâlâ okuduğu için kendi `docker-compose.override.yml`'niz ya da `docker compose run -e BACKUP_S3_OBJECT_KEY=…` üretimi başka nesneye yöneltebilir; üretimde bu ikisinde ad verilmez (#126). Livecheck nesnesi de kovanın 30 günlük compliance kilidine girer; kova alanı kullanır. Geri dönüşü `RESTORE_OFFSITE_BACKUPS=$(mktemp -d) bash scripts/restore-offsite.sh --identity <dosya> --key livecheck/backup.tar.age` ile sınanır. Livecheck'in `OFFSITE-SHA256SUMS`'ı kendi `backups` hacmindedir; makinedeki `backups/ops/OFFSITE-SHA256SUMS` üretimindir ve o satırı taşımaz, boş klasör verilmezse 2. adım "no line" ile durur. `--tls --ops` ile `ops` ancak `root.crt` dışa aktarıldıktan sonra kalkar. `--ops` olmadan livecheck `ALERT_CHANNEL=disabled` ve `BACKUP_OFFSITE=disabled` ile kalkar, `.env` okumaz.
 - Yük: `read -rs LOAD_PASSWORD && export LOAD_PASSWORD`, sonra `npm run load:xml -- --origin <APP_ORIGIN> [--email <adres>] [--count 60] [--per-minute 25]` (varsayılan e-posta livecheck'in yer tutucu FINANCE hesabıdır). FINANCE bu koşuya özel departman, OPERATOR ve 2026-11 zarfını kurar; OPERATOR her seferinde yeni ETTN ve fatura numarasıyla e-Fatura XML'i yükleyip SUBMIT eder. `--tls` ile ayrıca `NODE_EXTRA_CA_CERTS=var/livecheck/root.crt` verilir. Şifre yalnız ortamdan okunur ve basılmaz. Dakikada 30 ve üstü istek atılmadan 2 koduyla reddedilir (#110).
+
+## e-Fatura imza kökleri (ADR-0016 §10, AC23.8)
+
+Sabitlenmiş KamuSM kökleri ve alt kökleri `src/server/einvoice/signature/roots/` altındadır. Özetleri (dosya baytlarının SHA-256'sı) aynı klasördeki `ROOTS.sha256`'dadır; satır biçimi `shasum -a 256` çıktısıdır, yolsuz dosya adıyla. `npm run check` içindeki `scripts/check-trust-roots.mjs` üç durumda düşer: listede olmayan bir dosya, özeti tutmayan bir dosya ya da bu klasörde test kökü. API açılışta aynı listeyi denetler; tutmazsa açılmaz. Liste yalnız PR ile değişir.
+
+KamuSM yeni bir kök ya da Mali Mühür/NES alt kökü yayımladığında:
+
+1. Sertifika `https://sertifikalar.kamusm.gov.tr`'den bir `mktemp -d` klasörüne indirilir. `openssl x509 -in <dosya> -noout -subject -issuer -dates -fingerprint -sha256` ile konu, veren ve tarihler okunur. Alt kökün vereni listede bir kök olmalıdır.
+2. Dosya `roots/`'a `cp` ile kopyalanır. `ROOTS.sha256`'ya `roots/` klasörü içinde alınan `shasum -a 256 <dosya>` satırı eklenir. Bayt kopyası dosya yazım kuralının kayıtlı istisnasıdır; PR gövdesinde kaynak adresi ve özetle anılır.
+3. `npm run check` yeşil olmalıdır. PR birleşip imaj yeniden derlenince yeni kök geçerli olur.
+
+Süresi dolan kök ya da alt kök listeden **çıkarılmaz**: doğrulama zamanı imza anıdır ve eski faturaların imzası o ana göre geçerlidir. Örneğin Mali Mühür ESHS S2 2026-12-07'de doldu. İptal listesi (CRL/OCSP) denetlenmez. KamuSM bir kökü ele geçirilmiş ilan ederse o dosya PR ile çıkarılır; o köke zincirlenen yeni belgeler UNTRUSTED olur, eski satırların kayıtlı durumu değişmez.
+
+**Test kökü.** `tests/fixtures/einvoice/signing/test-root.pem` yalnız `SIGNATURE_TEST_ROOT_FILE` ile eklenir. Bu ad yalnız `docker-compose.smoke.yml` ve `docker-compose.livecheck.yml`'de sabittir. Dosyanın özeti `test-root.sha256` ile tutmazsa API açılmaz. Üretimde etkin olduğu `/healthz` `signature:"test-root"`, açılış logu `signature: test root enabled` ve `signature_test_root` uyarısıyla görünür; kapatma adımı yukarıdaki koşul tablosundadır.
+
+## Test PKI'sini yenileme (ADR-0016 §9)
+
+`tests/einvoice-test-pki.test.ts`, `tests/fixtures/einvoice/signing/` altındaki bir sertifikanın bitişine bir yıldan az kalınca `check`'i düşürür. Smoke, `load:xml` ve E2E "şimdi" ile imzaladığından süresi dolan bir test sertifikası bütün kapıyı birden kırmızıya çevirir; test bunu bir yıl önceden yakalar. Bugünkü bitiş: tümü 2046-01-01.
+
+1. Scratchpad'de ya da `mktemp -d` ile açılan klasörde 13 sertifikanın hepsi yeniden üretilir. Konu, veren, `basicConstraints` ve `keyUsage` aynı kalır: yapı `tests/fixtures/einvoice/SOURCE.md` "İmza doğrulaması"nda, bugünkü değerler `openssl x509 -in <dosya> -noout -subject -issuer -ext basicConstraints,keyUsage` çıktısında. Geçerlilik en az 10 yıldır. İki yaprak anahtarı (`test-leaf-rsa.key`, `test-leaf-ec.key`) yeniden kullanılabilir; kök ve ara CA anahtarları üretimden sonra atılır, repoya girmez. Örnek, kök ve ondan bir yaprak:
+
+   ```sh
+   openssl req -x509 -newkey rsa:2048 -nodes -keyout root.key -out test-root.pem \
+     -subj "/C=TR/O=SpendGate Test/CN=SpendGate Test Root - NOT FOR PRODUCTION" \
+     -not_before 20460101000000Z -not_after 20660101000000Z \
+     -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
+   openssl req -new -key test-leaf-rsa.key -subj "/C=TR/CN=SpendGate Test Tedarikçi A.Ş./serialNumber=9000000001" -utf8 \
+     | openssl x509 -req -CA test-root.pem -CAkey root.key -out test-leaf-rsa.pem \
+       -not_before 20460101000000Z -not_after 20660101000000Z \
+       -extfile <(printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,nonRepudiation\n')
+   ```
+
+2. Üretilen dosyaların özeti klasörde `shasum -a 256 *.pem *.key > SHA256SUMS` ile alınır. Dosyalar `signing/`'e `cp` ile kopyalanır ve `shasum -a 256 -c` ile denetlenir. Bu bayt kopyası, dosya yazım kuralının kayıtlı istisnasıdır (N-notu); PR gövdesinde anılır.
+3. `src/server/einvoice/signature/test-root.sha256`, `shasum -a 256 tests/fixtures/einvoice/signing/test-root.pem` çıktısının özetiyle güncellenir (PEM dosyasının baytları). `src/server/einvoice/signature/test-certs.sha256` de yeniden yazılır: `signing/` altındaki her `.pem` için bir satır, `<sertifika DER SHA-256> <SubjectPublicKeyInfo DER SHA-256>  <dosya adı>`. `scripts/check-trust-roots.mjs` bu listeyi fixture'lardan yeniden hesaplar; eksik, fazla ya da farklı satır `check`'i düşürür. Liste, hiçbir test sertifikasının (hangi kodlamayla ya da aynı anahtarla yeniden düzenlenmiş olursa olsun) sabit kök klasörüne girmediğini hem `check`'te hem API açılışında denetlemek için kullanılır.
+4. SOURCE.md'deki bitiş listesi (`- \`<dosya>\` bitiş <YYYY-MM-DD>`) yeni tarihlerle güncellenir. Ardından `npm run check` ve `npm run test:e2e` yeşil olmalıdır; smoke CI'da koşar.
 
 ## İmaj digest'i güncelleme
 

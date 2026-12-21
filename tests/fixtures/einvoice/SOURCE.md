@@ -17,6 +17,29 @@ Satır biçimi: `dosya` — kaynak; düzenleme; şematron → beklenen.
 
 Kökteki türetilmiş dosyaların hiçbiri `ds:Signature` taşımaz (imza: yok). Bu yüzden hiçbiri Dilim 23'te imza örneği olarak kullanılamaz; "geçersiz türetilmiş imza" durumu oluşmaz. `gib/1_TEMEL_FATURA.xml` ve `gib/IHRACAT.xml` orijinal imza elemanlarını taşır (değiştirilmedi).
 
+## İmza doğrulaması — `signing/` (Dilim 23, ADR-0016 §9)
+
+- `signing/gib/4_KULLANICI_ACMA.xml` — `~/spendgate-kaynak/imza-20261219/gib/e-FaturaPaketi/xml/` bayt kopyası (özet `SHA256SUMS`'ta ve G23.1 kaynak `SHA256SUMS`'ıyla aynı). Gerçek Mali Mühür (MMESHS S1 → Kurumsal Kök S1) ile tam geçerli tek GİB örneği; kökü `ProcessUserAccount` olduğu için yalnız doğrulayıcı çekirdeğinde kullanılır, şematron taramasının dışındadır.
+- Test PKI (`*.pem`, `*.key`): 2026-12-20'de `openssl` 4.1.1 ile scratchpad'de üretildi; geçerlilik 2026-01-01 – 2046-01-01. Repoya scratchpad'deki `SHA256SUMS`'a karşı denetlenen bayt kopyasıyla alındı (N-notu, dosya yazım kuralının istisnası; `docs/discovery/slice-23.md`). Kök ve ara CA anahtarları atıldı; repoda yalnız iki yaprak anahtarı durur (`test-leaf-rsa.key` RSA 2048, `test-leaf-ec.key` P-384). Yeni bir test sertifikası gerekirse PKI baştan üretilir; `src/server/einvoice/signature/test-root.sha256` ve `test-certs.sha256` (her `.pem` için sertifika ve SPKI özeti; `check-trust-roots` fixture'lardan yeniden hesaplayıp karşılaştırır) güncellenir.
+  - `test-root.pem` — ADR-0016 §9'un tek test kökü (RSA). `test-leaf-rsa.pem` ondan, konu `serialNumber` 9000000001.
+  - `test-ec-root.pem` → `test-ec-sub.pem` (CA, pathLen 0) → `test-leaf-ec.pem` (P-384, konu `serialNumber` 10000000146: Dilim 20'nin uydurma TCKN'si). Testlerde gerçek P-384 kuşağının (Kurumsal Kök S2, Kök S7) yerine geçer.
+  - Negatif yollar (yaprak anahtarları paylaşılır): `rogue-root.pem` + `leaf-rogue.pem` (listede olmayan kök), `test-nonca-sub.pem` (CA:FALSE) + `leaf-under-nonca.pem`, `test-ec-sub2.pem` (pathLen ihlali) + `leaf-under-sub2.pem`, `leaf-no-sign-usage.pem` (yalnız keyEncipherment), `leaf-is-ca.pem` (CA:TRUE yaprak).
+- Sertifika bitiş tarihleri (UTC). `tests/einvoice-test-pki.test.ts` bu listeyi gerçek `notAfter` ile karşılaştırır ve bitişe bir yıldan az kalınca `check`'i düşürür. Yenileme adımı `docs/RUNBOOK.md` "Test PKI'sini yenileme"de.
+  - `test-root.pem` bitiş 2046-01-01
+  - `test-leaf-rsa.pem` bitiş 2046-01-01
+  - `test-ec-root.pem` bitiş 2046-01-01
+  - `test-ec-sub.pem` bitiş 2046-01-01
+  - `test-ec-sub2.pem` bitiş 2046-01-01
+  - `test-leaf-ec.pem` bitiş 2046-01-01
+  - `test-nonca-sub.pem` bitiş 2046-01-01
+  - `rogue-root.pem` bitiş 2046-01-01
+  - `leaf-rogue.pem` bitiş 2046-01-01
+  - `leaf-under-nonca.pem` bitiş 2046-01-01
+  - `leaf-under-sub2.pem` bitiş 2046-01-01
+  - `leaf-no-sign-usage.pem` bitiş 2046-01-01
+  - `leaf-is-ca.pem` bitiş 2046-01-01
+- `signing/sign.ts` — test imzalayıcı: GİB biçiminde XAdES-BES (Enveloped, SignedInfo C14N 1.0 `#WithComments`, iki referans). `src/` bunu hiçbir zaman içe aktarmaz; imaj bağlamında `tests/` yoktur.
+
 ## Türetilmiş — EXTRACTED (kök)
 
 - `temel-satis.xml` — `UBLTR/TemelFaturaOrnegi.xml`; yeniden yazıldı: `xml-stylesheet` PI'si, `InvoicePeriod`, `PaymentTerms`, `WebsiteURI`, kişi/iletişim kaldırıldı; `ID` `SGF2026000000101`, yeni `UUID`, tarih 2026-11-20; alıcı `VKN` 1234567890 (G15.3); 2 satır (10×150,00 %20; 3×45,50 %10), `unitCode` C62; pass → EXTRACTED (AC15.1).

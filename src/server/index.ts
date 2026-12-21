@@ -5,6 +5,7 @@ import { assertMigrationsApplied } from "../db/migration-gate";
 import { createApp } from "./app";
 import { createBlobStore, defaultStorageRoot } from "./blob-store";
 import { deliveryFailures } from "./desk-delivery";
+import { buildTrustStore } from "./einvoice/signature/roots";
 import { createEmailSender } from "./email";
 import { loadEnv } from "./env";
 import { createExtractor } from "./llm/config";
@@ -35,6 +36,9 @@ mkdirSync(storageRoot, { recursive: true });
 const blobs = createBlobStore(storageRoot);
 const limiter = createRateLimiter();
 
+// ADR-0016 §9, §10: a root or test-root digest mismatch throws here and refuses the start.
+const trustStore = buildTrustStore({ testRootFile: env.signatureTestRootFile });
+log("info", `signature: ${env.signatureTestRootFile ? "test root enabled" : "production roots"}`);
 const health = healthDetail(env);
 const app = createApp(
   db,
@@ -42,7 +46,7 @@ const app = createApp(
   undefined,
   blobs,
   { appOrigin: env.appOrigin, trustProxy: env.trustProxy, limiter },
-  { companyTaxId: env.companyTaxId },
+  { companyTaxId: env.companyTaxId, trustStore },
   health,
 );
 // AC22.8: says whether a heartbeat goes out, never where (ADR-0015 §6).
@@ -80,6 +84,7 @@ if (env.workerEnabled) {
       ...env.monitor,
       now: () => new Date(),
       alerts: env.alerts,
+      signatureTestRoot: env.signatureTestRootFile !== undefined,
       workerFailedTours: worker.failedTours,
       deadLetters: async () =>
         [...(await deliveryFailures(db)).values()].reduce((n, list) => n + list.length, 0),

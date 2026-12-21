@@ -36,6 +36,8 @@ type EinvoiceHeader = {
 };
 export type Mapped = {
   einvoice: EinvoiceHeader;
+  /** cbc:IssueDate as written (trimmed); ADR-0016 §1 checks SigningTime against it. */
+  issueDate: string;
   causes: UnsupportedCause[];
   /** AC15.7: charges with a zero amount, ignored but audited. */
   zeroCharges: number;
@@ -165,7 +167,11 @@ export function mapInvoice(root: XmlElement, companyTaxId: string | undefined): 
   const lines = invoiceLines.map((line, index) => mapLine(r, line, index, doc));
 
   const { profile, type, supplierName, ettn } = head;
-  const result = { einvoice: { profile, type, supplierName, ettn }, causes: orderCauses(r.causes) };
+  const result = {
+    einvoice: { profile, type, supplierName, ettn },
+    issueDate: head.invoiceDate,
+    causes: orderCauses(r.causes),
+  };
   const audited = { zeroCharges: r.zeroCharges, lineTaxMissing: r.lineTaxMissing };
   if (!r.complete || netMinor === null || grossMinor === null || payableMinor === null) {
     return { ...result, ...audited, extraction: null };

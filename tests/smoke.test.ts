@@ -53,6 +53,12 @@ const API_MOUNTS = [
     read_only: true,
   }),
   expect.objectContaining({ type: "volume", source: "monitor_state", target: "/app/var/monitor" }),
+  // ADR-0016 §9: the only host path, the pinned test root (tests/compose-livecheck.test.ts).
+  expect.objectContaining({
+    type: "bind",
+    target: "/app/signature-test-root.pem",
+    read_only: true,
+  }),
 ];
 
 function merged(override: string): Merged {
@@ -118,7 +124,8 @@ describe("smoke compose set (docker-compose.smoke.yml)", () => {
       { source: "scripts/smoke.mjs", target: "/smoke/smoke.mjs", read_only: true },
       { source: "scripts/smoke-chain.mjs", target: "/smoke/smoke-chain.mjs", read_only: true },
       {
-        source: "tests/fixtures/einvoice/temel-satis.xml",
+        // ADR-0016 §9: signed on the host by scripts/smoke-einvoice.mjs before the client runs.
+        source: "var/smoke/einvoice.xml",
         target: "/smoke/einvoice.xml",
         read_only: true,
       },
@@ -290,6 +297,9 @@ describe("CI (AC14.7)", () => {
     expect(job).toContain("uses: actions/checkout@v4");
     expect(job).toContain("uses: actions/setup-node@v4");
     expect(job).toContain("run: npm run smoke");
+    // ADR-0016 §9: the host signs the AC16.7 XML with xml-crypto before the stack starts.
+    expect(job.indexOf("run: npm ci")).toBeGreaterThan(0);
+    expect(job.indexOf("run: npm ci")).toBeLessThan(job.indexOf("run: npm run smoke"));
     expect(ci).toMatch(/\n {2}check:\n/);
     expect(ci).toMatch(/\n {2}adr-gate:\n/);
   });

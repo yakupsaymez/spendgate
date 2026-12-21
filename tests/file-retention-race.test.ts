@@ -8,6 +8,7 @@ import { lockStoredFile } from "../src/server/file-lock";
 import { cleanOrphanFiles } from "../src/server/file-retention";
 import type { FakeScript } from "../src/server/llm/extractor";
 import { netInvoice } from "./fixtures";
+import { signInPlace } from "./fixtures/einvoice/signing/sign";
 import { EINVOICE_FIXTURES, VARIANTS, variantXml } from "./fixtures/einvoice/synthetic";
 import { asFile, demoPdf } from "./fixtures/files";
 import { output, setupDocumentsSuite } from "./harness";
@@ -20,7 +21,10 @@ const s = setupDocumentsSuite();
 const { h } = s;
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const keyOf = (hash: string) => `${hash.slice(0, 2)}/${hash}`;
-const xml = (name: string) => new Uint8Array(readFileSync(join(EINVOICE_FIXTURES, name)));
+// ADR-0016 §9: signed here, so the hash the test predicts is the hash of the bytes uploaded.
+const signed = (text: string) =>
+  new TextEncoder().encode(signInPlace(text)) as Uint8Array<ArrayBuffer>;
+const xml = (name: string) => signed(readFileSync(join(EINVOICE_FIXTURES, name), "utf8"));
 
 async function lockWaiters(): Promise<number> {
   const [r] = await h.conn.db.execute<{ n: number }>(
@@ -46,7 +50,7 @@ async function raceUpload(bytes: Uint8Array<ArrayBuffer>, file: File, script?: F
     });
   });
   await isLocked;
-  const upload = s.uploadFile(file, script);
+  const upload = s.uploadFile(file, script, undefined, false);
   const deadline = Date.now() + 10_000;
   while ((await lockWaiters()) === 0) {
     if (Date.now() > deadline) throw new Error("upload never queued on the file lock");
@@ -108,7 +112,7 @@ describe("upload writes its file under the cleanup lock (ADR-0013 §6)", () => {
   it("e-Fatura XML, PARSE_FAILED", async () => {
     const variant = VARIANTS.find((v) => v.name === "vergi-kodu-bos");
     if (!variant) throw new Error("variant vergi-kodu-bos missing");
-    const bytes = new TextEncoder().encode(variantXml(variant)) as Uint8Array<ArrayBuffer>;
+    const bytes = signed(variantXml(variant));
     const file = asFile(bytes, "vergi-kodu-bos.xml", "application/xml");
     expect((await raceUpload(bytes, file)).quarantineReason).toBe("PARSE_FAILED");
   });

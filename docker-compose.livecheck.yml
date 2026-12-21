@@ -14,10 +14,13 @@ services:
     # from .env; the default compose does not pass the name.
     environment:
       ALERT_SUBJECT_TAG: livecheck
+      # ADR-0016 §9: the pinned test root, fixed here (never from .env); the default compose has none.
+      SIGNATURE_TEST_ROOT_FILE: /app/signature-test-root.pem
     volumes: !override
       - storage:/app/var/storage
       - ops_state:/app/var/ops:ro
       - monitor_state:/app/var/monitor
+      - ./tests/fixtures/einvoice/signing/test-root.pem:/app/signature-test-root.pem:ro
   seed:
     image: spendgate:smoke
   # ADR-0015 §3: own tag and only this project's named volumes, no host path.

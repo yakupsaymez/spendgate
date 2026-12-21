@@ -11,6 +11,7 @@ import { runMigrations } from "../src/db/migrate";
 import { seed } from "../src/db/seed";
 import { assertTestDatabaseName, truncateTestTables } from "./db-guard";
 import { startRejectingSmtp } from "./fake-smtp";
+import { TEST_ROOT_FILE } from "./fixtures/einvoice/signing/sign";
 import { type ApiProcess, startApiProcess, waitFor } from "./log-capture";
 
 // Plan answer 9 (C7 part 4): scripts/load-xml.mjs is the live check's write load during a
@@ -57,6 +58,8 @@ beforeAll(async () => {
     SMTP_PORT: String(smtp.port),
     WORKER_ENABLED: "false",
     COMPANY_TAX_ID: "1234567890",
+    // ADR-0016 §9: the script signs with the test root, as the livecheck stack trusts it.
+    SIGNATURE_TEST_ROOT_FILE: TEST_ROOT_FILE,
     TRUST_PROXY: "false",
   });
   await waitFor(() => api.output().includes('"msg":"SpendGate API listening"'), "the API", api);

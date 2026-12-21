@@ -18,6 +18,7 @@ export const desk: typeof tr = {
   reasons: {
     reading: "Reading in progress",
     parse: "Could not be read · upload again",
+    signature: "Signature not verified · discard only",
     unsupported: "Unsupported · discard only",
     check: (name: string, off: string, tolerance: string) =>
       `${name}: off by ${off} · tolerance ${tolerance}`,

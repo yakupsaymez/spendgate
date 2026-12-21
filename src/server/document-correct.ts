@@ -11,7 +11,8 @@ import {
 } from "../domain/document";
 import { lockDepartment } from "./department-guard";
 import { linesOf, toFields } from "./document-read";
-import { headerOf, statusEvent, type Tx, writeLines } from "./document-store";
+import { headerOf, statusEvent, writeLines } from "./document-rows";
+import type { Tx } from "./document-store";
 import { KEY_AND_FILE_INDEXES, takenKey, withDuplicateFallback } from "./duplicate-key";
 
 async function hasFieldCorrections(tx: Tx, documentId: string): Promise<boolean> {

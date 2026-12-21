@@ -11,6 +11,7 @@ import { departments, outboxMessages } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { assertTestDatabaseName, truncateTestTables } from "./db-guard";
 import { startRejectingSmtp } from "./fake-smtp";
+import { signInPlace, TEST_ROOT_FILE } from "./fixtures/einvoice/signing/sign";
 import { EINVOICE_FIXTURES } from "./fixtures/einvoice/synthetic";
 import { type ApiProcess, jsonLines, startApiProcess, waitFor } from "./log-capture";
 
@@ -22,8 +23,14 @@ const TCKN = "10000000146";
 const OPERATOR = { email: "operator.log@test.local", password: "operator-pass-123" };
 const FINANCE = { email: "finance.log@test.local", password: "finance-pass-123" };
 const APPROVER = "approver@spendgate.local"; // seed department "Operations"
-const xml = readFileSync(join(EINVOICE_FIXTURES, "temel-satis-tckn.xml"), "utf8");
-const twin = xml.replace("<cbc:ID>SGF2026000000108</cbc:ID>", "<cbc:ID>SGF2026000000109</cbc:ID>");
+// ADR-0016 §9: signed with the test root, which the API below is started with.
+const plain = readFileSync(join(EINVOICE_FIXTURES, "temel-satis-tckn.xml"), "utf8");
+const xml = signInPlace(plain);
+const twin = signInPlace(
+  plain.replace("<cbc:ID>SGF2026000000108</cbc:ID>", "<cbc:ID>SGF2026000000109</cbc:ID>"),
+);
+// ADR-0016 §8 (R2): the signer columns never reach a log line.
+const SIGNER = ["SpendGate Test Tedarikçi", "9000000001", "2FBF13756EB36099"];
 
 const freePort = () =>
   new Promise<number>((resolve) => {
@@ -61,6 +68,7 @@ beforeAll(async () => {
     WORKER_INTERVAL_MS: "200",
     COMPANY_TAX_ID: "1234567890",
     TRUST_PROXY: "false",
+    SIGNATURE_TEST_ROOT_FILE: TEST_ROOT_FILE,
   });
   await waitFor(() => api.output().includes('"msg":"SpendGate API listening"'), "the API", api);
 }, 60_000);
@@ -170,7 +178,8 @@ describe("no personal value or secret in the API and worker logs (AC20.2)", () =
       expect.objectContaining({ path: "/approvals/:token/approve", status: 200 }),
     );
     expect(requests).toContainEqual(expect.objectContaining({ path: "/auth/login", status: 429 }));
-    for (const secret of [TCKN, OPERATOR.email, FINANCE.email, APPROVER, token, "/approve/"]) {
+    const seeded = [TCKN, OPERATOR.email, FINANCE.email, APPROVER, token, "/approve/", ...SIGNER];
+    for (const secret of seeded) {
       expect(logs, secret).not.toContain(secret);
     }
   }, 90_000);

@@ -35,6 +35,10 @@ WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist-server ./dist-server
 COPY drizzle ./drizzle
+# ADR-0016 §10: the restore drill starts dist-server/server.mjs here (AC22.5), which checks them.
+COPY src/server/einvoice/signature/roots ./src/server/einvoice/signature/roots
+COPY src/server/einvoice/signature/test-root.sha256 ./src/server/einvoice/signature/
+COPY src/server/einvoice/signature/test-certs.sha256 ./src/server/einvoice/signature/
 COPY package.json ./
 # ops_state and backups are written; named volumes take this ownership when first created. The
 # store keeps the API's owner (node, uid 1000): a shared named volume may be filled from either
@@ -56,6 +60,11 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-server ./dist-server
 COPY drizzle ./drizzle
+# ADR-0016 §9, §10: the pinned roots, the test-root digest and the test certificate digests (a
+# repository test certificate in the pinned folder refuses the start), read and checked at start.
+COPY src/server/einvoice/signature/roots ./src/server/einvoice/signature/roots
+COPY src/server/einvoice/signature/test-root.sha256 ./src/server/einvoice/signature/
+COPY src/server/einvoice/signature/test-certs.sha256 ./src/server/einvoice/signature/
 COPY package.json ./
 # The process writes the file store and the monitor state (ADR-0015 §5); compose mounts volumes
 # over them. /app/var/ops is ops' volume, read only here: same owner as the ops stage gives it,

@@ -21,6 +21,7 @@ export const desk = {
   reasons: {
     reading: "Okuma sürüyor",
     parse: "Okunamadı · yeniden yükleyin",
+    signature: "İmza doğrulanamadı · yalnız elden çıkarılır",
     unsupported: "Desteklenmiyor · yalnız elden çıkarılır",
     check: (name: string, off: string, tolerance: string) =>
       `${name}: ${off} fark · tolerans ${tolerance}`,

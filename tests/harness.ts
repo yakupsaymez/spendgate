@@ -11,6 +11,8 @@ import { departments, users } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { createApp } from "../src/server/app";
 import { createBlobStore } from "../src/server/blob-store";
+import { safeParseXml } from "../src/server/einvoice/safe-parse";
+import { buildTrustStore } from "../src/server/einvoice/signature/roots";
 import {
   type ExtractionRequest,
   FakeLLMAdapter,
@@ -19,6 +21,7 @@ import {
 } from "../src/server/llm/extractor";
 import { fileNameOf, REPLAY_FILE_PREFIX, replayAdapter, scriptReply } from "./anthropic-replay";
 import { truncateTestTables } from "./db-guard";
+import { type SignOptions, signInPlace, TEST_ROOT_FILE } from "./fixtures/einvoice/signing/sign";
 
 export const OPERATOR = { email: "operator@test.local", password: "operator-pass-123" };
 const FINANCE = { email: "finance@test.local", password: "finance-pass-123" };
@@ -53,6 +56,23 @@ type Harness = {
 };
 
 export const output = (raw: unknown): FakeScript => ({ kind: "output", raw });
+
+/** Signer options plus one text replacement applied after signing (a tampered byte). */
+type UploadSigning = SignOptions & { tamper?: readonly [string, string] };
+
+/** ADR-0016 §9: the store every suite verifies against, the pinned list plus the test root. */
+const testTrustStore = () => buildTrustStore({ testRootFile: TEST_ROOT_FILE });
+
+async function signedUpload(file: File, opts: UploadSigning): Promise<File> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!safeParseXml(bytes).ok) return file;
+  const xml = new TextDecoder().decode(bytes);
+  if (!xml.includes("<ext:ExtensionContent>")) return file;
+  const { tamper, ...signing } = opts;
+  const signed = signInPlace(xml, signing);
+  const text = tamper ? signed.replace(tamper[0], tamper[1]) : signed;
+  return new File([text], file.name, { type: file.type });
+}
 
 type ExtractorMode = "fake" | "anthropic-replay";
 
@@ -107,7 +127,7 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
       () => pinnedNow ?? new Date(),
       blobs,
       { appOrigin: TEST_ORIGIN, trustProxy: true },
-      { companyTaxId: COMPANY_TAX_ID },
+      { companyTaxId: COMPANY_TAX_ID, trustStore: testTrustStore() },
     );
     h.client = testClient(h.app);
     h.operatorCookie = await loginCookie(OPERATOR);
@@ -145,11 +165,21 @@ export function setupDocumentsSuite(mode: ExtractorMode = defaultMode()) {
     );
   };
 
-  /** Uploads exact bytes; the fake extractor still answers by file name. */
-  const uploadFile = (file: File, script?: FakeScript, cookie = h.operatorCookie) => {
+  /**
+   * Uploads exact bytes; the fake extractor still answers by file name. ADR-0016 §9: a UBL Invoice
+   * the safe parser accepts is signed in place with the test root first (`sign: false` uploads it
+   * as it is); other bytes are never touched.
+   */
+  const uploadFile = async (
+    file: File,
+    script?: FakeScript,
+    cookie = h.operatorCookie,
+    sign: UploadSigning | false = {},
+  ) => {
     if (script) scripts.set(file.name, script);
+    const body = sign === false ? file : await signedUpload(file, sign);
     return h.client.documents.$post(
-      { form: { departmentId: h.departmentId, file } },
+      { form: { departmentId: h.departmentId, file: body } },
       { headers: { cookie } },
     );
   };

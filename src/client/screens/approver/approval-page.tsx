@@ -16,6 +16,7 @@ import { ErrorNotice, Loading, ProblemNotice } from "../../ui/notice";
 import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
 import { EinvoiceHead } from "../preview/einvoice-preview";
 import { FileSplit } from "../preview/file-preview";
+import { SignatureFacts, SignatureMark } from "../preview/signature";
 import { useNow } from "../use-now";
 import { CorrectionHistory } from "./correction-history";
 
@@ -54,6 +55,7 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
   const [decidedAt, setDecidedAt] = useState<Date | null>(null);
   const a = t.approval;
   const s = t.documents.sheet;
+  const sg = t.documents.einvoice.signature;
   const amount = formatMinor(doc.netMinor, lang);
   const left = remainingUntil(doc.expiresAt, now);
   const original = originalReading(doc.corrections);
@@ -120,6 +122,7 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
               <CheckGlyph />
               {a.passed}
             </span>
+            <SignatureMark signature={doc.signature} />
             {doc.manuallyCorrected && (
               <HandMark>
                 {doc.corrections.length > 0
@@ -154,7 +157,9 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
             <dd>{doc.invoiceDate ? formatCalendarDate(doc.invoiceDate, lang) : "—"}</dd>
             <dt>{t.documents.pane.file}</dt>
             <dd>{doc.fileName}</dd>
+            <SignatureFacts signature={doc.signature} desk={false} />
           </dl>
+          {doc.signature && <p className="mute">{`${sg.notSupplierShort} ${sg.noRevocation}`}</p>}
         </section>
       </FileSplit>
       {asking && (

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { users } from "../src/db/schema";
 import { hashPassword } from "../src/server/password";
 import { netInvoice } from "./fixtures";
+import { signInPlace } from "./fixtures/einvoice/signing/sign";
 import { EINVOICE_FIXTURES } from "./fixtures/einvoice/synthetic";
 import { asFile, demoPdf, demoPng } from "./fixtures/files";
 import { output, setupDocumentsSuite } from "./harness";
@@ -146,9 +147,11 @@ describe("ADR-0010 §13 (B3): raw e-Fatura XML is only ever an attachment", () =
     "content-security-policy": "sandbox; default-src 'none'",
   };
   it("both credentials get octet-stream, attachment, nosniff and a sandbox CSP", async () => {
-    const xml = readFileSync(join(EINVOICE_FIXTURES, "xml-stylesheet.xml"), "utf8");
+    // ADR-0016 §9: signed here, so the download is compared with the bytes actually uploaded.
+    const xml = signInPlace(readFileSync(join(EINVOICE_FIXTURES, "xml-stylesheet.xml"), "utf8"));
     await s.setEnvelope(1_000_000, "2026-11");
-    const res = await s.uploadFile(new File([xml], "fatura.xml", { type: "application/xml" }));
+    const file = new File([xml], "fatura.xml", { type: "application/xml" });
+    const res = await s.uploadFile(file, undefined, undefined, false);
     expect(res.status).toBe(201);
     const { id, status } = (await res.json()) as { id: string; status: string };
     expect(status).toBe("EXTRACTED");

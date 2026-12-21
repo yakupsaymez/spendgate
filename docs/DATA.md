@@ -14,6 +14,7 @@ Bu belge SpendGate'in tuttuğu kişisel veriyi, ne kadar tuttuğunu ve sistem d�
 | `approval_tokens.token_hash` | Onay token'ının SHA-256'sı (gizli değer) | Süresiz; token tüketilince ya da süresi dolunca geçersizdir. |
 | `documents.supplier_tax_id` | Tedarikçi VKN'si ya da gerçek kişiyse TCKN'si | Süresiz (satır silinmez). Listelerde, defterde, CSV'de ve onaycı ekranında TCKN maskelidir (ADR-0013 §2). |
 | `documents.supplier_name` | Tedarikçi adı; gerçek kişide ad soyad | Süresiz. |
+| `documents.signer_name`, `documents.signer_id`, `documents.signer_cert_serial` | e-Fatura'yı imzalayanın sertifikasından: ad (CN), konu seri numarası (VKN; NES'te gerçek kişinin TCKN'si) ve sertifika seri numarası. Sertifika seri numarası NES'te tek bir kişiye bağlanabildiği için dolaylı kişisel veridir. | Süresiz. Loglara yazılmaz (R2). 11 haneli `signer_id` her ekranda maskelidir. Onaycı ekranı sertifika seri numarasını göstermez (ADR-0016 §8). |
 | `documents.file_name` | Yükleyenin verdiği dosya adı (kişisel bilgi içerebilir) | Süresiz. |
 | `documents` dosyası (depo `ab/<sha256>`) | Faturanın kendisi: TCKN, ad, adres, imza | `DISCARDED` ve `QUARANTINED`/`PARSE_FAILED` belgede, saklama işi çalıştırıldığında `DISCARDED_RETENTION_DAYS` (varsayılan 90 gün) dolunca işaretlenir; temizlik işi çalıştırıldığında, başka işaretsiz satır göstermiyorsa silinir. İşaretleme `ops`'un günlük koşusundadır; silme elle çalıştırılır (ADR-0013 §3, ADR-0015 §8). Öbür durumlarda süresiz. |
 | `document_lines.description` | Kalem açıklaması (kişisel bilgi içerebilir) | Süresiz. |

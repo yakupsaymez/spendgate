@@ -21,10 +21,13 @@ services:
       ALERT_SMTP_ALLOW_PLAINTEXT: "true"
       ALERT_SMTP_FROM: SpendGate Ops <ops-sender@smoke.local>
       ALERT_EMAIL_TO: ops@smoke.local
+      # ADR-0016 §9: the pinned test root, fixed here (never from .env); the default compose has none.
+      SIGNATURE_TEST_ROOT_FILE: /app/signature-test-root.pem
     volumes: !override
       - storage:/app/var/storage
       - ops_state:/app/var/ops:ro
       - monitor_state:/app/var/monitor
+      - ./tests/fixtures/einvoice/signing/test-root.pem:/app/signature-test-root.pem:ro
   seed:
     image: spendgate:smoke
   # ADR-0015 §3, §4: own tag and only this project's named volumes, no host path. MinIO stands in
@@ -87,7 +90,8 @@ services:
     ports: !reset []
   # One-off: `docker compose run --rm smoke`. The scripts are not in the runtime image (ADR-0007 §6),
   # so they are mounted read-only; the image already holds Node, so nothing is pulled. AC16.7: the
-  # schematron-valid temel-satis.xml is the e-Fatura the approval chain uploads.
+  # schematron-valid temel-satis.xml is the e-Fatura the approval chain uploads, signed with the
+  # test root on the host by scripts/smoke-einvoice.mjs before this runs (ADR-0016 §9).
   smoke:
     image: spendgate:smoke
     profiles: ["smoke"]
@@ -98,7 +102,7 @@ services:
     volumes:
       - ./scripts/smoke.mjs:/smoke/smoke.mjs:ro
       - ./scripts/smoke-chain.mjs:/smoke/smoke-chain.mjs:ro
-      - ./tests/fixtures/einvoice/temel-satis.xml:/smoke/einvoice.xml:ro
+      - ./var/smoke/einvoice.xml:/smoke/einvoice.xml:ro
     depends_on:
       api:
         condition: service_started

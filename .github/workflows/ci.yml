@@ -77,7 +77,8 @@ jobs:
         run: node scripts/check-adr-gate.mjs
 
   # AC14.1, AC14.2, AC14.7: build the image, start the compose stack on an internal-only network,
-  # seed the first FINANCE account and call every main list endpoint. Node built-ins only: no npm ci.
+  # seed the first FINANCE account and call every main list endpoint. ADR-0016 §9 (Slice 23): npm ci
+  # because the host signs the AC16.7 XML with the test root (scripts/smoke-einvoice.mjs).
   # ADR-0015 §4 (Slice 22): the off-site chain against MinIO on the same internal network.
   smoke:
     name: smoke
@@ -99,5 +100,6 @@ jobs:
           password: ${{ env.DOCKERHUB_TOKEN }}
       - name: Compose version (C5 part 4 note, `!override` support)
         run: docker compose version
+      - run: npm ci
       - name: Container smoke (AC14.1, AC14.2, AC22.2, AC22.4, AC22.5, AC22.9)
         run: npm run smoke

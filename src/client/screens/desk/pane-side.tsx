@@ -6,6 +6,7 @@ import { useI18n } from "../../i18n/provider";
 import { Code } from "../../ui/marks";
 import { AuditTrail } from "../audit-trail";
 import { fileSummary } from "../preview/file-preview";
+import { SignatureFacts } from "../preview/signature";
 
 /** Right column of the document pane: audit trail and document facts (DESIGN §6.8). */
 export function PaneSide({ row, doc }: { row: DeskRow; doc: DocumentDetail }) {
@@ -52,6 +53,8 @@ export function PaneSide({ row, doc }: { row: DeskRow; doc: DocumentDetail }) {
               <dd>{formatCalendarDate(fields.invoiceDate, lang)}</dd>
             </>
           )}
+          <SignatureFacts signature={doc.signature} desk />
+
           <dt>{p.uploaded}</dt>
           <dd>{formatInstant(row.createdAt, lang)}</dd>
         </dl>

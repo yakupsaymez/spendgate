@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Container smoke test (AC14.1, AC14.2) and the empty-installation live check. Node built-ins only,
-// so CI runs it without `npm ci`.
+// Container smoke test (AC14.1, AC14.2) and the empty-installation live check. Node built-ins only;
+// the host-only smoke-einvoice.mjs (ADR-0016 §9) needs node_modules, so CI runs `npm ci` first.
 //
 //   node scripts/smoke.mjs                       build, start, seed, run the client, always `down -v`
 //   node scripts/smoke.mjs --client              inside the compose network (docker-compose.smoke.yml)
@@ -14,7 +14,7 @@
 // smoke network has no egress, so it is never sent anywhere. The livecheck stack DOES have egress
 // (#61): never upload a document there.
 import { spawnSync } from "node:child_process";
-import { approvalChain, CHAIN, login } from "./smoke-chain.mjs";
+import { approvalChain, CHAIN, login, signatureAlertMailed } from "./smoke-chain.mjs";
 
 const HEALTHZ_DEADLINE_MS = 120_000;
 
@@ -137,6 +137,8 @@ async function hostSmoke() {
     // ADR-0015 §4 (C7 part 3): host only, so the in-network client never loads it.
     const offsite = await import("./smoke-offsite.mjs");
     const keys = await offsite.prepareOffsite(stack, env, compose);
+    // ADR-0016 §9: host only too; the client uploads the signed copy compose mounts (AC16.7).
+    (await import("./smoke-einvoice.mjs")).writeSignedEinvoice();
     compose(stack, env, ["up", "--build", "-d"]);
     hostHealthz(stack, env);
     assertMigrated(stack, env);
@@ -199,6 +201,11 @@ async function client() {
     throw new Error(`/healthz alerts=${health.alerts} heartbeat=${health.heartbeat}`);
   }
   console.log("smoke: /healthz alerts configured, heartbeat none");
+  // ADR-0016 §9: docker-compose.smoke.yml pins the test root; production says "production".
+  if (health.signature !== "test-root") throw new Error(`/healthz signature=${health.signature}`);
+  console.log("smoke: /healthz signature test-root");
+  const alertMs = await signatureAlertMailed();
+  console.log(`smoke: signature_test_root alert in Mailpit after ${alertMs} ms`);
   await assertNoEgress();
   console.log("smoke: no egress from the compose network");
 

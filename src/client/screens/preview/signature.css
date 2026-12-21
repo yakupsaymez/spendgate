@@ -1,0 +1,11 @@
+/* Slice 23 e-Fatura signature (ADR-0016 §9): the TEST KÖKÜ box, colourless like the DESIGN §5.8
+   urgency box (--ink border). Tokens only. */
+@layer screens {
+  .sg-test {
+    padding: 0 var(--sp-6);
+    border: var(--stroke) solid var(--ink);
+    border-radius: var(--r-kbd);
+    color: var(--ink);
+    font-weight: var(--w-medium);
+  }
+}
