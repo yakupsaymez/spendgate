@@ -221,6 +221,7 @@ Süresi dolan kök ya da alt kök listeden **çıkarılmaz**: doğrulama zamanı
 ## İmaj digest'i güncelleme
 
 - **MinIO ve `mc` (CI smoke):** `docker buildx imagetools inspect cgr.dev/chainguard/minio:latest` ve `docker buildx imagetools inspect cgr.dev/chainguard/minio-client:latest` ile yeni digest alınır. `docker-compose.smoke.yml`'deki digest PR ile değiştirilir ve smoke yeşil olmalıdır. Eski digest çekilemez olursa CI smoke açıkça kırmızı olur.
+- **Mailpit (`docker-compose.yml`, AC23B.12):** sürüm ve çok mimarili index digest'iyle sabittir. Yeni sürümün digest'i `docker buildx imagetools inspect axllent/mailpit:<sürüm>` çıktısındaki üst `Digest`'tir (MediaType `oci.image.index`). PR ile değiştirilir; `tests/tls-config.test.ts` her birleşik yapılandırmada aynı değeri arar. Üretimdeki kap merge sonrasında yenilenir.
 - **`postgres` ve `node` (`Dockerfile`, `ops` aşaması):** digest değişince eksik kütüphane denetlenir:
 
   ```sh

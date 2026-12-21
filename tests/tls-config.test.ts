@@ -95,3 +95,22 @@ describe("tls profile in docker-compose.yml (ADR-0014 §1, AC14.5)", () => {
     }
   });
 });
+
+describe("mailpit image (AC23B.12, #109)", () => {
+  const MAILPIT =
+    "axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d";
+
+  it("mailpit is pinned by version and index digest in every merged set", () => {
+    const sets = [
+      ["docker-compose.yml"],
+      ["docker-compose.yml", "docker-compose.smoke.yml"],
+      ["docker-compose.yml", "docker-compose.livecheck.yml"],
+      ["docker-compose.yml", "docker-compose.livecheck.yml", "docker-compose.livecheck-tls.yml"],
+    ];
+    for (const files of sets) {
+      const image = config(files).services.mailpit?.image;
+      expect(image, files.join(" + ")).toBe(MAILPIT);
+      expect(image).toMatch(/^axllent\/mailpit:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
+    }
+  });
+});
