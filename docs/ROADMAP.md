@@ -3,7 +3,7 @@
 > Kapsam açılışı ve v3.0 değişmezleri `docs/adr/0008-v3-scope-and-contract-consolidation.md` belgesindedir. `ADR-0001..0007`, ADR-0008'de açıkça değiştirilenler dışında aynen geçerlidir.
 
 Yön: **tek şirket kurulumu — ölç, e-Fatura al, işlet.** Çok kiracılı yapı yoktur; v2 mimarisi korunur. Kurulumun sahibi şirket e-Fatura mükellefi varsayılır.
-Plan 13 dilimdir: 13A, 13B ve 14–24. 1 dilim = 1 branch = 1 PR. Dilim kimliği harf taşıyabilir (`slice/13a-<slug>`).
+Plan 16 dilimdir: 13A, 13B, 14–23, 23B, 23C, 23D ve 24. 1 dilim = 1 branch = 1 PR. Dilim kimliği harf taşıyabilir (`slice/13a-<slug>`).
 
 - Birim dilimdir; "Gün" kullanılmaz.
 - `v2.0.1` (#30) ve #37 bu yol haritasının dışındadır. #37 v3'ü bloklamaz; gerçek anahtar gelince ayrı yapılır. Dilim 16'dan sonra #37'ye yalnız LLM yolu kalır (AC16.7).
@@ -46,6 +46,9 @@ Plan 13 dilimdir: 13A, 13B ve 14–24. 1 dilim = 1 branch = 1 PR. Dilim kimliği
 | 21 | TLS ve yapılandırılmış log | Yerel ağdaki ikinci cihazdan HTTPS ile giriş; çerez `Secure`; düz HTTP'de oturum taşınmaz. |
 | 22 | Zamanlanmış, şifreli, makine dışı yedek ve uyarılar | Yük altında alınan yedek S3 uyumlu depodan indirilip restore tatbikatını geçer; özel anahtar sunucuda yok. |
 | 23 | e-Fatura imza doğrulaması (mali mühür) — park edilebilir | İçeriği değişmiş XML reddedilir; güvenilmeyen kök reddedilir. |
+| 23B | Kapılar, testler ve CI | CI logunda `pull access denied` yok ve Docker Hub giriş adımı koştu; mailpit sürüm ve digest ile sabit; worktree'de pre-commit gerçek depoya dokunmaz; devir paketi ADR zincirini, `settings.local.json` durumunu ve `.claude/rules/`'u basar. |
+| 23C | Şema ve işletim | İki ileri yönlü migration provadan geçer; `--livecheck up --tls --ops` canlı kontrolü onaylı; üretim yükseltmesi yalnız merge sonrası ve ürün sahibinin açık komutuyla. |
+| 23D | Arayüz düzeltmeleri | Livecheck yığınında arayüz canlı kontrolü onaylı; e2e konsolunda DOM iç içelik uyarısı yok. |
 | 24 | `v3.0.0` mührü: yükseltme ve geri dönüş tatbikatı | `~/spendgate-arsiv/` altındaki v2.0.0 yedeği v3'e kayıpsız yükselir; aynı yedek saklanan v2.0.0 imajıyla geri açılır. |
 
 ---
@@ -328,6 +331,73 @@ Keşif ön koşulu:
 - **AC23.8** Given kök listesi, When güncellenir, Then değişiklik yalnız PR ile yapılır; sertifika özetleri repoda listelidir ve listede olmayan bir dosya `check`'i düşürür.
 - **AC23.9** Given Dilim 23'ten önce alınmış XML belgeler, When migration uygulanır, Then `NOT_CHECKED` kalır ve davranışları değişmez.
 
+## Dilim 23B — Kapılar, Testler ve CI
+
+Kapsam: Mühürden önce kapı betiklerinin, devir paketinin, testlerin ve CI'ın bilinen açıkları kapanır (ADR-0017 §1–§3). Uygulama davranışı değişmez.
+Şema etkisi: yok. `docs/PRODUCT.md` değişmez.
+Bitiş kanıtı (CI ve betik çıktısı, ADR-0017 §2): CI logunda `pull access denied` yoktur ve Docker Hub giriş adımı koşmuştur; mailpit sürüm ve digest ile sabittir; bağlı bir worktree'de pre-commit gerçek depoya dokunmaz; devir paketi ADR zincirini, `.claude/settings.local.json` durumunu ve `.claude/rules/`'u basar.
+Mailpit varsayılan compose'da da vardır: üretim yığınındaki mailpit yalnız merge sonrası ve ürün sahibinin açık komutuyla yenilenir.
+
+Girdi ön koşulu:
+- **G23B.1** `DOCKERHUB_USERNAME` ve `DOCKERHUB_TOKEN` repo secret'ları tanımlıdır; ürün sahibi `gh secret list` çıktısıyla gösterir. Yoksa AC23B.10 kanıtlanamaz ve dilim kapanmaz.
+
+Keşif ön koşulu:
+- **K23B.1** #138 takılmasının nedeni düzeltmeden önce yeniden üretilir; tam vitest çıktısı saklanır.
+- **K23B.2** #127'nin soğuk başlangıç tahmini (`offsite:fetch`, `age`) tam kapı yükü altında ölçülür.
+
+- **AC23B.1** (#104, #88) Given ROADMAP'te kalın kimliğin hemen ardından parantezli ek gelen önkoşul (ör. G17.1, "isteğe bağlı" ekiyle) ve ekin kalın metnin içinde olduğu eski biçim, When `check-slice-preconditions` çalışır, Then iki biçimdeki kimlik de toplanır ve discovery dosyasında cevapsızsa kapı düşer; test iki biçimi fixture ile kapsar.
+- **AC23B.2** (#57) Given `src/domain/` içinde `crypto.randomUUID(`, `getRandomValues(` ya da `node:crypto` importu, When `check-boundaries` çalışır, Then kapı düşer; kırmızı test önce yazılır.
+- **AC23B.3** (#69) Given bağlı bir git worktree, When `.githooks/pre-commit` tam kapıyı koşar, Then geçici git deposu kuran testler hook'un `GIT_DIR`/`GIT_INDEX_FILE` değerlerini devralmaz, sonuç elle koşulan `npm run check` ile aynıdır ve gerçek deponun index'i, ref'leri ve `.git/config`'i değişmez (`core.bare=true` yazılmaz). `.githooks/` değişmesi gerekirse patch'i ürün sahibi uygular.
+- **AC23B.4** (#78) Given seçilen bir ADR'nin `Durum: Kısmen değiştirildi (ADR-000N …)` satırı, When `npm run handoff -- <n>` çalışır, Then zincirdeki her ADR, zincir bitene kadar tam metniyle basılır.
+- **AC23B.5** (#86) Given `.claude/settings.local.json` var ya da yok, When devir paketi üretilir, Then paket dosyanın varlığını ve varsa yalnız `allow`/`deny`/`ask` kurallarını basar.
+- **AC23B.6** (#142) Given `.claude/rules/` altındaki kural dosyaları, When devir paketi üretilir, Then her dosya adıyla ve tam metniyle pakettedir.
+- **AC23B.7** (#134) Given alt sürecin stderr'i, When `secret-scan` hata satırı basar, Then yalnız çıkış kodu ve stderr uzunluğu basılır; stderr metni basılmaz.
+- **AC23B.8** (#127) Given K23B.2 ölçümü, When `tests/restore-offsite.test.ts` tam kapıda koşar, Then soğuk başlangıç ölçüme göre ele alınmıştır ve ardışık üç tam kapıda zaman aşımı yoktur.
+- **AC23B.9** (#138) Given K23B.1'de yeniden üretilen takılma, When neden düzeltilir, Then aynı koşulda `tests/budget.test.ts` takılmaz ve bu bir regresyon testiyle kanıtlanır.
+- **AC23B.10** (#113) Given G23B.1 secret'ları, When `ci.yml` `check` ve `smoke` işleri koşar, Then her iki işte Docker Hub çekimleri girişlidir: `smoke`'ta giriş adımı CI logunda koşmuştur, `check`'in adımlardan önce çekilen `postgres:18` servis konteyneri `credentials:` ile G23B.1 secret'larını kullanır.
+- **AC23B.11** (#63) Given `docker-compose.smoke.yml` ve `docker-compose.livecheck.yml`, When `spendgate:smoke` etiketli servisler başlar, Then compose imajı çekmeye çalışmadan derler (`pull_policy: build`); CI logunda `pull access denied` yoktur ve `tests/smoke.test.ts` bunu birleşik yapılandırmada doğrular.
+- **AC23B.12** (#109) Given compose dosyaları, When mailpit imajı okunur, Then imaj sürüm ve digest ile sabittir (`:latest` yok); bir test bunu doğrular.
+
+## Dilim 23C — Şema ve İşletim
+
+Kapsam: Yalnız-ekleme güvencesi, eksik indeks, ops ve yedek dayanıklılığı, TLS vekil tutarlılığı ve güvenli ayrıştırıcının red sebebi (ADR-0017 §1–§3).
+Şema etkisi: iki yeni ileri yönlü migration: yalnız-ekleme tablolarına `TRUNCATE` tetikleyicisi (#99) ve `approval_tokens(reservation_id)` düz indeksi (#92). Mevcut migration'lar değişmez (ADR-0006).
+`docs/PRODUCT.md` değişir: L1 (TRUNCATE), X14/X16 (bozuk `run.json`), X15 (bağlantı girdisi reddi), H2/X12 (`SPENDGATE_TLS_HOST` + `SPENDGATE_TRUST_PROXY`), F1 (413/415 sebebi loglanır).
+Bitiş kanıtı (ADR-0017 §2): migration provası (`spendgate_dev_copy`); `npm run smoke -- --livecheck up --tls --ops` canlı kontrolü. Üretim yükseltmesi yalnız merge sonrası ve ürün sahibinin açık komutuyla yapılır.
+
+Girdi ön koşulu:
+- **G23C.1** #82 yaması uygulanmıştır (yama PR'ı 23B'den önce gelir, ADR-0017 §5).
+
+Keşif ön koşulu:
+- **K23C.1** #108'in iki yolu kanıtla karşılaştırılır: açılışta red (`SPENDGATE_TLS_HOST` var, `SPENDGATE_TRUST_PROXY` `true` değil) ve vekil güveninin `tls` profilinden türetilmesi. Seçilen yol ve gerekçesi discovery dosyasına yazılır.
+- **K23C.2** Testlerin (`tests/`, `tests/db-guard.ts`, sıfırlama yardımcıları) ve restore tatbikatının yalnız-ekleme tablolarını nasıl temizlediği (`TRUNCATE` mı). `TRUNCATE` tetikleyicisi bunları kırıyorsa çözüm discovery dosyasına yazılır; `spendgate_dev` ya da üretim tetikleyicisi gevşetilmez.
+
+- **AC23C.1** (#99) Given `ledger_entries`, `audit_events` ve `admin_events`, When `TRUNCATE` çalışır, Then tetikleyici reddeder ve satırlar kalır.
+- **AC23C.2** (#92) Given yeni migration uygulanmış şema, When `approval_tokens` indeksleri okunur, Then `reservation_id` üzerinde düz bir btree indeksi vardır ve `approval_tokens_usable_role_idx` değişmemiştir.
+- **AC23C.3** (#132) Given bozuk `run.json`, When ops turu ve izleme turu çalışır, Then ops çökmez ve yeniden başlatma döngüsüne girmez, `ops.state_corrupt` loglar, `stale_backup` koşulu `unknown` kalmadan açılır ve işletim adresine tek uyarı gider. X16 değişiyorsa `docs/PRODUCT.md`'ye girer.
+- **AC23C.4** (#125) Given gelecekte tarihli `runningSince`, When izleme turu çalışır, Then değer `lastSuccessAt` gibi tolerans dışında güvenilmez ve `stale_backup` bastırılmaz.
+- **AC23C.5** (#130) Given beş addan birini taşıyan sembolik ya da sabit bağlantı girdili yedek kabı, When `scripts/restore-offsite.sh` ya da `decryptBackup` kabı denetler, Then kap açılmadan reddedilir; yalnız düz dosya girdileri kabul edilir. Fazla girdi, `../` içeren ad ve sembolik/sabit bağlantı girdisi için testler `restore-offsite.sh` ve `decryptBackup` yollarının ikisinde de vardır.
+- **AC23C.6** (#108) Given `SPENDGATE_TLS_HOST` verilmiş kurulum, When K23C.1'de seçilen yol uygulanır, Then `SPENDGATE_TRUST_PROXY` `true` değilken bütün istemciler tek rate-limit kovasına düşmez: kurulum ya açılmaz ya da vekil güveni profilden gelir.
+- **AC23C.7** (#73) Given güvenli ayrıştırıcının 413 ya da 415 ile reddettiği XML, When yükleme reddedilir, Then red sebebi (`DOCTYPE`, `TOO_MANY_NODES` …) yapılandırılmış logda istek kimliğiyle yazılır; satır üretilmez (ADR-0010 §5); log ne dosya içeriğini ne dosya adını taşır (R2).
+
+## Dilim 23D — Arayüz Düzeltmeleri
+
+Kapsam: Masa ve onaycı ekranlarındaki not, metin ve DOM açıkları (ADR-0017 §1–§3). Tasarım kaynağı bugünkü `docs/DESIGN.md`'dir; Eşik v4 ASCII taslak plan onayında verilir.
+Şema etkisi: yok.
+Bitiş kanıtı (ADR-0017 §2): livecheck yığınında arayüz canlı kontrolü; e2e konsolunda DOM iç içelik uyarısı yoktur.
+
+Girdi ön koşulu: yok.
+
+Keşif ön koşulu:
+- **K23D.1** #30 düzeltmesinin dondurulmuş `src/client/screens/screens.css`'e dokunmayı gerektirip gerektirmediği. Gerektiriyorsa stil, `design-lock.mjs`'e uyan bir modül `.css` dosyasına taşınır.
+
+- **AC23D.1** (#83) Given departmanı düzeltilmiş belge, When onaycı düzeltme geçmişini görür, Then satır eski ve yeni departman adlarını gösterir (`— · —` değil); onay görünümü yalnız adları taşır, kimlikleri taşımaz.
+- **AC23D.2** (#84) Given `ARITHMETIC_MISMATCH` ile karantinadaki e-Fatura XML'i, When masada açılır, Then XML'e özgü TR/EN karantina notu görünür: tedarikçinin rakamları tutmuyor; elden çıkar ya da düzeltilmiş fatura iste; burada yalnız departman değişir.
+- **AC23D.3** (#81) Given her sebepten `UNSUPPORTED_CONTENT` karantinası (PDF ya da XML), When not gösterilir, Then not sebebi yanlış adlandırmaz: kaynaktan bağımsız bir cümle ve sebep listesi görünür.
+- **AC23D.4** (#139) Given `PARSE_FAILED` e-Fatura XML satırı, When masada açılır, Then not yapay zekâdan söz etmez ve aynı cümle bölümde bir kez görünür.
+- **AC23D.5** (#30) Given ayrıştırılamayan taslak alanı olan düzeltme formu, When `ProblemNotice` görünür, Then `<p>` içinde `<div>` ya da `<p>` yoktur.
+- **AC23D.6** (#136) Given `npm run test:e2e`, When bütün spec'ler koşar, Then tarayıcı konsolunda DOM iç içelik uyarısı sıfırdır ve bunu bir e2e denetimi doğrular.
+
 ## Dilim 24 — v3.0.0 Mührü: Yükseltme ve Geri Dönüş Tatbikatı
 
 Kapsam: v2.0.0 yedeğinden v3'e yükseltme tatbikatı; aynı yedekle v2.0.0'a geri dönüş tatbikatı; runbook; `v3.0.0` etiketi. Tatbikat yerel bir betiktir ve kaynak yolunu argüman olarak alır; kaynak yedek ve imaj repo dışında durduğu için CI'da koşmaz, kanıtı canlı kontrolde alınır.
@@ -345,7 +415,7 @@ Girdi ön koşulu:
 - **AC24.4 (eski imaj yeni şemada açılmaz)** Given v3 şemasına yükseltilmiş veritabanı, When SHA256 özeti G24.1 ile eşleşen saklanan v2.0.0 imajı açılmak istenir, Then açılış kapısı `UNKNOWN` ile durur. Özet eşleşmiyorsa tatbikat imajı yüklemeden durur.
 - **AC24.5 (geri dönüş tatbikatı)** Given aynı G24.1 yedeği, When boş bir ortama restore edilip saklanan v2.0.0 imajıyla açılır, Then açılış kapısı geçer, `/healthz` `200` döner, manifest doğrulaması yeşildir ve `v2.0.0` etiketinin `npm run check`'i yeşildir. Geri dönüşün yolu şema geri alma değil, yükseltme öncesi yedektir; yükseltmeden sonra yazılan veri bu yolla kaybolur ve runbook bunu açıkça söyler.
 - **AC24.6** Given `docs/RUNBOOK.md` (kurulum, yükseltme, geri dönüş, yedek, restore, anahtar ve kök sertifika değişimi; yükseltme adımında `COMPANY_TAX_ID` ve diğer yeni zorunlu değişkenler), When tatbikat koşar, Then runbook'taki her komut bir betik tarafından gerçekten çalıştırılmıştır; yalnız düzyazı olan adım kalmaz.
-- **AC24.7** Given `docs/PRODUCT.md`, When mühür öncesi denetlenir, Then AC13A–AC23 ile gelen her davranış şartnamede yer alır, referans ve senkron denetimleri yeşildir, `tests/skip-allowlist.json` boştur ya da her kaydı açık bir issue'ya bağlıdır ve `v3.0.0` etiketlenir.
+- **AC24.7** Given `docs/PRODUCT.md`, When mühür öncesi denetlenir, Then AC13A–AC23 ve AC23B–AC23D ile gelen her davranış şartnamede yer alır, referans ve senkron denetimleri yeşildir, `tests/skip-allowlist.json` boştur ya da her kaydı açık bir issue'ya bağlıdır ve `v3.0.0` etiketlenir.
 
 ---
 

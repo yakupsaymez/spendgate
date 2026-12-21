@@ -60,7 +60,7 @@ Bir koşu sırasıyla şunları yapar: yedek (tek anlık görüntü), `build-inf
 - Eksik ya da hatalı yapılandırmada `ops` çıkmaz: eksik adları bir kez loglar (`ops.config_error`), `run.json`'a `config_error` yazar ve yedek almadan bekler. `/healthz` `offsite:"invalid"` gösterir. Düzeltip `docker compose up -d ops` ile yeniden yaratılır.
 - Durum: `docker compose exec ops cat /app/var/ops/run.json` (`status`: `running`, `ok`, `failed` + `reason`, `config_error` + `missing`). Adımlar logda `msg:"ops.step"` satırlarıdır.
 
-`ops` imajı `postgres:18`'in `VOLUME /var/lib/postgresql` bildirimini miras alır; her `ops` konteynerine boş, adsız bir hacim bağlanır. İçinde veri yoktur. `docker compose down -v` onu siler; düz `down` bırakır, `docker volume prune` ile temizlenir (#121, v3 mühründen önce karar).
+`ops` imajı `postgres:18`'in `VOLUME /var/lib/postgresql` bildirimini miras alır; her `ops` konteynerine boş, adsız bir hacim bağlanır. İçinde veri yoktur. `docker compose down -v` onu siler; düz `down` bırakır, `docker volume prune` ile temizlenir (#121, kabul edildi; ADR-0017 §4).
 
 ### Uyku
 
