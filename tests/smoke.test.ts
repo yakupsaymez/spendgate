@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { API_PREFIXES, isApiPath } from "../src/contracts/api-prefixes";
 
-// Static guarantees behind `npm run smoke` (AC14.1, AC14.2, AC14.7). The run itself is the CI job.
+// Static guarantees behind `npm run smoke` (AC14.1, AC14.2). The run itself is the CI job; the
+// workflow checks (AC14.7) are in tests/ci-workflow.test.ts.
 type Plan = {
   env: Record<string, string>;
   endpoints: string[];
@@ -285,22 +286,5 @@ describe("alert channel (ADR-0015 §5, B11)", () => {
     const env = apiEnv("docker-compose.livecheck.yml");
     expect(env.ALERT_SMTP_HOST).toBe(`\${ALERT_SMTP_HOST:-}`);
     expect(env.ALERT_SMTP_ALLOW_PLAINTEXT).toBeUndefined();
-  });
-});
-
-describe("CI (AC14.7)", () => {
-  const ci = readFileSync(".github/workflows/ci.yml", "utf8");
-
-  it("runs a `smoke` job next to check and adr-gate, with the same action versions", () => {
-    const job = ci.slice(ci.indexOf("\n  smoke:"));
-    expect(job).toMatch(/^\n {2}smoke:\n {4}name: smoke\n/);
-    expect(job).toContain("uses: actions/checkout@v4");
-    expect(job).toContain("uses: actions/setup-node@v4");
-    expect(job).toContain("run: npm run smoke");
-    // ADR-0016 §9: the host signs the AC16.7 XML with xml-crypto before the stack starts.
-    expect(job.indexOf("run: npm ci")).toBeGreaterThan(0);
-    expect(job.indexOf("run: npm ci")).toBeLessThan(job.indexOf("run: npm run smoke"));
-    expect(ci).toMatch(/\n {2}check:\n/);
-    expect(ci).toMatch(/\n {2}adr-gate:\n/);
   });
 });
