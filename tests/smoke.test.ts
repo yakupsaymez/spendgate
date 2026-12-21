@@ -291,12 +291,19 @@ describe("alert channel (ADR-0015 §5, B11)", () => {
 });
 
 describe("local :smoke images are built, never pulled (AC23B.11, #63)", () => {
-  it("every :smoke service in the merged smoke and live-check sets has pull_policy: build", () => {
+  // A service with a build section must not also say `build`: `compose run` would rebuild it and
+  // print the build to stdout (the smoke's age key read, slice 23B C6).
+  it("every :smoke service has either a build section or pull_policy: build, never both", () => {
     for (const override of ["docker-compose.smoke.yml", "docker-compose.livecheck.yml"]) {
       const services = Object.entries(config(override).services);
       const local = services.filter(([, s]) => s.image?.endsWith(":smoke"));
       expect(local.length, override).toBeGreaterThanOrEqual(4);
-      for (const [name, s] of local) expect(s.pull_policy, `${override} ${name}`).toBe("build");
+      for (const [name, s] of local) {
+        const how = [s.build ? "build section" : null, s.pull_policy === "build" ? "policy" : null];
+        expect(how.filter(Boolean), `${override} ${name}`).toHaveLength(1);
+      }
+      const built = local.filter(([, s]) => s.build).map(([n]) => n);
+      expect(built.sort(), override).toEqual(["migrate", "ops"]);
     }
   });
 });

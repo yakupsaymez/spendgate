@@ -1,5 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { tpl } from "./compose-config";
+
+const USERNAME = tpl("username: #{{ secrets.DOCKERHUB_USERNAME }}");
+const PASSWORD = tpl("password: #{{ secrets.DOCKERHUB_TOKEN }}");
 
 // Static guarantees behind the CI workflow (AC14.7). The run itself is the CI job.
 describe("CI (AC14.7)", () => {
@@ -24,8 +28,8 @@ describe("CI (AC14.7)", () => {
       [
         "        image: postgres:18",
         "        credentials:",
-        "          username: ${{ secrets.DOCKERHUB_USERNAME }}",
-        "          password: ${{ secrets.DOCKERHUB_TOKEN }}",
+        `          ${USERNAME}`,
+        `          ${PASSWORD}`,
       ].join("\n"),
     );
   });
@@ -36,8 +40,8 @@ describe("CI (AC14.7)", () => {
     const step = login.slice(0, login.indexOf("\n      - ", 1));
     expect(step).not.toMatch(/\bif:/);
     expect(step).toContain("uses: docker/login-action@");
-    expect(step).toContain("username: ${{ secrets.DOCKERHUB_USERNAME }}");
-    expect(step).toContain("password: ${{ secrets.DOCKERHUB_TOKEN }}");
+    expect(step).toContain(USERNAME);
+    expect(step).toContain(PASSWORD);
     expect(job.indexOf("- name: Docker Hub login")).toBeLessThan(job.indexOf("run: npm run smoke"));
   });
 });

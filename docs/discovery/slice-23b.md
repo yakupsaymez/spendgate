@@ -58,6 +58,8 @@ Sonuç: neden kapak uykusudur; kayıt eşleşir. O sırada `caffeinate -i` iddia
   - Livecheck varyantları (scratchpad klonu, `var/reports/b4/livecheck-v*-up.log`): v1 (hepsine build + `pull_policy: build`) denied 0, 17 s, `spendgate:smoke` 4 derleme; v2 (yalnız migrate/ops) denied 1, 23 s; v3 (migrate/ops `build`, api/seed `never`) denied 0, 11 s; **v4 (dört `:smoke` servisine `pull_policy: build`, build bölümü eklenmeden) denied 0, 12 s, uyarı yok**. Hepsinde healthz 200, down exit 0. Ürün sahibi kararı: v4, iki dosyada.
   - `up --dry-run --build` hatası "api is missing dependency migrate" açıklanamadı; yalnız dry-run ve scratch override'da görüldü (`var/reports/b4/dryrun-v4-smoke-scratch.log:59`); gerçek v4 koşusunda yok (`livecheck-v4-up.log`: migrate `:248` Started, seed-run `:353` Created).
   - Compose sürümü: yerel v5.5.0, CI v5.1.3 (`ci-50840315546-smoke.log:135`). PR CI smoke v4 ile kırmızıysa v3'e dönülür ve AC23B.11 metni AC23B.9 paketine girer (ürün sahibine sorularak).
+  - **Filtre 2 (C6): v4 smoke'ta düştü.** v4 ölçümü yalnız livecheck yolunu kapsıyordu. Gerçek `npm run smoke` (iki `:smoke` etiketi silinmiş) 6 s'de `smoke: FAILED: the ops image did not make an age key pair` ile düştü (`var/reports/23b/final-smoke.log:216`); `pull access denied` yoktu. Neden: `ops`'un `build` bölümü var (`docker-compose.yml`); `pull_policy: build` ile `compose run ops` imajı her seferinde yeniden derler ve BuildKit çıktısını stdout'a basar; `scripts/smoke-offsite.mjs:19-25` age anahtarını o stdout'un ilk satırından okur. Ayrı bir probe projesiyle ölçüldü (`sg23b-probe`, `var/reports/23b/pullprobe-compose.yml`): build bölümlü serviste `run` yeniden derler, imaj-yalnız serviste derlemez; `run --pull never|missing` derlemez. v3 de `ops`'a `build` verdiği için aynı yerden düşerdi.
+  - **Uygulanan şekil (ürün sahibi kararı, seçenek 1):** `pull_policy: build` yalnız build bölümü olmayan `:smoke` servislerindedir (smoke: `api`, `seed`, `offsite-check`, `smoke`; livecheck: `api`, `seed`); `migrate` ve `ops` politikasızdır ve kendi build bölümleriyle derlenir. Test: birleşik smoke ve livecheck yapılandırmalarında her `:smoke` servisi ya build bölümü ya `pull_policy: build` taşır, ikisini birden ya da hiçbirini taşımaz. Ölçüm (iki etiket silinerek): `npm run smoke` exit 0, 79 s, `smoke: OK` (`final-smoke-v5.log:516`), `pull access denied` 0, `:smoke` çekme satırı 0; `--livecheck up --port 3250` exit 0, 11 s, seed koştu (`final-livecheck-up.log:220-224`), denied 0, çekme 0; `down` exit 0, kalan hacim 0. Livecheck'te ayrıca `/healthz` isteği atılmadı.
 - AC23B.12: `docker-compose.yml:174` `axllent/mailpit:latest`. `docker buildx imagetools inspect axllent/mailpit:v1.34.1` → `application/vnd.oci.image.index.v1+json`, Digest `sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d` (linux/amd64 `4aaafd88…` içinde). Emsal caddy `docker-compose.yml:183`, `tests/tls-config.test.ts:59-61`.
 
 ## Satır bütçesi
@@ -69,7 +71,7 @@ Sonuç: neden kapak uykusudur; kayıt eşleşir. O sırada `caffeinate -i` iddia
 - AC23B.9: belgeyle kapanır. ROADMAP metni yalnız "RUNBOOK uyku kayıtlarına bakma tarifini verir, CLAUDE.md kapak satırını yalnız metin olarak taşır, kod ve test değişmez" der; komut ve kalıp yalnız `docs/RUNBOOK.md`'de. Patch ADR-0018 ile aynı pakette; eleştirmenin temiz kopyasında denenmeden ürün sahibine gitmez.
 - #144: biçim bulgusu çıktığı için v3 sonrasına kalır; ADR-0018'de ayrı madde (ADR-0017 §6 listesine eklenir); ROADMAP bu yüzden değişmez. Ölçüm ve karar #144 yorumunda.
 - AC23B.8: test dosyasına dokunulmaz; kanıt son kodla ardışık üç tam kapı. #127 kapanış yorumu dürüst yazılır, kapatma ürün sahibinde.
-- AC23B.11: v4.
+- AC23B.11: v4; Filtre 2'de smoke'ta düşünce seçenek 1 (politika yalnız build bölümü olmayan `:smoke` servislerinde; ROADMAP değişmez).
 - Lock_timeout ve süreli kapanış plandan çıkarıldı (neden kilit değil).
 
 ## Gözlenen tuhaflıklar
@@ -82,3 +84,26 @@ Sonuç: neden kapak uykusudur; kayıt eşleşir. O sırada `caffeinate -i` iddia
 - **log-privacy port yarışı (#152):** C6'da AC23B.11 commit'inin tam kapısı `tests/log-privacy.test.ts` beforeAll'da `listen EADDRINUSE :::65348` ile düştü (`var/reports/23b/c6c-commit.log`). `freePort()` portu `127.0.0.1`'de deneyip bırakıyor, API `::`'da dinliyor. Değişiklikle ilgisiz; düzeltilmedi, commit yeniden denendi.
 - RUNBOOK'a eklenen `pmset` teşhis tarifinin AC24.6 kapsamına girip girmediği Dilim 24'te sorulacak (#151, `idea`).
 - Filtre 2'de bir kez daha zsh sözcük bölmeme hatası (`set -- $p`, CI log çekme) ve iki `sed -i` denemesi (ikincisi bir C4 komutuna kaçmış anlamsız bir parça; guard-bash ikisini de engelledi, düzenleme `Edit` ile yapıldı).
+- **AC23B.11 v4 smoke'ta düştü** (Keşif bulguları B4 maddesi): `compose run ops` yeniden derleyip stdout'u kirletti; ürün sahibi seçenek 1'i seçti. Commit edilmiş `tests/ci-workflow.test.ts`'teki 4 `noTemplateCurlyInString` uyarısı aynı commit'te `tpl()` ile giderildi.
+
+## Kalan işler (devir)
+
+Bağlam %60'ı geçti; kalan işler yeni oturumda yapılır. C0–C6 commit edildi; AC23B.1–AC23B.7 ve AC23B.9–AC23B.12 kodda ve belgede tamam, AC23B.8'in kanıtı aşağıdaki 1. adımdır.
+
+1. **Son kodla ardışık üç tam `npm run check`** (AC23B.8 kanıtı, K23B.2). Çıktılar `var/reports/23b/final-check-1.log`, `final-check-2.log`, `final-check-3.log`; her birinin çıkış kodu, süresi, `vitest:` sayım satırı ve `tests/restore-offsite.test.ts` süresi bir özet dosyasına (`var/reports/23b/final-check-summary.txt`) yazılır. Koşular sıralıdır; arada `test:e2e`, smoke ya da başka vitest koşmaz; kapı koşarken kapak kapatılmaz.
+   - **Bilinen kararsızlık #152** (`tests/log-privacy.test.ts` port yarışı, `listen EADDRINUSE`): üç kapıdan biri bununla ya da başka bir nedenle düşerse yeni oturum durur ve ürün sahibine sorar; koşuyu sessizce tekrarlamaz.
+2. **gate-runner** (son kodla tam kapı özeti), ardından **adversarial-reviewer** (dalın `main`'e göre diff'i).
+3. **`/slice-finish`**: `npm run test:e2e` (5175 kapalı, check ile paralel değil), `check-skips --changed main`, `check-slice-preconditions --require-closed`, livecheck yığınında canlı kontrol (`--port` ≠ 3200; üretim yığınına ve 3200'e istek yok) ve "Canlı kontrol onaylandı mı?" sorusunda durulur.
+4. **PR gövdesi** `var/reports/23b/pr-notes.md`'den kurulur:
+   - AC23B.3 kutusu: elle koşu ve hook'lu commit'in `vitest:` satırları yan yana.
+   - AC23B.10: PR CI'da giriş adımının koştuğu ve `pull access denied` olmadığı log satırıyla; secret'sız PR'ların (fork, Dependabot) kırmızı olması bilinçli kabul. G23B.1 token kanıtı bu kutudadır.
+   - AC23B.11 kutusu: uygulanan şekil açıkça (politika yalnız build bölümü olmayan `:smoke` servislerinde; `migrate`/`ops` politikasız; ROADMAP değişmedi; v4'ün neden düştüğü).
+   - `PRODUCT: değişmedi — kapı/test/CI bakımı`; "Gözlenen tuhaflıklar" bu dosyanın listesi (#149, #150, #151, #152, `docker exec` olayı dahil).
+   - PR CI smoke kırmızıysa durulur ve sorulur.
+5. **Merge sonrası (ürün sahibi):** üretimdeki mailpit kabı yenilenir.
+
+**Kanıt yolları** (git'e girmez): `var/reports/23b/` (kırmızı/yeşil loglar, commit kapıları, `ac3-live-*`, `final-smoke-v5.log`, `final-livecheck-up.log`/`-down.log`, `roadmap.patch`, `pr-notes.md`), `var/reports/k23b/` (K23B.1/K23B.2), `var/reports/b4/` (B4 varyantları). Scratchpad klonu (`/private/tmp/claude-501/s/782230106250/scratchpad/b4v/clone`, worktree `wt-live`) atılabilir; içindeki stash yalnız deneme dosyalarıdır.
+
+**Açık kararlar:** #127'nin kapatılması ürün sahibindedir (kapanış yorumu dürüst yazılır: neden kanıtlanmadı, #138 ile aynı sınıf değil, üç kapının sonucu). Açık issue'lar: #148 (`idea`, uyku tespiti), #149, #150, #151 (`idea`), #152.
+
+**Plan dosyası:** `/Users/yakupsaymez/.claude/plans/pasted-content-id-3765-slice-peppy-kahn-of-ad4d4659-44ee-4013-9e7b-2c98d9cc2fd7.md` (rev. 2; AC23B.11 sapması ve ADR-0018 Durum §2 sapması bu dosyada ve yukarıda).
