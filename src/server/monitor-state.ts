@@ -1,5 +1,6 @@
 import { link, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parseOpsRunState } from "../contracts/ops-run-state";
 import { HEALTH_FILE } from "../db/ops-heartbeat";
 import type { ConditionId, MonitorInput } from "../domain/monitor";
 
@@ -21,11 +22,15 @@ const CONDITION_IDS: readonly ConditionId[] = [
   "signature_test_root",
 ];
 
-async function readJson(path: string): Promise<unknown> {
-  const raw = await readFile(path, "utf8").catch((err: NodeJS.ErrnoException) => {
+/** Null when there is no file; any other error throws. */
+const readText = (path: string): Promise<string | null> =>
+  readFile(path, "utf8").catch((err: NodeJS.ErrnoException) => {
     if (err.code === "ENOENT") return null;
     throw err;
   });
+
+async function readJson(path: string): Promise<unknown> {
+  const raw = await readText(path);
   return raw === null ? null : JSON.parse(raw);
 }
 
@@ -35,9 +40,8 @@ function field(value: unknown, key: string): unknown {
     : null;
 }
 
-function dateField(value: unknown, key: string, optional = false): Date | null {
+function dateField(value: unknown, key: string): Date {
   const raw = field(value, key);
-  if (optional && (raw === null || raw === undefined)) return null;
   const at = typeof raw === "string" ? new Date(raw) : null;
   if (!at || Number.isNaN(at.getTime())) throw new CorruptStateError();
   return at;
@@ -52,7 +56,7 @@ const tmpPath = (dir: string, name: string) => join(dir, `.${name}.${process.pid
 export async function startedAt(dir: string, now: Date): Promise<Date> {
   const path = join(dir, START_FILE);
   const record = await readJson(path);
-  if (record !== null) return dateField(record, "startedAt") as Date;
+  if (record !== null) return dateField(record, "startedAt");
   await mkdir(dir, { recursive: true });
   const tmp = tmpPath(dir, START_FILE);
   await writeFile(tmp, `${JSON.stringify({ startedAt: now.toISOString() })}\n`);
@@ -96,13 +100,22 @@ export async function writeHealth(dir: string, now: Date, beat: boolean): Promis
   await rename(tmp, join(dir, HEALTH_FILE));
 }
 
-export async function readBackup(dir: string): Promise<MonitorInput["backup"]> {
-  const run = await readJson(join(dir, "run.json"));
-  if (run === null) return { lastSuccessAt: null, runningSince: null };
-  const running = field(run, "status") === "running";
+/**
+ * AC23C.3: a corrupt run.json reads as ops will record it (corrupt now, no success since). A file
+ * that cannot be read throws: that may be this process's own permissions, not a corrupt record.
+ */
+export async function readBackup(dir: string, now: Date): Promise<MonitorInput["backup"]> {
+  const none = { lastSuccessAt: null, runningSince: null, corruptAt: null };
+  const raw = await readText(join(dir, "run.json"));
+  if (raw === null) return none;
+  const parsed = parseOpsRunState(raw);
+  if (!parsed.ok) return { ...none, corruptAt: now };
+  const at = (s: string | null | undefined) => (s ? new Date(s) : null);
+  const { status, lastSuccessAt, startedAt, corruptAt } = parsed.state;
   return {
-    lastSuccessAt: dateField(run, "lastSuccessAt", true),
-    runningSince: running ? dateField(run, "startedAt") : null,
+    lastSuccessAt: at(lastSuccessAt),
+    runningSince: status === "running" ? at(startedAt) : null,
+    corruptAt: at(corruptAt),
   };
 }
 
@@ -111,5 +124,5 @@ export async function readCert(dir: string): Promise<MonitorInput["cert"]> {
   const cert = await readJson(join(dir, "cert.json"));
   const status = field(cert, "status");
   if (status !== "OK" && status !== "WARN" && status !== "FAIL") return null;
-  return { status, checkedAt: dateField(cert, "checkedAt") as Date };
+  return { status, checkedAt: dateField(cert, "checkedAt") };
 }

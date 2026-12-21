@@ -1,7 +1,8 @@
-import { readFile, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { isDue } from "../domain/backup-policy";
+import { mayRunOnCorrupt } from "../domain/run-state";
 import { cleanOrphanFiles, markExpiredFiles } from "../server/file-retention";
 import { log as defaultLog } from "../server/log";
 import { describeError } from "../server/log-safe";
@@ -12,14 +13,18 @@ import { encryptBackup, type OffsiteStore, s3Store, uploadBackup } from "./offsi
 import { certTour } from "./ops-cert";
 import { type Config, type Env, parseConfig } from "./ops-config";
 import { opsHeartbeat } from "./ops-heartbeat";
-import {
-  addBuildInfo,
-  finishLocal,
-  removePartialCiphers,
-  verifyBackup,
-  writeJson,
-} from "./ops-local";
+import { addBuildInfo, finishLocal, removePartialCiphers, verifyBackup } from "./ops-local";
 import { acquireOpsLock } from "./ops-lock";
+import {
+  afterCorruption,
+  NEVER_RAN,
+  type RunReason,
+  type RunState,
+  readRunState,
+  settleRunState,
+  toDate,
+  writeRunState,
+} from "./ops-state";
 
 /**
  * ADR-0015 §3, §4, §7, §8: the `ops` service. Every 60 s a tour checks the certificate when an
@@ -34,26 +39,10 @@ const TOUR_MS = 60_000;
 
 type Log = typeof defaultLog;
 export type OpsDeps = { now: () => Date; log?: Log; store?: OffsiteStore };
-type Reason = "lock_timeout" | "incomplete" | "backup_failed" | "upload_failed";
-type RunState = {
-  status: "running" | "ok" | "failed" | "config_error";
-  lastSuccessAt: string | null;
-  lastAttemptAt: string | null;
-  stamp?: string;
-  startedAt?: string;
-  finishedAt?: string;
-  offsite?: "configured" | "disabled";
-  reason?: Reason;
-  versionId?: string;
-  missing?: string[];
-};
+/** AC23C.3: when this process last started a run because run.json was corrupt. */
+type CorruptMemory = { lastRunAt: Date | null };
 
-const NEVER_RAN: RunState = { status: "ok", lastSuccessAt: null, lastAttemptAt: null };
 const stateDir = (env: Env): string => env.OPS_STATE_DIR || "var/ops";
-async function readState(dir: string): Promise<RunState> {
-  const raw = await readFile(join(dir, "run.json"), "utf8").catch(() => null);
-  return raw ? (JSON.parse(raw) as RunState) : { ...NEVER_RAN };
-}
 
 const stampOf = (now: Date) => now.toISOString().replace(/[-:]|\.\d{3}/g, "");
 const errField = (err: unknown) => ({ err: describeError(err) });
@@ -93,22 +82,35 @@ async function retention(cfg: Config, now: Date, log: Log, step: (s: string) => 
   }
 }
 
-/** One run. A failure of any backup step fails the run; it is recorded, never thrown. */
-export async function runOnce(env: Env, deps: OpsDeps): Promise<RunState> {
+/**
+ * One run. A failure of any backup step fails the run; it is recorded, never thrown. `prev` is the
+ * record the tour read; `onRecorded` runs once the running record is on disk, before any backup.
+ */
+export async function runOnce(
+  env: Env,
+  deps: OpsDeps,
+  prev: RunState = NEVER_RAN,
+  onRecorded: () => void = () => {},
+): Promise<RunState> {
   const log = deps.log ?? defaultLog;
   const dir = stateDir(env);
   const parsed = parseConfig(env);
   if (!parsed.ok) throw new Error(`ops: invalid configuration: ${parsed.names.join(",")}`);
   const { cfg } = parsed;
-  const prev = await readState(dir);
   const now = deps.now();
   const stamp = stampOf(now);
   const offsite = cfg.BACKUP_OFFSITE === "enabled" ? "configured" : "disabled";
-  const base = { lastSuccessAt: prev.lastSuccessAt, lastAttemptAt: now.toISOString(), stamp };
+  const base = {
+    lastSuccessAt: prev.lastSuccessAt ?? null,
+    lastAttemptAt: now.toISOString(),
+    ...(prev.corruptAt ? { corruptAt: prev.corruptAt } : {}),
+    stamp,
+  };
   const state: RunState = { ...base, status: "running", startedAt: now.toISOString(), offsite };
-  await writeJson(dir, "run.json", state);
+  await writeRunState(dir, state);
+  onRecorded();
   const step = (name: string) => log("info", "ops.step", { step: name, stamp });
-  const fail = (reason: Reason, err?: unknown) => {
+  const fail = (reason: RunReason, err?: unknown) => {
     log("error", "ops.run_failed", { reason, err: err ? describeError(err) : undefined });
     Object.assign(state, { status: "failed", reason });
   };
@@ -168,12 +170,14 @@ export async function runOnce(env: Env, deps: OpsDeps): Promise<RunState> {
   });
   if (state.status === "ok") await retention(cfg, now, log, step);
   state.finishedAt = deps.now().toISOString();
-  await writeJson(dir, "run.json", state);
+  await writeRunState(dir, state);
   log(state.status === "ok" ? "info" : "error", "ops.run", {
     status: state.status,
     reason: state.reason,
   });
-  const beat = { runOk: state.status === "ok", url: cfg.HEARTBEAT_URL, now: deps.now(), log };
+  // AC23C.3: while corruptAt is recorded the condition is open, whatever an older health.json says.
+  const runOk = state.status === "ok" && !state.corruptAt;
+  const beat = { runOk, url: cfg.HEARTBEAT_URL, now: deps.now(), log };
   await opsHeartbeat({ ...beat, monitorDir: cfg.MONITOR_STATE_DIR });
   return state;
 }
@@ -188,22 +192,44 @@ const s3Config = (cfg: Config) => ({
 
 /**
  * One 60 s tour (B6): the hourly certificate check (ADR-0015 §7), then the backup run only when
- * `isDue`, else null.
+ * `isDue`, else null. A corrupt run.json is due at once, at most hourly per process (AC23C.3).
  */
-export async function tick(env: Env, deps: OpsDeps): Promise<RunState | null> {
+export async function tick(
+  env: Env,
+  deps: OpsDeps,
+  memory: CorruptMemory = { lastRunAt: null },
+): Promise<RunState | null> {
+  const log = deps.log ?? defaultLog;
+  const dir = stateDir(env);
   const parsed = parseConfig(env);
   if (!parsed.ok) return null;
-  await certTour(parsed.cfg, stateDir(env), deps.now(), deps.log ?? defaultLog);
-  const prev = await readState(stateDir(env));
-  const at = (s: string | null) => (s ? new Date(s) : null);
+  await certTour(parsed.cfg, dir, deps.now(), log);
+  const read = await readRunState(dir);
+  const now = deps.now();
+  if (!read.ok) {
+    if (!mayRunOnCorrupt(memory.lastRunAt, now)) return null;
+    log("error", "ops.state_corrupt", { reason: read.reason });
+    return runOnce(env, deps, afterCorruption(now), () => {
+      memory.lastRunAt = now;
+    });
+  }
+  const prev = await settleRunState(dir, read.state, now);
   const due = isDue({
-    now: deps.now(),
-    lastSuccessAt: at(prev.lastSuccessAt),
-    lastAttemptAt: at(prev.lastAttemptAt),
+    now,
+    lastSuccessAt: toDate(prev.lastSuccessAt),
+    lastAttemptAt: toDate(prev.lastAttemptAt),
     dailyAt: parsed.cfg.BACKUP_DAILY_AT,
     timeZone: TIME_ZONE,
   });
-  return due ? runOnce(env, deps) : null;
+  return due ? runOnce(env, deps, prev) : null;
+}
+
+/** E3: a configuration error on record; a corrupt file gets `corruptAt` here too. */
+async function recordConfigError(dir: string, missing: string[], now: Date, log: Log) {
+  const read = await readRunState(dir);
+  if (!read.ok) log("error", "ops.state_corrupt", { reason: read.reason });
+  const prev = read.ok ? read.state : afterCorruption(now);
+  await writeRunState(dir, { ...prev, status: "config_error", missing });
 }
 
 type MainDeps = OpsDeps & { sleep?: (ms: number) => Promise<void>; signal?: AbortSignal };
@@ -213,21 +239,18 @@ export async function opsMain(env: Env, deps: MainDeps): Promise<void> {
   const log = deps.log ?? defaultLog;
   const sleep = deps.sleep ?? ((ms: number) => delay(ms, undefined, { signal: deps.signal }));
   const parsed = parseConfig(env);
+  const tourFailed = (err: unknown) => log("error", "ops.tour", errField(err));
+  const memory: CorruptMemory = { lastRunAt: null };
   if (!parsed.ok) {
     log("error", "ops.config_error", { missing: parsed.names.join(",") });
-    const prev = await readState(stateDir(env));
-    await writeJson(stateDir(env), "run.json", {
-      ...prev,
-      status: "config_error",
-      missing: parsed.names,
-    });
+    await recordConfigError(stateDir(env), parsed.names, deps.now(), log).catch(tourFailed);
   } else {
     log("info", "ops.start", { offsite: parsed.cfg.BACKUP_OFFSITE });
     const partial = await removePartialCiphers(parsed.cfg.BACKUP_OUT_DIR);
     if (partial.length > 0) log("warn", "ops.partial_removed", { files: partial.length });
   }
   while (!deps.signal?.aborted) {
-    if (parsed.ok) await tick(env, deps).catch((e) => log("error", "ops.tour", errField(e)));
+    if (parsed.ok) await tick(env, deps, memory).catch(tourFailed);
     await sleep(TOUR_MS).catch(() => {});
   }
 }

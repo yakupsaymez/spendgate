@@ -16,10 +16,16 @@ const T0 = Date.UTC(2026, 11, 17, 12);
 const NOW = new Date(T0);
 const ago = (ms: number) => new Date(T0 - ms);
 
+/** A valid run.json (AC23C.3's corrupt one is in tests/monitor-corrupt-run.test.ts). */
+const record = (lastSuccessAt: Date | null, runningSince: Date | null = null) => ({
+  lastSuccessAt,
+  runningSince,
+  corruptAt: null,
+});
 const healthy: MonitorInput = {
   now: NOW,
   startedAt: ago(48 * HOUR),
-  backup: { lastSuccessAt: ago(2 * HOUR), runningSince: null },
+  backup: record(ago(2 * HOUR)),
   maxBackupAgeMs: 26 * HOUR,
   workerFailedTours: 0,
   workerFailedToursLimit: 3,
@@ -36,41 +42,37 @@ describe("activeConditions (AC22.6, B10)", () => {
   });
 
   it("raises a stale backup after 26 h, measured from start when no backup ever succeeded", () => {
-    const at = (lastSuccessAt: Date | null) =>
-      ids({ ...healthy, backup: { lastSuccessAt, runningSince: null } });
+    const at = (lastSuccessAt: Date | null) => ids({ ...healthy, backup: record(lastSuccessAt) });
     expect(at(ago(26 * HOUR))).toEqual([]);
     expect(at(ago(26 * HOUR + 1))).toEqual(["stale_backup"]);
     expect(at(null)).toEqual(["stale_backup"]);
     const fresh = { ...healthy, startedAt: ago(HOUR) };
-    expect(ids({ ...fresh, backup: { lastSuccessAt: null, runningSince: null } })).toEqual([]);
+    expect(ids({ ...fresh, backup: record(null) })).toEqual([]);
   });
 
   // Review D-b (B6): a last success more than a minute in the future is ignored; the clock then
   // runs from the monitor's start, as when no backup ever succeeded.
   it("ignores a last success more than a minute in the future", () => {
-    const at = (lastSuccessAt: Date) =>
-      ids({ ...healthy, backup: { lastSuccessAt, runningSince: null } });
+    const at = (lastSuccessAt: Date) => ids({ ...healthy, backup: record(lastSuccessAt) });
     expect(at(ago(-72 * HOUR))).toEqual(["stale_backup"]);
     expect(at(ago(-MIN - 1))).toEqual(["stale_backup"]);
     expect(at(ago(-MIN))).toEqual([]);
     const fresh = { ...healthy, startedAt: ago(HOUR) };
-    expect(
-      ids({ ...fresh, backup: { lastSuccessAt: ago(-72 * HOUR), runningSince: null } }),
-    ).toEqual([]);
+    expect(ids({ ...fresh, backup: record(ago(-72 * HOUR)) })).toEqual([]);
   });
 
   it("defers a stale backup while a run younger than 1 h is recorded (B6)", () => {
     const lastSuccessAt = ago(30 * HOUR);
-    expect(ids({ ...healthy, backup: { lastSuccessAt, runningSince: ago(59 * MIN) } })).toEqual([]);
-    expect(ids({ ...healthy, backup: { lastSuccessAt, runningSince: ago(61 * MIN) } })).toEqual([
-      "stale_backup",
-    ]);
+    const at = (runningSince: Date) =>
+      ids({ ...healthy, backup: record(lastSuccessAt, runningSince) });
+    expect(at(ago(59 * MIN))).toEqual([]);
+    expect(at(ago(61 * MIN))).toEqual(["stale_backup"]);
   });
 
   // AC23C.4 (#125): the running record passes the same one minute rule as the last success.
   it("does not defer for a run recorded more than a minute in the future", () => {
     const at = (runningSince: Date) =>
-      ids({ ...healthy, backup: { lastSuccessAt: ago(30 * HOUR), runningSince } });
+      ids({ ...healthy, backup: record(ago(30 * HOUR), runningSince) });
     expect(at(ago(-MIN))).toEqual([]);
     expect(at(ago(-MIN - 1))).toEqual(["stale_backup"]);
     expect(at(ago(-72 * HOUR))).toEqual(["stale_backup"]);

@@ -3,6 +3,7 @@
  * reads the inputs and sends. Alerts carry the condition and a count only.
  */
 import { trustedPast } from "./backup-policy";
+import { corruptionOpen } from "./run-state";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -34,7 +35,8 @@ export type MonitorInput = {
   now: Date;
   /** When this monitor started; the stale backup clock starts here if no backup ever succeeded. */
   startedAt: Known<Date>;
-  backup: Known<{ lastSuccessAt: Date | null; runningSince: Date | null }>;
+  /** `corruptAt` (AC23C.3): when ops, or this tour, found run.json corrupt. */
+  backup: Known<{ lastSuccessAt: Date | null; runningSince: Date | null; corruptAt: Date | null }>;
   maxBackupAgeMs: number;
   workerFailedTours: number;
   workerFailedToursLimit: number;
@@ -71,7 +73,9 @@ export function activeConditions(input: MonitorInput): Condition[] {
     // AC23C.4: the same rule for a running record, else a clock step back defers it for too long.
     const runningSince = trustedPast(backup.runningSince, now);
     const running = runningSince !== null && ageMs(now, runningSince) < RUNNING_GRACE_MS;
-    if (ageMs(now, since) > input.maxBackupAgeMs && !running) out.push({ id: "stale_backup" });
+    const stale = ageMs(now, since) > input.maxBackupAgeMs && !running;
+    // AC23C.3: a corrupt record does not wait for the age limit, and a run does not defer it.
+    if (stale || corruptionOpen({ ...backup, now })) out.push({ id: "stale_backup" });
   }
   if (input.workerFailedTours >= input.workerFailedToursLimit)
     out.push({ id: "worker_failing", count: input.workerFailedTours });

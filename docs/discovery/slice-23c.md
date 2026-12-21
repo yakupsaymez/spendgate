@@ -132,6 +132,8 @@ Sağlam sayılanlar:
 - Tarih, bugünkü gibi `Date` ile ayrıştırılabilen metindir; katı ISO istenmez.
 - `startedAt`'siz `running` kaydı geçerlidir ama koşulu ertelemez.
 
+Metin olmayan tarih değeri (ör. sayı) bozuk sayılır (dış eleştirmen eki, 2026-12-22).
+
 `corruptAt` kuralları:
 - (a) ops her turda 1 dakikadan fazla ileri tarihli `corruptAt`'i `now`'a çeker. İzleme ileri tarihli değeri açık sayar.
 - (b) Bozuklukta `lastSuccessAt` null yapılır. "Sonra başarılı yedek var" denetimi `lastSuccessAt !== null`'dır; saat karşılaştırması yapılmaz. Koşular `corruptAt`'i taşır.
@@ -139,6 +141,7 @@ Sağlam sayılanlar:
 
 Davranış:
 - `run.json` bozukken izleme turu hatalı sayılmaz. Koşul açık olduğu için nabız atılmaz ve `health.json` `beat:false` yazar. `running` ertelemesi bu koşula uygulanmaz. `cert.json`, ölü mektup ve başlangıç kaydında X16'nın `unknown` kuralı aynen kalır.
+- **ops nabzı (dış eleştirmen eki, 2026-12-22):** kaydı `corruptAt` taşıyan koşu başarılı olsa da ops nabız atmaz. Yoksa `opsHeartbeat`, izlemenin 15 dakikadan yeni ama bozukluktan önceki `beat:true` kaydına bakıp Karar 2'nin 2 saatlik kesintisini delerdi. ops bunu kendi kaydından bilir; izlemeyle yeni bağ kurulmaz. `corruptAt` silindikten sonraki koşu nabız atar.
 - **Döngü sınırı:** süreç, bozukluk yüzünden başlattığı son koşunun zamanını bellekte tutar. 1 saat (`RETRY_AFTER_MS`) dolmadan yine bozuk okursa koşmaz, dosyaya yazmaz, yeniden loglamaz. `runOnce`, turun okuduğu durumu parametre alır, dosyayı ikinci kez okumaz. Gerekçe: her koşu kovaya 30 gün silinemeyen bir sürüm yükler.
 - **`run.json` hiç yazılamıyorsa** yedek ve yükleme başlamaz (kayıt koşudan önce yazılır). Her turda `ops.tour` loglanır, süreç yaşar. İzleme bozuk dosyada hemen, dosya yoksa ya da eski kayıt sağlamsa 26 saatte uyarır.
 - **Yapılandırma hatasında** okuma ve yazma korunur: süreç çıkmaz, `config_error` + `corruptAt` yazılır, koşul başarılı yedeğe kadar açık kalır.
@@ -185,7 +188,9 @@ Davranış:
   - bugünkü kodun yazdığı `running`, `ok`, `failed`, `config_error` kayıtlarının tam biçimi ve `corruptAt`'siz, `lastAttemptAt`'siz eski dosya geçerli: `ops.state_corrupt` yok, `corruptAt` yazılmaz;
   - her turda bozuk okunan dosyada bir saat içinde tek koşu, 1 saat dolunca ikincisi;
   - `run.json` yazılamıyorsa koşu ve yükleme yok, süreç yaşar;
-  - başarı + 2 saatten sonraki ilk tur `corruptAt`'i siler, öbür alanlar kalır; ardından saat geri alınınca koşul yeniden açılmaz.
+  - başarı + 2 saatten sonraki ilk tur `corruptAt`'i siler, öbür alanlar kalır; ardından saat geri alınınca koşul yeniden açılmaz;
+  - metin olmayan tarih değeri (sayı) bozuktur;
+  - `health.json` taze ve `beat:true` iken onarım koşusu nabız atmaz; `corruptAt` silindikten sonraki koşu atar.
 - **AC23C.3** `tests/monitor-corrupt-run.test.ts`: ops izlemeden önce onarırsa uyarı yine gider; izleme önce görürse hemen açılır; ikinci e-posta gitmez; ilk turda SMTP düşükse sonraki turda gider; yapılandırma hatasında başarılı yedeğe kadar açık; başarı var ama 2 saat dolmadıysa açık; ileri tarihli `corruptAt` sonsuza kadar açık tutmaz ve koşul yeniden açılmaz; EACCES → `unknown`.
 - **AC23C.4** `tests/monitor.test.ts`: tam 60 sn ileri güvenilir, 60 sn + 1 ms güvenilmez.
 - **AC23C.5** `tests/backup-container.test.ts` (`decryptBackup`) ve `tests/restore-offsite.test.ts` (betik): her yolda sembolik bağ, sabit bağ, fazla girdi, `../`; hedefte dosya kalmaz.
@@ -215,4 +220,5 @@ Bozulacak mevcut test: `tests/monitor.test.ts` `backup:` nesneleri (yeni zorunlu
 ## Durum
 
 - C0: `a84c804`. C1: `5affe88`. C2: `3277ad5`; migration'lar kopyada denendi, SQL dış eleştirmence onaylandı, restore tatbikatı PASS (K23C.2).
-- C3: bu satırı ekleyen commit. Sıradaki: C4, sonra DUR ve SOR.
+- C3: `701407e`.
+- C4: bu satırı ekleyen commit. Dosya listesine iki küçük ek: `src/domain/backup-policy.ts` (`RETRY_AFTER_MS` dışa açıldı) ve `src/server/monitor.ts` (`readBackup`'a `now` geçer). Sıradaki: DUR ve SOR, sonra C5.

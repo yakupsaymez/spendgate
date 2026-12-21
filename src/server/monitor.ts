@@ -132,7 +132,7 @@ export function createMonitor(deps: MonitorDeps) {
       const input = {
         now,
         startedAt: await readInput("started", () => startedAt(deps.stateDir, now)),
-        backup: await readInput("run", () => readBackup(deps.opsStateDir)),
+        backup: await readInput("run", () => readBackup(deps.opsStateDir, now)),
         maxBackupAgeMs: deps.maxBackupAgeMs,
         workerFailedTours: deps.workerFailedTours(),
         workerFailedToursLimit: deps.workerFailedToursLimit,
