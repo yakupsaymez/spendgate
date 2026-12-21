@@ -31,8 +31,12 @@ const git = (cwd: string, ...args: string[]) => {
 const sha = (path: string) =>
   existsSync(path) ? createHash("sha256").update(readFileSync(path)).digest("hex") : "missing";
 
-/** What a stray `git` could change in a repository: config, index, refs and HEAD. */
-function snapshot(cwd: string) {
+/**
+ * What a stray `git` could change in a repository: config, index, refs and HEAD. The real
+ * repository's index is compared by content (`ls-files --stage`): a harmless `git status` from the
+ * editor or a hook may rewrite the file's bytes (stat cache) while the staged entries stay the same.
+ */
+function snapshot(cwd: string, index: "bytes" | "entries") {
   const common = resolve(cwd, git(cwd, "rev-parse", "--git-common-dir"));
   const own = resolve(cwd, git(cwd, "rev-parse", "--git-dir"));
   const bare = spawnSync("git", ["--git-dir", common, "config", "--get", "core.bare"], {
@@ -42,7 +46,7 @@ function snapshot(cwd: string) {
   return {
     config: sha(join(common, "config")),
     bare,
-    index: sha(join(own, "index")),
+    index: index === "bytes" ? sha(join(own, "index")) : git(cwd, "ls-files", "--stage"),
     head: readFileSync(join(own, "HEAD"), "utf8"),
     refs: git(cwd, "for-each-ref", "--format=%(refname) %(objectname)"),
   };
@@ -76,17 +80,24 @@ describe("git hook environment (AC23B.3)", () => {
     expect(hookGitDir).toContain("/worktrees/");
 
     const project = process.cwd();
-    const before = { main: snapshot(main), wt: snapshot(wt), project: snapshot(project) };
+    const snapAll = () => ({
+      main: snapshot(main, "bytes"),
+      wt: snapshot(wt, "bytes"),
+      project: snapshot(project, "entries"),
+    });
+    const before = snapAll();
     const env: NodeJS.ProcessEnv = { ...clean(), GIT_DIR: hookGitDir };
     env.GIT_INDEX_FILE = join(hookGitDir, "index");
     for (const name of Object.keys(env)) if (name.startsWith("VITEST")) delete env[name];
     // No --outputFile: the nested run writes no var/reports file and no skip report.
+    // Measured (slice 23B): the whole nested run takes 12.8–13.0 s locally; in CI the four files
+    // take 5.9–8.0 s together. 55 s leaves about four times the local run.
     const run = spawnSync(
       process.execPath,
       [VITEST, "run", "--reporter=default", ...TEMP_REPO_TESTS],
       { cwd: project, env, encoding: "utf8", timeout: 55_000 },
     );
-    const after = { main: snapshot(main), wt: snapshot(wt), project: snapshot(project) };
+    const after = snapAll();
 
     expect(run.status, `${run.stdout}${run.stderr}`.slice(-4000)).toBe(0);
     expect(after).toEqual(before);
