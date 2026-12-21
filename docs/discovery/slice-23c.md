@@ -228,5 +228,6 @@ Bozulacak mevcut test: `tests/monitor.test.ts` `backup:` nesneleri (yeni zorunlu
 - C0: `a84c804`. C1: `5affe88`. C2: `3277ad5`; migration'lar kopyada denendi, SQL dış eleştirmence onaylandı, restore tatbikatı PASS (K23C.2).
 - C3: `701407e`.
 - C4: `ef530e0`, onaylandı. Dosya listesine iki küçük ek: `src/domain/backup-policy.ts` (`RETRY_AFTER_MS` dışa açıldı) ve `src/server/monitor.ts` (`readBackup`'a `now` geçer).
-- C6: bu satırı ekleyen commit. Hata metni, öbür açılış redleri gibi `invalid environment: ` önekiyle başlar.
 - C5: `850a251`. Kırmızı kanıt: eski betik, iç `SHA256SUMS`'ı tutan sembolik ve sabit bağlı kabı `PASS` ile açıyordu; fazla girdi ve `../` iki yolda da ad denetimiyle zaten reddediliyordu.
+- C6: `b5d6931`. Hata metni, öbür açılış redleri gibi `invalid environment: ` önekiyle başlar.
+- C7: bu satırı ekleyen commit. Sıradaki: `npm run test:e2e`, `npm run smoke`, sonra DUR; C8 ayrı onayla başlar.

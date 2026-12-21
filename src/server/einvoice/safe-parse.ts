@@ -24,7 +24,7 @@ export type XmlElement = {
   children: XmlElement[];
 };
 
-type XmlRejectReason =
+export type XmlRejectReason =
   | "TOO_LARGE"
   | "NOT_XML"
   | "NOT_UTF8"
