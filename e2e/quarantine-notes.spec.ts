@@ -3,9 +3,9 @@
 import { join } from "node:path";
 import { E2E_OPERATOR } from "../playwright.config";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
-import { resetDocuments } from "./support/db";
+import { openDepartment, openEnvelope, resetDocuments } from "./support/db";
 import { expect, type Locator, test } from "./support/test";
-import { login, upload } from "./support/ui";
+import { expectStatus, login, sheet, submitForApproval, tr, upload } from "./support/ui";
 
 test.beforeAll(resetDocuments);
 
@@ -30,6 +30,32 @@ test("AC23D.5: the invalid-draft notice has no block inside a paragraph", async 
     nested.push(await pane.locator("p div, p p").count());
   }
   expect(nested).toEqual([0, 0]);
+});
+
+test("AC23D.1: the approver reads Operations → Facilities", async ({ page, browser }) => {
+  await openDepartment("Facilities", "facilities-approver@test.local");
+  await openEnvelope("Facilities", "2026-11", 1_000_000);
+  await login(page, E2E_OPERATOR);
+  await upload(page, "fatura-kdv-hatali.pdf");
+  const pane = sheet(page);
+  await expectStatus(pane, "QUARANTINED", "ARITHMETIC_MISMATCH");
+  const line2Vat = tr.labels.fields.line(2, tr.labels.lineColumns.vatMinor);
+  await pane.getByLabel(line2Vat, { exact: true }).fill("50,00");
+  const department = pane.getByLabel(tr.labels.fields.departmentId);
+  if (!(await department.isVisible())) {
+    await pane.getByText(tr.documents.correction.other, { exact: true }).click();
+  }
+  await department.selectOption({ label: "Facilities" });
+  await pane.getByRole("button", { name: tr.common.actions.save.label }).click();
+  await expectStatus(pane, "EXTRACTED");
+
+  const link = await submitForApproval(page);
+  const approver = await (await browser.newContext()).newPage();
+  await approver.goto(link);
+  const rows = approver.getByRole("region", { name: tr.approval.history }).getByRole("row");
+  const moved = rows.filter({ hasText: tr.labels.fields.departmentId });
+  await expect(moved.getByRole("cell").nth(1)).toHaveText("Operations");
+  await expect(moved.getByRole("cell").nth(2)).toHaveText("Facilities");
 });
 
 // The title is fixed: e2e/support/test.ts expects exactly one warning from this test only.

@@ -1,6 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { count, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { approvalTokens, auditEvents, documents, reservations } from "../src/db/schema";
+import {
+  approvalTokens,
+  auditEvents,
+  departments,
+  documents,
+  reservations,
+} from "../src/db/schema";
 import { twoLineInvoice } from "./fixtures";
 import { output, setupDocumentsSuite } from "./harness";
 
@@ -17,6 +24,32 @@ async function correctedAndReserved() {
   expect((await s.correct(quarantined.id, { ...fields, lines })).status).toBe(200);
   await s.setEnvelope(10_000_000, "2026-11");
   return { id: quarantined.id, token: await s.submitOk(quarantined.id) };
+}
+
+/** Like `correctedAndReserved`, with the department moved from Operations to Facilities as well. */
+async function movedAndReserved() {
+  const quarantined = await s.uploadOk(output(twoLineInvoice(5_002)));
+  const fields = quarantined.fields;
+  if (!fields) throw new Error("quarantined document has no fields");
+  const lines = fields.lines.map((l, i) => (i === 1 ? { ...l, vatMinor: 5_000 } : l));
+  const moved = { ...fields, departmentId: h.otherDepartmentId, lines };
+  expect((await s.correct(quarantined.id, moved)).status).toBe(200);
+  const envelope = await h.client.envelopes.$put(
+    { json: { departmentId: h.otherDepartmentId, period: "2026-11", limitMinor: 10_000_000 } },
+    { headers: { cookie: h.financeCookie } },
+  );
+  expect(envelope.status).toBe(200);
+  return { id: quarantined.id, token: await s.submitOk(quarantined.id) };
+}
+
+/** The approver's raw answer and its department corrections. */
+async function departmentCorrections(token: string) {
+  const res = await s.approval().$get({ param: { token } });
+  expect(res.status).toBe(200);
+  const raw = await res.text();
+  const view = JSON.parse(raw) as { corrections: Record<string, unknown>[] };
+  const departmentRows = view.corrections.filter((c) => c.field === "departmentId");
+  return { raw, all: view.corrections, departmentRows };
 }
 
 const auditCount = async (documentId: string) =>
@@ -72,6 +105,55 @@ describe("APPROVER view (Q1, Q2)", () => {
     const raw = JSON.stringify(view);
     expect(raw).not.toContain("@");
     expect(raw).not.toMatch(/email|actorId/i);
+  });
+
+  it("AC23D.1: a department correction shows names; neither its before nor its after id is in the raw JSON", async () => {
+    const { token } = await movedAndReserved();
+    const { raw, all, departmentRows } = await departmentCorrections(token);
+    expect(departmentRows).toHaveLength(1);
+    expect(departmentRows[0]).toMatchObject({
+      before: null,
+      after: null,
+      department: {
+        before: { name: "Operations", archived: false },
+        after: { name: "Facilities", archived: false },
+      },
+    });
+    // The other correction of the same save is unchanged.
+    expect(all.find((c) => c.field === "lines.1.vatMinor")).toMatchObject({
+      before: 5_002,
+      after: 5_000,
+      department: null,
+    });
+    expect(raw).not.toContain(h.departmentId);
+    expect(raw).not.toContain(h.otherDepartmentId);
+  });
+
+  it("AC23D.1: archived is flagged, an unknown department is null", async () => {
+    const { id, token } = await movedAndReserved();
+    // No department row is ever deleted, so an unknown id can only come from the audit payload.
+    const unknownId = randomUUID();
+    await h.conn.db.insert(auditEvents).values({
+      documentId: id,
+      actorId: h.operatorId,
+      event: "FIELD_CORRECTED",
+      before: { field: "departmentId", value: unknownId },
+      after: { field: "departmentId", value: h.otherDepartmentId },
+    });
+    const archive = (archivedAt: Date | null) =>
+      h.conn.db.update(departments).set({ archivedAt }).where(eq(departments.id, h.departmentId));
+    await archive(new Date());
+    try {
+      const { raw, departmentRows } = await departmentCorrections(token);
+      const facilities = { name: "Facilities", archived: false };
+      expect(departmentRows.map((c) => c.department)).toEqual([
+        { before: { name: "Operations", archived: true }, after: facilities },
+        { before: null, after: facilities },
+      ]);
+      expect(raw).not.toContain(unknownId);
+    } finally {
+      await archive(null);
+    }
   });
 
   it("GET before the deadline has no side effects: token unconsumed, still RESERVED, no audit row", async () => {

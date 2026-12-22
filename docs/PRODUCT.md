@@ -98,7 +98,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 
 ### Karantina ve AI sınırı (Q)
 - **Q1** Elle alan düzeltme yalnız ARITHMETIC_MISMATCH ve DUPLICATE_CONFLICT sebepli QUARANTINED belgelerde açıktır; her alan değişikliği eski/yeni değer, aktör ve zamanla audit'e yazılır, doğrulama baştan çalışır. XML kaynağında (`source = EINVOICE_XML`) yalnız `department_id` değişebilir; başka alan değişikliği 409 `FIELDS_LOCKED`'tır. XML'de departman değişikliği her mükerrer anahtarını (ETTN dahil) yeniden denetler ve `manually_corrected`'ı `false` bırakır. [ADR-0002 §7] [AC1.8] [AC1.9] [ADR-0008 §3] [AC15.11] [AC16.5]
-- **Q2** Onaycı belgenin kaynağını (XML'de "e-Fatura XML", senaryo ve fatura tipiyle), `manually_corrected` işaretini ve düzeltme geçmişini görür; XML belgede işaret her zaman `false`'tur, departman değişikliği geçmişte görünür. [AC7.1] [AC16.5]
+- **Q2** Onaycı belgenin kaynağını (XML'de "e-Fatura XML", senaryo ve fatura tipiyle), `manually_corrected` işaretini ve düzeltme geçmişini görür; XML belgede işaret her zaman `false`'tur, departman değişikliği geçmişte görünür. Departman düzeltmesi eski ve yeni departmanın bugünkü adıyla yazılır; arşivli departmanın yanında "(arşivli)" durur, bulunamayan departman "—" olur. Onay görünümü departman kimliği taşımaz. [AC7.1] [AC16.5] [AC23D.1]
 - **Q3** LLM çıktısı güvenilmez veridir: önce Zod şeması, sonra domain aritmetik ve mükerrer kontrolü; bütçeye yalnız bir insanın SUBMIT'iyle dokunur. [ADR-0002 §7] [AC3.3]
 
 ### e-Fatura XML (EF)
