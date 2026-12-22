@@ -79,14 +79,16 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 
 - **C0** bu dosya. **C1** ADR-0021, iki `Durum:` satırı, ROADMAP yaması (ürün sahibi uygular). `settings.json` yaması C2'den önce uygulanır.
 - **C2** korumalar ve kırmızı testleri. **C3** `v2` ve `upgrade` aşamaları (AC24.1, AC24.4, AC24.5).
-- ■ DUR ve SOR: C3
 - **C4** `data`, `gates`, `v2-check` aşamaları ve ilk gerçek koşu (AC24.2, AC24.3, AC24.5).
-- ■ DUR ve SOR: C4
 - **C5** RUNBOOK, compose katmanları, `runbook` aşaması, kapsama ve davranış testleri (AC24.6).
-- ■ DUR ve SOR: C5
 - **C6** AC24.7 düzeltmeleri ve **3.0.0**: `package.json:3`, `package-lock.json:3,9`, `docker-compose.yml`'deki dört etiket, `tests/compose.test.ts:46`, PRODUCT başlığı, smoke/livecheck yorumları.
-- **C7** mühürlenecek kodla `--stage all`; sonuçlar bu dosyaya. Sonra `/slice-finish`.
-- ■ DUR ve SOR: C7
+- **C7** mühürlenecek kodla `--stage all`; sonuçlar bu dosyaya.
+
+**Akış (ürün sahibi onayladı, 2026-12-22; önceki durak listesinin yerine geçer)**
+1. Duraklar üçtür: C2, C4 ve C6'dan sonra. Eleştirmen C2'deki korumaları repodan okur; "C2 onaylandı, devam" yazılmadan hiçbir aşama gerçek docker'la koşmaz. C3 ile C4 arasında ve C5'ten sonra durak yoktur.
+2. `adversarial-reviewer` C6'dan hemen sonra bir kez, erken koşar; bulguları C7'den önce düzeltilir.
+3. C7'nin `--stage all` koşusu `/slice-finish`'in canlı kontrol adımında (5. adım) ürün sahibinin eliyle bir kez yapılır. Aynı koşu hem C7'nin hem canlı kontrolün kanıtıdır.
+4. Gerçek koşu 02:30–04:00 (+03) arasında başlatılmaz ve sürdürülmez: 03:00'te üretimin gece yedeği alınır.
 
 **Oturum planı.** Tek dal, tek PR, iki oturum. C1'de bağlam %56 olduğu için devir C4 yerine C1'den sonra yapılır; C4'teki DUR aynen kalır.
 
@@ -100,7 +102,7 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 |---|---|
 | Kök | `~/spendgate-tatbikat/` (işaret dosyası `.spendgate-seal`): `kaynak/` arşiv kopyası; `v2/`, `v3/`, `kurulum/` klonlar; `depo/`; `katman/`; `kanit/` |
 | İmaj | `spendgate-seal:v2.0.0`, `spendgate-seal:cb167d7`, `spendgate-seal-ops:cb167d7`, `spendgate-seal:v3`, `spendgate-seal-ops:v3`, `spendgate-ops:probe` |
-| Konteyner / ağ | `spendgate-seal-pg`, `spendgate-seal-v2`, `spendgate-seal-int`, `spendgate-seal-host` |
+| Konteyner / ağ | `spendgate-seal-pg`, `spendgate-seal-v2`, `spendgate-seal-run`, `spendgate-seal-probe`, `spendgate-seal-int`, `spendgate-seal-host` |
 | Compose projesi | `spendgate-seal` |
 | Veritabanı | `spendgate_restore_drill`, `spendgate_seal_up`, `_approve`, `_expire`, `_gate_test`, `_v2_test`; compose yığınında `spendgate` |
 | Kullanılan port (127.0.0.1) | 15432; compose: 13200, 15433, 18125, 19000, 10080, 10443 |
@@ -133,6 +135,33 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 - Gerçek depo yalnız `git clone` kaynağıdır; `.env`'ine bakılmaz.
 
 **Temizlik:** her çıkışta konteyner, ağ, `spendgate-seal` hacimleri ve tablodaki imaj etiketleri sabit adla silinir. Kökte işaret dosyası varsa `kanit/` dışındaki her şey silinir; yoksa hiçbir şey silinmez.
+
+### C2'de yazılan korumalar
+
+| Dosya | Sorumluluk |
+|---|---|
+| `scripts/seal/names.mjs` | Bütün adlar, portlar, imajlar, bağlanabilir yollar |
+| `scripts/seal/rules.mjs` | Docker izin listesi; `docker load` öncesi arşivdeki adların denetimi |
+| `scripts/seal/compose-config.mjs` | `docker compose config` çıktısının denetimi |
+| `scripts/seal/root.mjs` | Kök, silme koruması, `.env` işareti, token araması |
+| `scripts/seal/guard.mjs` | Süreç başlatma, ortam, üretim okuması, temizlik |
+| `scripts/seal/lifecycle.mjs` | Sıra: üretim okuması → aşama → temizlik → üretim karşılaştırması; sinyaller |
+
+- **İzin listesi** `tests/seal-rules.test.ts`'teki `ALLOWED` tablosudur; test, listenin tamamının o tablo olduğunu denetler. Düz docker komutları argümanı argümanına sabit kalıptır. Compose'da proje, klasör, `.env` ve dosyaları betik koyar.
+- **`docker compose config`'te plan dışı istisna yoktur:** tatbikat kökü dışına hiçbir bağlama kabul edilmez. Kökün içinde de yalnız beş yol bağlanır: `var/compose/storage`, `backups/ops`, `var/compose/tls` (salt okunur), `Caddyfile` (salt okunur), `scripts/minio` (salt okunur). Bilinmeyen her servis anahtarı da reddedilir.
+- **Testler gerçek docker'a ulaşamaz:** `PATH` yalnız sahte docker'ın klasörüdür, `HOME` geçicidir; betik docker'ı yalnız `PATH`'te arar.
+- **Kırmızı kanıt:** korumasız iskelete karşı 239 testin 233'ü, sonradan eklenen üç test de uygulamadan önce düştü. Ayrıca 12 koruma tek tek kapatıldı, 11'inde test düştü. Kalan (docker'ı `PATH` dışında arama) davranış testiyle yakalanmadı; statik testle kapatıldı.
+
+**Plana göre eklenenler**
+- İki sabit konteyner adı: `spendgate-seal-run` (`compose run`) ve `spendgate-seal-probe`. Rastgele ad kalmadığı için temizlik yalnız sabit ad siler. Etiketi taşıyan başka bir nesne kalırsa silinmez, FAIL olarak bildirilir.
+- `docker run` konteynerlerinin proje etiketi `spendgate-seal-run`'dır. `spendgate-seal` olsaydı G5'in `--remove-orphans`'ı tatbikatın postgres'ini silerdi.
+- Altı üretim konteynerinin hiçbiri görünmüyorsa koşu durur: docker başka bir makineye bağlı demektir.
+- Üretim okunmadan yazan docker komutu çalışmaz; ilk okuma düşerse temizlik de yapılmaz.
+- Docker dışı araçlar (`git`, `npm`, `psql`, …) aynı yerden, sabit listeyle, yalnız kökün içinde başlar. `PGHOST` ve `PGPORT` da tatbikatın sunucusudur.
+
+**Sınırlar**
+- `gates` ve `v2-check`'te `npm run check` ile `npm run smoke` docker'ı kendileri çağırır; bu çağrılar izin listesinden geçmez. Smoke `spendgate-smoke` projesinde, kendi yalıtımıyla koşar.
+- SIGKILL yakalanamaz. O durumda `--stage down` temizler ve üretimi o anki hâliyle karşılaştırır, önceki okumayla değil.
 
 ## AC24.1: hangi aşamada ne karşılaştırılır
 
@@ -443,7 +472,7 @@ AC metinleri PRODUCT kurallarıyla elle karşılaştırıldı; X14–X16'nın ve
 
 ## Dosyalar
 
-1. `scripts/seal-drill.mjs`* 2. `scripts/seal/guard.mjs`* 3. `scripts/seal/stages.mjs`* 4. `scripts/seal/v3-data.ts`* 5. `scripts/seal/runbook.mjs`* 6. `scripts/seal/runbook-map.json`* 7. `docker-compose.seal.yml`* 8. `docker-compose.seal-v2.yml`* 9. `tests/seal-drill.test.ts`* 10. `tests/seal-upgrade.test.ts`* 11. `tests/runbook-coverage.test.ts`* 12. `scripts/check-ports.mjs` 13. `docker-compose.yml` 14. `docs/RUNBOOK.md` 15. `docs/PRODUCT.md` (* yeni)
+1. `scripts/seal-drill.mjs`* 2. `scripts/seal/guard.mjs`* 3. `scripts/seal/stages.mjs`* 4. `scripts/seal/v3-data.ts`* 5. `scripts/seal/runbook.mjs`* 6. `scripts/seal/runbook-map.json`* 7. `docker-compose.seal.yml`* 8. `docker-compose.seal-v2.yml`* 9. `tests/seal-drill.test.ts`* 10. `tests/seal-upgrade.test.ts`* 11. `tests/runbook-coverage.test.ts`*, C2'nin bölünen dosyaları (`names`, `rules`, `compose-config`, `root`, `lifecycle`; `tests/seal-rules`, `-compose-config`, `-root`, `-fake-docker`)* 12. `scripts/check-ports.mjs` 13. `docker-compose.yml` 14. `docs/RUNBOOK.md` 15. `docs/PRODUCT.md` (* yeni)
 
 Mekanik: `package.json` (sürüm ve `seal:drill`), `package-lock.json`, `tests/compose.test.ts:46`, iki compose yorumu, `CLAUDE.md` Commands satırı, bu dosya, ADR-0021, ADR-0017 ve ADR-0020 `Durum:` satırları, `docs/ROADMAP.md` (yama). `docs/MILESTONES.md` değişmez.
 
