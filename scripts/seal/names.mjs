@@ -73,6 +73,12 @@ export const SERVICES = {
   mc: { images: [MC_IMAGE], ports: {} },
 };
 
+/** Ports that must be free: the drill's own, then those of the gates and the v2 tests. */
+export const FREE_PORTS = [
+  ...[15432, 13200, 15433, 18125, 19000, 10080, 10443],
+  ...[3100, 3298, 3299, 3300, 5174, 5175],
+];
+
 /**
  * Every host path compose may mount, relative to the `kurulum/` clone; `true` = must be read only.
  * There is no exception outside the drill root: the plan names none.

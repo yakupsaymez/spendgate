@@ -1,8 +1,10 @@
 // Slice 24 seal drill: the order around every stage. Production is read first; the stage runs; then,
 // whatever happened (an error, SIGINT, SIGTERM), cleanup runs and production is read again.
 import { randomBytes } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createGuard, mask } from "./guard.mjs";
-import { cleanRoot, prepareRoot } from "./root.mjs";
+import { cleanRoot, filesWithTokens, prepareRoot } from "./root.mjs";
 
 const SIGNALS = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
 
@@ -17,7 +19,11 @@ const differences = (before, after) =>
  * code: 0, 1 on any problem, or the signal's.
  */
 export async function runDrill({ env, stage, keep = false, log = console.log }) {
-  const say = (text) => log(`seal-drill: ${mask(text)}`);
+  const lines = [];
+  const say = (text) => {
+    lines.push(mask(text));
+    log(`seal-drill: ${mask(text)}`);
+  };
   const problems = [];
   const attempt = async (step) => {
     try {
@@ -43,7 +49,7 @@ export async function runDrill({ env, stage, keep = false, log = console.log }) 
     for (const [name, value] of Object.entries(before)) say(`üretim önce: ${name} = ${value}`);
     if (!stage) return;
     prepareRoot(env.HOME);
-    await stage(guard, guard.places);
+    await stage(guard, guard.places, say);
   });
 
   // From here on a signal is only noted. Without the first reading nothing was written.
@@ -72,6 +78,16 @@ export async function runDrill({ env, stage, keep = false, log = console.log }) 
       problems.push(...changed.map((line) => `üretim değişti: ${line}`));
     });
   } else say("üretim okunamadığı için hiçbir docker nesnesi yazılmadı, silinmedi");
+  if (guard.tokens.length > 0) {
+    await attempt(() => {
+      // This run's own lines are searched too, problems included: they are what gets printed.
+      const summary = join(guard.places.evidence, `ozet-${guard.runId}.txt`);
+      writeFileSync(summary, `${[...lines, ...problems.map(mask)].join("\n")}\n`);
+      const found = filesWithTokens(guard.places.evidence, guard.tokens);
+      say(`ham token: ${guard.tokens.length} token arandı, ${found.length} dosyada bulundu`);
+      problems.push(...found.map((file) => `ham token kanıt dosyasında: ${file}`));
+    });
+  }
 
   for (const problem of problems) say(`FAIL ${problem}`);
   if (signal) return SIGNALS[signal];

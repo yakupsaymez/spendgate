@@ -65,7 +65,7 @@ export function createGuard({ env, runId }) {
   const binary = findOnPath(env.PATH, "docker");
   const places = placesOf(env.HOME);
   let before = null;
-  let child = null;
+  const children = new Set();
   let aborted = null;
   let smokeWatched = false;
 
@@ -78,16 +78,19 @@ export function createGuard({ env, runId }) {
         detached: true,
         stdio: ["ignore", "pipe", "pipe"],
       });
-      child = started;
+      children.add(started);
       const out = { stdout: "", stderr: "" };
       for (const stream of ["stdout", "stderr"]) {
         started[stream].setEncoding("utf8").on("data", (text) => {
           out[stream] += text;
         });
       }
-      started.once("error", fail);
+      started.once("error", (err) => {
+        children.delete(started);
+        fail(err);
+      });
       started.once("close", (code) => {
-        child = null;
+        children.delete(started);
         if (aborted) fail(new Error(`durduruldu: ${aborted}`));
         else done({ code, ...out });
       });
@@ -254,16 +257,19 @@ export function createGuard({ env, runId }) {
     leftovers,
     watchSmoke,
     smokeLeft,
-    /** Ends the running command and refuses new ones until resume(). */
+    /** Raw approval tokens of the archived backup: the life cycle looks for them in the evidence. */
+    tokens: [],
+    /** Ends every running command and refuses new ones until resume(). */
     abort(reason) {
       aborted = reason;
-      const target = child;
-      if (!target?.pid) return;
+      const targets = [...children];
       const kill = (signal) => {
-        try {
-          if (child === target) process.kill(-target.pid, signal);
-        } catch {
-          // already gone
+        for (const target of targets.filter((t) => t.pid && children.has(t))) {
+          try {
+            process.kill(-target.pid, signal);
+          } catch {
+            // already gone
+          }
         }
       };
       kill("SIGTERM");

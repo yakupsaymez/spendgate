@@ -9,10 +9,9 @@
 // Docker is reached only through scripts/seal/guard.mjs; the limits are in docs/discovery/slice-24.md.
 import { realpathSync, statSync } from "node:fs";
 import { runDrill } from "./seal/lifecycle.mjs";
+import { runStage, WRITTEN } from "./seal/stages.mjs";
 
 const STAGES = ["v2", "upgrade", "data", "gates", "v2-check", "runbook", "all"];
-/** Written stages: `name → async (guard, places, archive)`. C2 has the protections only. */
-const WRITTEN = {};
 
 function parse(argv) {
   const options = { archive: null, stage: null, keep: false };
@@ -28,13 +27,14 @@ function parse(argv) {
   if (!archive) throw new Error("--archive <klasör> gerekli");
   options.archive = realpathSync(archive);
   if (!statSync(options.archive).isDirectory()) throw new Error(`klasör değil: ${archive}`);
-  if (!Object.hasOwn(WRITTEN, stage)) throw new Error(`${stage} aşaması henüz yazılmadı`);
+  if (!WRITTEN.includes(stage)) throw new Error(`${stage} aşaması henüz yazılmadı`);
   return options;
 }
 
 try {
   const { stage, keep, archive } = parse(process.argv.slice(2));
-  const run = stage === "down" ? null : (guard, places) => WRITTEN[stage](guard, places, archive);
+  const run =
+    stage === "down" ? null : (guard, _places, say) => runStage(stage, guard, archive, say);
   process.exitCode = await runDrill({ env: process.env, stage: run, keep });
 } catch (err) {
   console.error(`seal-drill: ${err.message}`);
