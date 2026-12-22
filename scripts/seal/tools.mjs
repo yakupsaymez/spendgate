@@ -136,7 +136,7 @@ function npm(args, ctx) {
   const [script, separator, ...rest] = tail[0] === "--silent" ? tail.slice(1) : tail;
   if (run !== "run" || !Object.hasOwn(NPM_SCRIPTS, script ?? "")) return false;
   const spec = NPM_SCRIPTS[script];
-  if (ctx.shell && spec.docker) return false;
+  if (ctx.bridged && spec.docker) return false;
   return (separator === undefined || separator === "--") && spec.args(rest, ctx);
 }
 
@@ -163,11 +163,11 @@ const TOOLS = {
 };
 
 /** Throws Refused unless the tool, every argument and the folder are on the list. */
-export function checkTool(name, args, cwd, places, { shell = false } = {}) {
+export function checkTool(name, args, cwd, places, { bridged = false } = {}) {
   const strings = Array.isArray(args) && args.every((arg) => typeof arg === "string");
   const inside = cwd === places.root || isInside(places.root, cwd);
   const known = Object.hasOwn(TOOLS, name);
-  if (!strings || !inside || !known || !TOOLS[name](args, { cwd, places, shell })) {
+  if (!strings || !inside || !known || !TOOLS[name](args, { cwd, places, bridged })) {
     throw new Refused(`izin listesinde yok: ${name} ${[args].flat()[0] ?? ""} (${cwd})`);
   }
 }
@@ -188,7 +188,9 @@ const OPTIONAL = {
   RESTORE_OFFSITE_BACKUPS: /^backups\/ops$/,
   GH_REPO: /^[\w.-]+\/[\w.-]+$/,
 };
-const VALUE_NAMES = [...Object.keys(REQUIRED), ...Object.keys(OPTIONAL)];
+/** `<port>:<key>` of the running drill, for shim.mjs. */
+export const BRIDGE = "SPENDGATE_SEAL_BRIDGE";
+export const VALUE_NAMES = [...Object.keys(REQUIRED), ...Object.keys(OPTIONAL)];
 
 /**
  * The environment of npm, git and PostgreSQL tools: PATH, HOME, LANG and TMPDIR of the shell (as in

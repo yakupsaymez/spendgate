@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 // @ts-expect-error — plain .mjs script module, no declarations
 import { createGuard } from "../scripts/seal/guard.mjs";
@@ -55,7 +55,11 @@ describe.concurrent("the tests cannot reach the real docker (approval item 1)", 
       // No folder of this machine is named, so there is no fallback next to PATH.
       const system = text.match(/\/(usr|opt|Applications|bin|sbin)\/[\w./-]*/g) ?? [];
       const inImage = "/usr/local/bin/node"; // the ldd line that runs inside the probe image
-      expect(system.filter((p) => p !== inImage)).toEqual(own ? ["/usr/bin/tar"] : []);
+      const named: Record<string, string[]> = {
+        "guard.mjs": ["/bin/zsh", "/bin/bash", "/usr/bin/tar"],
+        "shell.mjs": ["/usr/bin", "/bin/sh"], // plain tools by name; docker is not one of them
+      };
+      expect(system.filter((p) => p !== inImage)).toEqual(named[basename(file)] ?? []);
     }
   });
 });

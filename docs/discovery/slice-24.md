@@ -169,6 +169,24 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 - **Smoke bekçisi:** `gates`, smoke'tan önce `spendgate-smoke` etiketli konteyner, ağ ve hacim arar, varsa başlamaz. Sinyal, hata ve `--keep` dahil her çıkışta yeniden aranır; kalan FAIL'dir, adı yazılır, silinmez.
 - **Kırmızı kanıt:** denetim kapalıyken araç testlerinin 122'sinden 81'i, smoke bekçisinin altı testinin altısı düştü.
 
+### C3 ve C4'te yazılanlar
+
+| Dosya | Sorumluluk |
+|---|---|
+| `scripts/seal/archive.mjs` | Arşivin 7/7 ve imaj özeti, kopyalama, imaj adının değiştirilmesi |
+| `scripts/seal/ports.mjs` | Aşamadan önce bütün portların boş olduğu |
+| `scripts/seal/steps.mjs` | Aşamaların ortak adımları; her biri koşu başına bir kez |
+| `scripts/seal/stages.mjs` | `v2`, `upgrade`, `data`, `gates`, `v2-check` |
+| `scripts/seal/judge.mjs` | Çıktının okunması: çıkış kodu doğru olsa da yanlış son FAIL'dir |
+| `scripts/seal/v3-data.ts` | v3 kodunun v2 verisi üzerindeki ölçümleri (AC24.1, AC24.2) |
+| `scripts/seal/shell.mjs`, `shim.mjs` | C5'in RUNBOOK kabuğu ve ara betiği (gerçek koşusu yok) |
+
+- Her aşama ihtiyacını arşivden kendisi kurar, tek başına koşabilir. Kanıt `~/spendgate-tatbikat/kanit/<aşama>-<koşu>/` altındadır; özet `ozet-<koşu>.txt`'tir.
+- `v3/` klonundaki `scripts/seal/` koşan betikle bayt bayt aynı değilse aşama düşer: rapor yanlış commit'i yazamaz.
+- Token araması yaşam döngüsünün sonundadır; kanıt dosyalarını ve koşunun kendi satırlarını kapsar.
+- `docker compose config` denetimi `BACKUP_S3_ENDPOINT`, `HEARTBEAT_URL` ve `ALERT_SMTP_HOST` değerlerinin tatbikatın içinde kaldığını da ister; mesaj değeri basmaz.
+- **RUNBOOK kabuğu (C5):** `PATH` yalnız betiğin yazdığı `ara/` klasörleridir. `docker`, `git`, `npm`, `npx`, `bash` ve PostgreSQL araçları orada `shim.mjs`'tir ve komutu koşan betiğe sorar. Bir npm betiğinin içinden çağrılan `docker` da aynı denetime girer; docker'ı kendisi çağıran `check`, `test:e2e` ve `smoke` kabuktan koşmaz. Reddedilenler ayrıca listelenir. **Sınır:** mutlak yolla yazılmış bir araç burada yakalanmaz; C5'in kapsama testi böyle bir bloğu reddetmelidir.
+
 **Sınırlar**
 - `gates` ve `v2-check`'te `npm run check` ile `npm run smoke` docker'ı kendileri çağırır; bu çağrılar izin listesinden geçmez. Smoke `spendgate-smoke` projesinde, kendi yalıtımıyla koşar.
 - SIGKILL yakalanamaz. O durumda `--stage down` temizler ve üretimi o anki hâliyle karşılaştırır, önceki okumayla değil.

@@ -39,7 +39,7 @@ async function data(run) {
   await run.together(
     ...Object.entries(copies).map(([command, db]) => async () => {
       const { stdout } = await run.v3Data(command, db, [run.restoredFiles]);
-      run.say(`OK AC24.2 ${stdout.trim()}`);
+      run.say(`OK AC24.2 ${stdout.trim().split("\n").at(-1)}`); // after the app's request log
     }),
   );
 }

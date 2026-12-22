@@ -26,11 +26,16 @@ import {
   Refused,
   STATE_FORMAT,
 } from "./rules.mjs";
-import { checkTool, toolEnv } from "./tools.mjs";
+import { BRIDGE, checkTool, toolEnv } from "./tools.mjs";
 
 const KILL_AFTER_MS = 10_000;
 const SECRETS = new Set(["POSTGRES_PASSWORD", "PGPASSWORD"]);
 const ABSENT = "yok";
+/** The drill runs the RUNBOOK in zsh, as on this machine; CI has only bash. No startup files. */
+const SHELLS = {
+  zsh: { file: "/bin/zsh", flags: ["-f", "-c"] },
+  bash: { file: "/bin/bash", flags: ["--noprofile", "--norc", "-c"] },
+};
 
 /** Approval links carry a live token; no output of the drill may show one. */
 export const mask = (text) =>
@@ -145,15 +150,28 @@ export function createGuard({ env, runId }) {
    * A command tools.mjs lists, in the drill root, with toolEnv(). What an npm script starts itself
    * (`check`, `smoke` call docker) is not seen here.
    */
-  async function tool(name, args, { values, cwd, check = true }) {
-    checkTool(name, args, cwd, places);
+  async function tool(name, args, { values, cwd, check = true, bridged = null }) {
+    checkTool(name, args, cwd, places, { bridged: bridged !== null });
     const environment = toolEnv(env, values);
+    if (bridged) {
+      if (!before) throw new Refused("üretim durumu okunmadan kabuk komutu çalışmaz");
+      // A docker call the script makes itself finds the shim first.
+      environment.PATH = `${bridged.docker}:${environment.PATH}`;
+      environment[BRIDGE] = bridged.bridge;
+    }
     assertDotenv(cwd);
     const res = await start(findOnPath(env.PATH, name), args, { env: environment, cwd });
     if (check && res.code !== 0) {
       throw new Error(`${name} ${args[0]} çıkış ${res.code}: ${mask(res.stderr.trim())}`);
     }
     return res;
+  }
+
+  /** RUNBOOK blocks as text, in kurulum/, without startup files; `given` holds shell.mjs's PATH. */
+  function shell(kind, block, given) {
+    const { file, flags } = SHELLS[kind];
+    const own = { HOME: env.HOME, LANG: env.LANG ?? "", TMPDIR: env.TMPDIR ?? "/tmp" };
+    return start(file, [...flags, block], { env: { ...own, ...given }, cwd: places.install });
   }
 
   /** `{ name: value | "yok" }` of six containers and four images. Any other answer throws. */
@@ -251,6 +269,7 @@ export function createGuard({ env, runId }) {
     places,
     docker,
     tool,
+    shell,
     readProduction,
     snapshot,
     removeOwned,
