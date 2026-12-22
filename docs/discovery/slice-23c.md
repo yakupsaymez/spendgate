@@ -66,7 +66,7 @@ Keşif 2026-12-22'de `main` (`3851a29`) üzerinde, `0 diff` iken yapıldı. Plan
 - `src/domain/backup-policy.ts:41-61` `isDue`: okunamayan `lastAttemptAt` `NaN` olur ve sonuç hep `false`'tur. Okunamayan `lastSuccessAt` telafi koşusunu kapatır.
 - `src/server/monitor-state.ts:24-30, 99-107`: yalnız ENOENT "yok" sayılır; `null` içerik de "yok" sayılır; boş dosya ve geçersiz JSON fırlatır. `lastAttemptAt` hiç okunmaz; `startedAt` yalnız `running` iken okunur.
 - `src/domain/monitor.ts:50-56` okunamayan girdiyi `unknown` yapar; `:71-72` ileri tarihli `runningSince`'i taze sayar. `trustedPast` ve `FUTURE_TOLERANCE_MS` (1 dk) `backup-policy.ts:15-20`'dedir.
-- Üçüncü okuyucu `/healthz`'in `offsite` alanıdır (`src/server/ops.ts:59-72`): bozukta `unknown` der; değişmez.
+- Üçüncü okuyucu `/healthz`'in `offsite` alanıdır (`src/server/ops.ts:59-72`). Yalnız `JSON.parse` kullanır: dosya yoksa, okunamıyorsa, JSON olarak ayrıştırılamıyorsa ya da `offsite` alanı tanınmıyorsa `unknown`, `config_error`'da `invalid` der. Geçerli JSON olup başka yönden bozuk kayıtta son yazılan değeri gösterebilir (PRODUCT X3 sınırı). Bu dilimde değişmez; #158 v3 sonrasına kalır.
 - Aralıklar: ops turu 60 sn (`ops-run.ts:38`); izleme varsayılan 5 dk, en çok 1 saat (`src/server/env-ops.ts`, `MONITOR_INTERVAL_MS`).
 - Eski dosya biçimleri: `tests/monitor-inputs.test.ts:37-39` ve `tests/healthz.test.ts:136` `lastAttemptAt` yazmaz. `tests/monitor-inputs.test.ts:104` `cert.json`'ı bozar, `run.json`'ı değil; "öbür girdilerde kural aynı" kanıtı olarak kalır.
 
