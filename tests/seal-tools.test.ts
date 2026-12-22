@@ -211,6 +211,37 @@ describe("seal drill: the tools' environment", () => {
     expect(() => tools.toolEnv(base, { ...values, [name]: "x" })).toThrow(name);
   });
 
+  it.each(["DATABASE_URL", "TEST_DATABASE_URL"] as const)(
+    "%s may carry the run's password for a gate, and only then",
+    (name) => {
+      // As in CI: the tests take PGPASSWORD from the URL, and some start a child without it.
+      const url = values[name];
+      const gate = { gate: true };
+      const at = (changed: string, options?: object) => () =>
+        tools.toolEnv(base, { ...values, [name]: changed }, options ?? gate);
+      expect(at(url.replace("@", ":p@"))).not.toThrow();
+      expect(at(url.replace("@", ":p@"), {})).toThrow(name);
+      for (const bad of [
+        ...[url.replace("@", ":q@"), url.replace("@", ":@"), url.replace("@", ":p:p@")],
+        ...[url.replace("@", ":p@").replace("15432", "5433"), url.replace("@", ":p@evil.example/")],
+      ]) {
+        expect(at(bad), bad).toThrow(name);
+      }
+      const server = { ...values, PG_BASE_URL: values.PG_BASE_URL.replace("@", ":p@") };
+      expect(() => tools.toolEnv(base, server, gate)).toThrow("PG_BASE_URL");
+    },
+  );
+
+  it("a gate is npm run check, test:e2e or smoke, nothing else", () => {
+    const gates = ["check", "test:e2e", "smoke"];
+    for (const script of gates) expect(tools.isGate("npm", ["run", script])).toBe(true);
+    for (const script of ["db:migrate", "backup", "constructor", undefined]) {
+      expect(tools.isGate("npm", ["run", script])).toBe(false);
+    }
+    expect(tools.isGate("npm", ["ci"])).toBe(false);
+    expect(tools.isGate("bash", ["run", "check"])).toBe(false);
+  });
+
   it("the off-site restore may only read the drill's MinIO", () => {
     const at = (url: string) => () => tools.toolEnv(base, { ...values, RESTORE_S3_ENDPOINT: url });
     expect(at("http://127.0.0.1:19000")).not.toThrow();

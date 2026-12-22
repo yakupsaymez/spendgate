@@ -140,6 +140,10 @@ function npm(args, ctx) {
   return (separator === undefined || separator === "--") && spec.args(rest, ctx);
 }
 
+/** `npm run check`, `test:e2e` and `smoke`, which the RUNBOOK shell cannot start. */
+export const isGate = (name, [run, script]) =>
+  name === "npm" && run === "run" && NPM_SCRIPTS[script]?.docker === true;
+
 const npx = ([tsx, file, ...rest], ctx) =>
   inClone(ctx) && tsx === "tsx" && TSX_FILES.includes(file) && scriptArgs(rest, ctx);
 const bash = ([file, ...rest], ctx) =>
@@ -198,13 +202,20 @@ export const VALUE_NAMES = [...Object.keys(REQUIRED), ...Object.keys(OPTIONAL)];
  * server: unset, each would fall back to spendgate_dev, a local server or .env
  * (docs/discovery/slice-24.md, facts 14 and 15). PGHOST, PGPORT and PGUSER cover a script that
  * gives no URL. No other name can be given, so none of these can be overridden.
+ *
+ * A URL carries no password, except for a `gate`: the project's tests take it from the URL, as in
+ * CI. Then it may be this run's own PGPASSWORD, in DATABASE_URL and TEST_DATABASE_URL only.
  */
-export function toolEnv(base, values) {
+export function toolEnv(base, values, { gate = false } = {}) {
   const foreign = Object.keys(values).find((name) => !VALUE_NAMES.includes(name));
   if (foreign) throw new Refused(`ortam adı izinli değil: ${foreign}`);
   for (const [name, pattern] of Object.entries({ ...REQUIRED, ...OPTIONAL })) {
     if (values[name] === undefined && Object.hasOwn(OPTIONAL, name)) continue;
-    if (!pattern.test(values[name] ?? "")) throw new Refused(`${name} tatbikatın değeri değil`);
+    let value = values[name] ?? "";
+    if (gate && name.endsWith("DATABASE_URL")) {
+      value = value.replace(`:${values.PGPASSWORD}@`, "@");
+    }
+    if (!pattern.test(value)) throw new Refused(`${name} tatbikatın değeri değil`);
   }
   const env = { PATH: base.PATH, HOME: base.HOME };
   for (const name of ["LANG", "TMPDIR"]) if (base[name]) env[name] = base[name];

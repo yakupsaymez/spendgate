@@ -55,6 +55,14 @@ export function createSteps(name, guard, archive, say) {
     ...{ PGPASSWORD: password, PG_BASE_URL: SERVER },
     ...{ DATABASE_URL: url(db), TEST_DATABASE_URL: url(test) },
   });
+  /**
+   * A gate on one database. The password is in the URL, as in CI: the project's tests take it from
+   * there, and some start a child without PGPASSWORD (tests/backup-script.test.ts, restore-check.ts).
+   */
+  const gateValues = (db) => {
+    const full = url(db).replace("@", `:${password}@`);
+    return { ...toolValues(db, db), DATABASE_URL: full, TEST_DATABASE_URL: full };
+  };
 
   const steps = {};
   /** A step that runs once, however many stages or steps ask for it. */
@@ -68,7 +76,7 @@ export function createSteps(name, guard, archive, say) {
 
   /** Keeps masked output in kanit/; a problem names the file. */
   function record(label, text) {
-    writeFileSync(join(evidence, `${label}.log`), mask(text));
+    writeFileSync(join(evidence, `${label}.log`), mask(text).replaceAll(password, "***"));
   }
   function pass(label, problems) {
     if (problems.length > 0) {
@@ -77,11 +85,11 @@ export function createSteps(name, guard, archive, say) {
     say(`OK ${label}`);
   }
 
-  /** One tool with its output recorded. `db` is DATABASE_URL, `test` is TEST_DATABASE_URL. */
-  async function tool(label, cwd, command, { db = RESTORED, test } = {}) {
+  /** One tool with its output recorded; `values` is its environment. */
+  async function tool(label, cwd, command, values = toolValues(RESTORED)) {
     const [file, ...args] = command;
     const started = Date.now();
-    const res = await guard.tool(file, args, { values: toolValues(db, test), cwd, check: false });
+    const res = await guard.tool(file, args, { values, cwd, check: false });
     const seconds = Math.round((Date.now() - started) / 1000);
     const text = `${res.stdout}\n${res.stderr}`;
     record(label, `$ ${command.join(" ")}\nçıkış ${res.code}, ${seconds} sn\n${text}`);
@@ -191,7 +199,7 @@ export function createSteps(name, guard, archive, say) {
   once("upgraded", async () => {
     await together(steps.restored, steps.v3);
     await copyDatabase(RESTORED, UPGRADED);
-    const on = { db: UPGRADED };
+    const on = toolValues(UPGRADED);
     await tool("v3-db-migrate", places.v3, ["npm", "run", "--silent", "db:migrate"], on);
     await tool("v3-db-check", places.v3, ["npm", "run", "--silent", "db:check"], on);
     const applied = await query(UPGRADED, "SELECT count(*) FROM drizzle.__drizzle_migrations");
@@ -207,9 +215,7 @@ export function createSteps(name, guard, archive, say) {
       `v3-data-${command}`,
       places.v3,
       ["npx", "tsx", "scripts/seal/v3-data.ts", command, ...args],
-      {
-        db,
-      },
+      toolValues(db),
     );
 
   /** The archived image on one database: the same line for AC24.4 and AC24.5. */
@@ -238,7 +244,7 @@ export function createSteps(name, guard, archive, say) {
   return {
     ...{ steps, places, say, tool, copyDatabase, v3Data, pass, together },
     ...{ startV2, v2State, stopV2, until },
-    watchSmoke: guard.watchSmoke,
+    ...{ gateValues, watchSmoke: guard.watchSmoke },
     restoredFiles: join(places.v2, RESTORED_FILES),
     v2Healthy: async () =>
       (await guard.docker(["exec", V2, "node", "-e", HEALTHZ], { check: false })).code === 0,

@@ -26,7 +26,7 @@ import {
   Refused,
   STATE_FORMAT,
 } from "./rules.mjs";
-import { BRIDGE, checkTool, toolEnv } from "./tools.mjs";
+import { BRIDGE, checkTool, isGate, toolEnv } from "./tools.mjs";
 
 const KILL_AFTER_MS = 10_000;
 const SECRETS = new Set(["POSTGRES_PASSWORD", "PGPASSWORD"]);
@@ -152,7 +152,7 @@ export function createGuard({ env, runId }) {
    */
   async function tool(name, args, { values, cwd, check = true, bridged = null }) {
     checkTool(name, args, cwd, places, { bridged: bridged !== null });
-    const environment = toolEnv(env, values);
+    const environment = toolEnv(env, values, { gate: isGate(name, args) });
     if (bridged) {
       if (!before) throw new Refused("üretim durumu okunmadan kabuk komutu çalışmaz");
       // A docker call the script makes itself finds the shim first.

@@ -50,7 +50,7 @@ async function gates(run) {
   await run.steps.upgraded();
   const db = "spendgate_seal_gate_test";
   await run.copyDatabase(UPGRADED, db);
-  const on = { db, test: db };
+  const on = run.gateValues(db);
   const check = await run.tool("v3-check", run.places.v3, ["npm", "run", "check"], on);
   run.say(`OK AC24.3 v3 check: ${gateSummary(check.text)}`);
   const e2e = await run.tool("v3-e2e", run.places.v3, ["npm", "run", "test:e2e"], on);
@@ -65,9 +65,12 @@ async function v2Check(run) {
   await run.steps.restored();
   const db = "spendgate_seal_v2_test";
   await run.copyDatabase(RESTORED, db);
-  const { text } = await run.tool("v2-check", run.places.v2, ["npm", "run", "check"], {
-    ...{ db, test: db },
-  });
+  const { text } = await run.tool(
+    "v2-check",
+    run.places.v2,
+    ["npm", "run", "check"],
+    run.gateValues(db),
+  );
   run.pass("v2-check", v2CheckProblems(text));
   run.say(`OK AC24.5 v2 check: ${gateSummary(text)}`);
 }
