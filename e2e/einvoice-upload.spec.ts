@@ -3,13 +3,13 @@
 // file only downloads. The preview is drawn from the stored fields only (E6).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
 import { freshEttn, withKeys } from "../tests/fixtures/einvoice/keys";
 import { signInPlace } from "../tests/fixtures/einvoice/signing/sign";
 import { VARIANTS, variantXml } from "../tests/fixtures/einvoice/synthetic";
 import { openDepartment, openEnvelope, resetDocuments } from "./support/db";
+import { expect, type Locator, type Page, test } from "./support/test";
 import {
   expectStatus,
   login,

@@ -397,6 +397,7 @@ Keşif ön koşulu:
 - **AC23D.4** (#139) Given `PARSE_FAILED` e-Fatura XML satırı, When masada açılır, Then not yapay zekâdan söz etmez ve aynı cümle bölümde bir kez görünür.
 - **AC23D.5** (#30) Given ayrıştırılamayan taslak alanı olan düzeltme formu, When `ProblemNotice` görünür, Then `<p>` içinde `<div>` ya da `<p>` yoktur.
 - **AC23D.6** (#136) Given `npm run test:e2e`, When bütün spec'ler koşar, Then tarayıcı konsolunda DOM iç içelik uyarısı sıfırdır ve bunu bir e2e denetimi doğrular.
+- **AC23D.7** (#139, #81; ADR-0020 §1) Given e-Fatura XML'i, When alanları saklanmadan `UNSUPPORTED_CONTENT` ya da `SIGNATURE_INVALID` ile karantinaya düşer ya da departmanı düzeltilir, Then Masa'daki "alan yok" satırı ve düzeltilen değerler başlığı (TR/EN) yapay zekâdan söz etmez; PDF'in düzeltme başlığı değişmez; `PARSE_FAILED` belgede (PDF ya da XML) "alan yok" satırı ayrıca çizilmez.
 
 ## Dilim 24 — v3.0.0 Mührü: Yükseltme ve Geri Dönüş Tatbikatı
 

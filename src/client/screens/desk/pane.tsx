@@ -23,9 +23,10 @@ import { SignatureNote, TestRootMark } from "../preview/signature";
 import { Correction } from "./correction";
 import { DeliveryNotice } from "./delivery";
 import { stopOf } from "./desk-model";
-import { detailFacts, isXml, XmlCauses, XmlDepartmentFix } from "./einvoice";
+import { detailFacts, isXml, XmlDepartmentFix } from "./einvoice";
 import { PaneSide } from "./pane-side";
 import { Precheck, StopText } from "./precheck";
+import { QuarantineNote } from "./quarantine-note";
 
 export type PaneNav = { index: number; total: number; prev: () => void; next: () => void };
 
@@ -206,22 +207,14 @@ export function DocPane({
               {correct.isError && <ErrorNotice code={errorCodeOf(correct.error)} />}
               <section aria-labelledby="gt-h">
                 <h3 id="gt-h">{p.gate}</h3>
-                {/* Slice 23: a signature quarantine gets its group note instead (SignatureNote). */}
-                {doc.status === "QUARANTINED" &&
-                  doc.quarantineReason &&
-                  !(xml && editing) &&
-                  !(doc.quarantineReason === "SIGNATURE_INVALID" && doc.signature) && (
-                    <p>{t.labels.reason[doc.quarantineReason].note}</p>
-                  )}
-                {/* Slice 16: an e-Fatura duplicate (D1 or ETTN) cannot be corrected; #84 for ARITHMETIC. */}
-                {xml && editing && doc.quarantineReason === "DUPLICATE_CONFLICT" && (
-                  <p>{t.documents.einvoice.duplicateNote}</p>
-                )}
-                <XmlCauses doc={doc} />
+                <QuarantineNote doc={doc} />
                 <SignatureNote signature={doc.signature} />
                 {sentence && <p>{sentence}</p>}
                 <DeliveryNotice row={row} />
-                {!fields && doc.status === "QUARANTINED" && <p className="mute">{p.noFields}</p>}
+                {/* The PARSE_FAILED note already says that no field was read (AC23D.4, AC23D.7). */}
+                {!fields &&
+                  doc.status === "QUARANTINED" &&
+                  doc.quarantineReason !== "PARSE_FAILED" && <p className="mute">{p.noFields}</p>}
                 {fields && !editing && savedGate && (
                   <details className="passed">
                     <summary>
@@ -267,7 +260,9 @@ export function DocPane({
               )}
               {corrections.length > 0 && (
                 <section aria-labelledby="pf-h">
-                  <h3 id="pf-h">{t.documents.fixes.title}</h3>
+                  <h3 id="pf-h">
+                    {xml ? t.documents.einvoice.fixesTitle : t.documents.fixes.title}
+                  </h3>
                   <ul className="fixes">
                     {corrections.map((c, i) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: audit order is append-only.

@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { E2E_FINANCE } from "../playwright.config";
 import { resetDocuments } from "./support/db";
+import { expect, test } from "./support/test";
 import { login, tr } from "./support/ui";
 
 // With no envelope there is no period switcher in #bar, so nothing pushed the "Zarf limiti"

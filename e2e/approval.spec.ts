@@ -1,7 +1,7 @@
-import { expect, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
 import { formatInstant } from "../src/client/format/time";
 import { openEnvelope, pendingApprovalExpiresAt, resetDocuments } from "./support/db";
+import { expect, test } from "./support/test";
 import {
   correctAndSave,
   decide,

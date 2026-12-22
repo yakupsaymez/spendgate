@@ -33,7 +33,7 @@ export const labels = {
     },
     UNSUPPORTED_CONTENT: {
       label: "Desteklenmeyen içerik",
-      note: "TRY dışı para birimi, desteklenmeyen KDV oranı veya desteklenmeyen tevkifat oranı var. Düzeltilemez; yalnız elden çıkarılır.",
+      note: "Belgenin içeriği kabul kurallarına uymuyor. Düzeltilemez; yalnız elden çıkarılır.",
     },
     ARITHMETIC_MISMATCH: {
       label: "Aritmetik tutmuyor",

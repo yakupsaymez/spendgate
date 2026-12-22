@@ -1,8 +1,8 @@
-import { expect, type Page, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
 import { flattenDictionary } from "../tests/i18n-flatten";
 import { openEnvelope, resetDocuments } from "./support/db";
+import { expect, type Page, test } from "./support/test";
 import { expectStatus, login, sheet, submitForApproval, tr, upload } from "./support/ui";
 
 const en = DICTIONARIES.en;

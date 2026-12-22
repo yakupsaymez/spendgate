@@ -52,15 +52,31 @@ function computeLine(line: ValidationLine): { net: bigint; vat: bigint } {
   return { net, vat: vatOf(net, line.vatRate) };
 }
 
-function isUnsupported(input: ValidationInput): boolean {
-  return (
-    input.currency !== CURRENCY ||
-    input.lines.some(
-      (l) =>
-        !SUPPORTED_VAT_RATES.includes(l.vatRate) ||
-        !SUPPORTED_WITHHOLDING_TENTHS.includes(l.withholdingTenths),
-    )
-  );
+type UnsupportedContent =
+  | { kind: "CURRENCY"; value: string }
+  | { kind: "VAT_RATE" | "WITHHOLDING"; value: number };
+
+/**
+ * AC1.7, AC23D.3 (ADR-0020 §2): every value the gate does not support, each once. The gate stops
+ * on a non-empty list and the desk names the same values from the stored fields. `null` is a stored
+ * document without a currency: nothing to name.
+ */
+export function unsupportedContent(input: {
+  currency: string | null;
+  lines: readonly Pick<ValidationLine, "vatRate" | "withholdingTenths">[];
+}): UnsupportedContent[] {
+  const { currency, lines } = input;
+  const rates = new Set(lines.map((l) => l.vatRate));
+  const tenths = new Set(lines.map((l) => l.withholdingTenths));
+  const found: UnsupportedContent[] = [];
+  if (currency !== null && currency !== CURRENCY) found.push({ kind: "CURRENCY", value: currency });
+  for (const value of rates) {
+    if (!SUPPORTED_VAT_RATES.includes(value)) found.push({ kind: "VAT_RATE", value });
+  }
+  for (const value of tenths) {
+    if (!SUPPORTED_WITHHOLDING_TENTHS.includes(value)) found.push({ kind: "WITHHOLDING", value });
+  }
+  return found;
 }
 
 /** M3: a line's VAT may differ from the computed value by at most 1 kuruş. */
@@ -164,7 +180,7 @@ export function validateExtraction(input: ValidationInput): ValidationResult {
   const computed = input.lines.map(computeLine);
   // Inputs are schema-bounded so each computed line value is a safe integer.
   const lines = computed.map((c) => ({ netMinor: Number(c.net), vatMinor: Number(c.vat) }));
-  if (isUnsupported(input)) return { reason: "UNSUPPORTED_CONTENT", lines };
+  if (unsupportedContent(input).length > 0) return { reason: "UNSUPPORTED_CONTENT", lines };
   if (arithmeticChecks(input, lines).some((c) => !c.ok)) {
     return { reason: "ARITHMETIC_MISMATCH", lines };
   }

@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
 import { expirePendingApproval, openEnvelope, resetDocuments } from "./support/db";
+import { expect, test } from "./support/test";
 import {
   decide,
   discardOpen,

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
 import { E2E_FINANCE, E2E_OPERATOR } from "../playwright.config";
 import { resetDocuments } from "./support/db";
+import { expect, test } from "./support/test";
 import {
   decide,
   expectStatus,
