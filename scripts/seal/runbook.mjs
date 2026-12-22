@@ -28,7 +28,8 @@ const MOVES_HEAD = /\bgit (clone|checkout|switch)\b/;
 
 /**
  * `commits.run` is the commit under test: the first HEAD a clone of this repository has.
- * `values` are what every tool gets; `shellValues` go to the RUNBOOK shell's tools as well.
+ * `values` are for the drill's own tools. The RUNBOOK shell's tools get only `shellValues` and what
+ * the blocks export: a password or database that no block names must not be there by itself.
  */
 export function createRun(name, context) {
   const { guard, say, record, book, commits, values, shellValues, assertCommitted } = context;
@@ -73,7 +74,7 @@ export function createRun(name, context) {
 
   /** One terminal: what `steps` runs shares one shell process. */
   async function section(title, steps, options = {}) {
-    shell = await openShell(guard, { values: { ...values, ...shellValues }, ...options });
+    shell = await openShell(guard, { values: shellValues, ...options });
     const { codes } = shell;
     try {
       await steps();
@@ -137,5 +138,9 @@ export function createRun(name, context) {
     say(`OK ${name}: ${blocks.length} blok ve ${lines.length} satır içi komut RUNBOOK'tan koştu`);
   }
 
-  return { name, followHead, section, block, inline, extra, tool, finish };
+  return {
+    ...{ name, followHead, section, block, inline, extra, tool, finish },
+    /** The commit under test, which v3.0.0 will name after the merge. */
+    release: () => commits.run,
+  };
 }

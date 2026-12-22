@@ -59,10 +59,15 @@ function git([sub, ...rest], ctx) {
       return same(rest, "main");
     case "fetch":
       return same(rest, "--tags", "origin");
-    case "tag":
-      return cwd === places.install && rest.length === 1 && TAG.test(rest[0]);
+    case "tag": // the commit is always named: HEAD is the old version during an upgrade
+      return (
+        cwd === places.install &&
+        rest.length === 2 &&
+        TAG.test(rest[0]) &&
+        /^[0-9a-f]{40}$/.test(rest[1])
+      );
     case "rev-parse":
-      return same(rest, "HEAD");
+      return same(rest, "HEAD") || same(rest, "v3.0.0^{commit}");
     case "status":
       return same(rest, "--porcelain") || same(rest, "--short");
     case "diff":

@@ -3,8 +3,8 @@
 // was written after the upgrade stays. B is v2.0.0 with the archived backup: path b, back to the
 // backup the upgrade took, and what was written after it is lost.
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import * as api from "./api.mjs";
 import { BACKUP } from "./archive.mjs";
 import { PRODUCTION_COMMIT, V2_COMMIT } from "./names.mjs";
@@ -41,7 +41,7 @@ async function upgrade(run, stack, password, { first, added, beforeLast = async 
   });
 }
 
-export async function runA(run, stack, { places, password, say }) {
+export async function runA(run, stack, { guard, places, password, say }) {
   await stack.prepareClone(run, PRODUCTION_COMMIT);
   stack.installEnv();
   await stack.compose(["build"]);
@@ -51,6 +51,7 @@ export async function runA(run, stack, { places, password, say }) {
   let finance = await api.login(stack.finance);
   const before = { Önce: await api.addDepartment(finance, "Önce") };
   const operator = await api.addOperator(finance);
+  guard.secrets.push(operator.password);
   await api.setEnvelope(finance, before.Önce, "2026-11");
   const image = await stack.imageOfApi();
   const oid = await stack.query(OID);
@@ -116,20 +117,33 @@ async function prepareV2(run, stack, { places, steps, password, collectTokens, s
   say("OK B v2 yığını arşiv verisiyle açık: RESERVED EXPIRED oldu, 4 outbox kapandı, 0 e-posta");
 }
 
-/** G4 is really left half done twice: before the names change and after. */
+/** G4 is left half done before the names change, really, and after it, by moving the folders back. */
 async function interruptedG4(run, places, say) {
   const at = (name) => join(places.install, "var/compose", name);
-  const answer = async (expected) =>
-    equal("B G4A", (await run.block("G4A")).stdout.trim(), expected);
-  mkdirSync(at("storage_geri")); // G4's own mkdir fails, after createdb and pg_restore
+  const answer = async (...expected) => {
+    const seen = (await run.block("G4A")).stdout.trim().split("\n");
+    equal("B G4A", seen, expected);
+  };
+  // A broken archive in the backup's place: G4 stops after createdb, pg_restore and mkdir.
+  const pointer = readFileSync(at("yedek-onceki.txt"), "utf8");
+  const broken = join(places.install, "backups/yarim");
+  mkdirSync(broken);
+  for (const file of ["db.dump", "manifest.json"]) {
+    copyFileSync(resolve(places.install, pointer.trim(), file), join(broken, file));
+  }
+  writeFileSync(join(broken, "files.tar.gz"), "yarim");
+  const digest = createHash("sha256").update("yarim").digest("hex");
+  writeFileSync(join(broken, "SHA256SUMS"), `${digest}  files.tar.gz\n`);
+  writeFileSync(at("yedek-onceki.txt"), "backups/yarim\n");
   await run.block("G4", { code: 1 });
-  await answer("0");
+  await answer("spendgate_geri", "var/compose/storage", "var/compose/storage_geri");
+  writeFileSync(at("yedek-onceki.txt"), pointer);
   await run.block("G4B");
   await run.block("G4");
-  await answer("1");
   // As if the first mv had failed: the names have changed, the folders have not.
   renameSync(at("storage"), at("storage_geri"));
   renameSync(at("storage_yukseltilmis"), at("storage"));
+  await answer("spendgate_yukseltilmis", "var/compose/storage", "var/compose/storage_geri");
   await run.block("G4C");
   say("OK B G4 yarıda kaldı ve iki durumdan da RUNBOOK adımıyla toparlandı");
 }
@@ -146,6 +160,8 @@ export async function runB(run, stack, context) {
   const name = "Yükseltmeden sonra";
   await api.addDepartment(await api.login(V2_FINANCE), name);
   equal("B sonradan yazılan", name in (await api.departments(await api.login(V2_FINANCE))), true);
+  // Mailpit counts from its own start and is replaced with the version: each one is asked.
+  equal("B e-posta v3'te", await api.mailCount(), 0);
 
   await run.section("geri dönüş, yol b", async () => {
     await run.block("O1", { typed: { PGPASSWORD: password } });

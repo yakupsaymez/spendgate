@@ -30,6 +30,7 @@ const V2_NAMES = [
 export function createStack({ guard, password, say }, runbook, home) {
   const { places } = guard;
   const finance = { email: "finance@seal.local", password: randomBytes(18).toString("hex") };
+  guard.secrets.push(finance.password);
   /** What a person would write into .env, by name; which names is read from the RUNBOOK. */
   const answers = {
     ...{ POSTGRES_PASSWORD: password, COMPANY_TAX_ID: "1234567890" },
@@ -159,14 +160,22 @@ export function createStack({ guard, password, say }, runbook, home) {
       }
       say(`${run.name}: kurulum ${ref.slice(0, 7)} hazırlanıyor`);
     },
-    /** The tag exists in kurulum/ only, on the commit under test; never in the real repository. */
+    /**
+     * The tag exists in kurulum/ only, never in the real repository. It is on the commit under test,
+     * whatever is checked out. After the merge the clone already has it: then it must be there too.
+     */
     async tagRelease(run) {
-      const options = { values, cwd: places.install };
-      const res = await guard.tool("git", ["tag", "v3.0.0"], { ...options, check: false });
-      if (res.code !== 0 && !res.stderr.includes("already exists")) {
-        throw new Error(`v3.0.0 etiketi konamadı: ${res.stderr.trim()}`);
+      const commit = run.release();
+      const git = async (...args) =>
+        guard.tool("git", args, { values, cwd: places.install, check: false });
+      const made = await git("tag", "v3.0.0", commit);
+      if (made.code !== 0 && !made.stderr.includes("already exists")) {
+        throw new Error(`v3.0.0 etiketi konamadı: ${made.stderr.trim()}`);
       }
-      say(`${run.name}: v3.0.0 etiketi ${res.code === 0 ? "kurulum/ klonunda" : "zaten var"}`);
+      const at = (await git("rev-parse", "v3.0.0^{commit}")).stdout.trim();
+      if (at !== commit) throw new Error(`v3.0.0 etiketi ${at}, denenen commit ${commit}`);
+      const how = made.code === 0 ? "yalnız kurulum/ klonunda" : "depoda zaten var";
+      say(`${run.name}: v3.0.0 etiketi ${how}, ${commit.slice(0, 7)}`);
     },
   };
 }

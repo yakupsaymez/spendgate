@@ -4,12 +4,13 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { addDepartment, login } from "./api.mjs";
-import { REPO } from "./names.mjs";
+import { PRODUCTION_COMMIT, REPO } from "./names.mjs";
 import { READER, S3 } from "./stack.mjs";
 
 const ROOT_CERT = "/data/caddy/pki/authorities/local/root.crt";
 const AFTER_BACKUP = "Dış yedekten sonra";
 const DEPARTMENTS = `SELECT count(*) FROM departments WHERE name = '${AFTER_BACKUP}'`;
+const DATED = "SELECT datname FROM pg_database WHERE datname ~ '^spendgate_yukseltilmis_[0-9]+$'";
 
 /** A missing value never equals another missing one: a misspelt field must not pass. */
 const equal = (what, actual, expected) => {
@@ -113,31 +114,45 @@ async function restore(run, stack, places, { identity, password, say }) {
     equal("kimlik silindi", (await run.block("R6")).stdout.trim(), "identity removed");
     const sql = readdirSync(join(places.install, "drizzle")).filter((f) => f.endsWith(".sql"));
     const migration = sql.sort().at(-1)?.replace(".sql", "");
+    await run.block("M1");
     const { stdout } = await run.block("M2", { typed: { MIGRATION: migration } });
     equal("yedeğin migration'ı", stdout.includes(`"${migration}"`), true);
-    await run.block("M1");
+    // The commit that brought the last migration is production's: its image is not here yet.
+    equal("taşıyan commit", (await run.block("M3")).stdout.trim(), PRODUCTION_COMMIT);
+    await run.block("M4");
     await run.block("R7");
     await run.block("R8");
-    await run.block("R9");
-    await run.block("G4");
-    await run.block("R10");
-    equal("yedekten sonraki kayıt", await stack.query(DEPARTMENTS), "0");
-    equal("yerinden alınan veri", await stack.query(DEPARTMENTS, "spendgate_yukseltilmis"), "1");
-    say("OK K dış yedek üretim verisinin yerinde; yerinden alınan veri adıyla duruyor");
-    // From here on the folder is at another commit, which has no stack.
-    const down = ["--profile", "tls", "--profile", "setup", "down", "-v", "--remove-orphans"];
-    await stack.compose(down);
-    await run.block("M3");
-    const now = readdirSync(join(places.install, "drizzle")).filter((f) => f.endsWith(".sql"));
-    equal("taşıyan commit'in son migration'ı", now.sort().at(-1), `${migration}.sql`);
-    await run.block("M4");
+    await replaceData(run, stack, say);
     await run.block("Z1");
     await run.block("Z2");
+    await run.block("Z3");
   });
 }
 
-export async function runK(run, stack, { places, password, say }) {
+/** The backup takes the place of the data twice: the second time an earlier copy is in the way. */
+async function replaceData(run, stack, say) {
+  await run.block("R9");
+  await run.block("G4");
+  await run.block("R10");
+  equal("yedekten sonraki kayıt", await stack.query(DEPARTMENTS), "0");
+  equal("yerinden alınan veri", await stack.query(DEPARTMENTS, "spendgate_yukseltilmis"), "1");
+  say("OK K dış yedek üretim verisinin yerinde; yerinden alınan veri adıyla duruyor");
+  await run.block("R9");
+  const refused = await run.block("G4", { code: 1 });
+  equal("ikinci G4", refused.stdout.trim(), "G4 başlamadı: önceki bir kopya duruyor");
+  await run.block("G4D");
+  const [dated, ...more] = (await stack.query(DATED)).split("\n");
+  equal("tarihli kopya", more.length, 0);
+  equal("tarihli kopyadaki kayıt", await stack.query(DEPARTMENTS, dated), "1");
+  await run.block("G4");
+  await run.block("R10");
+  equal("ikinci yerine koymadan sonra", await stack.query(DEPARTMENTS), "0");
+  say(`OK K önceki kopya dururken G4 başlamadı; kopya ${dated} adına taşındı, G4 geçti`);
+}
+
+export async function runK(run, stack, { guard, places, password, say }) {
   const identity = await install(run, stack, places, password);
+  guard.secrets.push(identity);
   const backup = await stack.firstBackup();
   say(`OK K ops MinIO'ya yükledi: ${backup.stamp}`);
   await addDepartment(await login(stack.finance), AFTER_BACKUP);

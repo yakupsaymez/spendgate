@@ -59,15 +59,26 @@ describe("the rules themselves", () => {
     ["npm run drill:restore", "PG_BASE_URL= yok"],
     ["DATABASE_URL=postgres://localhost/spendgate_dev npm run db:check", "hedef spendgate_dev"],
     ["psql postgres://a:b@127.0.0.1/x", "URL'de parola"],
-    ["PGPASSWORD=x psql y", "PGPASSWORD=<değer>"],
+    ['PGPASSWORD=x psql "$DB"', "PGPASSWORD=<değer>"],
+    ["psql -c 'SELECT 1'", "psql hedefsiz"],
+    ['psql "$DB" -c x && psql -c y', "psql hedefsiz"],
+    ["createdb spendgate_geri", "createdb hedefsiz"],
+    ["dropdb --if-exists spendgate_geri", "dropdb hedefsiz"],
+    ["pg_restore --no-owner --dbname=x y", "pg_restore hedefsiz"],
     ["curl http://localhost:3200/healthz", "üretimin portu düz yazılmış"],
     ["psql postgres://a@127.0.0.1:5433/x", "üretimin portu düz yazılmış"],
     ["true && /usr/bin/docker ps", "mutlak yolla araç"],
     ["ls | xargs /bin/rm", "mutlak yolla araç"],
+    ["X=1 /opt/homebrew/bin/node x", "mutlak yolla araç"],
+    ['X="a b" Y=2 /bin/x', "mutlak yolla araç"],
+    ['true && "/usr/bin/x"', "mutlak yolla araç"],
+    ["! /usr/bin/nc x", "mutlak yolla araç"],
+    ["echo x > var/../../y", "yönlendirme klasörün dışına çıkabilir"],
+    ["echo x > '/tmp/y'", "yönlendirme klasörün dışına çıkabilir"],
     ["echo x > /tmp/y", "yönlendirme klasörün dışına çıkabilir"],
     ['echo x > "../y"', "yönlendirme klasörün dışına çıkabilir"],
     ['echo x > "$HOME/y"', "yönlendirme klasörün dışına çıkabilir"],
-    ["psql -c 'ALTER … RENAME TO a' -c 'ALTER … RENAME TO b'", "RENAME tek işlemde değil"],
+    ["psql \"$DB\" -c 'ALTER … RENAME TO a' -c 'ALTER … RENAME TO b'", "RENAME tek işlemde değil"],
   ])("refuses: %s", (text, why) => {
     expect(rules.commandProblems(text)).toEqual([why]);
   });
@@ -102,7 +113,8 @@ describe("the rules themselves", () => {
 
   describe("the map", () => {
     const text = [
-      ...["## Kurulum", "<!-- blok: A1 -->", "```sh", "npm ci", "```", "Bakım: `docker ps x`."],
+      ...[`## ${rules.NO_EXCEPTION[0]}`, "### Herhangi biri", "<!-- blok: A1 -->"],
+      ...["```sh", "npm ci", "```", "Bakım: `docker ps x`."],
       ...["## Öbür", "Sonra `sudo pmset x`, `npm ci` ve `docker`."],
     ].join("\n");
     const good = {
@@ -156,9 +168,15 @@ describe("the rules themselves", () => {
 
     it("fails on a block without an id and on one id used twice", () => {
       const bare = text.replace("<!-- blok: A1 -->", "");
-      expect(problems(() => {}, bare)).toContain("satır 3: bloğun kimliği yok");
+      expect(problems(() => {}, bare)).toContain("satır 4: bloğun kimliği yok");
       const twice = `${text}\n<!-- blok: A1 -->\n\`\`\`sh\nnpm ci\n\`\`\``;
       expect(problems(() => {}, twice)).toContain("aynı blok kimliği iki kez");
+    });
+
+    it.each(["bash", ""])("fails on commands in a fence it does not read: %j", (lang) => {
+      const other = `${text}\n\`\`\`${lang}\nrm -r x\n\`\`\``;
+      expect(problems(() => {}, other)).toBe("satır 10: çit sh ya da ini değil, okunmuyor");
+      expect(problems(() => {}, `${text}\n\`\`\`ini\nA=b\n\`\`\``)).toBe("");
     });
   });
 });

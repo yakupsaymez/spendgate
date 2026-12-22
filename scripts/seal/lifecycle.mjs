@@ -78,14 +78,18 @@ export async function runDrill({ env, stage, keep = false, log = console.log }) 
       problems.push(...changed.map((line) => `üretim değişti: ${line}`));
     });
   } else say("üretim okunamadığı için hiçbir docker nesnesi yazılmadı, silinmedi");
-  if (guard.tokens.length > 0) {
+  const wanted = { "ham token": guard.tokens, "gizli değer": guard.secrets };
+  if (Object.values(wanted).some((values) => values.length > 0)) {
     await attempt(() => {
       // This run's own lines are searched too, problems included: they are what gets printed.
       const summary = join(guard.places.evidence, `ozet-${guard.runId}.txt`);
       writeFileSync(summary, `${[...lines, ...problems.map(mask)].join("\n")}\n`);
-      const found = filesWithTokens(guard.places.evidence, guard.tokens);
-      say(`ham token: ${guard.tokens.length} token arandı, ${found.length} dosyada bulundu`);
-      problems.push(...found.map((file) => `ham token kanıt dosyasında: ${file}`));
+      for (const [what, values] of Object.entries(wanted)) {
+        if (values.length === 0) continue;
+        const found = filesWithTokens(guard.places.evidence, values);
+        say(`${what}: ${values.length} arandı, ${found.length} dosyada bulundu`);
+        problems.push(...found.map((file) => `${what} kanıt dosyasında: ${file}`));
+      }
     });
   }
 

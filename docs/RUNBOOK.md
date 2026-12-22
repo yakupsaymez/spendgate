@@ -223,7 +223,8 @@ DATABASE_URL="$DB" npm run db:check
 <!-- blok: G4 -->
 ```sh
 YEDEK="$(cat var/compose/yedek-onceki.txt)" &&
-test ! -e var/compose/storage_yukseltilmis &&
+ADLAR="$(psql "${DB%/*}/postgres" -X -At -c "SELECT string_agg(datname, ' ' ORDER BY datname) FROM pg_database WHERE datname IN ('spendgate_geri', 'spendgate_yukseltilmis')")" &&
+(test -z "$ADLAR" && test ! -e var/compose/storage_geri && test ! -e var/compose/storage_yukseltilmis || (echo "G4 başlamadı: önceki bir kopya duruyor" && false)) &&
 (cd "$YEDEK" && shasum -a 256 -c SHA256SUMS) &&
 createdb --maintenance-db="${DB%/*}/postgres" spendgate_geri &&
 pg_restore --no-owner --no-acl --exit-on-error --dbname="${DB%/*}/spendgate_geri" "$YEDEK/db.dump" &&
@@ -236,14 +237,21 @@ mv var/compose/storage var/compose/storage_yukseltilmis &&
 mv var/compose/storage_geri var/compose/storage
 ```
 
-**G4 yarıda kaldıysa** önce nerede kaldığına bakılır. Sayı 0 ise adlar değişmemiştir, 1 ise değişmiştir:
+**G4 hata verdiyse** önce hangi kopyaların durduğuna bakılır:
 
 <!-- blok: G4A -->
 ```sh
-psql "${DB%/*}/postgres" -X -At -c "SELECT count(*) FROM pg_database WHERE datname = 'spendgate_yukseltilmis'"
+psql "${DB%/*}/postgres" -X -At -c "SELECT datname FROM pg_database WHERE datname IN ('spendgate_geri', 'spendgate_yukseltilmis') ORDER BY datname" &&
+ls -d var/compose/storage*
 ```
 
-- **0: adlar değişmeden durdu.** Yalnız yarım kopya silinir, sonra G4 baştan koşulur. Blok adlar değişmişse durur; o durumda `var/compose/storage_geri` çalışan veritabanının deposudur ve silinmez.
+| Görünen | Anlamı | Yapılacak |
+|---|---|---|
+| Adında `_yukseltilmis` olan hiçbir şey yok | Adlar değişmeden durdu | G4B, sonra G4 baştan |
+| `spendgate_yukseltilmis` ve `storage_geri` birlikte var | Adlar değişti, klasörler değişmedi | G4C. **Bitmeden G5 koşulmaz** |
+| `_yukseltilmis` var, `_geri` yok, G4 `G4 başlamadı` yazdı | Önceki bir geri dönüşün kopyası duruyor; bu kez hiçbir şey değişmedi | G4D, sonra G4 baştan |
+
+- **G4B: yarım kopyayı siler.** Adlar değişmişse durur; o durumda `var/compose/storage_geri` çalışan veritabanının deposudur ve silinmez.
 
   <!-- blok: G4B -->
   ```sh
@@ -255,16 +263,27 @@ psql "${DB%/*}/postgres" -X -At -c "SELECT count(*) FROM pg_database WHERE datna
   rm -r var/compose/storage_geri
   ```
 
-- **1 ve `var/compose/storage_geri` duruyor: adlar değişti, klasörler değişmedi.** Yeni veritabanı eski depo klasörüyle kalmıştır; bu blok kalan taşımayı bitirir. **Bitmeden G5 koşulmaz.** `var/compose/storage_geri` yoksa G4 bitmiştir, G5'e geçilir.
+- **G4C: kalan klasör taşımasını bitirir.** Yeni veritabanı eski depo klasörüyle kalmıştır. `spendgate_geri` veritabanı hâlâ duruyorsa adlar değişmemiştir ve blok durur.
 
   <!-- blok: G4C -->
   ```sh
-  SAYI="$(psql "${DB%/*}/postgres" -X -At -c "SELECT count(*) FROM pg_database WHERE datname = 'spendgate_yukseltilmis'")" &&
-  test "$SAYI" = 1 &&
+  ADLAR="$(psql "${DB%/*}/postgres" -X -At -c "SELECT string_agg(datname, ' ' ORDER BY datname) FROM pg_database WHERE datname IN ('spendgate_geri', 'spendgate_yukseltilmis')")" &&
+  test "$ADLAR" = spendgate_yukseltilmis &&
   test -d var/compose/storage_geri &&
   (test -e var/compose/storage_yukseltilmis || mv var/compose/storage var/compose/storage_yukseltilmis) &&
   test ! -e var/compose/storage &&
   mv var/compose/storage_geri var/compose/storage
+  ```
+
+- **G4D: önceki geri dönüşün kopyasını tarihli bir ada taşır.** Hiçbir şey silinmez; artık gerekmeyen kopyayı silmek ayrı bir karardır.
+
+  <!-- blok: G4D -->
+  ```sh
+  test ! -e var/compose/storage_geri &&
+  EK="$(date -u +%Y%m%d%H%M%S)" &&
+  SAYI="$(psql "${DB%/*}/postgres" -X -At -c "SELECT count(*) FROM pg_database WHERE datname = 'spendgate_yukseltilmis'")" &&
+  (test "$SAYI" = 0 || psql "${DB%/*}/postgres" -X -v ON_ERROR_STOP=1 -c "ALTER DATABASE spendgate_yukseltilmis RENAME TO spendgate_yukseltilmis_$EK") &&
+  (test ! -e var/compose/storage_yukseltilmis || mv var/compose/storage_yukseltilmis "var/compose/storage_yukseltilmis_$EK")
   ```
 
 **G5. İki yolun da sonu.** Eski imaj yoksa compose onu Docker Hub'da aramaz, durur.
@@ -285,11 +304,20 @@ Parola kabuktan silinir:
 unset PGPASSWORD
 ```
 
-Yükseltmeden ve geri dönüşten sonra klasör bir dalda değildir (detached HEAD). Geliştirmeye aşağıdaki komutla dönülür; ondan sonra bu klasörde üretim için compose komutu koşulmaz.
+Yükseltmeden ve geri dönüşten sonra klasör bir dalda değildir (detached HEAD). Aynı klasörde geliştirme de yapılıyorsa ona dönülür:
 
 <!-- blok: Z2 -->
 ```sh
 git switch main
+```
+
+Compose, komutun koşulduğu andaki `docker-compose.yml`'i okur. `main` ilerlemiş olabilir; bu yüzden üretimi değiştiren her compose komutundan (`up`, `stop`, `restart`, `build`, `run`) önce kurulu sürüme geçilir. `ps`, `logs` ve `exec` için gerekmez.
+
+<!-- blok: Z3 -->
+```sh
+KURULU="$(cat var/compose/commit.txt)" &&
+test -z "$(git status --porcelain)" &&
+git checkout "$KURULU"
 ```
 
 ### v2.0.0 arşivi (G24.1)
@@ -404,10 +432,9 @@ Fixture tatbikatı (ADR-0007 §10) kendi verisini üretir ve parolasız yerel ge
 
     <!-- blok: N1 -->
     ```sh
-    umask 077 &&
     D="$(mktemp -d)" &&
     chmod 700 "$D" &&
-    age-keygen -pq=false -o "$D/identity.txt"
+    (umask 077 && age-keygen -pq=false -o "$D/identity.txt")
     ```
 - **Geri yükleme anahtarı** (kovada yalnız listeleme ve okuma yetkili) Apple Passwords'tadır; `.env`'e girmez, yalnız o kabukta ortam değişkeni olarak verilir.
 - Sunucu anahtarı (`BACKUP_S3_*`) yalnız yazar ve listeler; eski sürümleri kovanın varsayılan Object Lock saklaması (compliance, 30 gün) korur. Compliance'ta kimse, ana anahtar da, kilidi kısaltamaz. Bedeli: yanlış bir yükleme de 30 gün silinemez.
@@ -447,7 +474,6 @@ Tarama ayrıca test imza anahtarlarını arar (ADR-0016 §9). Ağaçtaki tek yer
 
    <!-- blok: R4 -->
    ```sh
-   umask 077 &&
    D="$(mktemp -d)" &&
    chmod 700 "$D" &&
    read -rs K
@@ -455,7 +481,7 @@ Tarama ayrıca test imza anahtarlarını arar (ADR-0016 §9). Ağaçtaki tek yer
 
    <!-- blok: R5 -->
    ```sh
-   printf '%s\n' "$K" > "$D/identity.txt" &&
+   (umask 077 && printf '%s\n' "$K" > "$D/identity.txt") &&
    unset K &&
    bash scripts/restore-offsite.sh --identity "$D/identity.txt"
    ```
@@ -491,21 +517,23 @@ Tarama ayrıca test imza anahtarlarını arar (ADR-0016 §9). Ağaçtaki tek yer
    rm -r var/storage/restore_drill
    ```
 
-3. **Üretim verisinin yerine koymak, yalnız gerekiyorsa.** Çalışan sistemde yedekten sonra yazılan veri kaybolur. Kod, yedeğin son migration'ını taşıyan sürümde olmalıdır ("Makine yok", 4. adım). Uygulama durdurulur ve yedek gösterilir:
+3. **Üretim verisinin yerine koymak, yalnız gerekiyorsa.** Çalışan sistemde yedekten sonra yazılan veri kaybolur. Kod, yedeğin son migration'ını taşıyan sürümde olmalıdır ("Makine yok", 4. adım). Önce o kodun imajı derlenir, sonra uygulama durdurulur ve yedek gösterilir:
 
    <!-- blok: R9 -->
    ```sh
-   docker compose stop api ops &&
+   docker compose build &&
+   (set -o pipefail && docker compose config --services | grep -Ex 'api|ops' | xargs docker compose stop) &&
    echo "$GELEN" > var/compose/yedek-onceki.txt
    ```
 
-   Sonra "Geri dönüş"ün G4 bloğu aynen koşulur (yarıda kalırsa oradaki adımlarla). Yerinden alınan veri `spendgate_yukseltilmis` ve `var/compose/storage_yukseltilmis` adıyla kalır. Sonra uygulama açılır:
+   Sonra "Geri dönüş"ün G4 bloğu aynen koşulur (hata verirse oradaki adımlarla). Yerinden alınan veri `spendgate_yukseltilmis` ve `var/compose/storage_yukseltilmis` adıyla kalır. Sonra uygulama açılır:
 
    <!-- blok: R10 -->
    ```sh
    docker compose up -d --no-build &&
    curl -fsS --retry 30 --retry-delay 2 --retry-all-errors "http://localhost:${SPENDGATE_HTTP_PORT:-3200}/healthz" &&
-   DATABASE_URL="$DB" npm run db:check
+   DATABASE_URL="$DB" npm run db:check &&
+   git rev-parse HEAD > var/compose/commit.txt
    ```
 
 ### Makine yok
@@ -628,8 +656,8 @@ Süresi dolan kök ya da alt kök listeden **çıkarılmaz**: doğrulama zamanı
 
    <!-- blok: P1 -->
    ```sh
-   umask 077 &&
    D="$(mktemp -d)" &&
+   chmod 700 "$D" &&
    cp tests/fixtures/einvoice/signing/test-leaf-rsa.key "$D/" &&
    openssl req -x509 -newkey rsa:2048 -nodes -keyout "$D/root.key" -out "$D/test-root.pem" -subj "/C=TR/O=SpendGate Test/CN=SpendGate Test Root - NOT FOR PRODUCTION" -not_before 20460101000000Z -not_after 20660101000000Z -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" &&
    openssl req -new -key "$D/test-leaf-rsa.key" -subj "/C=TR/CN=SpendGate Test Tedarikçi A.Ş./serialNumber=9000000001" -utf8 -out "$D/leaf.csr" &&
@@ -693,13 +721,13 @@ docker compose --profile tls up -d
 
 Sertifika yerel sertifika makamındandır:
 
-- Kök sertifika ikinci cihaza elle kurulur: `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./root.crt`. iPhone'da profil kurulur, sonra Ayarlar → Genel → Hakkında → Sertifika Güven Ayarları'nda tam güven açılır.
+- Kök sertifika ikinci cihaza elle kurulur: `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./var/root.crt` (`var/` git'te yok sayılır; ağaç kirli kalırsa yükseltme blokları durur). iPhone'da profil kurulur, sonra Ayarlar → Genel → Hakkında → Sertifika Güven Ayarları'nda tam güven açılır.
 - Kökün ve aranın **özel anahtarı** yalnız `caddy_data` hacmindedir. Kopyalanmaz, git'e ve düz yedeğe girmez; hiçbir servis bu hacmi bağlamaz.
 - **`root.crt`:** `ops`'un saatlik sertifika denetimi (yedekten bağımsız) kökü `var/compose/tls/root.crt`'den okur (salt okunur) ve `.env`'de `CERT_CHECK_URL=https://sunucu.local` ister. Kurulumda ve kök her değiştiğinde: `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./var/compose/tls/root.crt`. Dosya yoksa sonuç `FAIL`'dir ve `certificate` uyarısı gider. `CERT_CHECK_URL` boşsa denetim "yapılandırılmamış"tır, uyarı üretmez.
 - **`caddy_data` kaybı:** Caddy yeni kök üretir. Kök yukarıdaki komutla yeniden dışa aktarılır, `var/compose/tls/root.crt`'ye ve bütün cihazlara yeniden kurulur. Eski kökle denetim `FAIL` verir; yeni kök yerleşince `ops` en geç bir saat içinde `OK` yazar.
 - Ömürler: kök 3600 gün, ara 7 gün, yaprak 12 saat. Ara ve yaprak kendiliğinden yenilenir.
 
-Denetim: `npm run cert:check -- --url https://sunucu.local --ca ./root.crt` (aynı makinede `--address 127.0.0.1` eklenebilir). Kökün kalan günü 30 ve altındaysa `WARN` (çıkış 1); zincir doğrulanmıyorsa `FAIL` (çıkış 2). Aynı denetimi `ops` saatte bir yapar; `WARN` ve `FAIL` `certificate` uyarısıdır ("Uyarılar ve dış nabız").
+Denetim: `npm run cert:check -- --url https://sunucu.local --ca ./var/root.crt` (aynı makinede `--address 127.0.0.1` eklenebilir). Kökün kalan günü 30 ve altındaysa `WARN` (çıkış 1); zincir doğrulanmıyorsa `FAIL` (çıkış 2). Aynı denetimi `ops` saatte bir yapar; `WARN` ve `FAIL` `certificate` uyarısıdır ("Uyarılar ve dış nabız").
 
 Sınırlar:
 

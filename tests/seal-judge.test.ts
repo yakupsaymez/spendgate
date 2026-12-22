@@ -150,7 +150,18 @@ describe("raw tokens (life cycle)", () => {
     const w = world();
     const { code, output } = await w.start(leak("temiz")).done;
     expect(code, output).toBe(0);
-    expect(output).toContain("ham token: 1 token arandı, 0 dosyada bulundu");
+    expect(output).toContain("ham token: 1 arandı, 0 dosyada bulundu");
+  });
+
+  it("a password or key of the run is looked for in the same way, also without a token", async () => {
+    const secret = (where: string) => leak(where).replace("guard.tokens", "guard.secrets");
+    const found = await world().start(secret("x tok-gizli-1 y")).done;
+    expect(found.code).toBe(1);
+    expect(found.output).toContain("FAIL gizli değer kanıt dosyasında: a.log");
+    expect(found.output).not.toContain("tok-gizli-1");
+    const clean = await world().start(secret("temiz")).done;
+    expect(clean.code, clean.output).toBe(0);
+    expect(clean.output).toContain("gizli değer: 1 arandı, 0 dosyada bulundu");
   });
 });
 

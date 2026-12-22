@@ -32,9 +32,9 @@ const SHELLS = [
   ["/bin/bash", "--norc"],
 ].filter(([file]) => existsSync(file as string)) as [string, string][];
 const RECORDED = [
-  ...["age-keygen", "bash", "cat", "chmod", "cp", "createdb", "curl", "docker", "dropdb", "git"],
-  ...["ls", "mkdir", "mktemp", "mv", "nc", "npm", "npx", "openssl", "pg_restore", "psql", "rm"],
-  ...["rmdir", "shasum", "tar"],
+  ...["age-keygen", "bash", "cat", "chmod", "cp", "createdb", "curl", "date", "docker", "dropdb"],
+  ...["git", "ls", "mkdir", "mktemp", "mv", "nc", "npm", "npx", "openssl", "pg_restore", "psql"],
+  ...["rm", "rmdir", "shasum", "tar"],
 ];
 /** Filters of a pipeline: the real ones, by absolute path. */
 const REAL = ["grep", "sort", "tail", "xargs"];
@@ -49,16 +49,20 @@ const ANSWERS: [start: string, text: string][] = [
   ["git log", "tasiyan-commit\n"],
   ["git rev-parse", "simdiki-commit\n"],
   ["mktemp", "gecici\n"],
+  ["date", "20261223010000\n"],
   ["ls -d", "var/restore-offsite/20261223T000000Z\n"],
 ];
 const FILES = [
   ...["var/compose/imaj-onceki.txt", "backups/onceki/SHA256SUMS", "gecici/x"],
   ...["gecici/x.pem", "gecici/x.key", "var/restore-offsite/20261223T000000Z/build-info.json"],
 ];
+const RENAMED = "spendgate_yukseltilmis";
 /** A block that needs another starting point than an installation with nothing half done. */
 const START: Record<string, { psql?: string; files?: string[]; absent?: string[] }> = {
+  G4A: { files: ["var/compose/storage/x"] },
   G4B: { psql: "0\n" },
-  G4C: { psql: "1\n", files: ["var/compose/storage_geri/yeni"] },
+  G4C: { psql: `${RENAMED}\n`, files: ["var/compose/storage_geri/yeni"] },
+  G4D: { psql: "1\n", files: ["var/compose/storage_yukseltilmis/eski"] },
   R6: { absent: ["gecici/x", "gecici/x.pem", "gecici/x.key"] },
 };
 
@@ -176,18 +180,27 @@ describe("the rollback of path b (G4)", () => {
     const { calls } = await run("G4");
     const at = (start: string) => calls.findIndex((call) => call.startsWith(start));
     expect(at("npx tsx src/db/backup-manifest.ts verify")).toBeGreaterThan(at("tar"));
-    expect(at("psql")).toBeGreaterThan(at("npm run db:check"));
+    const renames = (all: string[]) => all.filter((call) => call.includes("ALTER DATABASE"));
+    expect(renames(calls)).toHaveLength(1);
+    expect(calls.indexOf(renames(calls)[0] ?? "")).toBeGreaterThan(at("npm run db:check"));
     for (const step of ["npx", "npm"]) {
       const failed = await run("G4", {}, names(calls).indexOf(step) + 1);
       expect(failed.code).not.toBe(0);
-      expect(has(failed.calls, "psql") || has(failed.calls, "mv")).toBe(false);
+      expect(renames(failed.calls)).toEqual([]);
+      expect(has(failed.calls, "mv")).toBe(false);
     }
   });
 
-  it("does not start when an earlier upgraded store is still there", async () => {
-    const { code, calls } = await run("G4", { files: ["var/compose/storage_yukseltilmis/x"] });
+  it.each([
+    ["the upgraded store of an earlier rollback", "", ["storage_yukseltilmis/x"]],
+    ["the upgraded database of an earlier rollback", RENAMED, []],
+    ["a half made copy of the database", "spendgate_geri", []],
+    ["a half made copy of the store", "", ["storage_geri/x"]],
+  ])("does not start next to %s", async (_what, psql, files) => {
+    const setup = { psql, files: files.map((name) => `var/compose/${name}`) };
+    const { code, calls } = await run("G4", setup);
     expect(code).not.toBe(0);
-    expect(names(calls)).toEqual(["cat"]);
+    expect(names(calls)).toEqual(["cat", "psql"]);
   });
 
   it.each([
@@ -200,7 +213,7 @@ describe("the rollback of path b (G4)", () => {
   });
 
   describe("finishing after the rename", () => {
-    const finish = (files: string[], psql = "1\n") =>
+    const finish = (files: string[], psql = RENAMED) =>
       run("G4C", { psql, real: "mv", files: files.map((name) => `var/compose/${name}`) });
 
     it.each([
@@ -215,13 +228,44 @@ describe("the rollback of path b (G4)", () => {
     });
 
     it.each([
-      ["both were moved", ["storage/yeni", "storage_yukseltilmis/yukseltilen"], "1\n"],
-      ["the names have not changed", ["storage/yukseltilen", "storage_geri/yeni"], "0\n"],
-      ["three folders are there", ["storage/a", "storage_yukseltilmis/b", "storage_geri/c"], "1\n"],
+      ["both were moved", ["storage/yeni", "storage_yukseltilmis/yukseltilen"], RENAMED],
+      ["the names have not changed", ["storage/yukseltilen", "storage_geri/yeni"], ""],
+      [
+        "the names have not changed and an earlier copy has the upgraded name",
+        ["storage/yukseltilen", "storage_geri/yeni"],
+        `spendgate_geri ${RENAMED}`,
+      ],
+      ["all three are there", ["storage/a", "storage_yukseltilmis/b", "storage_geri/c"], RENAMED],
     ])("moves nothing when %s", async (_state, files, psql) => {
       const { code, at } = await finish(files, psql);
       expect(code).not.toBe(0);
       for (const file of files) expect(existsSync(at(file)), file).toBe(true);
+    });
+  });
+
+  describe("an earlier rollback's copy gets a dated name (G4D)", () => {
+    const old = "var/compose/storage_yukseltilmis/eski";
+    const move = (setup: Setup) => run("G4D", { real: "mv", ...setup });
+    const renamed = (calls: string[]) => calls.filter((call) => call.includes("ALTER DATABASE"));
+
+    it("both the database and the store, with one date", async () => {
+      const { code, calls, at } = await move({});
+      expect(code).toBe(0);
+      expect(renamed(calls).join()).toContain(`${RENAMED} RENAME TO ${RENAMED}_20261223010000`);
+      expect(existsSync(at("storage_yukseltilmis_20261223010000/eski"))).toBe(true);
+    });
+
+    it("only what is there", async () => {
+      const store = await move({ psql: "0\n" });
+      expect([store.code, renamed(store.calls)]).toEqual([0, []]);
+      const database = await move({ files: [] });
+      expect([database.code, renamed(database.calls).length]).toEqual([0, 1]);
+    });
+
+    it("nothing while the store of the running database still waits to be moved", async () => {
+      const { code, calls } = await move({ files: [old, "var/compose/storage_geri/yeni"] });
+      expect(code).not.toBe(0);
+      expect(calls).toEqual([]);
     });
   });
 });

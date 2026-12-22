@@ -205,11 +205,33 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 
 **Planla farklar**
 - `drill:restore` planda tatbikatındı, istisna oldu: parolasız yerel sunucu ister. Aynı işi Y5, R7 ve E1 koşar.
-- M3 yalnız `git log` değildir, bulduğu commit'e geçer. O koşuda bu yüzden en sondadır.
-- G4 `test ! -e var/compose/storage_yukseltilmis` ile başlar: önceki bir geri dönüşün klasörü üzerine yazılmaz. RENAME'den sonra kalan iş ayrı bir bloktur (G4C).
+- M3 yalnız `git log` değildir, bulduğu commit'e geçer. Son migration'ı (0031) getiren commit `cb167d7`'dir; K bu yüzden "Makine yok"u yazıldığı sırayla, o commit'in kodu ve imajıyla koşar.
+- G4 önceki bir kopya (veritabanı ya da klasör) dururken başlamaz. RENAME'den sonra kalan iş ayrı bir bloktur (G4C); önceki kopyayı tarihli bir ada taşımak da öyle (G4D).
+- `root.crt` cihazlar için `./root.crt`'ye değil `./var/root.crt`'ye kopyalanır: kökteki dosya git'te yok sayılmaz, sonraki yükseltmede "ağaç temiz" denetimini düşürürdü.
 - Test PKI ve `nc` komutları satır içi değil bloktur (P1, P2, T1).
 - Livecheck nesnesini indiren satır, nesne adı `spendgate/`'e çevrilerek koşar: tatbikatın kovasında livecheck nesnesi yoktur.
 - "Yükseltme notu" bölümü kalktı; içeriği Y2 ve Y6'dadır.
+
+### Erken inceleme (C6'dan sonra, ilk gerçek `runbook` koşusundan önce)
+
+`adversarial-reviewer` bir kez koştu. Üretime, `spendgate_dev`'e, gerçek `.env`'e ya da arşive yazan bir yol bulmadı.
+
+| Bulgu | Önem | Yapılan |
+|---|---|---|
+| A ve B'de `v3.0.0` etiketi eski commit'e konuyordu; Y1 ve Y6 hiçbir şey denemezdi | Critical | Etiket her zaman denenen commit'le konur ve oraya baktığı denetlenir; izin listesi commit'siz `git tag`'i reddeder |
+| Önceki geri dönüşün `spendgate_yukseltilmis` adı dururken G4A "adlar değişti" derdi, G4C depoyu yanlış veritabanıyla eşlerdi | Important | G4 önceki kopya varken başlamaz; G4C `spendgate_geri` duruyorsa durur; G4D eklendi. K bu durumu gerçekten koşar |
+| RUNBOOK kabuğunun araçları parolayı ve veritabanını betikten alıyordu; O1 yanlış yazılsa da yeşil kalırdı | Important | Araçlar yalnız blokların `export` ettiğini alır |
+| "Makine yok" yazıldığı sırayla koşulmuyordu; R9 `ops`'suz bir sürümde düşer, R10 imajı bulamazdı | Important | R9 imajı derler ve yalnız tanımlı servisleri durdurur; R10 `commit.txt`'i yazar; K sırayı izler |
+| Z2'nin "bu klasörde üretim için compose komutu koşulmaz" cümlesi günlük işletimle çelişiyordu | Important | Cümle kalktı; Z3 kurulu sürüme döndürür |
+| Mutlak yol ve yönlendirme kuralları atama, tırnak, `!` ve ara `..` ile aşılıyordu | Minor | Kurallar genişledi |
+| `bash` ya da dilsiz çitteki komut hiç okunmuyordu | Minor | `sh` ve `ini` dışındaki çit `check`'i düşürür |
+| İstisna yasağı bölümün doğrudan altını, Kapanış'ı ve arşivi kapsamıyordu | Minor | Yasak iki üst başlığın bütün altını kapsar |
+| `psql`, `createdb`, `dropdb`, `pg_restore` için `check`'te hedef kuralı yoktu | Minor | Eklendi |
+| `CLAUDE.md`'deki "her şey kökte ve `spendgate-seal` adlarında" eksikti | Minor | İstisnalar yazıldı (`spendgate-ops:probe`, `~/.npm`, `gh`) |
+| Kanıtlarda yalnız onay token'ı aranıyordu | Minor | Koşunun parolası, FINANCE ve OPERATOR parolaları ve age kimliği de aranır |
+| Mailpit kabı yenilenince "0 e-posta" sayımı sıfırlanıyordu | Şüphe | Üç kapta ayrı ayrı sorulur |
+| `umask 077` kabukta kalıyor, G4'ün klasörlerini daraltıyordu | Minor | Yalnız anahtarı yazan alt kabukta geçerlidir |
+| `docker compose cp proxy:…` profilsiz çalışmayabilir | Şüphe | Değişmedi; K'nin TLS bölümü olduğu gibi koşar ve gösterir |
 
 **Sınırlar**
 - `gates` ve `v2-check`'te `npm run check` ile `npm run smoke` docker'ı kendileri çağırır; bu çağrılar izin listesinden geçmez. Smoke `spendgate-smoke` projesinde, kendi yalıtımıyla koşar.

@@ -11,21 +11,24 @@ const TOOLS = [
 ];
 /** `NAME=value ` in front of a command; the value may be quoted or a `$(…)`. */
 const ASSIGNMENTS = /^(?:\w+=(?:"[^"]*"|\$\([^)]*\)|\S*)\s+)*/;
-/** Sections in which every command must really run (ADR-0021 §3). */
+/** Sections in which every command must really run, with everything under them (ADR-0021 §3). */
 export const NO_EXCEPTION = [
-  ...["Kurulum", "Yükseltme", "Geri dönüş", "Dış yedekten geri dönüş (B4, AC22.5)"],
-  "Makine yok",
+  "Kurulum, yükseltme ve geri dönüş (ADR-0007, ADR-0021 §4)",
+  "Dış yedekten geri dönüş (B4, AC22.5)",
 ];
+/** `ini` is a piece of .env. Commands in any other fence would escape every rule here. */
+const FENCES = ["sh", "ini"];
 
 const isCommand = (span) => {
   const [tool, ...args] = span.replace(ASSIGNMENTS, "").split(" ");
   return args.length > 0 && TOOLS.includes(tool);
 };
 
-/** `{ blocks: [{ id, text, sections, line }], inline: [{ text, sections, line }] }` */
+/** `{ blocks: [{ id, text, sections, line }], inline: [{ text, sections, line }], unread: [line] }` */
 export function parseRunbook(text) {
   const blocks = [];
   const inline = [];
+  const unread = [];
   let sections = [];
   let fence = null;
   let id = null;
@@ -42,6 +45,7 @@ export function parseRunbook(text) {
     }
     if (open) {
       const [, indent, lang] = open;
+      if (!FENCES.includes(lang)) unread.push(i + 1);
       fence = { id, lang, indent: indent.length, sections, line: i + 1, lines: [] };
       id = null;
       continue;
@@ -53,11 +57,18 @@ export function parseRunbook(text) {
       if (isCommand(span)) inline.push({ text: span, sections, line: i + 1 });
     }
   }
-  return { blocks, inline };
+  return { blocks, inline, unread };
 }
 
 const count = (text, pattern) => [...text.matchAll(pattern)].length;
 const NPM = "npm run (?:--silent )?";
+/** PostgreSQL's own tools and where each names its server; without it they take a local default. */
+const TARGETS = {
+  ...{ psql: "", createdb: "--maintenance-db=", dropdb: "--maintenance-db=" },
+  pg_restore: "--dbname=",
+};
+/** `$DB`, a URL made from it, or a URL. */
+const TARGET = '(?:"\\$\\{?DB\\b|"?postgres://)';
 
 /** Rules for every command, in a block or inline: the target is named and is never production's. */
 export function commandProblems(text, sections = []) {
@@ -75,12 +86,19 @@ export function commandProblems(text, sections = []) {
   named("DATABASE_URL", jobs, "DATABASE_URL= yok");
   const restore = `bash scripts/restore-drill\\.sh|${NPM}drill:restore\\b`;
   named("PG_BASE_URL", restore, "PG_BASE_URL= yok");
+  for (const [tool, flag] of Object.entries(TARGETS)) {
+    const good = new RegExp(`\\b${tool} (?:--[\\w-]+ )*${flag}${TARGET}`, "g");
+    add(count(text, new RegExp(`\\b${tool} `, "g")) !== count(text, good), `${tool} hedefsiz`);
+  }
   add(/spendgate_dev\b/.test(text), "hedef spendgate_dev");
   add(/:\/\/[^/\s"@]*:[^/\s"@]*@/.test(text), "URL'de parola");
   add(/PGPASSWORD=/.test(text), "PGPASSWORD=<değer>");
   add(/\b(5433|3200|8125)\b/.test(text.replace(/\$\{[^}]*\}/g, "")), "üretimin portu düz yazılmış");
-  add(/(^|&&|\||;|\(|\bxargs)\s*\//m.test(text), "mutlak yolla araç");
-  add(/>\s*"?(\/|~|\.\.|\$(?!D\/))/.test(text), "yönlendirme klasörün dışına çıkabilir");
+  // The tool may come after `!`, an assignment or a quote.
+  const absolute = /(^|&&|\||;|\(|!|\bxargs)\s*(\w+=("[^"]*"|\S*)\s+)*["']?\//m;
+  add(absolute.test(text), "mutlak yolla araç");
+  const outside = />\s*["']?(\/|~|\$(?!D\/)|[^\s"')&|]*\.\.)/;
+  add(outside.test(text), "yönlendirme klasörün dışına çıkabilir");
   const renames = count(text, /\bRENAME\b/g) > 1;
   add(renames && !text.includes("--single-transaction"), "RENAME tek işlemde değil");
   const up = /docker compose (?:--profile \w+ )?up\b(?![^&]*--pull never)/;
@@ -113,8 +131,8 @@ export function blockProblems(text) {
  * The map (runbook-map.json) against the RUNBOOK. `lineOf("file:line")` gives that line or null;
  * `tracked(file)` says whether git has the file.
  */
-export function mapProblems({ blocks, inline }, map, { lineOf, tracked }) {
-  const out = [];
+export function mapProblems({ blocks, inline, unread }, map, { lineOf, tracked }) {
+  const out = unread.map((line) => `satır ${line}: çit sh ya da ini değil, okunmuyor`);
   const ids = blocks.map((block) => block.id);
   for (const { id, line } of blocks) {
     if (!id) out.push(`satır ${line}: bloğun kimliği yok`);

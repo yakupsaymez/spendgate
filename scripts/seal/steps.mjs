@@ -47,6 +47,7 @@ async function together(...steps) {
 export function createSteps(name, guard, archive, say) {
   const { places } = guard;
   const password = randomBytes(24).toString("hex");
+  guard.secrets.push(password);
   const evidence = join(places.evidence, `${name}-${guard.runId}`);
   mkdirSync(evidence, { recursive: true });
   const url = (db) => `${SERVER}/${db}`;

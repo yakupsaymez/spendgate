@@ -21,9 +21,11 @@
     "G4A": ["B"],
     "G4B": ["B"],
     "G4C": ["B"],
+    "G4D": ["K"],
     "G5": ["A", "B"],
     "Z1": ["K", "A", "B"],
     "Z2": ["K"],
+    "Z3": ["K"],
     "S1": ["K"],
     "S2": ["K"],
     "S3": ["K"],
@@ -96,7 +98,7 @@
       "deger": { "<sürüm>": "v1.34.1" }
     },
     {
-      "komut": "docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./root.crt",
+      "komut": "docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./var/root.crt",
       "kosu": "K-tls"
     },
     {
@@ -104,7 +106,7 @@
       "kosu": "K-tls"
     },
     {
-      "komut": "npm run cert:check -- --url https://sunucu.local --ca ./root.crt",
+      "komut": "npm run cert:check -- --url https://sunucu.local --ca ./var/root.crt",
       "kosu": "K-tls",
       "deger": { "https://sunucu.local": "https://localhost:10443" }
     },

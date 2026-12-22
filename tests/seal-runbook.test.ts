@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PRODUCTION_COMMIT, V2_COMMIT } from "../scripts/seal/names.mjs";
 // @ts-expect-error — plain .mjs script module, no declarations
 import { createRun } from "../scripts/seal/runbook.mjs";
+// @ts-expect-error — plain .mjs script module, no declarations
+import { createStack } from "../scripts/seal/stack.mjs";
 import { cleanScratch } from "./seal-fake-docker.ts";
 import { shellWorld } from "./seal-shell-world.ts";
 
@@ -115,6 +117,45 @@ describe("one RUNBOOK run", () => {
     book.inline.shift();
     await expect(section(() => run.inline("ilk"))).rejects.toThrow("RUNBOOK'ta yok: echo <ad>");
     book.inline.unshift({ text: "echo <ad>" });
+  });
+});
+
+it("a block's tools get no password and no database that the blocks did not export", async () => {
+  const psql = `#!/bin/sh\necho "$PGPASSWORD $DATABASE_URL"\n`;
+  writeFileSync(join(w.bin, "psql"), psql);
+  chmodSync(join(w.bin, "psql"), 0o755);
+  const query = `psql ${SERVER}/spendgate -X -At -c 'SELECT 1'`;
+  book.blocks.push({ id: "D1", text: query });
+  book.blocks.push({ id: "D2", text: `export PGPASSWORD=y && ${query}` });
+  await section(async () => {
+    expect((await run.block("D1")).stdout).toBe(`hedefsiz ${SERVER}/spendgate_hedefsiz\n`);
+    expect((await run.block("D2")).stdout).toBe(`y ${SERVER}/spendgate_hedefsiz\n`);
+  });
+});
+
+describe("the v3.0.0 tag of the clone", () => {
+  const tag = async (at: string, code = 0) => {
+    const calls: string[] = [];
+    const guard = {
+      ...{ runId: "x", places: w.guard.places, secrets: [] as string[] },
+      tool: async (_name: string, args: string[]) => {
+        calls.push(args.join(" "));
+        if (args[0] === "tag") return { code, stdout: "", stderr: "tag already exists" };
+        return { code: 0, stdout: `${at}\n`, stderr: "" };
+      },
+    };
+    const stack = createStack({ guard, password: "p", say: () => {} }, "", w.home);
+    await stack.tagRelease({ name: "B", release: () => RUN });
+    return calls;
+  };
+
+  it("names the commit under test, not what is checked out", async () => {
+    expect((await tag(RUN))[0]).toBe(`tag v3.0.0 ${RUN}`);
+  });
+
+  it("a tag that is there already must be on that commit", async () => {
+    await expect(tag(RUN, 128)).resolves.toHaveLength(2);
+    await expect(tag(V2_COMMIT, 128)).rejects.toThrow("denenen commit");
   });
 });
 

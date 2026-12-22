@@ -66,7 +66,7 @@ describe.each(KINDS)("the RUNBOOK shell (%s)", (kind) => {
     shell = await w.open(kind, false);
     const create = "docker network create spendgate-seal-host";
     expect((await w.refusal(create)).stderr).toContain("üretim durumu okunmadan");
-    expect((await w.refusal("git tag v3.0.0")).stderr).toContain("üretim durumu okunmadan");
+    expect((await w.refusal("git checkout main")).stderr).toContain("üretim durumu okunmadan");
     expect([...w.dockerLines(), ...w.calls()]).toEqual([]);
     await w.guard.snapshot();
     expect((await shell.run(create)).code).toBe(0);
@@ -165,10 +165,10 @@ describe("git, npm and the PostgreSQL tools in the RUNBOOK shell", () => {
   });
 
   it("are the same allow list, and the block's own DATABASE_URL counts", async () => {
-    const block = `git tag v3.0.0 && psql ${DB} ${PSQL} && DATABASE_URL=${DB} npm run db:migrate`;
+    const block = `git status --short && psql ${DB} ${PSQL} && DATABASE_URL=${DB} npm run db:migrate`;
     expect((await shell.run(block)).code).toBe(0);
     expect(w.calls()).toEqual([
-      expect.stringContaining("git tag v3.0.0"),
+      expect.stringContaining("git status --short"),
       expect.stringContaining(`psql ${DB}`),
       expect.stringContaining(`npm run db:migrate [${DB}]`),
     ]);

@@ -173,6 +173,8 @@ export function createGuard({ env, runId }) {
     },
     /** Raw approval tokens of the archived backup: the life cycle looks for them in the evidence. */
     tokens: [],
+    /** Passwords and the age identity made in this run; looked for in the same way. */
+    secrets: [],
     /** Ends every running command and refuses new ones until resume(). */
     abort(reason) {
       aborted = reason;
