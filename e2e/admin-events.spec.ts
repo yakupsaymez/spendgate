@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
 import { E2E_FINANCE } from "../playwright.config";
 import { isolateAdminFixtures, resetDocuments } from "./support/db";
+import { expect, type Page, test } from "./support/test";
 import { adminRow, announced, login, tr, upload } from "./support/ui";
 
 const a = tr.admin;

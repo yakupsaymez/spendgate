@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
 import { openEnvelope, resetDocuments } from "./support/db";
+import { expect, type Page, test } from "./support/test";
 import { expectStatus, list, login, openedDocumentId, sheet, tr, upload } from "./support/ui";
 
 test.beforeEach(resetDocuments);

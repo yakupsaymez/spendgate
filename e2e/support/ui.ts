@@ -1,7 +1,7 @@
-import { expect, type Locator, type Page } from "@playwright/test";
 import type { DocumentStatus, QuarantineReason } from "../../src/client/i18n/contract-types";
 import { tr } from "../../src/client/i18n/dictionary";
 import { demoPdf } from "../../src/db/demo-files";
+import { expect, type Locator, type Page } from "./test";
 
 export { tr };
 

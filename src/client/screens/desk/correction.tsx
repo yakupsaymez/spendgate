@@ -191,7 +191,7 @@ export function Correction({
             </div>
           );
         })}
-        <p className="fx-sum">
+        <div className="fx-sum">
           {stillFailing === null ? (
             <ProblemNotice problem={c.invalid} />
           ) : stillFailing > 0 ? (
@@ -199,7 +199,7 @@ export function Correction({
           ) : (
             <span className="mute">{p.pass}</span>
           )}
-        </p>
+        </div>
         {gate.checks && (
           <details className="passed">
             <summary>

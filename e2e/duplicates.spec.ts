@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
 import { resetDocuments } from "./support/db";
+import { expect, test } from "./support/test";
 import { correctAndSave, expectStatus, history, login, sheet, tr, upload } from "./support/ui";
 
 test.beforeAll(resetDocuments);

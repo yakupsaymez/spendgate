@@ -1,8 +1,8 @@
-import { type Page, test } from "@playwright/test";
 import { E2E_FINANCE, E2E_OPERATOR } from "../playwright.config";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
 import type { Lang } from "../src/client/i18n/lang";
 import { openEnvelope, resetDocuments } from "./support/db";
+import { type Page, test } from "./support/test";
 import { login, logout, submitForApproval, upload } from "./support/ui";
 
 // Screenshot pass for the A5 self-audit; never part of the gate.

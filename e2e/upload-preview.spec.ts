@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
 import { demoPng } from "../src/db/demo-files";
 import { insertFilelessDocument, markFilePurged, openEnvelope, resetDocuments } from "./support/db";
+import { expect, type Page, test } from "./support/test";
 import {
   correctAndSave,
   decide,

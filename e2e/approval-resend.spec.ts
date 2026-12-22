@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
 import { E2E_FINANCE, E2E_OPERATOR } from "../playwright.config";
 import { failApprovalEmail, openEnvelope, resetDocuments, setBackupApprover } from "./support/db";
+import { expect, type Page, test } from "./support/test";
 import {
   adminRow,
   announced,

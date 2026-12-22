@@ -30,7 +30,7 @@ r1 incelemesinde (2026-12-22) eklenenler:
 
 ## Ön koşullar
 Girdi ön koşulu: yok (`docs/ROADMAP.md:389`).
-- **K23D.1** KARŞILANDI: `screens.css`'e dokunmak gerekmez; `<p className="fx-sum">` → `<div className="fx-sum">` yeter. Ölçüm: `.fx-sum` yalnız `margin-top` verir (`screens.css:511`); `p` kenar boşluğu zaten sıfırlanır (`base.css` reset), `div`'inki de 0'dır; `.pn-body p + p` ve `p + .notice` (`screens.css:401-402`) eşleşmez, çünkü öğenin önündeki kardeş `div.eq`, arkasındaki `details`'tır ve notice kutunun içinde ilk çocuktur; `Stop` bir `span`'dır (`marks.tsx:51-58`). | KALAN: Filtre 2 C2, düzeltme öncesi/sonrası ekran görüntüsü
+- **K23D.1** KARŞILANDI: `screens.css`'e dokunmak gerekmez; `<p className="fx-sum">` → `<div className="fx-sum">` yeter. Ölçüm: `.fx-sum` yalnız `margin-top` verir (`screens.css:511`); `p` kenar boşluğu zaten sıfırlanır (`base.css` reset), `div`'inki de 0'dır; `.pn-body p + p` ve `p + .notice` (`screens.css:401-402`) eşleşmez, çünkü öğenin önündeki kardeş `div.eq`, arkasındaki `details`'tır ve notice kutunun içinde ilk çocuktur; `Stop` bir `span`'dır (`marks.tsx:51-58`). Ekran kanıtı (C2, 2026-12-22): geçersiz alanlı düzeltme formunun düzeltme öncesi ve sonrası görüntüleri TR ve EN'de bayt bayt aynıdır (SHA-256: `ac23d5-tr.png` `28af47f9…e91d91`, `ac23d5-en.png` `ca8bfbe4…561168`; `var/reports/23d/once/` ve `sonra/`).
 
 ## Plan (35 satır sınırı)
 1. **Dal:** `slice/23d-ui-notes`. Şema, migration, audit biçimi, `screens.css`: 0 diff.

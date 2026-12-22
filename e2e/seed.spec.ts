@@ -1,8 +1,8 @@
-import { test as setup } from "@playwright/test";
 import { E2E_DATABASE_URL, E2E_FINANCE, E2E_OPERATOR } from "../playwright.config";
 import { createDb } from "../src/db/client";
 import { seed } from "../src/db/seed";
 import { assertTestDatabaseName, truncateTestTables } from "../tests/db-guard";
+import { test as setup } from "./support/test";
 
 /**
  * The `chromium` project's starting state, rebuilt on every run whatever the `first-run` teardown

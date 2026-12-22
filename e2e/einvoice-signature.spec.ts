@@ -3,12 +3,12 @@
 // here on purpose, not read from the dictionary, so a changed sentence fails this spec.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, type Locator, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
 import { freshEttn, withKeys } from "../tests/fixtures/einvoice/keys";
 import { type SignOptions, signInPlace } from "../tests/fixtures/einvoice/signing/sign";
 import { openEnvelope, resetDocuments, setSignerId } from "./support/db";
+import { expect, type Locator, test } from "./support/test";
 import {
   expectStatus,
   login,

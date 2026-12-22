@@ -1,4 +1,3 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { sql } from "drizzle-orm";
 import { E2E_DATABASE_URL } from "../playwright.config";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
@@ -6,6 +5,7 @@ import { createDb } from "../src/db/client";
 import { seedFirstFinance } from "../src/db/seed-production";
 import { assertTestDatabaseName, truncateTestTables } from "../tests/db-guard";
 import { flattenDictionary } from "../tests/i18n-flatten";
+import { expect, type Locator, type Page, test } from "./support/test";
 import {
   announced,
   decide,

@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { E2E_OPERATOR } from "../playwright.config";
+import { expect, test } from "./support/test";
 import { login, tr } from "./support/ui";
 
 test("OPERATOR logs in via the real form, survives F5, and stays logged out after logout + F5", async ({
