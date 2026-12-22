@@ -1,0 +1,144 @@
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+// @ts-expect-error — plain .mjs script module, no declarations
+import { PRODUCTION_COMMIT, V2_COMMIT } from "../scripts/seal/names.mjs";
+// @ts-expect-error — plain .mjs script module, no declarations
+import { createRun } from "../scripts/seal/runbook.mjs";
+import { cleanScratch } from "./seal-fake-docker.ts";
+import { shellWorld } from "./seal-shell-world.ts";
+
+// Slice 24 C5: the engine that runs docs/RUNBOOK.md. A run is green only when every block had the
+// exit code it must have, nothing was refused, and nothing the map gives to the run was left out.
+
+const RUN = "a".repeat(40);
+const SERVER = "postgres://spendgate@127.0.0.1:15433";
+const values = {
+  ...{ PGPASSWORD: "p", PG_BASE_URL: SERVER, DATABASE_URL: `${SERVER}/spendgate` },
+  TEST_DATABASE_URL: `${SERVER}/spendgate_x_test`,
+};
+const kind = existsSync("/bin/zsh") ? "zsh" : "bash";
+
+const book = {
+  blocks: [
+    { id: "B1", text: "export X=bir &&\ntrue" },
+    { id: "B2", text: 'test "$X" = bir &&\necho "$X"' },
+    { id: "B3", text: "(exit 3)" },
+    { id: "B4", text: "docker system prune -f || true" },
+    { id: "B5", text: 'git checkout "$(cat hedef)"' },
+  ],
+  inline: [{ text: "echo <ad>" }, { text: "true x" }],
+  map: {
+    bloklar: { B1: ["T"], B2: ["T", "U"], B3: ["U"] },
+    komutlar: [
+      { komut: "echo <ad>", kosu: "T-ilk", deger: { "<ad>": "deger" } },
+      { komut: "true x", istisna: "x" },
+    ],
+  },
+};
+
+let w: ReturnType<typeof shellWorld>;
+let said: string[];
+let records: Record<string, string>;
+let committed: string[];
+let run: ReturnType<typeof createRun>;
+
+beforeEach(async () => {
+  w = shellWorld();
+  // A git that remembers what was checked out.
+  const at = join(w.home, "head");
+  writeFileSync(at, RUN);
+  const git = `#!/bin/sh
+if [ "$1" = checkout ]; then printf '%s' "$2" > '${at}'; else /bin/cat '${at}'; fi
+`;
+  writeFileSync(join(w.bin, "git"), git);
+  chmodSync(join(w.bin, "git"), 0o755);
+  mkdirSync(w.install(), { recursive: true });
+  await w.guard.snapshot();
+  said = [];
+  records = {};
+  committed = [];
+  run = createRun("T", {
+    ...{ guard: w.guard, book, values, shellValues: {}, commits: { run: null } },
+    say: (line: string) => said.push(line),
+    record: (file: string, text: string) => Object.assign(records, { [file]: text }),
+    assertCommitted: (folder: string) => committed.push(folder),
+  });
+});
+afterEach(cleanScratch);
+
+const section = (steps: () => Promise<unknown>) => run.section("deneme", steps, { kind });
+const layer = () => {
+  const file = join(w.root, "katman/etkin.yml");
+  return existsSync(file) ? readFileSync(file, "utf8") : null;
+};
+
+describe("one RUNBOOK run", () => {
+  it("runs the blocks in one shell, records each, and ends when all of them ran", async () => {
+    await section(async () => {
+      await run.block("B1");
+      expect((await run.block("B2")).stdout).toBe("bir\n");
+      expect((await run.inline("ilk"))["echo <ad>"].stdout).toBe("deger\n");
+    });
+    expect(() => run.finish()).not.toThrow();
+    expect(said).toEqual([
+      "OK T deneme: çıkış kodları 0 0 0",
+      "OK T: 2 blok ve 1 satır içi komut RUNBOOK'tan koştu",
+    ]);
+    expect(Object.keys(records)).toEqual(["T-01-B1", "T-02-B2", "T-03-satir-ilk"]);
+    expect(records["T-02-B2"]).toMatch(/echo "\$X"\n\nçıkış 0, beklenen 0, \d+ sn\nbir\n/);
+  });
+
+  it("fails when a block or an inline command of the map was not run", async () => {
+    await section(() => run.block("B1"));
+    expect(() => run.finish()).toThrow("T: koşulmadı: B2, echo <ad>");
+  });
+
+  it("wants the exact exit code, also where a failure is expected", async () => {
+    await section(() => run.block("B3", { code: 3 }));
+    await expect(section(() => run.block("B3"))).rejects.toThrow("çıkış 3, beklenen 0");
+    await expect(section(() => run.block("B1", { code: 1 }))).rejects.toThrow(
+      "çıkış 0, beklenen 1",
+    );
+  });
+
+  it("a refused command fails the section although the block went on", async () => {
+    await expect(section(() => run.block("B4"))).rejects.toThrow("blokta reddedilen komut");
+    expect(records["T-01-B4"]).toContain("reddedilen");
+    expect(said).toEqual([]);
+    expect(w.dockerLines()).toEqual([]);
+  });
+
+  it("knows only the RUNBOOK's own commands", async () => {
+    await expect(section(() => run.block("YOK"))).rejects.toThrow("RUNBOOK'ta blok yok: YOK");
+    await expect(section(() => run.inline("yok"))).rejects.toThrow("haritada komut yok");
+    book.inline.shift();
+    await expect(section(() => run.inline("ilk"))).rejects.toThrow("RUNBOOK'ta yok: echo <ad>");
+    book.inline.unshift({ text: "echo <ad>" });
+  });
+});
+
+it("between two runs the containers, networks and volumes go, the images stay", async () => {
+  expect(await w.guard.removeOwned({ keepImages: true })).toEqual([]);
+  const kinds = new Set(w.dockerLines().map((line) => line.split(" ").slice(0, 2).join(" ")));
+  expect([...kinds]).toEqual(["container rm", "network rm", "volume rm"]);
+});
+
+describe("the compose layer", () => {
+  it("follows every checkout, and the commit under test must be the committed one", async () => {
+    await run.followHead();
+    expect(layer()).toContain("spendgate-seal:v3");
+    expect(committed).toEqual([w.install()]);
+    for (const [commit, image] of [
+      [V2_COMMIT, "spendgate-seal:v2.0.0"],
+      [PRODUCTION_COMMIT, "spendgate-seal:cb167d7"],
+      ["c".repeat(40), null],
+    ] as const) {
+      writeFileSync(w.install("hedef"), commit);
+      await section(() => run.block("B5"));
+      if (image) expect(layer()).toContain(image);
+      else expect(layer()).toBeNull();
+    }
+    expect(committed).toHaveLength(1);
+  });
+});

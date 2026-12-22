@@ -7,6 +7,10 @@ import { fileURLToPath } from "node:url";
 /** The repository this script belongs to: only ever a `git clone` source. */
 export const REPO = realpathSync(fileURLToPath(new URL("../..", import.meta.url)));
 
+/** The tag v2.0.0, and the commit production has run since 2026-12-21. */
+export const V2_COMMIT = "565100de994d482b7b6dc5a829a92581dea1aa93";
+export const PRODUCTION_COMMIT = "cb167d725f2248bbd824bd0344a80e90702861b1";
+
 /** `npm run smoke` (the gates stage) uses its own project; the drill may only list what it left. */
 export const SMOKE_PROJECT = "spendgate-smoke";
 

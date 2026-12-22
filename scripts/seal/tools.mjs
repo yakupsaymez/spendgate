@@ -41,8 +41,11 @@ const isDirectory = (path) => lstatSync(path, { throwIfNoEntry: false })?.isDire
 function git([sub, ...rest], ctx) {
   const { cwd, places } = ctx;
   if (sub === "clone") {
+    if (cwd !== places.root) return false;
+    // RUNBOOK K2: a relative folder name; file:// copies objects, as a clone from a server does.
+    if (same(rest, `file://${REPO}`, "kurulum")) return isInside(places.root, places.install);
     const target = places.clones.find((clone) => clone === rest.at(-1));
-    const ok = target && isInside(places.root, target) && cwd === places.root;
+    const ok = target && isInside(places.root, target);
     return ok && same(rest, "--quiet", "--no-hardlinks", REPO, target);
   }
   // Everything else needs a real .git folder: without one git would look in the parent folders, and
@@ -100,7 +103,10 @@ function createdb(args) {
   return maintenance(args) && known && DB_NAME.test(args.at(-1));
 }
 
-const dropdb = (args) => args.length === 2 && maintenance(args) && DB_NAME.test(args[1]);
+function dropdb(args) {
+  const rest = args[0] === "--if-exists" ? args.slice(1) : args;
+  return rest.length === 2 && maintenance(rest) && DB_NAME.test(rest[1]);
+}
 
 function pgRestore(args, ctx) {
   const flags = args.slice(0, -1);
@@ -194,7 +200,9 @@ const OPTIONAL = {
   RESTORE_S3_BUCKET: /./,
   RESTORE_S3_ACCESS_KEY_ID: /./,
   RESTORE_S3_SECRET_ACCESS_KEY: /./,
-  RESTORE_OFFSITE_BACKUPS: /^backups\/ops$/,
+  /** ops' own folder, or an empty `mktemp -d` one of the RUNBOOK shell (names.mjs, temp). */
+  RESTORE_OFFSITE_BACKUPS: /^(backups\/ops|\/[^.]+\/spendgate-tatbikat\/gecici\/tmp\.\w+)$/,
+  FILE_STORAGE_DIR: /^var\/compose\/storage$/,
   GH_REPO: /^[\w.-]+\/[\w.-]+$/,
 };
 /** `<port>:<key>` of the running drill, for shim.mjs. */

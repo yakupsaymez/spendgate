@@ -45,7 +45,6 @@
   "knip": {
     "entry": [
       "scripts/smoke-offsite-client.mjs",
-      "scripts/seal/shell.mjs",
       "scripts/seal/shim.mjs"
     ],
     "project": [

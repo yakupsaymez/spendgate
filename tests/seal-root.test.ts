@@ -85,6 +85,22 @@ describe("deleting (approval item 5)", () => {
     expect(readdirSync(moved)).toContain("veri");
   });
 
+  it("between two RUNBOOK runs only the installation, its layer and the temporary folder go", () => {
+    expect(() => sealRoot.cleanInstall(home)).toThrow(/yok/);
+    sealRoot.prepareRoot(home);
+    for (const folder of ["kurulum/var", "katman", "gecici/tmp.x", "kaynak", "v3"]) {
+      mkdirSync(join(root, folder), { recursive: true });
+    }
+    writeFileSync(join(root, "kurulum/var/salt-okunur"), "x", { mode: 0o400 });
+    chmodSync(join(root, "kurulum/var"), 0o500);
+    sealRoot.cleanInstall(home);
+    expect(readdirSync(root).sort()).toEqual([".spendgate-seal", "kanit", "kaynak", "v3"]);
+    mkdirSync(join(root, "kurulum"));
+    rmSync(join(root, ".spendgate-seal"));
+    expect(() => sealRoot.cleanInstall(home)).toThrow(/işaret dosyası/);
+    expect(readdirSync(root)).toContain("kurulum");
+  });
+
   it("an absent root is not an error, and a file in its place is", () => {
     expect(() => sealRoot.cleanRoot(home)).not.toThrow();
     writeFileSync(root, "x");

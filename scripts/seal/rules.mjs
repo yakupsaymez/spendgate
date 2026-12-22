@@ -72,6 +72,7 @@ const PLAIN = [
   read("image inspect (production)", inspect("image", "{{.Id}}", PRODUCTION_IMAGES)),
 
   read("container inspect", inspect("container", STATE_FORMAT, SEAL_CONTAINERS)),
+  read("container image", inspect("container", "{{.Image}}", [`${PROJECT}-api-1`])),
   read("image inspect", inspect("image", "{{.Id}}", SEAL_IMAGES)),
   read("image inspect (runbook)", inspect("image", "{{.Id}} {{.RepoTags}}", SEAL_IMAGES), {
     many: true,

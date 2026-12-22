@@ -46,10 +46,13 @@ export function createInventory(docker) {
     return state;
   }
 
-  /** Removes the fixed names. An absent one is fine; one that cannot be removed is a problem. */
-  async function removeOwned() {
+  /**
+   * Removes the fixed names. An absent one is fine; one that cannot be removed is a problem.
+   * `keepImages`: between two RUNBOOK runs, so the next one need not build or load them again.
+   */
+  async function removeOwned({ keepImages = false } = {}) {
     const problems = [];
-    for (const [kind, names, flags] of OWNED) {
+    for (const [kind, names, flags] of OWNED.filter(([k]) => !(keepImages && k === "image"))) {
       for (const name of names) {
         const res = await docker([kind, "rm", ...flags, name], { check: false });
         if (res.code !== 0 && !missing(res, name)) {

@@ -148,15 +148,16 @@ export function createGuard({ env, runId }) {
   }
 
   /**
-   * One shell process in kurulum/ for a whole RUNBOOK section, without startup files. shell.mjs
-   * sends blocks on fd 3 and reads exit codes on fd 4; its own stdin is closed.
+   * One shell process for a whole RUNBOOK section, without startup files: in kurulum/, or in the
+   * root while there is no clone yet. shell.mjs sends blocks on fd 3 and reads exit codes on fd 4;
+   * its own stdin is closed.
    */
-  function shell(kind, args, given) {
+  function shell(kind, args, given, { fromRoot = false } = {}) {
     const { file, flags } = SHELLS[kind];
     const own = { HOME: places.shellHome, TMPDIR: places.temp, LANG: env.LANG ?? "" };
     return launch(file, [...flags, ...args], {
       env: { ...given, ...own },
-      cwd: places.install,
+      cwd: fromRoot ? places.root : places.install,
       stdio: ["ignore", "pipe", "pipe", "pipe", "pipe"],
     });
   }

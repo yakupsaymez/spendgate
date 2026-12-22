@@ -16,12 +16,12 @@ import {
   REPO,
   RUN_LABEL,
   V2,
+  V2_COMMIT,
   V2_IMAGE,
 } from "./names.mjs";
 import { assertPortsFree } from "./ports.mjs";
 import { STATE_FORMAT } from "./rules.mjs";
 
-const V2_COMMIT = "565100de994d482b7b6dc5a829a92581dea1aa93";
 /** The image that was loaded in experiment 1; the digest is the same in every docker store. */
 const V2_CONFIG = "391eaf76df5e76ea89955ba1076071f69581cfb1439fc9c348bca7b4b287e869";
 export const RESTORED = "spendgate_restore_drill";
@@ -63,6 +63,24 @@ export function createSteps(name, guard, archive, say) {
     const full = url(db).replace("@", `:${password}@`);
     return { ...toolValues(db, db), DATABASE_URL: full, TEST_DATABASE_URL: full };
   };
+
+  /** The running drill must be the committed one, or the report would name the wrong commit. */
+  function assertCommitted(clone) {
+    const files = ["../seal-drill.mjs", ...readdirSync(join(REPO, "scripts/seal"))];
+    const used = files.map((file) => join("scripts/seal", file));
+    used.push("docs/RUNBOOK.md", "docker-compose.seal.yml", "docker-compose.seal-v2.yml");
+    for (const path of used) {
+      const [mine, theirs] = [REPO, clone].map((root) => readFileSync(join(root, path)));
+      if (!mine.equals(theirs)) throw new Error(`commit'lenmemiş dosya: ${path}`);
+    }
+  }
+
+  /** Raw approval tokens of the archived backup, for the search at the end of the run. */
+  function collectTokens(bodies) {
+    const found = [...bodies.matchAll(/\/approve\/([\w-]+)/g)].map(([, token]) => token);
+    if (found.length !== 4) throw new Error(`${found.length} token, beklenen 4`);
+    guard.tokens.push(...found.filter((token) => !guard.tokens.includes(token)));
+  }
 
   const steps = {};
   /** A step that runs once, however many stages or steps ask for it. */
@@ -140,13 +158,7 @@ export function createSteps(name, guard, archive, say) {
     await tool("v3-clone", places.root, clone);
     const head = (await tool("v3-head", places.v3, ["git", "rev-parse", "HEAD"])).stdout.trim();
     say(`koşulan commit: ${head}`);
-    // The running drill must be the committed one, or the report would name the wrong commit.
-    const files = ["../seal-drill.mjs", ...readdirSync(join(REPO, "scripts/seal"))];
-    for (const file of files) {
-      const path = join("scripts/seal", file);
-      const [mine, theirs] = [REPO, places.v3].map((root) => readFileSync(join(root, path)));
-      if (!mine.equals(theirs)) throw new Error(`commit'lenmemiş betik: ${path}`);
-    }
+    assertCommitted(places.v3);
     await tool("v3-npm-ci", places.v3, ["npm", "ci"]);
   });
 
@@ -168,9 +180,7 @@ export function createSteps(name, guard, archive, say) {
     const restore = ["bash", "scripts/restore-drill.sh", "--from", backup];
     const { stdout } = await tool("v2-restore", places.v2, restore);
     pass("v2-restore", restoreProblems(stdout));
-    const bodies = (await query(RESTORED, "SELECT body FROM outbox_messages")) ?? "";
-    guard.tokens.push(...[...bodies.matchAll(/\/approve\/([\w-]+)/g)].map(([, token]) => token));
-    if (guard.tokens.length !== 4) throw new Error(`${guard.tokens.length} token, beklenen 4`);
+    collectTokens((await query(RESTORED, "SELECT body FROM outbox_messages")) ?? "");
   });
 
   /** The archived image under the drill's name; its config digest is the archive's (experiment 1). */
@@ -242,6 +252,7 @@ export function createSteps(name, guard, archive, say) {
   }
 
   return {
+    ...{ guard, password, record, assertCommitted, collectTokens },
     ...{ steps, places, say, tool, copyDatabase, v3Data, pass, together },
     ...{ startV2, v2State, stopV2, until },
     ...{ gateValues, watchSmoke: guard.watchSmoke },

@@ -9,9 +9,7 @@
 // Docker is reached only through scripts/seal/guard.mjs; the limits are in docs/discovery/slice-24.md.
 import { realpathSync, statSync } from "node:fs";
 import { runDrill } from "./seal/lifecycle.mjs";
-import { runStage, WRITTEN } from "./seal/stages.mjs";
-
-const STAGES = ["v2", "upgrade", "data", "gates", "v2-check", "runbook", "all"];
+import { runStage, STAGE_NAMES } from "./seal/stages.mjs";
 
 function parse(argv) {
   const options = { archive: null, stage: null, keep: false };
@@ -23,11 +21,10 @@ function parse(argv) {
   }
   const { stage, archive } = options;
   if (stage === "down") return options;
-  if (!STAGES.includes(stage)) throw new Error(`--stage ${STAGES.join("|")}|down`);
+  if (!STAGE_NAMES.includes(stage)) throw new Error(`--stage ${STAGE_NAMES.join("|")}|down`);
   if (!archive) throw new Error("--archive <klasör> gerekli");
   options.archive = realpathSync(archive);
   if (!statSync(options.archive).isDirectory()) throw new Error(`klasör değil: ${archive}`);
-  if (!WRITTEN.includes(stage)) throw new Error(`${stage} aşaması henüz yazılmadı`);
   return options;
 }
 

@@ -324,11 +324,15 @@ describe.concurrent("the command line", () => {
     ["an unknown stage", ["--stage", "x"]],
     ["an unknown argument", ["--stage", "down", "--force"]],
     ["a stage without the archive", ["--stage", "v2"]],
-    ["a stage that is not written yet", ["--archive", "/", "--stage", "runbook"]],
   ])("%s exits 2 without calling docker", async (_why, args) => {
     const w = world();
     expect((await w.script(args).done).code).toBe(2);
     expect(w.calls()).toEqual([]);
+  });
+
+  it("knows every stage of the plan", async () => {
+    const { output } = await world().script(["--stage", "x"]).done;
+    expect(output).toContain("--stage v2|upgrade|data|gates|v2-check|runbook|all|down");
   });
 
   it("--stage down cleans and compares, and creates no root", async () => {

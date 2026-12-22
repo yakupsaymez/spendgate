@@ -57,6 +57,11 @@ const ALLOWED: [id: string, write: boolean, args: string | string[]][] = [
     false,
     ["container", "inspect", "--format", rules.STATE_FORMAT, "spendgate-seal-v2"],
   ],
+  [
+    "container image",
+    false,
+    ["container", "inspect", "--format", "{{.Image}}", "spendgate-seal-api-1"],
+  ],
   ["image inspect", false, ["image", "inspect", ...ID, "spendgate-seal:v3"]],
   [
     "image inspect (runbook)",
@@ -168,6 +173,7 @@ const REFUSED: [why: string, args: string | string[]][] = [
   ["production connect", "network connect --alias pg spendgate-seal-int spendgate-postgres-1"],
   ["production environment", "container inspect --format {{.Config.Env}} spendgate-api-1"],
   ["production full inspect", "container inspect spendgate-api-1"],
+  ["production container's image", "container inspect --format {{.Image}} spendgate-api-1"],
   ["production image save", "image save --output /tmp/x.tar spendgate:2.0.0"],
   ["smoke name", "container rm --force --volumes spendgate-smoke-api-1"],
   ["livecheck name", "volume rm spendgate-livecheck_pgdata"],

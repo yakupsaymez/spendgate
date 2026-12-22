@@ -7,7 +7,15 @@
 // Limit: a tool named by absolute path and `> file` are the shell's own work and not caught here;
 // tests/runbook-coverage.test.ts refuses such a block.
 import { randomBytes } from "node:crypto";
-import { accessSync, chmodSync, constants, mkdirSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  chmodSync,
+  constants,
+  mkdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,10 +66,10 @@ done`;
 
 const quote = (text) => `'${text.replaceAll("'", `'\\''`)}'`;
 
-function script(folder, name, command) {
-  const file = join(folder, name);
-  writeFileSync(file, `#!/bin/sh\nexec ${command} "$@"\n`);
-  chmodSync(file, 0o755);
+/** `folder/name` leads to `file`; a link left by an earlier section is replaced. */
+function link(folder, name, file) {
+  rmSync(join(folder, name), { force: true });
+  symlinkSync(file, join(folder, name));
 }
 
 function systemTool(name) {
@@ -83,11 +91,15 @@ function writeTools({ root, shellHome, temp }) {
   }
   for (const name of PLAIN) {
     const file = systemTool(name);
-    if (file) script(folders.plain, name, file);
+    if (file) link(folders.plain, name, file);
   }
-  const shim = (name) => `${quote(process.execPath)} ${quote(SHIM)} ${name}`;
-  for (const name of GUARDED) script(guarded, name, shim(name));
-  script(folders.docker, "docker", shim("docker"));
+  // One script under every guarded name: it passes on the name it was called by.
+  const shim = join(root, "ara/shim");
+  const command = `${quote(process.execPath)} ${quote(SHIM)}`;
+  writeFileSync(shim, `#!/bin/sh\nexec ${command} "\${0##*/}" "$@"\n`);
+  chmodSync(shim, 0o755);
+  for (const name of GUARDED) link(guarded, name, shim);
+  link(folders.docker, "docker", shim);
   return { docker: folders.docker, path: [folders.docker, guarded, folders.plain].join(":") };
 }
 
@@ -159,7 +171,7 @@ function openSession(child, marker) {
  * `typed` holds the value of every name the block reads. A command the allow list turned down makes
  * run() throw, whatever exit code the block was expected to have. `codes` lists every block's code.
  */
-export async function openShell(guard, { kind = "zsh", values = {} } = {}) {
+export async function openShell(guard, { kind = "zsh", values = {}, fromRoot = false } = {}) {
   const { places } = guard;
   const { docker, path } = writeTools(places);
   const token = randomBytes(24).toString("hex");
@@ -195,7 +207,8 @@ export async function openShell(guard, { kind = "zsh", values = {} } = {}) {
   const bridge = `${server.address().port}:${token}`;
   const marker = `\n--${randomBytes(12).toString("hex")}--\n`;
   const given = { ...PORTS, PATH: path, [BRIDGE]: bridge };
-  const session = openSession(guard.shell(kind, [DRIVER, kind, marker], given), marker);
+  const child = guard.shell(kind, [DRIVER, kind, marker], given, { fromRoot });
+  const session = openSession(child, marker);
   const close = async () => {
     await session.end();
     await new Promise((done) => server.close(done));

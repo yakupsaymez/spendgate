@@ -78,6 +78,18 @@ export function cleanRoot(home) {
   }
 }
 
+/** Empties the place of the RUNBOOK's installation, its layer and the shell's temporary folder. */
+export function cleanInstall(home) {
+  const places = placesOf(home);
+  const problem = lstat(places.root) ? rootProblem(places) : `${places.root} yok`;
+  if (problem) throw new Error(`${problem}; hiçbir şey silinmedi`);
+  for (const path of [places.install, dirname(places.layer), places.temp]) {
+    if (!lstat(path)) continue;
+    makeWritable(path);
+    rmSync(path, { recursive: true });
+  }
+}
+
 /** The compose stack may read only the placeholder .env this run wrote. */
 export function assertSealEnv(file, runId) {
   if (!lstat(file)?.isFile()) throw new Error(`${file}: bu koşunun yer tutucu dosyası değil`);

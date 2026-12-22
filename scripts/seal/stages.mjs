@@ -2,6 +2,10 @@
 // built is in steps.mjs, how an output is read in judge.mjs.
 import { verifyArchive } from "./archive.mjs";
 import { e2eProblems, gateSummary, refusalProblems, v2CheckProblems } from "./judge.mjs";
+import { createRun, githubRepository, readBook } from "./runbook.mjs";
+import { runK } from "./runbook-install.mjs";
+import { runA, runB } from "./runbook-upgrade.mjs";
+import { createStack } from "./stack.mjs";
 import { createSteps, RESTORED, UPGRADED } from "./steps.mjs";
 
 /** AC24.1 step 1 and AC24.5: the backup restores, and the archived image opens it. */
@@ -75,8 +79,29 @@ async function v2Check(run) {
   run.say(`OK AC24.5 v2 check: ${gateSummary(text)}`);
 }
 
-const STAGES = { v2, upgrade, data, gates, "v2-check": v2Check };
-export const WRITTEN = Object.keys(STAGES);
+/** AC24.5 and AC24.6: docs/RUNBOOK.md as written, from three starting points, one after the other. */
+async function runbook(run) {
+  await run.steps.source();
+  const book = readBook();
+  const stack = createStack(run, book.text, process.env.HOME);
+  const commits = { run: null };
+  const shellValues = { GH_REPO: githubRepository() };
+  const context = { ...run, book, commits, values: stack.values, shellValues };
+  for (const [name, start] of Object.entries({ K: runK, A: runA, B: runB })) {
+    await stack.clear();
+    await start(createRun(name, context), stack, context);
+    run.say(`OK AC24.6 RUNBOOK ${name} koşusu, commit ${commits.run}`);
+  }
+  await stack.clear();
+}
+
+/** Everything the seal needs, in the order of the plan; shared steps run once. */
+async function all(run) {
+  for (const stage of [v2, upgrade, data, gates, v2Check, runbook]) await stage(run);
+}
+
+const STAGES = { v2, upgrade, data, gates, "v2-check": v2Check, runbook, all };
+export const STAGE_NAMES = Object.keys(STAGES);
 
 /** One stage; the original archive is verified again at the end, also after a failure. */
 export async function runStage(name, guard, archive, say) {

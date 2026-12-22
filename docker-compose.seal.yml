@@ -1,0 +1,44 @@
+# Slice 24 (AC24.5, AC24.6): the seal drill's layer over docker-compose.yml, for production's commit
+# cb167d7 and for v3. Never started by hand: scripts/seal/layers.mjs copies it into the drill root
+# with SEAL_TAG filled in, and every compose call goes through scripts/seal/guard.mjs.
+services:
+  migrate:
+    image: spendgate-seal:${SEAL_TAG:-v3}
+
+  api:
+    image: spendgate-seal:${SEAL_TAG:-v3}
+
+  seed:
+    image: spendgate-seal:${SEAL_TAG:-v3}
+
+  ops:
+    image: spendgate-seal-ops:${SEAL_TAG:-v3}
+
+  # Production may hold 80 and 443, and the drill opens nothing beyond loopback.
+  proxy:
+    ports: !override
+      - "127.0.0.1:10080:80"
+      - "127.0.0.1:10443:443"
+
+  # The off-site store of the K run; placeholders and digests are those of docker-compose.smoke.yml.
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:3614fc2e165a6ac257b6481a0ce244522e3caeff331dae97ce80620cf1720486
+    profiles: ["setup"]
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: smoke-root
+      MINIO_ROOT_PASSWORD: smoke-root-placeholder
+    ports:
+      - "127.0.0.1:19000:9000"
+    tmpfs:
+      - /data:uid=65532,gid=65532
+    restart: "no"
+
+  mc:
+    image: cgr.dev/chainguard/minio-client@sha256:691a77d4c8d07b48e5a3a7c5b0fb33345ac405c5dfc925ba2daeb6b55f117fc9
+    profiles: ["setup"]
+    environment:
+      MC_HOST_local: http://smoke-root:smoke-root-placeholder@minio:9000
+    volumes:
+      - ./scripts/minio:/policies:ro
+    restart: "no"

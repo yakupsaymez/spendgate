@@ -44,6 +44,7 @@ const say = ([tool, args, cwd]: Case) => `${tool} ${args.join(" ")} (${cwd.repla
 
 const ALLOWED: Case[] = [
   ["git", ["clone", "--quiet", "--no-hardlinks", names.REPO, v3], root],
+  ["git", ["clone", `file://${names.REPO}`, "kurulum"], root], // RUNBOOK K2
   ["git", ["checkout", "--quiet", "v2.0.0"], v2],
   ["git", ["checkout", SHA], install],
   ["git", ["switch", "main"], install],
@@ -61,6 +62,7 @@ const ALLOWED: Case[] = [
   ["createdb", [`--maintenance-db=${ADMIN}`, "spendgate_geri"], install],
   ["createdb", [`--maintenance-db=${ADMIN}`, "--template=spendgate_seal_up", "spendgate_x"], v3],
   ["dropdb", [`--maintenance-db=${ADMIN}`, "spendgate_restore_drill"], install],
+  ["dropdb", ["--if-exists", `--maintenance-db=${ADMIN}`, "spendgate_geri"], install],
   [
     "pg_restore",
     ["--no-owner", "--no-acl", "--exit-on-error", `--dbname=${DB}`, "backups/x/db.dump"],
@@ -106,6 +108,12 @@ const REFUSED: Case[] = [
   ["git", ["clone", "--quiet", "--no-hardlinks", names.REPO, "/tmp/x"], root],
   ["git", ["clone", "--quiet", "--no-hardlinks", names.REPO, `${v3}/../../x`], root],
   ["git", ["clone", "--upload-pack=x", names.REPO, v3], root],
+  ["git", ["clone", "https://example.com/x.git", "kurulum"], root],
+  ["git", ["clone", `file://${names.REPO}`, "baska"], root],
+  ["git", ["clone", `file://${names.REPO}`, "kurulum"], install],
+  ["dropdb", ["--if-exists", `--maintenance-db=${PRODUCTION}`, "spendgate_geri"], install],
+  ["dropdb", ["--if-exists", `--maintenance-db=${ADMIN}`, "spendgate"], install],
+  ["dropdb", ["--if-exists", "spendgate_geri"], install],
   // PostgreSQL: any server that is not the drill's
   ["psql", [PRODUCTION, ...SQL, "-c", "SELECT 1"], v3],
   ["psql", ["postgres://localhost:5432/spendgate_dev", ...SQL, "-c", "SELECT 1"], v3],
@@ -246,6 +254,19 @@ describe("seal drill: the tools' environment", () => {
     const at = (url: string) => () => tools.toolEnv(base, { ...values, RESTORE_S3_ENDPOINT: url });
     expect(at("http://127.0.0.1:19000")).not.toThrow();
     expect(at("https://s3.example.com")).toThrow(/RESTORE_S3_ENDPOINT/);
+  });
+
+  it.each([
+    ["FILE_STORAGE_DIR", "var/compose/storage", ["/app/var/storage", "../var/compose/storage"]],
+    [
+      "RESTORE_OFFSITE_BACKUPS",
+      `${places.temp}/tmp.Ab12Cd34`,
+      ["/tmp/x", `${places.temp}/../x`, `${places.temp}/tmp.a/../..`],
+    ],
+  ])("%s names the drill's own folder only", (name, good, bad) => {
+    const at = (value: string) => () => tools.toolEnv(base, { ...values, [name]: value });
+    expect(at(good)).not.toThrow();
+    for (const value of bad) expect(at(value), value).toThrow(name);
   });
 });
 
