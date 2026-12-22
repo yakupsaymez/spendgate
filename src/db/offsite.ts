@@ -101,6 +101,19 @@ export async function decryptBackup(
     if (listed.status !== 0 || names.join("\n") !== [...BACKUP_FILES].sort().join("\n")) {
       throw new Error("decrypt: the container does not hold exactly the five backup files");
     }
+    // AC23C.5: five plain files (`-`); a link (`l`, `h`) with a right name would point outside of it.
+    const verbose = spawnSync("tar", ["-tvf", plain], {
+      encoding: "utf8",
+      env: { ...process.env, LC_ALL: "C" },
+    });
+    const types = verbose.stdout.split("\n").filter(Boolean);
+    if (
+      verbose.status !== 0 ||
+      types.length !== BACKUP_FILES.length ||
+      !types.every((l) => l.startsWith("-"))
+    ) {
+      throw new Error("decrypt: the container holds an entry that is not a plain file");
+    }
     const out = join(work, "out");
     await mkdir(out);
     await waitExit(spawn("tar", ["-xf", plain, "-C", out]), "tar -x");

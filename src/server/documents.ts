@@ -21,8 +21,10 @@ import { persistExtraction } from "./document-store";
 import { fileHolder } from "./duplicate-key";
 import { extractEinvoice } from "./einvoice/extract";
 import { judgeEinvoiceSignature, persistEinvoice } from "./einvoice/persist";
+import type { XmlRejectReason } from "./einvoice/safe-parse";
 import type { TrustStore } from "./einvoice/signature/chain";
 import type { ExtractionRequest, ExtractionResult, LLMExtractorPort } from "./llm/extractor";
+import { log } from "./log";
 import type { Auth, Env } from "./session";
 import { inspectUpload } from "./upload-intake";
 
@@ -38,6 +40,10 @@ const uploadLimit = bodyLimit({
 });
 
 const XML: UploadMime = "application/xml";
+
+/** AC23C.7: the fixed reason name only; never the file name, the content or a raw XML value (R2). */
+const logRejectedXml = (requestId: string, status: 413 | 415, reason: XmlRejectReason) =>
+  log("warn", "einvoice.rejected", { requestId, status, reason });
 
 /**
  * `companyTaxId` (ADR-0010 §6, AC15.10): the recipient every e-Fatura must name; unset in dev/test.
@@ -99,11 +105,15 @@ export function documentRoutes(
           const { departmentId, file } = c.req.valid("form");
           // AC9.2: size and magic bytes first; nothing below runs for a refused file.
           const intake = await inspectUpload(file);
-          if (!intake.ok)
+          if (!intake.ok) {
+            if (intake.status === 413 && intake.xmlReason)
+              logRejectedXml(c.get("requestId"), intake.status, intake.xmlReason);
             return c.json({ error: intake.error satisfies ApiErrorCode }, intake.status);
+          }
           // ADR-0010 §5: XML is parsed before any lookup, write or stored file; a reject is final.
           const xml = intake.file.mime === XML ? extractEinvoice(intake.bytes, companyTaxId) : null;
           if (xml?.kind === "REJECTED") {
+            logRejectedXml(c.get("requestId"), xml.status, xml.reason);
             const error = xml.status === 413 ? "FILE_TOO_LARGE" : "UNSUPPORTED_FILE_TYPE";
             return c.json({ error: error satisfies ApiErrorCode }, xml.status);
           }

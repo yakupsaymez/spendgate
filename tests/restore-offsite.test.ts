@@ -18,6 +18,7 @@ import { join, resolve } from "node:path";
 import { generateX25519Identity, identityToRecipient } from "age-encryption";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BACKUP_FILES, encryptBackup } from "../src/db/offsite";
+import { LINKED_BODY, REFUSED, sealedTar } from "./tar-fixture";
 
 // B4, C5 open item: the machine-loss path. A read-only key downloads one version, the bytes are
 // checked against the server-written sha256 and against the one OFFSITE-SHA256SUMS line of their
@@ -30,7 +31,8 @@ describe("scripts/restore-offsite.sh (B4)", () => {
   let work = "";
   let identityFile = "";
   let shimDir = "";
-  let container = Buffer.alloc(0);
+  let recipient = "";
+  let container: Buffer = Buffer.alloc(0);
   let n = 0;
   // Review 3 (D3): two object names live in the bucket; every request path is recorded.
   const KEYS = ["spendgate/backup.tar.age", "livecheck/backup.tar.age"];
@@ -68,7 +70,8 @@ describe("scripts/restore-offsite.sh (B4)", () => {
       (f) => `${sha256(readFileSync(join(plain, f)))}  ${f}\n`,
     );
     writeFileSync(join(plain, "SHA256SUMS"), sums.join(""));
-    await encryptBackup(plain, await identityToRecipient(identity), join(work, "c.age"));
+    recipient = await identityToRecipient(identity);
+    await encryptBackup(plain, recipient, join(work, "c.age"));
     container = readFileSync(join(work, "c.age"));
     // Stock `age` is not on this machine or in CI; a stand-in with the same -d -i -o interface.
     shimDir = join(work, "bin");
@@ -178,6 +181,33 @@ describe("scripts/restore-offsite.sh (B4)", () => {
     expect(res.status, text).toBe(0);
     expect(text).toContain("no local OFFSITE-SHA256SUMS");
     expect(existsSync(join(out, STAMP, "manifest.json"))).toBe(true);
+  });
+
+  // AC23C.5 (#130): the same containers as tests/backup-container.test.ts, through the script.
+  async function runWith(other: Buffer) {
+    const original = container;
+    container = other;
+    try {
+      return await run(null);
+    } finally {
+      container = original;
+    }
+  }
+
+  it("opens a container of exactly five plain files (AC23C.5)", async () => {
+    const { res, out, text } = await runWith(await sealedTar(recipient));
+    expect(res.status, text).toBe(0);
+    expect(readdirSync(join(out, STAMP)).sort()).toEqual([...BACKUP_FILES].sort());
+  });
+
+  it.each(REFUSED)("refuses %s and unpacks nothing (AC23C.5)", async (_name, message, entries) => {
+    const outside = join(work, "outside.txt");
+    writeFileSync(outside, LINKED_BODY);
+    const { res, out, text } = await runWith(await sealedTar(recipient, entries(outside)));
+    expect(res.status, text).toBe(1);
+    expect(text).toMatch(message);
+    // Only the downloaded ciphertext stays: no output folder and no partial one.
+    expect(readdirSync(out)).toEqual([`${STAMP}.tar.age`]);
   });
 
   it("fails with no plain output when the stamp has no line", async () => {

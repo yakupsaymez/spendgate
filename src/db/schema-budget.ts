@@ -104,6 +104,8 @@ export const approvalTokens = pgTable(
     uniqueIndex("approval_tokens_usable_role_idx")
       .on(t.reservationId, t.approverRole)
       .where(sql`${t.consumedAt} IS NULL`),
+    // AC23C.2 (#92): the partial index above does not serve reads that include consumed tokens.
+    index("approval_tokens_reservation_idx").on(t.reservationId),
     check("approval_tokens_role_known", sql`${t.approverRole} IN ('PRIMARY', 'BACKUP')`),
   ],
 );
@@ -144,7 +146,7 @@ export const outboxMessages = pgTable(
   ],
 );
 
-/** L1: append-only; UPDATE/DELETE are rejected by a DB trigger (see drizzle/0003). */
+/** L1: append-only; DB triggers reject UPDATE/DELETE (drizzle/0003) and TRUNCATE (drizzle/0031). */
 export const ledgerEntries = pgTable(
   "ledger_entries",
   {

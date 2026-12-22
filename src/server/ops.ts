@@ -56,7 +56,10 @@ export function healthDetail(env: AppEnv): HealthDetail {
   };
 }
 
-/** E3, B11: from ops' run.json; a missing, unreadable or corrupt file is "unknown". */
+/**
+ * E3, B11: from ops' run.json; "unknown" when it is missing, unreadable, not JSON or has no known
+ * `offsite`. A record corrupt in another way can still show its last written value (X3, #158).
+ */
 async function offsiteState(dir: string | null): Promise<string> {
   if (!dir) return "unknown";
   try {

@@ -63,9 +63,10 @@ export const adminEvent = pgEnum("admin_event", ADMIN_EVENTS);
 export const adminSubjectKind = pgEnum("admin_subject_kind", ADMIN_SUBJECT_KINDS);
 
 /**
- * ADR-0012 §1: append-only trail of user and department administration (UPDATE/DELETE rejected by
- * the `admin_events_append_only` trigger). `before`/`after` hold only the snapshot shapes of
- * `src/contracts/admin.ts`, never password material (§5).
+ * ADR-0012 §1: append-only trail of user and department administration (the triggers
+ * `admin_events_append_only` and `admin_events_no_truncate` reject UPDATE/DELETE and TRUNCATE).
+ * `before`/`after` hold only the snapshot shapes of `src/contracts/admin.ts`, never password
+ * material (§5).
  */
 export const adminEvents = pgTable(
   "admin_events",

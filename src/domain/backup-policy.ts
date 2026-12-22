@@ -7,7 +7,7 @@ const HOUR_MS = 3_600_000;
 /** A last success older than this is caught up at once (start-up after sleep or downtime). */
 const CATCH_UP_AFTER_MS = 24 * HOUR_MS;
 /** A failed catch-up is retried after this long, never on every 60 s tour. */
-const RETRY_AFTER_MS = HOUR_MS;
+export const RETRY_AFTER_MS = HOUR_MS;
 /** B6: a recorded time more than this ahead of `now` (the clock stepped back) is not trusted. */
 export const FUTURE_TOLERANCE_MS = MINUTE_MS;
 

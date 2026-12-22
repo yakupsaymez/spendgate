@@ -6,7 +6,8 @@ import type { StoredFile } from "./document-store";
 
 export type Intake =
   | { ok: true; bytes: Uint8Array; file: StoredFile }
-  | { ok: false; status: 413; error: "FILE_TOO_LARGE" }
+  /** `xmlReason` (AC23C.7): set only when the refused file is an XML candidate. */
+  | { ok: false; status: 413; error: "FILE_TOO_LARGE"; xmlReason?: "TOO_LARGE" }
   | { ok: false; status: 415; error: "UNSUPPORTED_FILE_TYPE" };
 
 const TOO_LARGE = { ok: false, status: 413, error: "FILE_TOO_LARGE" } as const;
@@ -26,7 +27,9 @@ export async function inspectUpload(upload: File): Promise<Intake> {
   const mime =
     bytes.length === 0 ? null : (sniffUploadMime(bytes) ?? (isXmlCandidate(bytes) ? XML : null));
   if (mime === null) return UNSUPPORTED;
-  if (bytes.length > MAX_BYTES_BY_MIME[mime]) return TOO_LARGE;
+  if (bytes.length > MAX_BYTES_BY_MIME[mime]) {
+    return mime === XML ? { ...TOO_LARGE, xmlReason: "TOO_LARGE" } : TOO_LARGE;
+  }
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   return {
     ok: true,

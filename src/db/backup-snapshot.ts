@@ -36,7 +36,7 @@ export type BackupHooks = {
   afterSnapshot?: (pid: number) => Promise<void>;
 };
 
-/** ADR-0007 §2: what a restorable dump must carry. */
+/** ADR-0007 §9: what a restorable dump must carry. */
 const REQUIRED_TOC = [
   "SCHEMA - drizzle",
   "TABLE drizzle __drizzle_migrations",
@@ -44,6 +44,9 @@ const REQUIRED_TOC = [
   "TRIGGER public ledger_entries ledger_entries_append_only",
   "TRIGGER public audit_events audit_events_append_only",
   "TRIGGER public admin_events admin_events_append_only",
+  "TRIGGER public ledger_entries ledger_entries_no_truncate",
+  "TRIGGER public audit_events audit_events_no_truncate",
+  "TRIGGER public admin_events admin_events_no_truncate",
   "FUNCTION public reject_append_only_mutation",
 ];
 

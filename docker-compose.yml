@@ -76,6 +76,8 @@ services:
       MONITOR_STATE_DIR: /app/var/monitor
       # "true" only behind the `tls` proxy: the rightmost X-Forwarded-For counts (ADR-0014 §4).
       TRUST_PROXY: ${SPENDGATE_TRUST_PROXY:-false}
+      # AC23C.6: with a host set, the API refuses to start unless TRUST_PROXY is "true".
+      SPENDGATE_TLS_HOST: ${SPENDGATE_TLS_HOST:-}
       WORKER_ENABLED: "true"
       # ADR-0002 §8: production always uses the real adapter; the API refuses to start without these.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

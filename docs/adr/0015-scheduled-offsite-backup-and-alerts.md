@@ -1,6 +1,7 @@
 # ADR 0015 — Zamanlanmış, Şifreli, Makine Dışı Yedek ve Uyarılar
 
 - Durum: Accepted
+- Durum: Kısmen değiştirildi (ADR-0019 §1, §2)
 - Tarih: 2026-12-17
 - Kabul: 2026-12-19, ürün sahibi (`docs/discovery/slice-22.md`: plan rev. 2 ve ekleri E1–E5, "Kapanış kuralları", "C5b — durum", "C5b — düzeltme", "C6b — durum", "C9 — durum"). Varsayılan yığında alınacak kanıtlar merge sonrasıdır (#131).
 

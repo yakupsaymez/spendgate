@@ -3,10 +3,10 @@
 // The LLM adapter is never involved (AC15.1).
 import { type Mapped, mapInvoice } from "./map";
 import { ParseFail, type ParseFailure } from "./reader";
-import { safeParseXml } from "./safe-parse";
+import { safeParseXml, type XmlRejectReason } from "./safe-parse";
 
 export type EinvoiceOutcome =
-  | { kind: "REJECTED"; status: 413 | 415; reason: string }
+  | { kind: "REJECTED"; status: 413 | 415; reason: XmlRejectReason }
   | { kind: "PARSE_FAILED"; failure: ParseFailure }
   | ({ kind: "MAPPED" } & Mapped);
 

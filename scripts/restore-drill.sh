@@ -259,6 +259,9 @@ USD_ID="$(q "$DST_URL" "SELECT id FROM documents WHERE status = 'QUARANTINED' AN
   expect_rejected "DELETE FROM audit_events" "DELETE FROM audit_events" "audit_events is append-only"
   expect_rejected "UPDATE admin_events" "UPDATE admin_events SET event = event" "admin_events is append-only"
   expect_rejected "DELETE FROM admin_events" "DELETE FROM admin_events" "admin_events is append-only"
+  for table in ledger_entries audit_events admin_events; do
+    expect_rejected "TRUNCATE $table" "TRUNCATE $table" "$table is append-only: TRUNCATE"
+  done
   expect_rejected "USD document promoted to EXTRACTED" \
     "UPDATE documents SET status = 'EXTRACTED', quarantine_reason = NULL WHERE id = '$USD_ID'" \
     "documents_passed_currency_try"

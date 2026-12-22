@@ -378,7 +378,7 @@ Keşif ön koşulu:
 - **AC23C.4** (#125) Given gelecekte tarihli `runningSince`, When izleme turu çalışır, Then değer `lastSuccessAt` gibi tolerans dışında güvenilmez ve `stale_backup` bastırılmaz.
 - **AC23C.5** (#130) Given beş addan birini taşıyan sembolik ya da sabit bağlantı girdili yedek kabı, When `scripts/restore-offsite.sh` ya da `decryptBackup` kabı denetler, Then kap açılmadan reddedilir; yalnız düz dosya girdileri kabul edilir. Fazla girdi, `../` içeren ad ve sembolik/sabit bağlantı girdisi için testler `restore-offsite.sh` ve `decryptBackup` yollarının ikisinde de vardır.
 - **AC23C.6** (#108) Given `SPENDGATE_TLS_HOST` verilmiş kurulum, When K23C.1'de seçilen yol uygulanır, Then `SPENDGATE_TRUST_PROXY` `true` değilken bütün istemciler tek rate-limit kovasına düşmez: kurulum ya açılmaz ya da vekil güveni profilden gelir.
-- **AC23C.7** (#73) Given güvenli ayrıştırıcının 413 ya da 415 ile reddettiği XML, When yükleme reddedilir, Then red sebebi (`DOCTYPE`, `TOO_MANY_NODES` …) yapılandırılmış logda istek kimliğiyle yazılır; satır üretilmez (ADR-0010 §5); log ne dosya içeriğini ne dosya adını taşır (R2).
+- **AC23C.7** (#73) Given 5 MiB sınırını aştığı için yükleme denetiminin (`src/server/upload-intake.ts`) ayrıştırmadan önce 413 ile reddettiği ya da güvenli ayrıştırıcının 415 ile reddettiği XML, When yükleme reddedilir, Then red sebebi (413'te `TOO_LARGE`; 415'te `DOCTYPE`, `TOO_MANY_NODES` …) yapılandırılmış logda istek kimliğiyle yazılır; 10 MiB üstü dosya türü okunmadan reddedilir ve sebebi loglanmaz (ADR-0019 §4); satır üretilmez (ADR-0010 §5); log ne dosya içeriğini ne dosya adını taşır (R2).
 
 ## Dilim 23D — Arayüz Düzeltmeleri
 

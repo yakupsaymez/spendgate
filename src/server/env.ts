@@ -74,6 +74,8 @@ const schema = z.object({
   ),
   APP_ORIGIN: z.preprocess(blankToUndefined, origin.optional()),
   TRUST_PROXY: z.preprocess(blankToUndefined, z.enum(["true", "false"]).default("false")),
+  // AC23C.6: the `tls` proxy's host (docker-compose.yml); read only for refuseUntrustedTlsProxy.
+  SPENDGATE_TLS_HOST: optional,
   SMTP_HOST: optional,
   SMTP_PORT: port,
   SMTP_USER: optional,
@@ -150,6 +152,15 @@ function refusePlaintextWithCredentials(e: Parsed): void {
   }
 }
 
+/** AC23C.6 (#108): behind an untrusted proxy all clients would share one rate-limit bucket. */
+function refuseUntrustedTlsProxy(e: Parsed): void {
+  if (e.SPENDGATE_TLS_HOST && e.TRUST_PROXY !== "true") {
+    throw new Error(
+      "invalid environment: SPENDGATE_TLS_HOST is set: SPENDGATE_TRUST_PROXY=true is required in .env (the API reads it as TRUST_PROXY)",
+    );
+  }
+}
+
 export function loadEnv(raw: Record<string, string | undefined>): AppEnv {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -158,6 +169,7 @@ export function loadEnv(raw: Record<string, string | undefined>): AppEnv {
   }
   const e = parsed.data;
   refusePlaintextWithCredentials(e);
+  refuseUntrustedTlsProxy(e);
   const production = e.NODE_ENV === "production";
   const base = {
     nodeEnv: e.NODE_ENV,
