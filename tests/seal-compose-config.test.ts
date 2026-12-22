@@ -312,6 +312,23 @@ describe("seal drill: compose config", () => {
     rmSync(at("backups/ops"));
   });
 
+  it.each([
+    ["BACKUP_S3_ENDPOINT", ["", null, "http://minio:9000"], "https://s3.gizli.example"],
+    ["HEARTBEAT_URL", ["", null], "https://hc.gizli.example/ping"],
+    ["ALERT_SMTP_HOST", ["", null, "mailpit"], "smtp.gizli.example"],
+  ])("%s may only stay inside the drill, and the message hides the value", (name, ok, bad) => {
+    const set = (environment: unknown) =>
+      check((c) => {
+        c.services.ops.environment = environment;
+      });
+    for (const value of ok) expect(set({ [name]: value })).not.toThrow();
+    for (const value of [bad, `${ok.at(-1)} `, 1]) {
+      expect(set({ [name]: value })).toThrow(`ops: ortam ${name} tatbikatın dışına çıkıyor`);
+    }
+    expect(set({ [name]: bad })).not.toThrow(/gizli/);
+    expect(set([`${name}=${bad}`])).toThrow(/ops: ortam okunamadı/);
+  });
+
   it("refuses output that is not a compose project", () => {
     for (const bad of [null, [], {}, { name: "spendgate-seal" }]) {
       expect(() => composeConfig.assertComposeConfig(bad, places)).toThrow();

@@ -46,6 +46,21 @@ function vitestCounts(output) {
   return all("Test Files").map((files, i) => ({ files, tests: tests[i] }));
 }
 
+const playwrightPassed = (output) => /^ +(\d+) passed \(/m.exec(output)?.[1];
+
+/** AC24.3: something ran, and nothing failed or was flaky (the exit code is checked before). */
+export function e2eProblems(output) {
+  const bad = /^ +\d+ (failed|flaky|interrupted|did not run)/m.exec(output)?.[0].trim();
+  return [...(playwrightPassed(output) ? [] : ["geçen test sayısı yok"]), ...(bad ? [bad] : [])];
+}
+
+/** One line of counts for the report. */
+export function gateSummary(output) {
+  const runs = vitestCounts(output).map(({ files, tests }) => `dosya ${files}, test ${tests}`);
+  const e2e = playwrightPassed(output);
+  return [...runs, ...(e2e ? [`Playwright ${e2e} passed`] : [])].join(" + ") || "sayı yok";
+}
+
 /** AC24.5: v2.0.0's `check` is green with exactly the counts of experiment 2. */
 export function v2CheckProblems(output) {
   const [suite, replay] = vitestCounts(output);

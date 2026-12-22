@@ -69,6 +69,16 @@ describe("AC24.1, AC24.5: what the tools printed", () => {
     expect(judge.v2CheckProblems(check("463 passed | 2 skipped"))).toHaveLength(1);
     expect(judge.v2CheckProblems("")).toHaveLength(3);
   });
+
+  it("E2E must have run and must not have failed, flaky or unrun tests", () => {
+    const output = "  2 skipped\n  61 passed (1.2m)\n";
+    expect(judge.e2eProblems(output)).toEqual([]);
+    expect(judge.gateSummary(output)).toBe("Playwright 61 passed");
+    expect(judge.e2eProblems("")).toHaveLength(1);
+    for (const bad of ["1 failed", "1 flaky", "3 did not run"]) {
+      expect(judge.e2eProblems(`  ${bad}\n${output}`)).toEqual([bad]);
+    }
+  });
 });
 
 describe("the archive (G24.1)", () => {

@@ -65,12 +65,29 @@ function buildProblems(name, service, places) {
   return out.map((problem) => `derleme: ${problem}`);
 }
 
+/** Settings that would send something out of the drill: empty, or the drill's own container. */
+const INSIDE = {
+  BACKUP_S3_ENDPOINT: ["", "http://minio:9000"],
+  HEARTBEAT_URL: [""],
+  ALERT_SMTP_HOST: ["", "mailpit"],
+};
+
+/** Names only: a value may be a secret (HEARTBEAT_URL is one). */
+function environmentProblems(environment) {
+  if (environment === undefined || environment === null) return [];
+  if (typeof environment !== "object" || Array.isArray(environment)) return ["ortam okunamadı"];
+  return Object.entries(INSIDE)
+    .filter(([name, allowed]) => !allowed.includes(environment[name] ?? ""))
+    .map(([name]) => `ortam ${name} tatbikatın dışına çıkıyor`);
+}
+
 function serviceProblems(name, service, places) {
   if (!Object.hasOwn(SERVICES, name)) return ["servis tabloda yok"];
   const { images, ports } = SERVICES[name];
   const out = unknown(service, SERVICE_KEYS).map((key) => `izinsiz ayar ${key}`);
   if (!images.includes(service.image)) out.push(`imaj tabloda yok: ${service.image ?? "(adsız)"}`);
   if (service.build) out.push(...buildProblems(name, service, places));
+  out.push(...environmentProblems(service.environment));
   for (const key of unknown(service.networks, ["default"])) out.push(`ağ ${key}`);
   for (const entry of service.ports ?? []) out.push(...portProblems(entry, ports));
   for (const entry of service.volumes ?? []) out.push(...mountProblems(entry, places));
