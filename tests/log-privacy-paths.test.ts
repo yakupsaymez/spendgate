@@ -92,7 +92,8 @@ describe("error log lines carry no personal value (AC20.2)", () => {
       expect.objectContaining({ msg: "worker step failed", step: "expire", err: "Error" }),
     );
     expect(text).not.toContain(ADDRESS);
-    expect(text).not.toContain("550");
+    // Not a bare "550": the line's own `time` may end in .550 (#170).
+    expect(text).not.toContain("550 5.1.1");
   });
 
   it("index: a startup error whose message quotes a value logs only the error class and code", async () => {
