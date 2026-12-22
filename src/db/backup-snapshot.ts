@@ -36,7 +36,7 @@ export type BackupHooks = {
   afterSnapshot?: (pid: number) => Promise<void>;
 };
 
-/** ADR-0007 §2: what a restorable dump must carry. */
+/** ADR-0007 §9: what a restorable dump must carry. */
 const REQUIRED_TOC = [
   "SCHEMA - drizzle",
   "TABLE drizzle __drizzle_migrations",

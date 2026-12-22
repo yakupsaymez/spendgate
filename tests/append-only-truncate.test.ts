@@ -149,7 +149,7 @@ describe("truncateTestTables leaves the guard in force (AC23C.1, K23C.2)", () =>
   });
 });
 
-describe("a backup without a TRUNCATE guard is refused (AC23C.1, ADR-0007 §2)", () => {
+describe("a backup without a TRUNCATE guard is refused (AC23C.1, ADR-0007 §9)", () => {
   const TOC_DB = "spendgate_toc_probe_test";
   const maintenance = async (...statements: string[]) => {
     assertTestDatabaseName(urlFor(TOC_DB));

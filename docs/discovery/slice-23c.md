@@ -19,7 +19,7 @@ Keşif 2026-12-22'de `main` (`3851a29`) üzerinde, `0 diff` iken yapıldı. Plan
 3. XML'in 413 reddi intake'te loglanır (AC23C.7); ayrıştırıcının 413'ü yükleme yolundan ulaşılamaz.
 4. 15 dosya ve 35 satır sınırının aşılması kabul edildi.
 5. PRODUCT §6 başlığı `## 6. Kapsam Dışı (v3.0.0)` olur.
-6. #148, #149, #150, #152, #153, #154, #155, #156 v3 sonrasına kalır; ADR-0019 ile ADR-0017 §6 listesine eklenir. #151 Dilim 24'te, #140 Dilim 24 öncesinde sorulur.
+6. #148, #149, #150, #152, #153, #154, #155, #156 ve #158 (`/healthz` `offsite`, C8'de bulundu) v3 sonrasına kalır; ADR-0019 ile ADR-0017 §6 listesine eklenir. #151 Dilim 24'te, #140 Dilim 24 öncesinde sorulur.
 7. #152 (`tests/log-privacy.test.ts` port yarışı, `EADDRINUSE`) bir kapıda yinelenirse koşu tekrarlanmaz: dur ve sor.
 8. 80/443 sorusu canlı kontrolden önce ürün sahibine sorulur.
 9. Migration `spendgate_dev`'e yalnız `/slice-finish` 4a'da, inceleme bittikten sonra uygulanır.
@@ -172,17 +172,18 @@ Davranış:
 
 **C8 commit'inden önce DUR:** ADR-0019 metni ve `var/patches/slice-23c-roadmap.patch` (git dışı) gösterilir. Dış eleştirmen yamayı temiz kopyada dener, ürün sahibi uygular.
 
-- PRODUCT: L1, F1, H2, X12, X14, X15, X16 ve §6 başlığı. F1 sınırı açık yazar: 10 MiB üstü dosya türü okunmadan reddedilir ve sebebi loglanmaz.
+- PRODUCT: L1, F1, H2, X6 (yedeğin aradığı `TRUNCATE` tetikleyicileri), X12, X14, X15, X16 ve §6 başlığı. F1 sınırı açık yazar: 10 MiB üstü dosya türü okunmadan reddedilir ve sebebi loglanmaz.
 - RUNBOOK: C6 denetimi, `stale_backup` satırına bozuk `run.json` (`ops.state_corrupt`, 2 saat), girdi `unknown` metni; "Yükseltme notu"na şu cümle: "Yükseltme öncesi yedek `pg_dump` ile ya da eski kodla alınır."
 - ADR-0019:
   1. `corruptAt`, 2 saat kuralı ve 1 saatlik döngü sınırı (ADR-0015 §3, §5).
   2. Yedek kabında yalnız düz dosya girdisi; "bilinen sınır (#130)" kapanır (ADR-0015 §4).
   3. Açılışta red (ADR-0014 §4'e mekanizma ekler, IP kuralı değişmez).
   4. XML 413'ünün intake'te loglanması; AC23C.7 metni için ROADMAP yaması.
-  5. Karar 6'daki sekiz issue ADR-0017 §6 listesine girer (40 → 48).
-  6. Yedek, üç `TRUNCATE` tetikleyicisi olmayan dökümü reddeder; 0031 uygulanmamış veritabanının yedeği `pg_dump` ile ya da eski kodla alınır (ADR-0007 §2).
+  5. Karar 6'daki dokuz issue ADR-0017 §6 listesine girer (40 → 49).
+  6. Yedek, üç `TRUNCATE` tetikleyicisi olmayan dökümü reddeder; 0031 uygulanmamış veritabanının yedeği `pg_dump` ile ya da eski kodla alınır (ADR-0007 §9).
 - C4'te kabul edilen sınırlar: 1 ve 2 PRODUCT X16'ya ve ADR-0019'a, 3 RUNBOOK'a yazılır.
-- ADR-0014, ADR-0015 ve ADR-0017'ye yalnız `Durum:` satırı eklenir.
+- ADR-0007, ADR-0014, ADR-0015 ve ADR-0017'ye yalnız `Durum:` satırı eklenir.
+- `.claude/rules/db-api.md` yalnız-ekleme satırı üç tabloyu ve `TRUNCATE`'i sayar. `src/db/backup-snapshot.ts` yorumunda ve `tests/append-only-truncate.test.ts` başlığında ADR-0007 atfı §9 olur; davranış değişmez.
 
 ## AC başına kırmızı testler
 
@@ -211,7 +212,7 @@ Bozulacak mevcut test: `tests/monitor.test.ts` `backup:` nesneleri (yeni zorunlu
 - Migration: `0030*`, `0031*` ve üretilen meta.
 - Betik ve yapılandırma (4): `scripts/restore-drill.sh`, `scripts/restore-offsite.sh`, `docker-compose.yml`, `.env.example`.
 - Test (10): `db-guard.ts`, `tar-fixture.ts*` (bağ girdili tar'ı iki işletim sisteminde aynı üretir), `append-only-truncate.test.ts*`, `ops-state-corrupt.test.ts*`, `monitor-corrupt-run.test.ts*`, `backup-container.test.ts*`, `einvoice-reject-log.test.ts*`, `monitor.test.ts`, `restore-offsite.test.ts`, `tls-config.test.ts`; gerekirse `env-example.test.ts` ve `compose.test.ts`.
-- Belge (8): `docs/PRODUCT.md`, `docs/RUNBOOK.md`, `docs/ROADMAP.md` (yama), bu dosya, ADR-0019*, ADR-0014/0015/0017 `Durum:` satırları.
+- Belge (10): `docs/PRODUCT.md`, `docs/RUNBOOK.md`, `docs/ROADMAP.md` (yama), bu dosya, ADR-0019*, ADR-0007/0014/0015/0017 `Durum:` satırları, `.claude/rules/db-api.md`.
 
 ## Bitiş ve canlı kontrol
 
@@ -230,4 +231,6 @@ Bozulacak mevcut test: `tests/monitor.test.ts` `backup:` nesneleri (yeni zorunlu
 - C4: `ef530e0`, onaylandı. Dosya listesine iki küçük ek: `src/domain/backup-policy.ts` (`RETRY_AFTER_MS` dışa açıldı) ve `src/server/monitor.ts` (`readBackup`'a `now` geçer).
 - C5: `850a251`. Kırmızı kanıt: eski betik, iç `SHA256SUMS`'ı tutan sembolik ve sabit bağlı kabı `PASS` ile açıyordu; fazla girdi ve `../` iki yolda da ad denetimiyle zaten reddediliyordu.
 - C6: `b5d6931`. Hata metni, öbür açılış redleri gibi `invalid environment: ` önekiyle başlar.
-- C7: bu satırı ekleyen commit. Sıradaki: `npm run test:e2e`, `npm run smoke`, sonra DUR; C8 ayrı onayla başlar.
+- C7: `971be76`. Üstünde e2e 57 geçti (kayıtlı 1 atlama) ve `smoke: OK` (`var/reports/23c/e2e-c7.log`, `smoke-c7.log`; git dışı). C5, C6 ve C7 dış eleştirmence onaylandı.
+- C8: bu satırı ekleyen commit; yalnız belge, kural dosyası ve iki ADR atfı. Yama: `var/patches/slice-23c-roadmap.patch` (AC23C.7), ürün sahibi uygular.
+- Kalan: "Bitiş ve canlı kontrol" bölümündeki dört adım.
