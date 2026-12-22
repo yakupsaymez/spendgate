@@ -3,6 +3,7 @@
 // `--por=5433`, libpq accepts `host=… port=…` as a database name, and a deny list would miss both.
 import { lstatSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { FILE_TOOLS } from "./file-tools.mjs";
 import { REPO } from "./names.mjs";
 import { isInside } from "./root.mjs";
 import { Refused } from "./rules.mjs";
@@ -164,16 +165,20 @@ const within = (path, ctx) => path === ctx.places.root || inRoot(path, ctx);
 const TOOLS = {
   ...{ git, npm, npx, bash, tar, psql, createdb, dropdb },
   pg_restore: pgRestore,
+  ...FILE_TOOLS,
 };
 
-/** Throws Refused unless the tool, every argument and the folder are on the list. */
+/**
+ * The arguments to run (file-tools.mjs changes two of them), or throws Refused unless the tool,
+ * every argument and the folder are on the list.
+ */
 export function checkTool(name, args, cwd, places, { bridged = false } = {}) {
   const strings = Array.isArray(args) && args.every((arg) => typeof arg === "string");
   const inside = cwd === places.root || isInside(places.root, cwd);
   const known = Object.hasOwn(TOOLS, name);
-  if (!strings || !inside || !known || !TOOLS[name](args, { cwd, places, bridged })) {
-    throw new Refused(`izin listesinde yok: ${name} ${[args].flat()[0] ?? ""} (${cwd})`);
-  }
+  const argv = strings && inside && known && TOOLS[name](args, { cwd, places, bridged });
+  if (!argv) throw new Refused(`izin listesinde yok: ${name} ${[args].flat()[0] ?? ""} (${cwd})`);
+  return argv === true ? args : argv;
 }
 
 // ---- environment -----------------------------------------------------------------------------------

@@ -58,6 +58,8 @@ describe("AC24.1, AC24.5: what the tools printed", () => {
     for (const i of [0, 1, 2, 3]) {
       expect(judge.restoreProblems(report.toSpliced(i, 1).join("\n"))).toHaveLength(1);
     }
+    const sixty = report.with(1, "  blobs verified: 60").join("\n");
+    expect(judge.restoreProblems(sixty)).toHaveLength(1);
   });
 
   const check = (tests: string) =>
@@ -75,7 +77,7 @@ describe("AC24.1, AC24.5: what the tools printed", () => {
     expect(judge.e2eProblems(output)).toEqual([]);
     expect(judge.gateSummary(output)).toBe("Playwright 61 passed");
     expect(judge.e2eProblems("")).toHaveLength(1);
-    for (const bad of ["1 failed", "1 flaky", "3 did not run"]) {
+    for (const bad of ["1 failed", "1 flaky", "1 interrupted", "3 did not run"]) {
       expect(judge.e2eProblems(`  ${bad}\n${output}`)).toEqual([bad]);
     }
   });

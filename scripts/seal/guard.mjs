@@ -1,36 +1,18 @@
 // Slice 24 seal drill: the only way to docker. Every call is an argument array checked by rules.mjs,
 // started without a shell and with an environment built from nothing. No writing command runs before
-// production's state has been read; cleanup removes fixed names only.
+// production's state has been read; cleanup removes fixed names only (inventory.mjs).
 import { spawn } from "node:child_process";
 import { accessSync, constants, lstatSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { assertComposeConfig } from "./compose-config.mjs";
-import {
-  PRODUCTION_CONTAINERS,
-  PRODUCTION_IMAGES,
-  PROJECT,
-  placesOf,
-  RUN_LABEL,
-  SEAL_CONTAINERS,
-  SEAL_IMAGES,
-  SEAL_NETWORKS,
-  SEAL_VOLUMES,
-  SMOKE_PROJECT,
-} from "./names.mjs";
+import { createInventory } from "./inventory.mjs";
+import { placesOf } from "./names.mjs";
 import { assertNoDotenv, assertSealEnv } from "./root.mjs";
-import {
-  assertArchiveNames,
-  checkDocker,
-  composeBase,
-  PRODUCTION_FORMAT,
-  Refused,
-  STATE_FORMAT,
-} from "./rules.mjs";
+import { assertArchiveNames, checkDocker, composeBase, Refused } from "./rules.mjs";
 import { BRIDGE, checkTool, isGate, toolEnv } from "./tools.mjs";
 
 const KILL_AFTER_MS = 10_000;
 const SECRETS = new Set(["POSTGRES_PASSWORD", "PGPASSWORD"]);
-const ABSENT = "yok";
 /** The drill runs the RUNBOOK in zsh, as on this machine; CI has only bash. No startup files. */
 const SHELLS = {
   zsh: { file: "/bin/zsh", flags: ["-f", "-c"] },
@@ -72,30 +54,28 @@ export function createGuard({ env, runId }) {
   let before = null;
   const children = new Set();
   let aborted = null;
-  let smokeWatched = false;
 
   /** Own process group: Ctrl-C reaches the drill only, and abort() ends the whole group. */
-  function start(file, args, options) {
-    if (aborted) return Promise.reject(new Error(`durduruldu: ${aborted}`));
+  function launch(file, args, options) {
+    if (aborted) throw new Error(`durduruldu: ${aborted}`);
+    const started = spawn(file, args, { ...options, detached: true });
+    children.add(started);
+    started.once("error", () => children.delete(started));
+    started.once("close", () => children.delete(started));
+    return started;
+  }
+
+  async function start(file, args, options) {
+    const started = launch(file, args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
+    const out = { stdout: "", stderr: "" };
+    for (const stream of ["stdout", "stderr"]) {
+      started[stream].setEncoding("utf8").on("data", (text) => {
+        out[stream] += text;
+      });
+    }
     return new Promise((done, fail) => {
-      const started = spawn(file, args, {
-        ...options,
-        detached: true,
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      children.add(started);
-      const out = { stdout: "", stderr: "" };
-      for (const stream of ["stdout", "stderr"]) {
-        started[stream].setEncoding("utf8").on("data", (text) => {
-          out[stream] += text;
-        });
-      }
-      started.once("error", (err) => {
-        children.delete(started);
-        fail(err);
-      });
+      started.once("error", fail);
       started.once("close", (code) => {
-        children.delete(started);
         if (aborted) fail(new Error(`durduruldu: ${aborted}`));
         else done({ code, ...out });
       });
@@ -151,7 +131,7 @@ export function createGuard({ env, runId }) {
    * (`check`, `smoke` call docker) is not seen here.
    */
   async function tool(name, args, { values, cwd, check = true, bridged = null }) {
-    checkTool(name, args, cwd, places, { bridged: bridged !== null });
+    const argv = checkTool(name, args, cwd, places, { bridged: bridged !== null });
     const environment = toolEnv(env, values, { gate: isGate(name, args) });
     if (bridged) {
       if (!before) throw new Refused("üretim durumu okunmadan kabuk komutu çalışmaz");
@@ -160,122 +140,36 @@ export function createGuard({ env, runId }) {
       environment[BRIDGE] = bridged.bridge;
     }
     assertDotenv(cwd);
-    const res = await start(findOnPath(env.PATH, name), args, { env: environment, cwd });
+    const res = await start(findOnPath(env.PATH, name), argv, { env: environment, cwd });
     if (check && res.code !== 0) {
       throw new Error(`${name} ${args[0]} çıkış ${res.code}: ${mask(res.stderr.trim())}`);
     }
     return res;
   }
 
-  /** RUNBOOK blocks as text, in kurulum/, without startup files; `given` holds shell.mjs's PATH. */
-  function shell(kind, block, given) {
+  /**
+   * One shell process in kurulum/ for a whole RUNBOOK section, without startup files. shell.mjs
+   * sends blocks on fd 3 and reads exit codes on fd 4; its own stdin is closed.
+   */
+  function shell(kind, args, given) {
     const { file, flags } = SHELLS[kind];
-    const own = { HOME: env.HOME, LANG: env.LANG ?? "", TMPDIR: env.TMPDIR ?? "/tmp" };
-    return start(file, [...flags, block], { env: { ...own, ...given }, cwd: places.install });
+    const own = { HOME: places.shellHome, TMPDIR: places.temp, LANG: env.LANG ?? "" };
+    return launch(file, [...flags, ...args], {
+      env: { ...given, ...own },
+      cwd: places.install,
+      stdio: ["ignore", "pipe", "pipe", "pipe", "pipe"],
+    });
   }
 
-  /** `{ name: value | "yok" }` of six containers and four images. Any other answer throws. */
-  async function readProduction() {
-    const state = {};
-    const ask = async (kind, format, name) => {
-      const args = [kind, "inspect", "--format", format, name];
-      const res = await docker(args, { check: false });
-      const value = res.stdout.trim();
-      if (res.code === 0 && value) state[name] = value;
-      else if (/No such (container|image)/i.test(res.stderr)) state[name] = ABSENT;
-      else throw new Error(`üretim okunamadı (${name}): ${res.stderr.trim()}`);
-    };
-    for (const name of PRODUCTION_CONTAINERS) await ask("container", PRODUCTION_FORMAT, name);
-    // Production lives on this machine: seeing none of it means docker answers for another one.
-    if (Object.values(state).every((value) => value === ABSENT)) {
-      throw new Error("üretim okunamadı: altı konteynerin hiçbiri görünmüyor");
-    }
-    for (const name of PRODUCTION_IMAGES) await ask("image", "{{.Id}}", name);
-    return state;
-  }
-
-  /** Must come first: it is what lets writing commands through. */
-  async function snapshot() {
-    before = await readProduction();
-    return before;
-  }
-
-  const missing = (res, name) => res.stderr.includes(name) && /no such|not found/i.test(res.stderr);
-  const OWNED = [
-    ["container", SEAL_CONTAINERS, ["--force", "--volumes"], STATE_FORMAT],
-    ["network", SEAL_NETWORKS, [], "{{.Name}}"],
-    ["volume", SEAL_VOLUMES, [], "{{.Name}}"],
-    ["image", SEAL_IMAGES, [], "{{.Id}}"],
-  ];
-
-  /** Removes the fixed names. An absent one is fine; one that cannot be removed is a problem. */
-  async function removeOwned() {
-    const problems = [];
-    for (const [kind, names, flags] of OWNED) {
-      for (const name of names) {
-        const res = await docker([kind, "rm", ...flags, name], { check: false });
-        if (res.code !== 0 && !missing(res, name)) {
-          problems.push(`silinemedi: ${kind} ${name}: ${res.stderr.trim()}`);
-        }
-      }
-    }
-    return problems;
-  }
-
-  /** What is still there: every fixed name, and anything carrying the drill's project labels. */
-  async function leftovers() {
-    const left = new Set();
-    for (const [kind, names, , format] of OWNED) {
-      for (const name of names) {
-        const res = await docker([kind, "inspect", "--format", format, name], { check: false });
-        if (res.code === 0 || !missing(res, name)) left.add(`${kind} ${name}`);
-      }
-    }
-    for (const name of await listed(PROJECT)) left.add(name);
-    for (const name of await listed(RUN_LABEL, ["container"])) left.add(name);
-    return [...left];
-  }
-
-  /** `<kind> <name>` of everything that carries a compose project label. */
-  async function listed(project, kinds = ["container", "network", "volume"]) {
-    const filter = ["--filter", `label=com.docker.compose.project=${project}`];
-    const found = [];
-    for (const kind of kinds) {
-      const how = kind === "container" ? ["--all", "{{.Names}}"] : ["{{.Name}}"];
-      const format = how.pop();
-      const res = await docker([kind, "ls", ...how, ...filter, "--format", format]);
-      found.push(
-        ...res.stdout
-          .split("\n")
-          .filter(Boolean)
-          .map((name) => `${kind} ${name}`),
-      );
-    }
-    return found;
-  }
-
-  /** Before `npm run smoke`: none of its stack may exist. The life cycle looks again at the end. */
-  async function watchSmoke() {
-    const found = await listed(SMOKE_PROJECT);
-    if (found.length > 0) throw new Error(`smoke yığını zaten var: ${found.join(", ")}`);
-    smokeWatched = true;
-  }
-
-  /** What smoke left, or null when no stage ran it. */
-  const smokeLeft = async () => (smokeWatched ? listed(SMOKE_PROJECT) : null);
+  const inventory = createInventory(docker);
 
   return {
-    runId,
-    places,
-    docker,
-    tool,
-    shell,
-    readProduction,
-    snapshot,
-    removeOwned,
-    leftovers,
-    watchSmoke,
-    smokeLeft,
+    ...{ runId, places, docker, tool, shell, ...inventory },
+    /** Must come first: it is what lets writing commands through. */
+    async snapshot() {
+      before = await inventory.readProduction();
+      return before;
+    },
     /** Raw approval tokens of the archived backup: the life cycle looks for them in the evidence. */
     tokens: [],
     /** Ends every running command and refuses new ones until resume(). */

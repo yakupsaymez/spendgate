@@ -36,7 +36,8 @@ export function compareCarried(before: BackupManifest, after: BackupManifest): R
   return compareManifests(carried(before), carried(after));
 }
 
-async function carried(url: string, manifestFile: string, storage: string) {
+/** AC24.1 step 3: throws with every difference, a missing or changed file included. */
+export async function carried(url: string, manifestFile: string, storage: string) {
   const before = backupManifestSchema.parse(JSON.parse(await readFile(manifestFile, "utf8")));
   const after = await collectManifest(url);
   const problems = [...compareCarried(before, after), ...(await checkBlobs(before, storage))];

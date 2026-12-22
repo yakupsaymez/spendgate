@@ -9,6 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   approveOldLink,
   BEFORE_EXPIRY,
+  carried,
   compareCarried,
   expireAndResubmit,
 } from "../scripts/seal/v3-data";
@@ -156,16 +157,38 @@ describe("AC24.1: what an upgrade from v2.0.0 carries over", () => {
     const [blob] = before.blobs;
     const changed: BackupManifest = {
       ...after,
-      tables: { ...after.tables, "public.ledger_entries": 0, "public.admin_events": 1 },
+      tables: {
+        ...after.tables,
+        ...{ "public.ledger_entries": 0, "public.admin_events": 1, "public.audit_events": 4 },
+      },
       envelopes: { ...after.envelopes, [envelope as string]: "249999" },
       blobs: after.blobs.slice(1),
     };
     expect(compareCarried(before, changed)).toEqual([
       { kind: "ROW_COUNT", detail: "public.admin_events: expected 0, got 1" },
+      { kind: "ROW_COUNT", detail: "public.audit_events: expected 3, got 4" },
       { kind: "ROW_COUNT", detail: "public.ledger_entries: expected 1, got 0" },
       { kind: "LEDGER", detail: `${envelope}: expected 250000, got 249999` },
       { kind: "BLOB_RECORD", detail: `${blob?.key}: expected ${blob?.sha256}, got none` },
     ]);
+  });
+
+  it("the drill's step fails on a changed sum and on a file that is not in the store", async () => {
+    const folder = mkdtempSync(join(scratch, "tasinan-"));
+    const manifest = (name: string, content: BackupManifest) => {
+      writeFileSync(join(folder, name), JSON.stringify(content));
+      return join(folder, name);
+    };
+    for (const { no } of DOCUMENTS) {
+      mkdirSync(join(folder, sha(no).slice(0, 2)), { recursive: true });
+      writeFileSync(join(folder, sha(no).slice(0, 2), sha(no)), no);
+    }
+    const good = manifest("iyi.json", before);
+    expect((await carried(url, good, folder)).blobs).toBe(3);
+    const envelopes = Object.fromEntries(Object.keys(before.envelopes).map((id) => [id, "1"]));
+    const changed = carried(url, manifest("degisen.json", { ...before, envelopes }), folder);
+    await expect(changed).rejects.toThrow("yükseltme veriyi değiştirdi");
+    await expect(carried(url, good, storage)).rejects.toThrow("yükseltme veriyi değiştirdi");
   });
 });
 

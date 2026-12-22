@@ -113,5 +113,8 @@ export function placesOf(home) {
     clones: [v2, v3, install],
     envFile: join(install, ".env"),
     layer: join(root, "katman", "etkin.yml"),
+    /** HOME and TMPDIR of the RUNBOOK shell. */
+    shellHome: join(root, "ev"),
+    temp: join(root, "gecici"),
   };
 }
