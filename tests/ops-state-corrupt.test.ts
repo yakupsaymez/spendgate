@@ -110,6 +110,7 @@ describe("ops: corrupt run.json (AC23C.3)", () => {
     ["an unreadable startedAt", { ...recent, startedAt: MARK }],
     ["an unreadable corruptAt", { ...recent, corruptAt: MARK }],
     ["a number as a date", { ...recent, lastSuccessAt: T0 - HOUR }],
+    ["an empty text as a date", { ...recent, startedAt: "" }],
   ])(
     "%s: logged by reason only, corruptAt recorded, a run at once",
     async (_name, content) => {
@@ -177,6 +178,22 @@ describe("ops: corrupt run.json (AC23C.3)", () => {
     expect(c.read()).toMatchObject({ status: "failed", lastSuccessAt: null, corruptAt: iso(0) });
     expect(await c.tour(3 * HOUR)).toMatchObject({ status: "ok" });
     expect(c.read()).toMatchObject({ lastSuccessAt: iso(3 * HOUR), corruptAt: iso(0) });
+  }, 60_000);
+
+  it("a failed run on a valid record keeps the earlier lastSuccessAt", async () => {
+    const c = setup({ ...base, status: "ok", lastAttemptAt: iso(-25 * HOUR) });
+    const lock = await acquireOpsLock(URL_, { waitMs: 0 });
+    try {
+      expect(await c.tour(0)).toMatchObject({ status: "failed", reason: "lock_timeout" });
+    } finally {
+      await lock?.release();
+    }
+    expect(c.read()).toMatchObject({
+      status: "failed",
+      lastSuccessAt: iso(-25 * HOUR),
+      lastAttemptAt: iso(0),
+    });
+    expect(c.read()).not.toHaveProperty("corruptAt");
   }, 60_000);
 
   it("a file corrupt on every tour gives one run an hour, logged once per run", async () => {

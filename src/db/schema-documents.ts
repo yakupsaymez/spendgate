@@ -248,7 +248,7 @@ export const documentLines = pgTable(
   ],
 );
 
-/** Append-only: UPDATE/DELETE are rejected by a DB trigger (see drizzle/0001). */
+/** Append-only: DB triggers reject UPDATE/DELETE (drizzle/0001) and TRUNCATE (drizzle/0031). */
 export const auditEvents = pgTable(
   "audit_events",
   {

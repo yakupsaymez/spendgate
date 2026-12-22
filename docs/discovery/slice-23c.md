@@ -122,7 +122,7 @@ Her commit tam kapıdan geçer. Testler uygulamadan önce kırmızı yazılır. 
 | `run.json` | ops | izleme |
 |---|---|---|
 | Dosya yok | hiç koşmadı, hemen koşar (bugünkü) | başlangıçtan sayar (bugünkü) |
-| Geçersiz JSON, boş, `null`, nesne değil, bilinmeyen `status`, dolu ama tarihe çevrilemeyen `lastAttemptAt` / `lastSuccessAt` / `startedAt` / `corruptAt` | `ops.state_corrupt` (yalnız `reason`, içerik yok), `corruptAt` yazar, hemen koşar | `stale_backup` hemen açılır |
+| Geçersiz JSON, boş, `null`, nesne değil, bilinmeyen `status`, dolu ama tarihe çevrilemeyen `lastAttemptAt` / `lastSuccessAt` / `startedAt` / `corruptAt`; boş metin de bozuktur | `ops.state_corrupt` (yalnız `reason`, içerik yok), `corruptAt` yazar, hemen koşar | `stale_backup` hemen açılır |
 | Okuma hatası (EACCES, EIO) | bozuk sayar; yoksa yedek ya durur ya sessizce sıfırlanır | `unknown`: API'nin kendi izin sorunu olabilir, ops'un bozukluğunu kanıtlamaz |
 
 Sağlam sayılanlar:
@@ -152,6 +152,8 @@ Davranış:
 1. `run.json` koşu sürerken bozulursa koşu sonundaki yazma onu bellekteki doğru kayıtla düzeltir. Arada izleme turu olmazsa uyarı gitmez. Veri kaybı yoktur.
 2. Yapılandırma hatası sürerken ops turu koşmaz, bu yüzden ileri tarihli `corruptAt` çekilmez. Hata düzelip ops yeniden başlayınca ilk tur düzeltir.
 3. Bozuk ve yazılamayan `run.json`'da `ops.state_corrupt` ile `ops.tour` her turda loglanır.
+
+**Kabul edilen sınır (ürün sahibi, `/slice-finish` incelemesi L6, 2026-12-22; değişiklik yok):** kabukta `SPENDGATE_TLS_HOST` export edilmişse `npm run test:e2e` ve `npm run drill:restore` API'yi açamaz ve sesli düşer (`playwright.config.ts`, `scripts/restore-drill.sh` adı sabitlemez).
 
 ■ DUR ve SOR: C4 (onaylandı)
 
