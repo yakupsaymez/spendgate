@@ -16,10 +16,11 @@ ADR-0001..0019 burada açıkça değiştirilen dışında geçerlidir. Kısmen d
    oranı) hesaplanır. Kuralın tek kaynağı src/domain/document.ts'tir; kapı ve arayüz aynı fonksiyonu
    çağırır. Audit biçimi değişmez. Bugünkü listelerle sebep bulunamayan eski belgede yalnız
    kaynaktan bağımsız cümle görünür.
-3. #140 ve #159 Dilim 24'ten önce, #151 Dilim 24'te ele alınır. Üç issue v3 sonrasına kalır:
+3. #140 ve #159 Dilim 24'ten önce, #151 Dilim 24'te ele alınır. Altı issue v3 sonrasına kalır:
    ADR-0017 §6 listesine #164 (Masa'da "(arşivli)" işareti), #163 (XML ARITHMETIC_MISMATCH'te
-   tutmayan kontrol) ve #162 (CI'daki Node 20 uyarısı) eklenir. ADR-0019 §5 ile 49 olan liste
-   52 issue olur. Ürün sahibi kararıdır (2026-12-22).
+   tutmayan kontrol), #162 (CI'daki Node 20 uyarısı), #165 (USD belgenin tutarlarında ₺ işareti),
+   #166 (iki kez görünen "Kalemler" başlığı) ve #167 (başlık toplamlarında Net'in hizası) eklenir.
+   ADR-0019 §5 ile 49 olan liste 55 issue olur. Ürün sahibi kararıdır (2026-12-22).
 
 ## Reddedilen alternatifler
 - PDF sebebini audit'e yazmak: audit biçimini değiştirir, eski belgelere yararı olmaz.

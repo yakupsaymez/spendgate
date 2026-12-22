@@ -12,6 +12,7 @@
   .ef-dept {
     display: grid;
     gap: var(--sp-8);
+    margin-top: var(--sp-8);
     max-width: var(--field-w);
   }
 }
