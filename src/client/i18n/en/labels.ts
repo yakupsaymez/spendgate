@@ -23,7 +23,7 @@ export const labels: typeof tr = {
     },
     UNSUPPORTED_CONTENT: {
       label: "Unsupported content",
-      note: "Non-TRY currency, an unsupported VAT rate or an unsupported withholding ratio. It cannot be corrected; discard only.",
+      note: "The document's content does not meet the intake rules. It cannot be corrected; discard only.",
     },
     ARITHMETIC_MISMATCH: {
       label: "Arithmetic mismatch",

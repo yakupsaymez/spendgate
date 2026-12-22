@@ -118,6 +118,22 @@ export const setSignerId = (documentId: string, signerId: string) =>
     db.execute(sql`UPDATE documents SET signer_id = ${signerId} WHERE id = ${documentId}`),
   );
 
+/**
+ * AC23D.3: the fields a PDF's quarantine causes are computed from. No demo invoice carries an
+ * unsupported VAT rate (line 1) or withholding ratio (line 2), so they are set on a stored row.
+ */
+export const setStoredContent = (
+  documentId: string,
+  to: { currency: string; vatRate: number; withholdingTenths: number },
+) =>
+  withTestDb(async (db) => {
+    await db.execute(sql`UPDATE documents SET currency = ${to.currency} WHERE id = ${documentId}`);
+    await db.execute(sql`UPDATE document_lines SET vat_rate = ${to.vatRate}
+      WHERE document_id = ${documentId} AND position = 0`);
+    await db.execute(sql`UPDATE document_lines SET withholding_tenths = ${to.withholdingTenths}
+      WHERE document_id = ${documentId} AND position = 1`);
+  });
+
 /** A document from before file storage (Slice 9): its four file columns stay NULL. */
 export const insertFilelessDocument = (fileName: string) =>
   withTestDb(async (db) => {

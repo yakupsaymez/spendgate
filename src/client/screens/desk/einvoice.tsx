@@ -30,37 +30,6 @@ export function detailFacts(doc: DocumentDetail): EinvoiceFacts | null {
   };
 }
 
-type After = { causes?: { cause: string; value: string }[]; cause?: string; field?: string };
-
-/** ADR-0010 §11: the raw causes the XML gate audited, as written ("TYPE: IADE"). */
-function rawCauses(doc: DocumentDetail, line: (cause: string, value: string) => string) {
-  for (const event of doc.audit) {
-    const after = (event.after ?? {}) as After;
-    if (after.causes) return after.causes.map((c) => line(c.cause, c.value));
-    if (after.cause && after.field) return [line(after.cause, after.field)];
-  }
-  return [];
-}
-
-/** UNSUPPORTED_CONTENT / PARSE_FAILED on an XML document: why, with the raw code. */
-export function XmlCauses({ doc }: { doc: DocumentDetail }) {
-  const { t } = useI18n();
-  const reason = doc.quarantineReason;
-  if (!isXml(doc) || (reason !== "UNSUPPORTED_CONTENT" && reason !== "PARSE_FAILED")) return null;
-  const causes = rawCauses(doc, t.documents.einvoice.cause);
-  if (causes.length === 0) return null;
-  return (
-    <ul className="ef-causes" aria-label={t.documents.einvoice.causes}>
-      {causes.map((c, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the audited cause order is fixed (§11).
-        <li key={i}>
-          <code>{c}</code>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** AC15.11 (Q1): an XML document's fields are locked; only its department may change. */
 export function XmlDepartmentFix({
   draft,
@@ -80,22 +49,25 @@ export function XmlDepartmentFix({
     onSubmit();
   };
   return (
-    <form id="fix" className="ef-dept" onSubmit={submit} noValidate>
+    <>
+      {/* Outside the form: .ef-dept is one field wide and would break the sentence. */}
       <p>{t.documents.einvoice.locked}</p>
-      <label className="term">
-        <span className="t-l">{t.labels.fields.departmentId}</span>
-        <select
-          className={draft.departmentId !== saved.departmentId ? "fix fix--hand" : "fix"}
-          value={draft.departmentId}
-          onChange={(e) => onDraft({ ...saved, departmentId: e.target.value })}
-        >
-          {selectableDepartments(departments.data, saved.departmentId).map((d) => (
-            <option key={d.id} value={d.id}>
-              {departmentLabel(t, d.name, d.archivedAt !== null)}
-            </option>
-          ))}
-        </select>
-      </label>
-    </form>
+      <form id="fix" className="ef-dept" onSubmit={submit} noValidate>
+        <label className="term">
+          <span className="t-l">{t.labels.fields.departmentId}</span>
+          <select
+            className={draft.departmentId !== saved.departmentId ? "fix fix--hand" : "fix"}
+            value={draft.departmentId}
+            onChange={(e) => onDraft({ ...saved, departmentId: e.target.value })}
+          >
+            {selectableDepartments(departments.data, saved.departmentId).map((d) => (
+              <option key={d.id} value={d.id}>
+                {departmentLabel(t, d.name, d.archivedAt !== null)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </form>
+    </>
   );
 }

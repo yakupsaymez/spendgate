@@ -49,7 +49,12 @@ export const documents: typeof tr = {
     department: "Department",
     period: "Period",
     uploaded: "Uploaded",
-    noFields: "The AI read no fields from this document.",
+    noFields: "No fields were stored for this document.",
+    unsupported: {
+      CURRENCY: (v: string) => `Currency: ${v}`,
+      VAT_RATE: (v: string) => `VAT rate: ${v}`,
+      WITHHOLDING: (v: string) => `Withholding ratio: ${v}`,
+    },
     reading: "Not read yet. The gate check runs when reading ends.",
     corrected: "Corrected by hand",
     netGross: "net · gross",
@@ -77,6 +82,11 @@ export const documents: typeof tr = {
     noPreview: "No preview for XML.",
     duplicateNote:
       "The same invoice is held by another live document: same tax ID and invoice no, or the same e-Fatura ETTN. If it is a true duplicate, discard it; if the other document was discarded, discard this one too and upload the file again.",
+    arithmeticNote:
+      "The supplier's figures do not add up. Discard the document or ask the supplier for a corrected invoice; only the department can change here.",
+    parseFailedNote:
+      "The fields of this e-Fatura XML could not be read. It cannot be corrected; discard it and ask the supplier for a corrected XML.",
+    fixesTitle: "Department change",
     download: "Download the raw XML",
     signature: {
       label: "Signature",

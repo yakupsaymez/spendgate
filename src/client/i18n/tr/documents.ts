@@ -48,7 +48,13 @@ export const documents = {
     department: "Departman",
     period: "Dönem",
     uploaded: "Yüklendi",
-    noFields: "AI bu belgeden alan okuyamadı.",
+    noFields: "Belgenin alanları kaydedilmedi.",
+    /** AC23D.3 (Q6): a PDF's UNSUPPORTED_CONTENT causes; the values arrive formatted. */
+    unsupported: {
+      CURRENCY: (v: string) => `Para birimi: ${v}`,
+      VAT_RATE: (v: string) => `KDV oranı: ${v}`,
+      WITHHOLDING: (v: string) => `Tevkifat oranı: ${v}`,
+    },
     reading: "Henüz okunmadı. Kapı kontrolü okuma bitince çalışır.",
     corrected: "Elle düzeltildi",
     netGross: "net · brüt",
@@ -79,6 +85,12 @@ export const documents = {
     /** Slice 16: DUPLICATE_CONFLICT on an e-Fatura; its fields cannot be corrected (AC15.11). */
     duplicateNote:
       "Aynı fatura başka canlı bir belgede: VKN ve fatura no ya da e-Fatura ETTN'i aynı. Gerçek mükerrerse elden çıkarın; diğer belge elden çıkarıldıysa bu belgeyi de elden çıkarıp dosyayı yeniden yükleyin.",
+    /** Slice 23D (Q6): no AI runs on the XML path, so these replace the general notes. */
+    arithmeticNote:
+      "Tedarikçinin rakamları tutmuyor. Belgeyi elden çıkarın ya da tedarikçiden düzeltilmiş fatura isteyin; burada yalnız departman değişir.",
+    parseFailedNote:
+      "Bu e-Fatura XML'inin alanları okunamadı. Düzeltilemez; elden çıkarıp tedarikçiden düzeltilmiş XML isteyin.",
+    fixesTitle: "Departman değişikliği",
     download: "Ham XML'i indir",
     /** Slice 23 (ADR-0016 §4, §8, §11; PRODUCT SG4–SG6): the embedded signature. */
     signature: {

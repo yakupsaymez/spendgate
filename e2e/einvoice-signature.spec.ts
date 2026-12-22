@@ -181,7 +181,10 @@ test("PARSE_FAILED and TAMPERED: the reason note and the signature note together
   await upload(page, file.name, "Operations", file);
   const pane = sheet(page);
   await expectStatus(pane, "QUARANTINED", "PARSE_FAILED");
-  await expect(gate(pane)).toContainText(tr.labels.reason.PARSE_FAILED.note);
+  await expect(gate(pane)).toContainText(
+    "Bu e-Fatura XML'inin alanları okunamadı. Düzeltilemez; elden çıkarıp tedarikçiden düzeltilmiş XML isteyin.",
+  );
+  await expect(gate(pane)).not.toContainText(/\bAI\b/);
   await expect(gate(pane)).toContainText(
     `İmzadan sonra belgenin içeriği değişmiş: özet ya da imza değeri tutmuyor. ${DISCARD_ONLY} ${NO_REVOCATION}`,
   );

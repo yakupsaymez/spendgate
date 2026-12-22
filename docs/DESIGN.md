@@ -236,7 +236,7 @@ Ortak: köşe yarıçapı düğme 6 px, alan/çip/operatör 5 px, `kbd` ve "elle
 - Özet: tutmuyorsa kırmızı dur glifli "Kapı durdurur: N kontrol tutmuyor."; tutuyorsa gri "Kapı geçirir: bütün kontroller tutuyor."
 - Okunamayan giriş: `aria-invalid="true"`, 2 px `--stop` kenarlık; kaydetme reddedilir. Tutar biçimi TR `1.234,56`, EN `1,234.56`.
 - **AI / insan ayrımı:** AI'ın okuduğu değer işaretsiz, dik durur. İnsanın yazdığı değer "elle" işareti taşır: kesikli `--ctl` kenarlıklı küçük kutu + kalem glifi + metin ("elle, kaydedilmedi" / "elle düzeltildi"), yanında üstü çizili gri eski değer. (Her alanın altına "AI okudu" yazılması kusurdur, §8(c).)
-- "AI okudu ↔ insan yazdı" bölümü: kaydedilmiş her düzeltme bir satır: alan adı · üstü çizili eski değer → "elle" işaretli yeni değer · kim, ne zaman.
+- "AI okudu ↔ insan yazdı" bölümü: kaydedilmiş her düzeltme bir satır: alan adı · üstü çizili eski değer → "elle" işaretli yeni değer · kim, ne zaman. e-Fatura XML'inde yalnız departman değişebildiği ve AI çalışmadığı için bu bölümün başlığı "Departman değişikliği"dir (EN "Department change"); satır biçimi aynıdır.
 - Para: tamsayı kuruş; kayan nokta yok. Satır KDV'si `floor((net × oran + 50) / 100)`.
 
 ### 6.12 Sağ bölme gövdesi

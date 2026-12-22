@@ -7,6 +7,7 @@ import {
   canDiscard,
   diffFields,
   roundHalfUp,
+  unsupportedContent,
   validateExtraction,
 } from "../src/domain/document";
 import {
@@ -121,6 +122,25 @@ describe("validateExtraction — unsupported content (AC1.7)", () => {
       grossMinor: 118_000,
     });
     expect(validateExtraction(inv).reason).toBe("UNSUPPORTED_CONTENT");
+  });
+
+  it("AC23D.3: unsupportedContent lists currency, VAT and withholding once each", () => {
+    const bad = { vatRate: 18, withholdingTenths: 6 };
+    expect(unsupportedContent({ currency: "USD", lines: [bad, bad] })).toEqual([
+      { kind: "CURRENCY", value: "USD" },
+      { kind: "VAT_RATE", value: 18 },
+      { kind: "WITHHOLDING", value: 6 },
+    ]);
+    // Two different unsupported rates are two causes.
+    const lines = [bad, { vatRate: 8, withholdingTenths: 0 }];
+    expect(unsupportedContent({ currency: "TRY", lines })).toEqual([
+      { kind: "VAT_RATE", value: 18 },
+      { kind: "VAT_RATE", value: 8 },
+      { kind: "WITHHOLDING", value: 6 },
+    ]);
+    expect(unsupportedContent(twoLineInvoice())).toEqual([]);
+    // A stored document without a currency gives no currency cause.
+    expect(unsupportedContent({ currency: null, lines: [] })).toEqual([]);
   });
 
   it("UNSUPPORTED_CONTENT wins over ARITHMETIC_MISMATCH", () => {
