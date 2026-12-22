@@ -188,6 +188,29 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 - **Kapıların parolası URL'dedir (C4'te bulundu).** `gates` ve `v2-check`'te `DATABASE_URL` ile `TEST_DATABASE_URL`, CI'daki gibi koşunun parolasını taşır. Testler `PGPASSWORD`'ü URL'den türetir (`tests/backup-script.test.ts:25`), bazıları da alt süreci `PGPASSWORD`'süz başlatır (`src/db/restore-check.ts:108-129`). Parolasız URL ile ilk `gates` koşusunda v3 `check` 9 dosyada düştü (`28P01`). C2'nin "URL'de parola reddedilir" kuralı öbür bütün komutlarda durur. İstisna yalnız `npm run check`, `test:e2e` ve `smoke` içindir, yalnız koşunun kendi parolasını ve yalnız bu iki adda kabul eder; RUNBOOK kabuğu bu üç komutu zaten başlatamaz. Parola kanıta yazılmadan maskelenir.
 - **RUNBOOK kabuğu (C5):** `PATH` yalnız betiğin yazdığı `ara/` klasörleridir. `docker`, `git`, `npm`, `npx`, `bash` ve PostgreSQL araçları orada `shim.mjs`'tir ve komutu koşan betiğe sorar. Bir npm betiğinin içinden çağrılan `docker` da aynı denetime girer; docker'ı kendisi çağıran `check`, `test:e2e` ve `smoke` kabuktan koşmaz. Reddedilenler ayrıca listelenir. **Sınır:** mutlak yolla yazılmış bir araç burada yakalanmaz; C5'in kapsama testi böyle bir bloğu reddetmelidir.
 
+### C5a, C5 ve C6'da yazılanlar
+
+| Dosya | Sorumluluk |
+|---|---|
+| `scripts/seal/file-tools.mjs` | `curl`, `nc`, `openssl`, `age` ve dosya araçlarının izin listesi (C5a) |
+| `scripts/seal/runbook-rules.mjs` | RUNBOOK'un bloklarını ve satır içi komutlarını okur; yazım kuralları |
+| `scripts/seal/runbook-map.json` | Her komutu kim koşar: koşu (K, A, B), başka betik ya da istisna |
+| `scripts/seal/runbook.mjs` | Bir koşunun motoru: bölüm başına bir kabuk, blok başına kanıt ve çıkış kodu |
+| `scripts/seal/runbook-install.mjs`, `runbook-upgrade.mjs` | K; A ve B |
+| `scripts/seal/stack.mjs`, `layers.mjs`, `api.mjs` | Compose yığını, katman ve `.env`, API çağrıları |
+
+- **C5a kırmızı kanıtı:** 72 denetim tek tek kapatıldı, 72'sinde de en az bir test düştü. İlk koşuda 13 denetimi hiçbir test tutmuyordu; test eklendi. C5'in 14 denetimi için aynısı yapıldı (14/14). Çıktılar `var/reports/24/` altındadır (git'te izlenmez).
+- **Kapsama testinin kırmızısı:** eski RUNBOOK'a karşı 77 haritasız komut, 9 hedef ihlali ve 9 blok ihlali verdi.
+- **Kuru okumada bulunan hata:** `cert.json`'ın alanı `checkedAt`'tir, betik `at` okuyordu. "Yeniden başlatmada kayıt kaldı" denetimi iki eksik değeri eşit sayıp yanlış yeşil verirdi. Artık eksik değer hiçbir şeye eşit değildir.
+
+**Planla farklar**
+- `drill:restore` planda tatbikatındı, istisna oldu: parolasız yerel sunucu ister. Aynı işi Y5, R7 ve E1 koşar.
+- M3 yalnız `git log` değildir, bulduğu commit'e geçer. O koşuda bu yüzden en sondadır.
+- G4 `test ! -e var/compose/storage_yukseltilmis` ile başlar: önceki bir geri dönüşün klasörü üzerine yazılmaz. RENAME'den sonra kalan iş ayrı bir bloktur (G4C).
+- Test PKI ve `nc` komutları satır içi değil bloktur (P1, P2, T1).
+- Livecheck nesnesini indiren satır, nesne adı `spendgate/`'e çevrilerek koşar: tatbikatın kovasında livecheck nesnesi yoktur.
+- "Yükseltme notu" bölümü kalktı; içeriği Y2 ve Y6'dadır.
+
 **Sınırlar**
 - `gates` ve `v2-check`'te `npm run check` ile `npm run smoke` docker'ı kendileri çağırır; bu çağrılar izin listesinden geçmez. Smoke `spendgate-smoke` projesinde, kendi yalıtımıyla koşar.
 - SIGKILL yakalanamaz. O durumda `--stage down` temizler ve üretimi o anki hâliyle karşılaştırır, önceki okumayla değil.
@@ -491,9 +514,11 @@ T = tatbikat koşar, İ = istisna. Satırlar `f520ec0`'daki `docs/RUNBOOK.md` i�
 | `pmset -g log …` (:185) | İ | #151. `slice-23b.md:21` |
 | `sudo pmset -c sleep 0` (:67) | İ | Makine ayarı, sudo. KANIT YOK (`slice-22.md:387`, `:2024` yalnız not) |
 
+**C5'ten sonra** bağlayıcı liste `scripts/seal/runbook-map.json`'dır. Tablodan farkı: `drill:restore` istisnadır (`slice-22.md:321`). Gerçek B2 ve gerçek anahtarla koşu, iPhone'da kök güveni, `--livecheck logs --tls` ve KamuSM'den indirme RUNBOOK'ta ayrı bir komut olmadığı için haritada satır değildir; kanıtları yukarıdaki gibidir.
+
 ## AC24.7 taraması
 
-AC metinleri PRODUCT kurallarıyla elle karşılaştırıldı; X14–X16'nın ve bazı AC'lerin son kısımları kısaltılmış okundu. C6'da tam metinle yinelenir.
+AC metinleri PRODUCT kurallarıyla elle karşılaştırıldı. İlk okumada X14–X16'nın ve bazı AC'lerin son kısımları kısaltılmıştı; C6'da X3–X16, AC22.* ve AC23C.* tam metinle yeniden karşılaştırıldı, yeni eksik çıkmadı. Aşağıdaki üç ek C6'da yapıldı.
 - Karşılığı bulunmayan ürün davranışı görülmedi.
 - **Referansı eksik:** AC16.6 (kapı eşitliği); davranış EF3'te var, `[AC16.6]` eklenir.
 - **X2'ye eklenecek:** "Geri dönüş şemayı geri almaz. Yükseltme yeni migration uygulamadıysa eski kod ve imaj aynı veritabanında açılır, veri kalır; uyguladıysa yükseltme öncesi yedeğe dönülür ve sonradan yazılan veri kaybolur. [AC24.5]" X1'e `[AC24.4]`.

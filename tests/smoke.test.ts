@@ -162,7 +162,7 @@ describe.each(["docker-compose.smoke.yml", "docker-compose.livecheck.yml"])(
   },
 );
 
-// C5 part 4: without these overrides `up --build` would retag the local spendgate-ops:2.0.0 image
+// C5 part 4: without these overrides `up --build` would retag the local spendgate-ops:3.0.0 image
 // and bind this machine's ./var/compose/storage and ./backups into ops.
 describe.each(["docker-compose.smoke.yml", "docker-compose.livecheck.yml"])(
   "ops in %s (ADR-0015 §3)",
