@@ -27,6 +27,8 @@ export type Behaviour = {
   hang?: boolean;
   /** Changes what the production names answer from here on. */
   production?: Record<string, string>;
+  /** A container of `npm run smoke` that exists from here on. */
+  smoke?: string;
 };
 type Call = { args: string[]; env: Record<string, string>; self: string };
 
@@ -50,6 +52,7 @@ function branch(b: Behaviour, state: string): string {
   const steps = Object.entries(b.production ?? {}).map(
     ([name, value]) => `printf '%s\\n' ${quote(value)} > ${quote(join(state, "known", name))}`,
   );
+  if (b.smoke) steps.push(`echo ${quote(b.smoke)} > ${quote(join(state, "smoke"))}`);
   if (b.hang) steps.push("exec /bin/sleep 60");
   if (b.stdout !== undefined) steps.push(`printf '%s' ${quote(b.stdout)}`);
   if (b.stderr !== undefined) steps.push(`printf '%s' ${quote(b.stderr)} >&2`);
@@ -67,6 +70,7 @@ const fake = (state: string, behaviour: Behaviour[]) => `#!/bin/sh
 } >> ${quote(join(state, "calls"))}
 case "$*" in
   ${behaviour.map((b) => branch(b, state)).join("\n  ")}
+  "container ls"*=spendgate-smoke\\ *) /bin/cat ${quote(join(state, "smoke"))} 2>/dev/null; exit 0 ;;
   "") ;;
 esac
 for name; do :; done

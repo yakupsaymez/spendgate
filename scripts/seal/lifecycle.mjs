@@ -50,6 +50,12 @@ export async function runDrill({ env, stage, keep = false, log = console.log }) 
   cleaning = true;
   guard.resume();
   if (before) {
+    await attempt(async () => {
+      const left = await guard.smokeLeft();
+      if (!left) return;
+      say(`smoke'tan kalan: ${left.length}`);
+      problems.push(...left.map((name) => `smoke'tan kaldı: ${name} (silinmedi)`));
+    });
     if (keep) say("--keep: temizlik atlandı, `--stage down` ile yapılır");
     else {
       await attempt(async () => problems.push(...(await guard.removeOwned())));

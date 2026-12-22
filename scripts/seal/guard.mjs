@@ -2,7 +2,7 @@
 // started without a shell and with an environment built from nothing. No writing command runs before
 // production's state has been read; cleanup removes fixed names only.
 import { spawn } from "node:child_process";
-import { accessSync, constants, statSync } from "node:fs";
+import { accessSync, constants, lstatSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { assertComposeConfig } from "./compose-config.mjs";
 import {
@@ -15,8 +15,9 @@ import {
   SEAL_IMAGES,
   SEAL_NETWORKS,
   SEAL_VOLUMES,
+  SMOKE_PROJECT,
 } from "./names.mjs";
-import { assertSealEnv, isInside } from "./root.mjs";
+import { assertNoDotenv, assertSealEnv } from "./root.mjs";
 import {
   assertArchiveNames,
   checkDocker,
@@ -25,6 +26,7 @@ import {
   Refused,
   STATE_FORMAT,
 } from "./rules.mjs";
+import { checkTool, toolEnv } from "./tools.mjs";
 
 const KILL_AFTER_MS = 10_000;
 const SECRETS = new Set(["POSTGRES_PASSWORD", "PGPASSWORD"]);
@@ -59,41 +61,13 @@ function dockerEnv(base, secrets) {
   return env;
 }
 
-const SERVER = "postgres://spendgate@127\\.0\\.0\\.1:1543[23]";
-const TOOL_VALUES = {
-  PGPASSWORD: /./,
-  DATABASE_URL: new RegExp(`^${SERVER}/spendgate(?!_dev$)\\w*$`),
-  TEST_DATABASE_URL: new RegExp(`^${SERVER}/spendgate\\w*_test$`),
-  PG_BASE_URL: new RegExp(`^${SERVER}$`),
-};
-
-/**
- * The environment of npm, git and PostgreSQL tools: PATH, HOME and what is given here. The four
- * names are always set, to the drill's own server: unset, each would fall back to spendgate_dev,
- * a local server or .env (docs/discovery/slice-24.md, facts 14 and 15). PGHOST and PGPORT cover the
- * tools that are given no URL at all.
- */
-export function toolEnv(base, values) {
-  for (const [name, pattern] of Object.entries(TOOL_VALUES)) {
-    if (!pattern.test(values[name] ?? "")) throw new Error(`${name} tatbikatın değeri değil`);
-  }
-  const foreign = Object.keys(values).find((name) => /^(COMPOSE|DOCKER)_/.test(name));
-  if (foreign) throw new Error(`ortam adı izinli değil: ${foreign}`);
-  const server = { PGHOST: "127.0.0.1", PGPORT: "15432", PGUSER: "spendgate" };
-  return { PATH: base.PATH, HOME: base.HOME, ...server, ...values };
-}
-
-const TOOLS = new Set([
-  ...["git", "npm", "npx", "bash", "shasum", "tar"],
-  ...["psql", "createdb", "dropdb", "pg_restore"],
-]);
-
 export function createGuard({ env, runId }) {
   const binary = findOnPath(env.PATH, "docker");
   const places = placesOf(env.HOME);
   let before = null;
   let child = null;
   let aborted = null;
+  let smokeWatched = false;
 
   /** Own process group: Ctrl-C reaches the drill only, and abort() ends the whole group. */
   function start(file, args, options) {
@@ -156,17 +130,23 @@ export function createGuard({ env, runId }) {
     return res;
   }
 
+  /** Scripts read `.env` of the folder they run in: none in v2/ and v3/, this run's in kurulum/. */
+  function assertDotenv(cwd) {
+    if (cwd === places.v2 || cwd === places.v3) assertNoDotenv(cwd);
+    else if (cwd === places.install && lstatSync(places.envFile, { throwIfNoEntry: false })) {
+      assertSealEnv(places.envFile, runId);
+    }
+  }
+
   /**
-   * A listed tool, in the drill root, with toolEnv(). `bash` runs repository scripts only. What an
-   * npm script starts itself (`check`, `smoke` call docker) is not seen here.
+   * A command tools.mjs lists, in the drill root, with toolEnv(). What an npm script starts itself
+   * (`check`, `smoke` call docker) is not seen here.
    */
   async function tool(name, args, { values, cwd, check = true }) {
-    const script = name !== "bash" || /^scripts\/[\w-]+\.sh$/.test(args[0] ?? "");
-    const inside = cwd === places.root || isInside(places.root, cwd);
-    if (!TOOLS.has(name) || !script || !inside) {
-      throw new Refused(`izin listesinde yok: ${name} ${args[0] ?? ""} (${cwd})`);
-    }
-    const res = await start(findOnPath(env.PATH, name), args, { env: toolEnv(env, values), cwd });
+    checkTool(name, args, cwd, places);
+    const environment = toolEnv(env, values);
+    assertDotenv(cwd);
+    const res = await start(findOnPath(env.PATH, name), args, { env: environment, cwd });
     if (check && res.code !== 0) {
       throw new Error(`${name} ${args[0]} çıkış ${res.code}: ${mask(res.stderr.trim())}`);
     }
@@ -230,18 +210,38 @@ export function createGuard({ env, runId }) {
         if (res.code === 0 || !missing(res, name)) left.add(`${kind} ${name}`);
       }
     }
-    for (const [kind, label, format, ...flags] of [
-      ["container", PROJECT, "{{.Names}}", "--all"],
-      ["container", RUN_LABEL, "{{.Names}}", "--all"],
-      ["network", PROJECT, "{{.Name}}"],
-      ["volume", PROJECT, "{{.Name}}"],
-    ]) {
-      const filter = ["--filter", `label=com.docker.compose.project=${label}`];
-      const res = await docker([kind, "ls", ...flags, ...filter, "--format", format]);
-      for (const name of res.stdout.split("\n").filter(Boolean)) left.add(`${kind} ${name}`);
-    }
+    for (const name of await listed(PROJECT)) left.add(name);
+    for (const name of await listed(RUN_LABEL, ["container"])) left.add(name);
     return [...left];
   }
+
+  /** `<kind> <name>` of everything that carries a compose project label. */
+  async function listed(project, kinds = ["container", "network", "volume"]) {
+    const filter = ["--filter", `label=com.docker.compose.project=${project}`];
+    const found = [];
+    for (const kind of kinds) {
+      const how = kind === "container" ? ["--all", "{{.Names}}"] : ["{{.Name}}"];
+      const format = how.pop();
+      const res = await docker([kind, "ls", ...how, ...filter, "--format", format]);
+      found.push(
+        ...res.stdout
+          .split("\n")
+          .filter(Boolean)
+          .map((name) => `${kind} ${name}`),
+      );
+    }
+    return found;
+  }
+
+  /** Before `npm run smoke`: none of its stack may exist. The life cycle looks again at the end. */
+  async function watchSmoke() {
+    const found = await listed(SMOKE_PROJECT);
+    if (found.length > 0) throw new Error(`smoke yığını zaten var: ${found.join(", ")}`);
+    smokeWatched = true;
+  }
+
+  /** What smoke left, or null when no stage ran it. */
+  const smokeLeft = async () => (smokeWatched ? listed(SMOKE_PROJECT) : null);
 
   return {
     runId,
@@ -252,6 +252,8 @@ export function createGuard({ env, runId }) {
     snapshot,
     removeOwned,
     leftovers,
+    watchSmoke,
+    smokeLeft,
     /** Ends the running command and refuses new ones until resume(). */
     abort(reason) {
       aborted = reason;

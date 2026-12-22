@@ -2,6 +2,13 @@
 // (docs/discovery/slice-24.md, "Betik tasarımı"). Nothing outside these tables reaches docker.
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/** The repository this script belongs to: only ever a `git clone` source. */
+export const REPO = realpathSync(fileURLToPath(new URL("../..", import.meta.url)));
+
+/** `npm run smoke` (the gates stage) uses its own project; the drill may only list what it left. */
+export const SMOKE_PROJECT = "spendgate-smoke";
 
 export const PROJECT = "spendgate-seal";
 /** Project label of `docker run` containers: not PROJECT, or compose would call them orphans. */
@@ -86,11 +93,18 @@ export function placesOf(home) {
   if (!home) throw new Error("HOME yok");
   const root = join(realpathSync(home), "spendgate-tatbikat");
   const install = join(root, "kurulum");
+  const v2 = join(root, "v2");
+  const v3 = join(root, "v3");
   return {
     root,
     marker: join(root, MARKER),
     evidence: join(root, "kanit"),
+    source: join(root, "kaynak"),
+    v2,
+    v3,
     install,
+    /** The only folders git, npm and repository scripts run in. */
+    clones: [v2, v3, install],
     envFile: join(install, ".env"),
     layer: join(root, "katman", "etkin.yml"),
   };

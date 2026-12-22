@@ -18,6 +18,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as guard from "../scripts/seal/guard.mjs";
 // @ts-expect-error — plain .mjs script module, no declarations
 import * as sealRoot from "../scripts/seal/root.mjs";
+// @ts-expect-error — plain .mjs script module, no declarations
+import * as tools from "../scripts/seal/tools.mjs";
 
 // Slice 24 C2: what the drill may delete, which .env it may use and what it may print. No docker.
 
@@ -155,38 +157,6 @@ describe("output and tool environment", () => {
   };
   const base = { PATH: "/p", HOME: "/h", COMPOSE_FILE: "x", GIT_DIR: "x", SMTP_PASS: "x" };
 
-  it("starts tools from an empty environment", () => {
-    // Without PGHOST and PGPORT a tool given no URL would reach this machine's own server.
-    const server = { PGHOST: "127.0.0.1", PGPORT: "15432", PGUSER: "spendgate" };
-    const expected = { PATH: "/p", HOME: "/h", ...server, ...values };
-    expect(guard.toolEnv(base, values)).toEqual(expected);
-  });
-
-  it("starts only listed tools, inside the root", async () => {
-    const bin = join(home, "bin");
-    mkdirSync(bin);
-    for (const name of ["docker", "git", "bash"]) {
-      writeFileSync(join(bin, name), '#!/bin/sh\necho "$PWD $*"\n');
-      chmodSync(join(bin, name), 0o755);
-    }
-    sealRoot.prepareRoot(home);
-    const { tool } = guard.createGuard({ env: { PATH: bin, HOME: home }, runId: "x" });
-    const ok = await tool("git", ["status"], { values, cwd: root });
-    expect(ok.stdout).toBe(`${root} status\n`);
-    await tool("bash", ["scripts/backup.sh"], { values, cwd: root });
-    const refused: [string, string[], string][] = [
-      ["docker", ["ps"], root],
-      ["sh", ["-c", "docker ps"], root],
-      ["bash", ["-c", "docker ps"], root],
-      ["bash", ["/tmp/x.sh"], root],
-      ["git", ["status"], process.cwd()],
-      ["git", ["status"], home],
-    ];
-    for (const [name, args, cwd] of refused) {
-      await expect(tool(name, args, { values, cwd }), `${name} ${args}`).rejects.toThrow(/izin/);
-    }
-  });
-
   it.each([
     ["an empty PGPASSWORD", { PGPASSWORD: "" }, /PGPASSWORD/],
     ["no DATABASE_URL", { DATABASE_URL: undefined }, /DATABASE_URL/],
@@ -206,6 +176,6 @@ describe("output and tool environment", () => {
     ["spendgate_dev", { DATABASE_URL: `${values.PG_BASE_URL}/spendgate_dev` }, /DATABASE_URL/],
     ["compose settings", { COMPOSE_FILE: "x" }, /COMPOSE_FILE/],
   ])("refuses %s", (_why, change, message) => {
-    expect(() => guard.toolEnv(base, { ...values, ...change })).toThrow(message);
+    expect(() => tools.toolEnv(base, { ...values, ...change })).toThrow(message);
   });
 });

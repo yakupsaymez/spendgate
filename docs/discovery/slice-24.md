@@ -159,6 +159,16 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 - Üretim okunmadan yazan docker komutu çalışmaz; ilk okuma düşerse temizlik de yapılmaz.
 - Docker dışı araçlar (`git`, `npm`, `psql`, …) aynı yerden, sabit listeyle, yalnız kökün içinde başlar. `PGHOST` ve `PGPORT` da tatbikatın sunucusudur.
 
+### C2b'de eklenen korumalar (eleştirmenin C2 bulguları)
+
+- **`scripts/seal/tools.mjs`** `git`, `npm`, `npx`, `bash`, `tar` ve PostgreSQL araçlarının argümanlarını kesin kalıplarla denetler. Yasak listesi değil izin listesidir: `--por=5433` kısaltması, `host=… port=…` bağlantı metni, `\connect` ve `?port=` de reddedilir. `shasum` listeden çıktı; özetleri betik hesaplar.
+- `git` yalnız üç klonda ve gerçek bir `.git` klasörü varken koşar; alt komuttan önce hiçbir seçenek kabul edilmez. `clone` kaynağı yalnız bu depo, `tag` yalnız `kurulum/`.
+- PostgreSQL araçlarında URL zorunludur ve yalnız 15432 ya da 15433'tür; `psql` `-X` ister.
+- Araç ortamı `PATH`, `HOME`, `LANG`, `TMPDIR` ile sabit `PGHOST`, `PGPORT`, `PGUSER`'dan kurulur. Verilebilecek öbür adlar da listelidir; hiçbiri bunları ezemez.
+- `v2/` ve `v3/`'te her araçtan önce `.env` aranır; `kurulum/.env` bu koşunun değilse araç başlamaz.
+- **Smoke bekçisi:** `gates`, smoke'tan önce `spendgate-smoke` etiketli konteyner, ağ ve hacim arar, varsa başlamaz. Sinyal, hata ve `--keep` dahil her çıkışta yeniden aranır; kalan FAIL'dir, adı yazılır, silinmez.
+- **Kırmızı kanıt:** denetim kapalıyken araç testlerinin 122'sinden 81'i, smoke bekçisinin altı testinin altısı düştü.
+
 **Sınırlar**
 - `gates` ve `v2-check`'te `npm run check` ile `npm run smoke` docker'ı kendileri çağırır; bu çağrılar izin listesinden geçmez. Smoke `spendgate-smoke` projesinde, kendi yalıtımıyla koşar.
 - SIGKILL yakalanamaz. O durumda `--stage down` temizler ve üretimi o anki hâliyle karşılaştırır, önceki okumayla değil.

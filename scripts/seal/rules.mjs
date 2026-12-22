@@ -21,6 +21,7 @@ import {
   SEAL_NETWORKS,
   SEAL_VOLUMES,
   SERVICES,
+  SMOKE_PROJECT,
   V2,
   V2_IMAGE,
 } from "./names.mjs";
@@ -77,11 +78,17 @@ const PLAIN = [
   }),
   read("network inspect", inspect("network", "{{.Name}}", SEAL_NETWORKS)),
   read("volume inspect", inspect("volume", "{{.Name}}", SEAL_VOLUMES)),
+  // SMOKE_PROJECT may be listed only: what `npm run smoke` leaves is reported, never deleted.
   read("container ls", [
-    ...["container", "ls", "--all", ...byLabel([PROJECT, RUN_LABEL]), "--format", "{{.Names}}"],
+    ...["container", "ls", "--all", ...byLabel([PROJECT, RUN_LABEL, SMOKE_PROJECT])],
+    ...["--format", "{{.Names}}"],
   ]),
-  read("network ls", ["network", "ls", ...byLabel([PROJECT]), "--format", "{{.Name}}"]),
-  read("volume ls", ["volume", "ls", ...byLabel([PROJECT]), "--format", "{{.Name}}"]),
+  read("network ls", [
+    ...["network", "ls", ...byLabel([PROJECT, SMOKE_PROJECT]), "--format", "{{.Name}}"],
+  ]),
+  read("volume ls", [
+    ...["volume", "ls", ...byLabel([PROJECT, SMOKE_PROJECT]), "--format", "{{.Name}}"],
+  ]),
   read("container logs", ["container", "logs", oneOf([PG, V2])]),
   read("exec healthz", ["exec", V2, "node", "-e", HEALTHZ]),
   read("image save", ["image", "save", "--output", rootFile, V2_IMAGE]),
