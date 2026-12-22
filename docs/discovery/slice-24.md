@@ -80,7 +80,7 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 - **C0** bu dosya. **C1** ADR-0021, iki `Durum:` satırı, ROADMAP yaması (ürün sahibi uygular). `settings.json` yaması C2'den önce uygulanır.
 - **C2** korumalar ve kırmızı testleri. **C3** `v2` ve `upgrade` aşamaları (AC24.1, AC24.4, AC24.5).
 - ■ DUR ve SOR: C3
-- **C4** `data`, `gates`, `v2-check` aşamaları ve ilk gerçek koşu (AC24.2, AC24.3, AC24.5). Oturum devri buradadır.
+- **C4** `data`, `gates`, `v2-check` aşamaları ve ilk gerçek koşu (AC24.2, AC24.3, AC24.5).
 - ■ DUR ve SOR: C4
 - **C5** RUNBOOK, compose katmanları, `runbook` aşaması, kapsama ve davranış testleri (AC24.6).
 - ■ DUR ve SOR: C5
@@ -88,7 +88,9 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 - **C7** mühürlenecek kodla `--stage all`; sonuçlar bu dosyaya. Sonra `/slice-finish`.
 - ■ DUR ve SOR: C7
 
-Tek dal, tek PR, iki oturum. **Merge sonrası sıra:** main'deki commit'e `v3.0.0` etiketi → 23C'nin ilk gece yedeği başarılı görülür → ürün sahibinin açık komutuyla üretim yükseltmesi (23D onunla gider).
+**Oturum planı.** Tek dal, tek PR, iki oturum. C1'de bağlam %56 olduğu için devir C4 yerine C1'den sonra yapılır; C4'teki DUR aynen kalır.
+
+**Merge sonrası sıra:** main'deki commit'e `v3.0.0` etiketi → 23C'nin ilk gece yedeği başarılı görülür → ürün sahibinin açık komutuyla üretim yükseltmesi (23D onunla gider).
 
 **Yeniden koşma kuralı.** C7'den sonra `src/`, `scripts/`, `drizzle/`, `docker-compose*.yml`, `Dockerfile`, `Caddyfile`, `package*.json` ya da `docs/RUNBOOK.md` değişirse (`adversarial-reviewer` düzeltmesi dahil) `--stage all` baştan koşar. Rapor koştuğu commit'i yazar; `/slice-finish`'ten önce `git diff --name-only <rapor commit'i> HEAD` bu yollarda boş olmalıdır.
 
@@ -385,7 +387,12 @@ git switch main
 
 **Blok davranış testi:** gerçek bloklar, komutları sahte olan bir `PATH` ile koşar; sırayla bir komut düşürülür ve sonrakilerin çağrılmadığı gösterilir. G4'te `verify` ya da `db:check` düşünce `psql` çağrılmaz. CI'da `bash`, tatbikatta `zsh`.
 
-**C5'te gerçek koşuyla doğrulanacak iki nokta:** `docker compose stop`'un hiç oluşmamış konteynerde 0 dönmesi; `docker compose config --images`'ın iki sürümde de beklenen adları vermesi.
+**C5 notları (ürün sahibi, C1 onayı)**
+- **Etiket.** Merge'den önce `v3.0.0` etiketi yoktur, Y1 ve Y6 ise onu kullanır. Betik etiketi yalnız `kurulum/` klonunda, koşulan commit'e yerel olarak oluşturur; gerçek depoda etiket açmaz. RUNBOOK'ta yükseltmeden önce `git fetch --tags origin` koşar.
+- **G4 yarıda kalırsa** (RENAME'den önce) `spendgate_geri` ve `var/compose/storage_geri` kalır, ikinci deneme `createdb`'de durur. RUNBOOK yalnız bu ikisini silip G4'ü baştan koşma adımını yazar; tatbikat bunu bir kez gerçekten koşar. Silme adımı `spendgate_yukseltilmis` varsa durmalıdır: o durumda RENAME geçmiştir ve `storage_geri` canlı veritabanının deposudur.
+- **RENAME geçip `mv` düşerse** yeni veritabanı eski depo klasörüyle kalır. RUNBOOK bu durumu nasıl tanıyacağını (`spendgate_yukseltilmis` ve `var/compose/storage_geri` birlikte vardır) ve iki `mv`'nin hangisinin kaldığına göre nasıl tamamlanacağını yazar. O bitmeden G5 koşulmaz.
+- **`docker compose config --images`** eleştirmen tarafından özgün compose dosyalarında denendi (Compose v2.40.3): v2.0.0 `spendgate:2.0.0`; `cb167d7` `spendgate:2.0.0` ve `spendgate-ops:2.0.0` verir. Kalan doğrulama tatbikat katmanlarıyladır.
+- **`docker compose stop`'un** hiç oluşmamış konteynerde 0 dönmesi C5'te gerçek koşuyla doğrulanır.
 
 ## RUNBOOK komut tablosu
 
@@ -442,7 +449,7 @@ Mekanik: `package.json` (sürüm ve `seal:drill`), `package-lock.json`, `tests/c
 
 **Yeniden kullanılan:** `collectManifest`, `checkBlobs`, `createApp` (`src/server/app.ts`), `restore-drill.sh`, `restore-offsite.sh`, `scripts/minio/*-policy.json`, smoke'un sabit MinIO/`mc` digest'leri.
 
-## Yamalar (ürün sahibi uygular)
+## Yamalar (ürün sahibi 2026-12-22'de uyguladı)
 
 - **ROADMAP (C1):** AC24.2, AC24.3, AC24.5 ve AC24.6 metinleri; gerekçe ADR-0021 §1–§4.
 - **`.claude/settings.json` (C2'den önce):** `Bash(docker compose *)` izin listesinden çıkar; `Bash(docker)` ve `Bash(docker *)` `ask` olur. `/slice-finish` etkisi: yalnız 5. adımdaki elle `docker compose … exec postgres psql` onay ister. Smoke, livecheck ve tatbikat docker'ı `npm run` içinden çağırdığı için sormadan geçer; betiğin içini kendi korumaları tutar.
