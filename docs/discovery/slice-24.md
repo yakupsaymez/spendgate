@@ -18,7 +18,7 @@ Mühürden önce üç şey gerçek koşuyla kanıtlanır: v2.0.0 yedeği v3'e ka
 
 ## Ön koşullar
 
-- **G24.1** KARŞILANDI: ürün sahibi 2026-12-22'de denetledi; ajan arşivi salt okunur yeniden denetledi: yedek 7/7 OK, imaj `197daf0c…` OK, `RepoTags` `spendgate:2.0.0`. | KALAN: yol ve özetler RUNBOOK'a (Filtre 2, C5)
+- **G24.1** KARŞILANDI: ürün sahibi 2026-12-22'de denetledi; ajan arşivi salt okunur yeniden denetledi: yedek 7/7 OK, imaj `197daf0c…` OK, `RepoTags` `spendgate:2.0.0`. Yol ve iki özet RUNBOOK'un "v2.0.0 arşivi (G24.1)" bölümündedir; 2026-12-23'te arşivle yeniden karşılaştırıldı: `SHA256SUMS` `1c171935…`, imaj `197daf0c…`, yedek 7/7.
 - ROADMAP bölümünde `K…` kimliği yok.
 
 ## Keşif
@@ -249,7 +249,7 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 | 4 | `b749c1d` | 0 | 343 sn | K, A ve B geçti; `test:e2e` ve `smoke`'tan sonraki son koşu |
 
 - **Koşu 1'in nedeni tatbikatın aracıydı, RUNBOOK değil.** `scripts/seal/api.mjs` Mailpit'e de API'nin `Origin` başlığını gönderiyordu; Mailpit v1.34.1 kendi adresi olmayan `Origin`'e 403 verir. Düzeltme `b749c1d`; testi önce düştü (`tests/seal-runbook.test.ts`).
-- **Koşu 3'ün nedeni ağdı.** D1'in imaj derlemesinde `npm ci`, `EIDLETIMEOUT registry.npmjs.org:443` ile 423 sn sonra düştü. Aynı koşuda imaj bilgisini okumak da yavaştı (35,3 sn). O pencerede uyku kaydı yok. Hiçbir şey değiştirilmeden koşu 4 geçti. **Açıklanamayan:** K4 aynı katmanları önbellekten almışken D1'in `package.json` katmanını neden yeniden kurduğu loglardan anlaşılmıyor. `--stage all` da kayıt sunucusuna bağlıdır.
+- **Koşu 3'ün nedeni ağdı.** D1'in imaj derlemesinde `npm ci`, `EIDLETIMEOUT registry.npmjs.org:443` ile 423 sn sonra düştü. Aynı koşuda imaj bilgisini okumak da yavaştı (35,3 sn). O pencerede uyku kaydı yok. Hiçbir şey değiştirilmeden koşu 4 geçti. **D1'in önbelleği neden kullanmadığı** sonradan loglardan bulundu: `Dockerfile:5`'teki `node:26-slim` sabit değildir. O D1 `d1bc497d…` tabanıyla, aynı koşunun K4'ü ve öbür koşular `a74d6378…` ile derledi; taban değişince `npm ci` katmanları yeniden kuruldu. Kayıt sunucusu yanıt vermeyince makinedeki eski kopyaya düşüldüğü çıkarımdır, logda yazmaz (#171). `--stage all` da kayıt sunucusuna bağlıdır.
 - **Dört koşuda da** üretim AYNI, geride kalan 0, arşiv başta ve sonda 7/7 ve imaj özeti OK. Üretimin 10 değeri koşu 1 ile 4'ün başında aynıdır; dört imaj kimliği yukarıdaki referanslarla aynıdır. Reddedilen komut yok.
 - **Arama:** koşu 4'te 4 ham token ve 4 gizli değer (koşunun parolası, FINANCE, OPERATOR, age kimliği) arandı, 0 dosyada bulundu.
 - **K:** 36 blok ve 26 satır içi komut. `ops` MinIO'ya yükledi, dış yedek iki kez yerine kondu, önceki kopya dururken G4 başlamadı.
@@ -258,10 +258,26 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 - **Açık iki soru kapandı:** `docker compose stop api ops`, hiç oluşmamış `ops` konteynerinde 0 döner. `docker compose cp proxy:…` profil verilmeden çalışır, 0 döner.
 - **İzin listesi değişmedi.** RUNBOOK, harita ve istisnalar değişmedi.
 - `b749c1d` ile: `check` 2471 geçti, 1 atlandı, replay 34/34; `test:e2e` 68 geçti, 1 atlandı; `smoke: OK`.
-- **Yüke duyarlı test:** koşu 4'ten hemen sonraki `check`'te `tests/seal-runbook.test.ts` "follows every checkout…" 5 sn sınırını aştı (7,1 sn; bütün kapı da yaklaşık %25 yavaştı, uyku yok). Normalde 1 sn'nin altındadır, tek başına 0,4 sn'de geçti. Test değiştirilmedi.
+- **Yüke duyarlı test:** koşu 4'ten hemen sonraki `check`'te `tests/seal-runbook.test.ts` "follows every checkout…" 5 sn sınırını aştı (7,1 sn; bütün kapı da yaklaşık %25 yavaştı, uyku yok). Normalde 1 sn'nin altındadır, tek başına 0,4 sn'de geçti. `/slice-finish` öncesinde yalnız bu testin süre sınırı 30 sn yapıldı; denetimleri aynıdır.
 - Kanıt: `~/spendgate-tatbikat/kanit/runbook-4425e6f57452c7d4/` ve `ozet-4425e6f57452c7d4.txt`; çıktılar `var/reports/24/c7-*` (git'te izlenmez).
 
+**Y7 durursa (RUNBOOK'a eklendi, 2026-12-23).** Koda bakılarak denetlendi, gerçek koşuyla denenmedi. Bloklar değişmedi.
+
+| Y7'nin durduğu yer | Durum | Yapılacak |
+|---|---|---|
+| `npm ci`, derleme | Uygulama kapalı, veri aynı | Y7 baştan; geçmezse G1 |
+| `up` | Migration'lar uygulanmış olabilir; `migrate` hepsini tek işlemde uygular | Y7 baştan; geçmezse G1 |
+| `/healthz` yanıt vermez | API açılmadı | G1; neden `.env` ise (`src/server/env.ts`) geri dönülmez, `.env` düzeltilir |
+| `db:check` ya da `commit.txt` | API aynı kapıdan geçip açılmıştır (`src/server/index.ts:25`); neden kabuk ya da dosyadır | Geri dönülmez, Y7 baştan |
+
 **Kalan:** `--stage all`, `/slice-finish`'in canlı kontrol adımında ürün sahibinin eliyle.
+
+## Gözlenen tuhaflıklar
+
+PR'ın listesi: #170, #171.
+- #170: `tests/log-privacy-paths.test.ts`'in `550` araması saat damgasıyla eşleşiyordu. Bu dalda düzeldi (`ba08dd0`); issue merge ile kapanır.
+- #171: `node:26-slim` tabanı sabit değil; koşu 3'te D1 `npm ci`'yi yeniden koştu ve ağ zaman aşımıyla düştü. Açık.
+- Yük altında 5 sn'yi aşan `tests/seal-runbook.test.ts` testi bu dalda düzeldi, issue açılmadı.
 
 ## AC24.1: hangi aşamada ne karşılaştırılır
 

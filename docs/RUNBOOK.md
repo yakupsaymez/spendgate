@@ -177,7 +177,16 @@ DATABASE_URL="$DB" npm run db:check &&
 git rev-parse HEAD > var/compose/commit.txt
 ```
 
-Sonra "Kapanış".
+**Y7 durursa** hata okunur. Yeni terminalde önce "Ortak başlangıç" koşulur.
+
+İmajlar derlenirken ya da daha önce durduysa (örneğin ağ kesildi) uygulama kapalıdır ama veri değişmemiştir: Y7 baştan koşulur. Yığın kalkarken durduysa migration'lar uygulanmış olabilir; hepsi tek işlemde uygulandığı için yarım şema kalmaz ve yine önce Y7 baştan koşulur. Yineleyince de geçmiyorsa ya da yığın kalktıktan sonra `/healthz` yanıt vermediyse "Geri dönüş" G1'den başlar.
+
+İki durumda geri dönülmez:
+
+- **`.env` eksik ya da hatalı.** `/healthz` yanıt vermez, `api` logunda `invalid environment` ve adlar yazar. `.env` düzeltilir, Y7 baştan koşulur.
+- **`/healthz` yanıt verdi, blok ondan sonra durdu.** Yeni sürüm açıktır ve veri yazılıyor olabilir; yol b o veriyi kaybettirirdi. Neden sürüm değil, kabuktaki `$DB` ve parola ya da yazılamayan `var/compose/commit.txt`'tir. Neden giderilir, "Ortak başlangıç" ve Y7 baştan koşulur. `commit.txt` yazılmadan bırakılmaz: Z3 ve sonraki yükseltme onu okur.
+
+Y7 geçince "Kapanış".
 
 ### Geri dönüş
 

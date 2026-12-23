@@ -179,7 +179,7 @@ it("Origin goes to the API only: Mailpit answers 403 to an origin that is not it
   ]);
 });
 
-it("between two runs the containers,networks and volumes go, the images stay", async () => {
+it("between two runs the containers, networks and volumes go, the images stay", async () => {
   expect(await w.guard.removeOwned({ keepImages: true })).toEqual([]);
   const kinds = new Set(w.dockerLines().map((line) => line.split(" ").slice(0, 2).join(" ")));
   expect([...kinds]).toEqual(["container rm", "network rm", "volume rm"]);
@@ -201,5 +201,5 @@ describe("the compose layer", () => {
       else expect(layer()).toBeNull();
     }
     expect(committed).toHaveLength(1);
-  });
+  }, 30_000);
 });
