@@ -179,7 +179,7 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 | `scripts/seal/stages.mjs` | `v2`, `upgrade`, `data`, `gates`, `v2-check` |
 | `scripts/seal/judge.mjs` | Çıktının okunması: çıkış kodu doğru olsa da yanlış son FAIL'dir |
 | `scripts/seal/v3-data.ts` | v3 kodunun v2 verisi üzerindeki ölçümleri (AC24.1, AC24.2) |
-| `scripts/seal/shell.mjs`, `shim.mjs` | C5'in RUNBOOK kabuğu ve ara betiği (gerçek koşusu yok) |
+| `scripts/seal/shell.mjs`, `shim.mjs` | C5'in RUNBOOK kabuğu ve ara betiği |
 
 - Her aşama ihtiyacını arşivden kendisi kurar, tek başına koşabilir. Kanıt `~/spendgate-tatbikat/kanit/<aşama>-<koşu>/` altındadır; özet `ozet-<koşu>.txt`'tir.
 - `v3/` klonundaki `scripts/seal/` koşan betikle bayt bayt aynı değilse aşama düşer: rapor yanlış commit'i yazamaz.
@@ -236,6 +236,32 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 **Sınırlar**
 - `gates` ve `v2-check`'te `npm run check` ile `npm run smoke` docker'ı kendileri çağırır; bu çağrılar izin listesinden geçmez. Smoke `spendgate-smoke` projesinde, kendi yalıtımıyla koşar.
 - SIGKILL yakalanamaz. O durumda `--stage down` temizler ve üretimi o anki hâliyle karşılaştırır, önceki okumayla değil.
+
+### Gerçek `runbook` koşuları (2026-12-23)
+
+**Ön deneme (docker'sız).** RUNBOOK kabuğunun 18 sade aracı bu Mac'te `zsh -f` ile, yalnız bağ klasörü olan bir `PATH`'te çalıştı. `shasum` bir Perl betiğidir ve `$0`'ı okur; bağ üzerinden özet yazdı, `-c` doğru dosyada 0, bozuk dosyada 1 döndü. Düzeltme gerekmedi.
+
+| Koşu | Commit | Çıkış | Süre | Sonuç |
+|---|---|---|---|---|
+| 1 | `ce25eff` | 1 | 268 sn | K ve A geçti; B ilk e-posta sayımında düştü |
+| 2 | `b749c1d` | 0 | 298 sn | K, A ve B geçti |
+| 3 | `b749c1d` | 1 | 606 sn | K'nin D1 bloğu düştü (ağ) |
+| 4 | `b749c1d` | 0 | 343 sn | K, A ve B geçti; `test:e2e` ve `smoke`'tan sonraki son koşu |
+
+- **Koşu 1'in nedeni tatbikatın aracıydı, RUNBOOK değil.** `scripts/seal/api.mjs` Mailpit'e de API'nin `Origin` başlığını gönderiyordu; Mailpit v1.34.1 kendi adresi olmayan `Origin`'e 403 verir. Düzeltme `b749c1d`; testi önce düştü (`tests/seal-runbook.test.ts`).
+- **Koşu 3'ün nedeni ağdı.** D1'in imaj derlemesinde `npm ci`, `EIDLETIMEOUT registry.npmjs.org:443` ile 423 sn sonra düştü. Aynı koşuda imaj bilgisini okumak da yavaştı (35,3 sn). O pencerede uyku kaydı yok. Hiçbir şey değiştirilmeden koşu 4 geçti. **Açıklanamayan:** K4 aynı katmanları önbellekten almışken D1'in `package.json` katmanını neden yeniden kurduğu loglardan anlaşılmıyor. `--stage all` da kayıt sunucusuna bağlıdır.
+- **Dört koşuda da** üretim AYNI, geride kalan 0, arşiv başta ve sonda 7/7 ve imaj özeti OK. Üretimin 10 değeri koşu 1 ile 4'ün başında aynıdır; dört imaj kimliği yukarıdaki referanslarla aynıdır. Reddedilen komut yok.
+- **Arama:** koşu 4'te 4 ham token ve 4 gizli değer (koşunun parolası, FINANCE, OPERATOR, age kimliği) arandı, 0 dosyada bulundu.
+- **K:** 36 blok ve 26 satır içi komut. `ops` MinIO'ya yükledi, dış yedek iki kez yerine kondu, önceki kopya dururken G4 başlamadı.
+- **A:** 15 blok. Aynı veritabanı (oid 16384), eski imaj, sonradan yazılan departman ve belge kaldı; `documents`/`audit_events`/`admin_events` 1/1/4.
+- **B:** 18 blok. G4 iki yarım durumdan G4B ve G4C ile toparlandı; son manifest yükseltme öncesi yedekle 0 fark; 0 e-posta.
+- **Açık iki soru kapandı:** `docker compose stop api ops`, hiç oluşmamış `ops` konteynerinde 0 döner. `docker compose cp proxy:…` profil verilmeden çalışır, 0 döner.
+- **İzin listesi değişmedi.** RUNBOOK, harita ve istisnalar değişmedi.
+- `b749c1d` ile: `check` 2471 geçti, 1 atlandı, replay 34/34; `test:e2e` 68 geçti, 1 atlandı; `smoke: OK`.
+- **Yüke duyarlı test:** koşu 4'ten hemen sonraki `check`'te `tests/seal-runbook.test.ts` "follows every checkout…" 5 sn sınırını aştı (7,1 sn; bütün kapı da yaklaşık %25 yavaştı, uyku yok). Normalde 1 sn'nin altındadır, tek başına 0,4 sn'de geçti. Test değiştirilmedi.
+- Kanıt: `~/spendgate-tatbikat/kanit/runbook-4425e6f57452c7d4/` ve `ozet-4425e6f57452c7d4.txt`; çıktılar `var/reports/24/c7-*` (git'te izlenmez).
+
+**Kalan:** `--stage all`, `/slice-finish`'in canlı kontrol adımında ürün sahibinin eliyle.
 
 ## AC24.1: hangi aşamada ne karşılaştırılır
 
