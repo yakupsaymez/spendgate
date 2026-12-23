@@ -4,6 +4,7 @@
 - Durum: Kısmen değiştirildi (ADR-0018 §2)
 - Durum: Kısmen değiştirildi (ADR-0019 §5)
 - Durum: Kısmen değiştirildi (ADR-0020 §3)
+- Durum: Kısmen değiştirildi (ADR-0021 §5, §6)
 - Tarih: 2026-12-21
 
 ## Bağlam

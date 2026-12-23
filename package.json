@@ -1,6 +1,6 @@
 {
   "name": "spendgate",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -37,13 +37,15 @@
     "drill:restore": "bash scripts/restore-drill.sh",
     "offsite:fetch": "tsx src/db/restore-offsite.ts",
     "secret-scan": "node scripts/secret-scan.mjs",
+    "seal:drill": "node scripts/seal-drill.mjs",
     "load:xml": "node scripts/load-xml.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "test:replay": "SPENDGATE_TEST_EXTRACTOR=anthropic-replay vitest run tests/documents.test.ts tests/duplicates.test.ts"
   },
   "knip": {
     "entry": [
-      "scripts/smoke-offsite-client.mjs"
+      "scripts/smoke-offsite-client.mjs",
+      "scripts/seal/shim.mjs"
     ],
     "project": [
       "src/**/*.{ts,tsx}",

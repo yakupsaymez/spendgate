@@ -18,6 +18,7 @@ const REPO_SETS = [
   ["docker-compose.yml", "docker-compose.smoke.yml"],
   ["docker-compose.yml", "docker-compose.livecheck.yml"],
   ["docker-compose.yml", "docker-compose.livecheck.yml", "docker-compose.livecheck-tls.yml"],
+  ["docker-compose.yml", "docker-compose.seal.yml"],
 ];
 
 function parseArgs(argv) {

@@ -5,7 +5,6 @@
       "Bash(npm *)",
       "Bash(npx *)",
       "Bash(node *)",
-      "Bash(docker compose *)",
       "Bash(git status*)",
       "Bash(git diff*)",
       "Bash(git log*)",
@@ -103,7 +102,9 @@
       "Bash(gh pr ready *)",
       "Bash(gh pr merge)",
       "Bash(gh pr merge *)",
-      "Bash(gh api *)"
+      "Bash(gh api *)",
+      "Bash(docker)",
+      "Bash(docker *)"
     ]
   },
   "hooks": {

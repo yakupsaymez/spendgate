@@ -1,6 +1,7 @@
 # ADR 0020 — Dilim 23D: AC23D.7, PDF Karantina Sebebinin Hesaplanması ve Dilim 24 Öncesi Sıra
 
 - Durum: Accepted
+- Durum: Kısmen değiştirildi (ADR-0021 §6)
 - Tarih: 2026-12-22
 
 ## Bağlam

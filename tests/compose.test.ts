@@ -43,7 +43,7 @@ describe("ops service in docker-compose.yml (ADR-0015 §3)", () => {
 
   it("is built from the Dockerfile's ops stage and starts after migrate succeeds", () => {
     expect(ops.build?.target).toBe("ops");
-    expect(ops.image).toBe("spendgate-ops:2.0.0");
+    expect(ops.image).toBe("spendgate-ops:3.0.0");
     expect(ops.depends_on?.migrate?.condition).toBe("service_completed_successfully");
     // The default target stays the API runtime: the ops stage is not the last one.
     expect(

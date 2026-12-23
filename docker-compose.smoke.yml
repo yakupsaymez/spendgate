@@ -2,7 +2,7 @@
 # `spendgate-smoke`. Every service sits on one network with `internal: true`, so no container can
 # reach the internet: the LLM provider is unreachable by construction (tests/smoke.test.ts checks
 # the merged config). No host port is published; the smoke client runs inside the network.
-# Own image tag and named storage volume: the local spendgate:2.0.0 image and ./var/compose/storage
+# Own image tag and named storage volume: the local spendgate:3.0.0 image and ./var/compose/storage
 # are never touched, and `down -v` removes everything this file creates.
 services:
   postgres:

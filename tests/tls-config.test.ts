@@ -154,6 +154,7 @@ describe("mailpit image (AC23B.12, #109)", () => {
       ["docker-compose.yml", "docker-compose.smoke.yml"],
       ["docker-compose.yml", "docker-compose.livecheck.yml"],
       ["docker-compose.yml", "docker-compose.livecheck.yml", "docker-compose.livecheck-tls.yml"],
+      ["docker-compose.yml", "docker-compose.seal.yml"],
     ];
     for (const files of sets) {
       const image = config(files).services.mailpit?.image;

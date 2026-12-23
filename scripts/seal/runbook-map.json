@@ -1,0 +1,182 @@
+{
+  "bloklar": {
+    "O1": ["K", "A", "B"],
+    "K1": ["K"],
+    "K2": ["K"],
+    "K3": ["K"],
+    "K4": ["K"],
+    "YT": ["A", "B"],
+    "Y0": ["A"],
+    "Y1": ["A", "B"],
+    "Y2": ["A", "B"],
+    "Y3": ["A", "B"],
+    "Y4": ["A", "B"],
+    "Y5": ["A", "B"],
+    "Y6": ["A", "B"],
+    "Y7": ["A", "B"],
+    "G1": ["A", "B"],
+    "G2": ["A", "B"],
+    "G3": ["A", "B"],
+    "G4": ["K", "B"],
+    "G4A": ["B"],
+    "G4B": ["B"],
+    "G4C": ["B"],
+    "G4D": ["K"],
+    "G5": ["A", "B"],
+    "Z1": ["K", "A", "B"],
+    "Z2": ["K"],
+    "Z3": ["K"],
+    "S1": ["K"],
+    "S2": ["K"],
+    "S3": ["K"],
+    "S4": ["K"],
+    "S5": ["K"],
+    "E1": ["K"],
+    "N1": ["K"],
+    "R1": ["K"],
+    "R2": ["K"],
+    "R3": ["K"],
+    "R4": ["K"],
+    "R5": ["K"],
+    "R6": ["K"],
+    "R7": ["K"],
+    "R8": ["K"],
+    "R9": ["K"],
+    "R10": ["K"],
+    "M1": ["K"],
+    "M2": ["K"],
+    "M3": ["K"],
+    "M4": ["K"],
+    "P1": ["K"],
+    "P2": ["K"],
+    "D1": ["K"],
+    "D2": ["K"],
+    "T1": ["K"]
+  },
+  "komutlar": [
+    { "komut": "git status --short", "kosu": "K-temel" },
+    { "komut": "docker compose ps ops", "kosu": "K-temel" },
+    { "komut": "docker compose logs ops", "kosu": "K-temel" },
+    { "komut": "docker compose logs api", "kosu": "K-temel" },
+    { "komut": "docker compose exec ops cat /app/var/ops/run.json", "kosu": "K-temel" },
+    { "komut": "docker compose exec api ls -l /app/var/ops", "kosu": "K-temel" },
+    { "komut": "docker compose exec ops ls -ld /app/var/ops", "kosu": "K-temel" },
+    { "komut": "docker compose exec ops df -h /app/var/ops", "kosu": "K-temel" },
+    { "komut": "docker compose up -d ops", "kosu": "K-temel" },
+    { "komut": "docker compose up -d api", "kosu": "K-temel" },
+    { "komut": "age --version", "kosu": "K-temel" },
+    {
+      "komut": "openssl x509 -in <dosya> -noout -subject -issuer -dates -fingerprint -sha256",
+      "kosu": "K-temel",
+      "deger": { "<dosya>": "src/server/einvoice/signature/roots/KOKSHS.v2.crt" }
+    },
+    {
+      "komut": "shasum -a 256 <dosya>",
+      "kosu": "K-temel",
+      "deger": { "<dosya>": "src/server/einvoice/signature/roots/KOKSHS.v2.crt" }
+    },
+    {
+      "komut": "openssl x509 -in <dosya> -noout -subject -issuer -ext basicConstraints,keyUsage",
+      "kosu": "K-temel",
+      "deger": { "<dosya>": "tests/fixtures/einvoice/signing/test-root.pem" }
+    },
+    {
+      "komut": "shasum -a 256 tests/fixtures/einvoice/signing/test-root.pem",
+      "kosu": "K-temel"
+    },
+    {
+      "komut": "docker buildx imagetools inspect cgr.dev/chainguard/minio:latest",
+      "kosu": "K-temel"
+    },
+    {
+      "komut": "docker buildx imagetools inspect cgr.dev/chainguard/minio-client:latest",
+      "kosu": "K-temel"
+    },
+    {
+      "komut": "docker buildx imagetools inspect axllent/mailpit:<sürüm>",
+      "kosu": "K-temel",
+      "deger": { "<sürüm>": "v1.34.1" }
+    },
+    {
+      "komut": "docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./var/root.crt",
+      "kosu": "K-tls"
+    },
+    {
+      "komut": "docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./var/compose/tls/root.crt",
+      "kosu": "K-tls"
+    },
+    {
+      "komut": "npm run cert:check -- --url https://sunucu.local --ca ./var/root.crt",
+      "kosu": "K-tls",
+      "deger": { "https://sunucu.local": "https://localhost:10443" }
+    },
+    {
+      "komut": "npm run cert:check -- --url https://<ana-makine> --ca var/compose/tls/root.crt",
+      "kosu": "K-tls",
+      "deger": { "<ana-makine>": "localhost:10443" }
+    },
+    { "komut": "docker compose exec ops rm /app/var/ops/cert.json", "kosu": "K-sertifika" },
+    { "komut": "docker compose restart ops", "kosu": "K-yeniden" },
+    {
+      "komut": "RESTORE_OFFSITE_BACKUPS=$(mktemp -d) bash scripts/restore-offsite.sh --identity <dosya> --key livecheck/backup.tar.age",
+      "kosu": "K-nesne",
+      "deger": { "<dosya>": "\"$D/identity.txt\"", "livecheck/": "spendgate/" }
+    },
+    { "komut": "npm run secret-scan -- --no-docker", "kosu": "K-tarama" },
+    {
+      "komut": "docker compose run --rm --no-deps api node dist-server/file-retention.mjs clean",
+      "blok": "S3"
+    },
+    {
+      "komut": "docker compose run --rm --no-deps api node dist-server/file-retention.mjs clean --apply",
+      "blok": "S4"
+    },
+    { "komut": "npm run check", "betik": "scripts/seal/stages.mjs:58", "iz": "\"check\"" },
+    { "komut": "npm run test:e2e", "betik": "scripts/seal/stages.mjs:60", "iz": "\"test:e2e\"" },
+    {
+      "komut": "PG_BASE_URL=postgres://localhost:5432 npm run drill:restore",
+      "istisna": "Parolasız yerel geliştirme sunucusu ister; tatbikatın sunucusu parolalıdır ve betik URL'de parola kabul etmez. Yedek ve geri yükleme yolunu Y5, R7 ve E1 koşar.",
+      "kanit": "docs/discovery/slice-22.md:321"
+    },
+    {
+      "komut": "npm run secret-scan",
+      "istisna": "Üretimin konteynerlerini ve hacimlerini okur; tatbikat onlara dokunamaz.",
+      "kanit": "docs/discovery/slice-22.md:1885"
+    },
+    {
+      "komut": "npm run smoke -- --livecheck up --tls [--host <ad>] [--port N] [--mail-port N]",
+      "istisna": "Livecheck'in kendi yığını vardır; tatbikat başka compose projesi açmaz.",
+      "kanit": "docs/discovery/slice-23.md:324"
+    },
+    {
+      "komut": "npm run smoke -- --livecheck down",
+      "istisna": "Livecheck'in kendi yığını vardır; tatbikat başka compose projesi silmez.",
+      "kanit": "docs/discovery/slice-23.md:328"
+    },
+    {
+      "komut": "npm run smoke -- --livecheck up [--tls] --ops",
+      "istisna": "Gerçek .env'i okur ve gerçek kovaya yazar.",
+      "kanit": "docs/discovery/slice-22.md:1513"
+    },
+    {
+      "komut": "read -rs LOAD_PASSWORD && export LOAD_PASSWORD",
+      "istisna": "Yalnız load:xml içindir; o da livecheck'in test kökünü ister.",
+      "kanit": "docs/discovery/slice-22.md:1738"
+    },
+    {
+      "komut": "npm run load:xml -- --origin <APP_ORIGIN> [--email <adres>] [--count 60] [--per-minute 25]",
+      "istisna": "Livecheck'in test imza kökünü ister; tatbikatın yığını üretim kökleriyle açılır.",
+      "kanit": "docs/discovery/slice-22.md:1738"
+    },
+    {
+      "komut": "pmset -g log | grep -E \"^<YYYY-MM-DD> <SS>:\" | grep -E '^\\S+ \\S+ \\S+ (Sleep|Wake|DarkWake) '",
+      "istisna": "Makinenin uyku kaydını okur; yalnız açıklanamayan bir zaman aşımında gerekir (#151).",
+      "kanit": "docs/discovery/slice-23b.md:21"
+    },
+    {
+      "komut": "sudo pmset -c sleep 0",
+      "istisna": "Makine ayarını sudo ile değiştirir.",
+      "kanit": "KANIT YOK"
+    }
+  ]
+}

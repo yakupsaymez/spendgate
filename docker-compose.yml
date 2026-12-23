@@ -32,7 +32,7 @@ services:
 
   migrate:
     build: .
-    image: spendgate:2.0.0
+    image: spendgate:3.0.0
     command: ["node", "dist-server/migrate.mjs"]
     environment:
       <<: *app-env
@@ -42,7 +42,7 @@ services:
     restart: "no"
 
   api:
-    image: spendgate:2.0.0
+    image: spendgate:3.0.0
     init: true
     environment:
       <<: *app-env
@@ -118,7 +118,7 @@ services:
     build:
       context: .
       target: ops
-    image: spendgate-ops:2.0.0
+    image: spendgate-ops:3.0.0
     init: true
     environment:
       <<: *app-env
@@ -160,7 +160,7 @@ services:
   # are interpolated from .env, so the password is never typed on a command line. Refused when
   # any user exists (ADR-0007).
   seed:
-    image: spendgate:2.0.0
+    image: spendgate:3.0.0
     profiles: ["seed"]
     command: ["node", "dist-server/seed.mjs"]
     environment:
