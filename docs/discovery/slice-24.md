@@ -270,7 +270,23 @@ Betik önce/sonra karşılaştırmasını kendisi ölçer; C7 raporu ayrıca bu 
 | `/healthz` yanıt vermez | API açılmadı | G1; neden `.env` ise (`src/server/env.ts`) geri dönülmez, `.env` düzeltilir |
 | `db:check` ya da `commit.txt` | API aynı kapıdan geçip açılmıştır (`src/server/index.ts:25`); neden kabuk ya da dosyadır | Geri dönülmez, Y7 baştan |
 
-**Kalan:** `--stage all`, `/slice-finish`'in canlı kontrol adımında ürün sahibinin eliyle.
+### Canlı kontrol: `--stage all` (2026-12-23)
+
+Ürün sahibi kendi terminalinde koştu ve onayladı. Commit `a5751028b5181ed67ebe67b51017c1a8adcf75a4`, `PASS`, çıkış 0. Çıktı: `var/reports/24/c7-all-canli.txt` (git'te izlenmez).
+
+| AC | Kanıt |
+|---|---|
+| 24.1 | v2 yedeği açıldı; v3'te 32 migration, kapı geçti; zarf netleri 0, 0, 0, 250000; `ledger_entries` 3, `audit_events` 14, `admin_events` 0; 6 dosyanın özeti aynı |
+| 24.2 | Sabit saatle eski link 200, `POSTED`, defter +1 kayıt ve +40000; gerçek saatle 410, `EXPIRED`; `EXPIRED` belge yeniden sunuldu, `RESERVED`; kaynak `LLM` |
+| 24.3 | v3 `check` 2471 geçti, 1 atlandı, replay 34; `test:e2e` 68 geçti; smoke geçti, smoke'tan kalan 0 |
+| 24.4 | İmaj özeti OK, config `391eaf76df5e`; v2 imajı v3 şemasında çıkış 1, 14 bilinmeyen migration |
+| 24.5 | v2 imajı v2 verisinde `/healthz` 200, manifest açılıştan sonra yeşil; v2 `check` 464 geçti, 1 atlandı, replay 34. Yol a: aynı veritabanı (oid 16384), sonradan yazılan kayıt kaldı. Yol b: yedekle 0 fark, sonradan yazılan kayıt yok |
+| 24.6 | RUNBOOK'tan K 36 blok ve 26 satır içi komut, A 15 blok, B 18 blok; üçü de aynı commit'te |
+| 24.7 | Tatbikat satırı yok: `check` ve aşağıdaki tarama. `v3.0.0` etiketi merge'den sonra ürün sahibince atılır |
+
+- **Üretim: AYNI.** Beş konteynerin kimliği, başlangıcı ve yeniden başlama sayısı (0), `proxy`'nin yokluğu ve dört imaj kimliği koşu 4'ün başındakilerle de aynıdır.
+- Arşiv başta ve sonda 7/7, imaj özeti OK. Geride kalan 0. 4 ham token ve 4 gizli değer arandı, 0 dosyada bulundu.
+- **Kalan: yok.** Tatbikatın bütün aşamaları mühürlenecek kodla koştu. Bu commit yalnız bu dosyayı değiştirir; yeniden koşma kuralı tetiklenmez.
 
 ## Gözlenen tuhaflıklar
 
