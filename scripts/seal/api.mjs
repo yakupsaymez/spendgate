@@ -7,7 +7,8 @@ const API = "http://localhost:13200";
 const MAILPIT = "http://localhost:18125";
 
 async function call(base, path, { method = "GET", cookie, json, form } = {}) {
-  const headers = { origin: API };
+  // Mailpit refuses an Origin that is not its own address (403).
+  const headers = base === API ? { origin: API } : {};
   if (cookie) headers.cookie = cookie;
   if (json !== undefined) headers["content-type"] = "application/json";
   const res = await fetch(`${base}${path}`, {

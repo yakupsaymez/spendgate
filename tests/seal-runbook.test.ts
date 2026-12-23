@@ -1,6 +1,8 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// @ts-expect-error — plain .mjs script module, no declarations
+import { healthy, mailCount } from "../scripts/seal/api.mjs";
 // @ts-expect-error — plain .mjs script module, no declarations
 import { PRODUCTION_COMMIT, V2_COMMIT } from "../scripts/seal/names.mjs";
 // @ts-expect-error — plain .mjs script module, no declarations
@@ -159,7 +161,25 @@ describe("the v3.0.0 tag of the clone", () => {
   });
 });
 
-it("between two runs the containers, networks and volumes go, the images stay", async () => {
+it("Origin goes to the API only: Mailpit answers 403 to an origin that is not its own", async () => {
+  const seen: [string, string | null][] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    seen.push([url, new Headers(init.headers).get("origin")]);
+    return new Response(JSON.stringify({ total: 2 }));
+  });
+  try {
+    await expect(mailCount()).resolves.toBe(2);
+    await expect(healthy()).resolves.toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(seen).toEqual([
+    ["http://localhost:18125/api/v1/messages", null],
+    ["http://localhost:13200/healthz", "http://localhost:13200"],
+  ]);
+});
+
+it("between two runs the containers,networks and volumes go, the images stay", async () => {
   expect(await w.guard.removeOwned({ keepImages: true })).toEqual([]);
   const kinds = new Set(w.dockerLines().map((line) => line.split(" ").slice(0, 2).join(" ")));
   expect([...kinds]).toEqual(["container rm", "network rm", "volume rm"]);
