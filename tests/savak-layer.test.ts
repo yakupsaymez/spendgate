@@ -16,6 +16,17 @@ const OLD_NAME = /spend\s*gate/i;
 const hasOldName = (source: string) =>
   OLD_NAME.test(source) || OLD_NAME.test(source.replace(/<[^<>]*>/g, ""));
 
+describe("AC25.1: Savak is the last style layer", () => {
+  it("declares the order once, before any rule", () => {
+    const base = read("src/client/base.css");
+    expect(base.split("\n")[0]).toBe("@layer reset, base, primitives, screens, savak;");
+    const orders = filesIn("src/client")
+      .filter((p) => p.endsWith(".css"))
+      .flatMap((p) => [...read(p).matchAll(/@layer [^{;]+;/g)].map((m) => m[0]));
+    expect(orders).toHaveLength(1);
+  });
+});
+
 describe("AC25.3: the product is called Savak in the client", () => {
   it("finds a name that markup splits", () => {
     expect(hasOldName('<span>\n  Spend\n  <i aria-hidden="true" />\n  Gate\n</span>')).toBe(true);

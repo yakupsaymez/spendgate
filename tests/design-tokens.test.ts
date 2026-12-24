@@ -26,7 +26,8 @@ function token(name: string): string {
   return hex;
 }
 
-// Every text/background pair the screens render (WCAG 1.4.3, AA 4.5:1; DESIGN §3.1).
+// Every text/background pair the Eşik screens render (WCAG 1.4.3, AA 4.5:1;
+// docs/archive/DESIGN-esik-v4.md §3).
 const TEXT_PAIRS: [string, string][] = [
   ["ink", "bg"],
   ["ink", "s1"],
@@ -62,8 +63,88 @@ describe("Eşik tokens meet WCAG AA", () => {
   });
 
   it("keeps raw colours in tokens.css only, one semantic layer", () => {
-    expect([...palette.keys()].sort()).toEqual(
+    expect([...palette.keys()].filter((name) => !name?.startsWith("sv-")).sort()).toEqual(
       ["acc", "bg", "ctl", "ink", "line", "mute", "on-acc", "s1", "s2", "sel", "stop"].sort(),
     );
+  });
+});
+
+/** docs/DESIGN.md §4, by token name. */
+const SAVAK_COLOURS = {
+  "sv-ground": "#d8d6cd",
+  "sv-surface": "#f2f1eb",
+  "sv-surface-2": "#c9c7bd",
+  "sv-ink": "#171b1d",
+  "sv-ink-2": "#474d50",
+  "sv-line": "#b4b2a8",
+  "sv-line-strong": "#6a6f71",
+  "sv-iron": "#2a2f32",
+  "sv-on-iron": "#f2f1eb",
+  "sv-pass": "#1f4d3f",
+  "sv-pass-ground": "#c9d6cb",
+  "sv-stop": "#853f23",
+  "sv-stop-ground": "#e4cfc2",
+  "sv-hand": "#6b5210",
+  "sv-hand-ground": "#e3d5a8",
+  "sv-focus": "#1f4d3f",
+  "sv-pending": "#8fa3b3",
+  "sv-brace": "#536f86",
+  "sv-strip": "#171b1d",
+};
+
+const GROUNDS = ["sv-ground", "sv-surface", "sv-surface-2"] as const;
+const onEveryGround = (...names: string[]) =>
+  names.flatMap((fg) => GROUNDS.map((bg) => [fg, bg] as [string, string]));
+const isKnownLow = ([fg, bg]: [string, string]) =>
+  KNOWN_LOW.some(([lowFg, lowBg]) => fg === lowFg && bg === lowBg);
+
+/**
+ * Pairs that miss their threshold in the frozen design. docs/DESIGN.md §4.1 names them and says
+ * what follows: no small text in the hand colour on the second surface, and no meaning left to
+ * the slate or the thin line alone. The measured value stays here, so a change is seen.
+ */
+const KNOWN_LOW: [fg: string, bg: string, ratio: number, threshold: number][] = [
+  ["sv-hand", "sv-surface-2", 4.3625, 4.5],
+  ["sv-pending", "sv-ground", 1.7896, 3],
+  ["sv-pending", "sv-surface", 2.30303, 3],
+  ["sv-pending", "sv-surface-2", 1.5374, 3],
+  ["sv-line", "sv-ground", 1.4604, 3],
+  ["sv-line", "sv-surface", 1.8794, 3],
+  ["sv-line", "sv-surface-2", 1.2545, 3],
+];
+
+const SAVAK_TEXT: [string, string][] = [
+  ...onEveryGround("sv-ink", "sv-ink-2", "sv-pass", "sv-stop", "sv-hand"),
+  ["sv-pass", "sv-pass-ground"],
+  ["sv-stop", "sv-stop-ground"],
+  ["sv-hand", "sv-hand-ground"],
+  ["sv-on-iron", "sv-iron"],
+  ["sv-on-iron", "sv-strip"],
+  ["sv-surface-2", "sv-strip"],
+];
+
+const SAVAK_SHAPES: [string, string][] = [
+  ...onEveryGround("sv-line-strong", "sv-focus", "sv-brace", "sv-pending", "sv-line", "sv-iron"),
+  // The strip's focus line is the light colour: the green one would read 1.81 there.
+  ["sv-on-iron", "sv-strip"],
+];
+
+describe("AC25.11: Savak tokens meet WCAG AA, or are listed as known low", () => {
+  it("holds exactly the colours of docs/DESIGN.md §4", () => {
+    const savak = [...palette].filter(([name]) => name?.startsWith("sv-"));
+    expect(Object.fromEntries(savak)).toEqual(SAVAK_COLOURS);
+  });
+
+  it.each(SAVAK_TEXT.filter((p) => !isKnownLow(p)))("text --%s on --%s ≥ 4.5:1", (fg, bg) => {
+    expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(SAVAK_SHAPES.filter((p) => !isKnownLow(p)))("shape --%s on --%s ≥ 3:1", (fg, bg) => {
+    expect(contrast(fg, bg)).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(KNOWN_LOW)("known low --%s on --%s is %f, under %f", (fg, bg, ratio, threshold) => {
+    expect(contrast(fg, bg)).toBeCloseTo(ratio, 4);
+    expect(contrast(fg, bg)).toBeLessThan(threshold);
   });
 });

@@ -163,7 +163,7 @@ pyftsubset <girdi>.ttf --unicodes=$U --layout-features+=tnum,lnum --flavor=woff2
 | `barlow-semi-condensed-400.woff2` | `BarlowSemiCondensed-Regular.ttf` | 24.096 | `39e2cee9df696b0b950c674752583c828405a3c96cb600d3fb4765be1c25e633` |
 | `barlow-semi-condensed-500.woff2` | `BarlowSemiCondensed-Medium.ttf` | 24.192 | `10246bfef9884c14490661cec7e99e08cd576b3b59668dbe2cc4060c0d192764` |
 | `barlow-semi-condensed-600.woff2` | `BarlowSemiCondensed-SemiBold.ttf` | 24.688 | `8f4843c4754405ce57b02395e2ce577a206466bdd5f4f6eeba2f77ebcc8b8689` |
-| `chivo-mono.woff2` | `ChivoMono[wght].ttf`, eksen 400–500 | 17.820 | `314495bb7455f3043e78428d02e2469404376bacd689a94b5c756d0c08703b01` |
+| `chivo-mono.woff2` | `ChivoMono[wght].ttf`, eksen 400–500 | 17.880 | `314495bb7455f3043e78428d02e2469404376bacd689a94b5c756d0c08703b01` |
 | `zilla-slab-600.woff2` | `ZillaSlab-SemiBold.ttf` | 32.548 | `7ffe2498af915454d08d368cfe38fe018fd38cbab38786633383f3cafa8839d4` |
 | `OFL-BarlowSemiCondensed.txt` | `barlowsemicondensed/OFL.txt` | 4.377 | `186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f` |
 | `OFL-ChivoMono.txt` | `chivomono/OFL.txt` | 4.385 | `c9b69fa18c372df2b187b49efc57b1ea643b86a938e5af32f6b5a7af1017c891` |

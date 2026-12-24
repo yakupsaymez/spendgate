@@ -1,5 +1,7 @@
 /*
- * Eşik v4 design tokens (docs/DESIGN.md §2–§3). The only file with raw colour values.
+ * Design tokens. The only file with raw colour values. Two sets live side by side until Slice 42:
+ * Eşik v4 (docs/archive/DESIGN-esik-v4.md §2–§3) for the screens that have not moved yet, and
+ * Savak (docs/DESIGN.md §3–§6), whose names start with --sv-.
  * One layer of semantic roles: components use these names and nothing else, so a later dark
  * theme only re-declares the same names under its own selector. Light is the single theme today.
  */
@@ -14,6 +16,41 @@
   font-family: "Source Code Pro";
   src: url("./fonts/source-code-pro.woff2") format("woff2");
   font-weight: 400 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("./fonts/barlow-semi-condensed-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("./fonts/barlow-semi-condensed-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("./fonts/barlow-semi-condensed-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Chivo Mono";
+  src: url("./fonts/chivo-mono.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Zilla Slab";
+  src: url("./fonts/zilla-slab-600.woff2") format("woff2");
+  font-weight: 600;
   font-display: swap;
 }
 
@@ -136,4 +173,55 @@
 
   /* motion */
   --t-flip: 160ms;
+}
+
+/* Savak. Spacing, weights and the type scale are the shared --sp-*, --w-* and --fs-* above. */
+:root {
+  /* colour roles (§4) */
+  --sv-ground: #d8d6cd;
+  --sv-surface: #f2f1eb;
+  --sv-surface-2: #c9c7bd;
+  --sv-ink: #171b1d;
+  --sv-ink-2: #474d50;
+  --sv-line: #b4b2a8;
+  --sv-line-strong: #6a6f71;
+  --sv-iron: #2a2f32;
+  --sv-on-iron: #f2f1eb;
+  --sv-pass: #1f4d3f;
+  --sv-pass-ground: #c9d6cb;
+  --sv-stop: #853f23;
+  --sv-stop-ground: #e4cfc2;
+  --sv-hand: #6b5210;
+  --sv-hand-ground: #e3d5a8;
+  --sv-focus: #1f4d3f;
+  --sv-pending: #8fa3b3;
+  --sv-brace: #536f86;
+  --sv-strip: #171b1d;
+
+  /* type (§3) */
+  --sv-font: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --sv-font-code: "Chivo Mono", ui-monospace, monospace;
+  --sv-font-logo: "Zilla Slab", serif;
+  --fs-note: 14.5px;
+  --sv-lh: 1.35;
+
+  /* shape (§5) */
+  --sv-radius: 2px;
+  --sv-stroke: 1.5px;
+
+  /* sizes (§6, §8.1); the bare name is for 1200 px and up */
+  --sv-strip-h: 52px;
+  --sv-strip-h-phone: 56px;
+  --sv-btn-h: 34px;
+  --sv-btn-h-small: 26px;
+  --sv-btn-h-tablet: 40px;
+  --sv-btn-h-phone: 48px;
+  --sv-btn-h-tool: 44px;
+  --sv-btn-h-decision: 44px;
+  --sv-btn-h-decision-phone: 52px;
+  --sv-field-h: 40px;
+  --sv-field-h-phone: 48px;
+  --sv-touch: 44px;
+  --sv-status-h: 20px;
+  --sv-form-w: 380px;
 }
