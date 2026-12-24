@@ -18,8 +18,7 @@ ADR-0001..0021 burada açıkça değiştirilen dışında geçerlidir. Kısmen d
 1. **Tasarım dili Savak'tır.** Arayüz tasarımının depodaki kaynağı `docs/DESIGN.md`'dir; ayrıntı ve örnek
    "Entegrasyona hazır" tuvalindeki levhalardır. Kaynak sırası değişmez: şema ve sözleşmeler, ADR'ler,
    `docs/PRODUCT.md`, sonra `docs/DESIGN.md`. Tasarım bir ürün kuralını sessizce değiştirmez; değiştirecekse
-   ADR gerekir. `docs/DESIGN.md`'nin "levha eski, kural kazanır" listesindeki yerlerde belge geçerlidir. Başka
-   bir çelişki tahminle çözülmez, sorulur.
+   ADR gerekir. Belge ile levha çelişirse tahminle çözülmez, sorulur.
 2. **Geçiş ekran ekran yapılır; eski ekran değişmez.** Savak stilleri ayrı dosyalarda ve ayrı stil
    katmanındadır. Katman sırası `reset, base, primitives, screens, savak` olur. Savak bileşenleri ayrı adla
    gelir; eski bileşen yerinde değiştirilmez. `src/client/screens/screens.css` Dilim 42'ye kadar donuktur
@@ -65,10 +64,9 @@ ADR-0001..0021 burada açıkça değiştirilen dışında geçerlidir. Kısmen d
    üstü iki sütun.
    - 900, 927,98 ve 1429,98 px tablo ve satır sığdırır; 560, 374 ve 359,98 px telefonda düğme ve sütun
      ayarıdır. Bunlar düzen eşiği değil, içerik sığdırma ayarıdır.
-   - Tuval stillerinde kalan 760 px koda 768 px sınırıyla yazılır.
 7. **Dokunma alt sınırları.** 768–1199 px'te dokunulan her şey en az 40 px, telefonda en az 44 px'tir;
-   dokunma alanları üst üste binmez. Telefonda giriş alanı 48 px, yazısı 16 px'tir. Düğme ölçüleri bu ADR'de
-   sabitlenmez: Ek Not 4 ile kesinleşir ve `docs/DESIGN.md`'ye yazılır.
+   dokunma alanları birbirine binmez. Telefonda giriş alanı 48 px, yazısı 16 px'tir. Düğme boyları
+   `docs/DESIGN.md`'dedir ve ortak bileşende tek yerden gelir.
 8. **Veriye bağlı genişlik satır içi stil istemez.** Oranlı çubuklar ve görsel yakınlaştırma, adları önceden
    yazılı yüzde sınıflarıyla çizilir. JSX'te `style` niteliği yasağı gevşemez.
 9. **Tuvalden koda taşınmayanlar.** Tuval stilleri kopyalanmaz, token'larla yeniden yazılır. Deneme
@@ -78,8 +76,7 @@ ADR-0001..0021 burada açıkça değiştirilen dışında geçerlidir. Kısmen d
     dosyayı gösterir. Atıf, ekranı geçiren dilimde yenilenir.
 11. **Arayüz planı ve kanıtı.** Planda ASCII taslak kalır ve yanında levhaların adları yazılır; taslak levhanın
     yerini tutmaz. Her levha canlı kontrolde ekran görüntüsüyle yan yana karşılaştırılır ve sapma listesi
-    verilir. `docs/DESIGN.md`'nin "levha eski, kural kazanır" dediği yer sapma sayılmaz. Tuvalde sonradan
-    görülen fark, numaralı bir ek not gelmeden koda geçmez.
+    verilir. Tuvalde sonradan görülen fark, numaralı bir ek not gelmeden koda geçmez.
 
 ## Reddedilen alternatifler
 

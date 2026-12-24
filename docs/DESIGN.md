@@ -6,7 +6,7 @@ Bu dosya arayüz tasarımının depodaki kaynağıdır (ADR-0022 §1). Şema, s�
 
 Uygulama yerleri: token'lar `src/client/tokens.css`, Savak bileşenleri ayrı adla `src/client/ui/`, ekranlar `src/client/screens/`. `screens/screens.css` donmuştur ve Dilim 42'de silinir; Savak ekranının stili kendi klasöründeki `.css` dosyasında, `savak` katmanındadır. Katman sırası: `reset, base, primitives, screens, savak`.
 
-**Tuval sürümü:** "Entegrasyona hazır" `1798121001-585c`, 113 levha, 28 ortak kural. Notların tamamı ve ölçüler bir önceki sürümden (`1798117715-7a9d`) okundu; aradaki fark (telefonda Bütçe ve Yönetim adresi) Ek Not 3'ten işlendi. Telefonda Bütçe'nin stil dosyası okunmadı. Tuvalde sonradan görülen fark, numaralı bir ek not gelmeden koda geçmez (ADR-0022 §11).
+**Tuval sürümü:** "Entegrasyona hazır" `1798128410-051d`, 113 levha, 28 ortak kural. Notların tamamı ve ölçüler Ek Not 2 sürümünden (`1798117715-7a9d`) okundu; sonraki farklar Ek Not 3'ten (telefonda Bütçe ve Yönetim adresi) ve Ek Not 4'ten (düğme boyları, 40 px kuralı, eşikler, dövizli tutar) işlendi. Telefonda Bütçe'nin stil dosyası okunmadı. Tuvalde sonradan görülen fark, numaralı bir ek not gelmeden koda geçmez (ADR-0022 §11).
 
 ---
 
@@ -33,18 +33,6 @@ Bir ekran kendi dilimi birleşince bu dosyaya uyar. O ana kadar o ekranda arşiv
 | Telefon: Bütçe, arama, hesap menüsü | 41 | §10.7, §10.8 |
 
 Yeni üst şerit yalnız Savak'a geçmiş sayfalarda görünür. Geçmemiş sayfa eski üst çubuğunu korur; ürün adı onda da 25'te değişir (ADR-0023 §2).
-
-### 1.1 Levha eski, kural kazanır
-
-Aşağıdaki yerlerde levha henüz eski hâli gösterir. Koda kural yazılır; yan yana karşılaştırmada bunlar levhaya uydurulmaz ve sapma sayılmaz.
-
-| Yer | Levhada | Kural |
-|---|---|---|
-| 768–1199 px'te dokunulan öğeler | "Ham XML'i indir" 18 px (Onaycı ve Belge), şeritteki "Ara" 32, Kapandı seçicisi 37, hesap menüsünün satırları 32, basınca düzeltilen değerler 16–19, "Yeni sekmede aç" 17, "Kayıtlı belgeyi aç" 18 | En az 40 px; dokunma alanları üst üste binmez (§6.2) |
-| Onay linki kopyalanmadan masaüstünde palet | Açılıyor, sonuca basınca nedensiz kapanıyor | Açılmaz; odak "Linki kopyala"ya gider (§7, kural 28) |
-| Masaüstünde kapanmış belgeden "← Masa" | Kapandı aralığı değişmiyor, satır görünmüyor | Aralık geçici genişler (§7, kural 27) |
-| Masaüstü Belge paleti | "Belgeler yükleniyor…" ve "Belgeler alınamadı." yok | Masa paletindeki gibi yazar (§9.11) |
-| Stil dosyalarındaki 760 px | 760 | 768 (§6.1) |
 
 ---
 
@@ -146,17 +134,30 @@ Kendi zemininde: geçen 6,37, duran 5,12, elle düzeltilen 5,05; mürekkep üst�
 | 768–1199 px | Tek sütun |
 | 1200 px ve üstü | İki sütun |
 
-- Sayfa düzenini yalnız bu iki eşik değiştirir. Tuvaldeki 760 px, koda 768 sınırıyla yazılır.
+- Sayfa düzenini yalnız bu iki eşik değiştirir: 768 ve 1200.
 - **İçerik sığdırma ayarları** düzen eşiği değildir: 900, 927,98 ve 1429,98 px tablo ve satır sığdırır; 560, 374 ve 359,98 px telefonda düğme ve sütun ayarıdır.
 - 768'de kalem ve defter tabloları taşmaz. 320 px'ten başlayarak hiçbir genişlikte sayfa yatay kaymaz.
 
 ### 6.2 Dokunma alt sınırları
 
-- 768–1199 px'te dokunulan her şey en az **40 px**'tir; bu genişlik tablet de olabilir.
+- 768–1199 px'te dokunulan her şey en az **40 px**'tir: düğme, bağ, menü satırı, şeritteki "Ara", aralık seçicisi, basınca düzeltilen değer. Bu genişlik tablet de olabilir.
+- Düzeltilen değerin dokunma alanı üstündeki adı da kaplar; görünüşü değişmez.
 - Telefonda dokunulan her şey en az **44 px**'tir.
-- Dokunma alanları üst üste binmez.
+- Dokunma alanları birbirine binmez.
 - Telefonda giriş alanı 48 px boyunda, yazısı 16 px'tir: daha küçük yazıda iPhone sayfayı büyütür.
-- **Düğme ölçüleri Ek Not 4 ile kesinleşir.** O güne kadar bu dosyada düğme yüksekliği yazmaz.
+
+### 6.3 Düğme boyları
+
+| Genişlik | Boy |
+|---|---|
+| 1200 px ve üstü | Normal **34 px**, küçük **26 px** |
+| 768–1199 px | En az **40 px** |
+| Telefon | Ana eylemler, teyit düğmeleri ve "Yeniden dene" **48 px**; araç düğmeleri (Kapat, +, −, Sığdır), "‹ Önceki / Sonraki ›" ve "Belge yükle" en az **44 px** |
+
+- **Küçük düğme** yalnız bir alanın ya da dosyanın yanında ve pencere, bölme başlığında durur: "Hesaplananı yaz", "Dosya seç", yükleme formundaki "Değiştir", başlıktaki "Kapat". Öteki bütün düğmeler normaldir; Bütçe'deki "Değiştir…" de.
+- **İstisna:** Giriş ve onaycının Onayla / Reddet düğmeleri 768 px ve üstünde 44 px'tir.
+- 34 ve 26 eylem düğmeleri içindir. Şerit, menü satırı, sekme gibi seçiciler ve açılır başlıklar 1200 px ve üstünde levhadaki ölçüsünde kalır.
+- Boylar ortak bileşende tek yerden gelir (Dilim 25).
 
 ---
 
@@ -175,7 +176,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 
 **Uyarı ve düğme**
 - **5, 9.** Uyarının tek biçimi vardır: kırmızı noktalı cümle, her sayfada aynı yerde. Teyit sorusunda nokta olmaz; nokta yalnız gerçek uyarıdadır, örneğin "Geri alınamaz"da.
-- **8.** Aynı türden düğme her sayfada aynı renk ve biçimdedir.
+- **8.** Aynı türden düğme her sayfada aynı renk, biçim ve boydadır (§6.3).
 - **13.** Yan yana düğmelerde ana eylem mürekkep, öteki açıktır. Üçlüde ana eylem mürekkep, öteki ikisi açıktır; üçüncü kademe yoktur. Tek duran eylem düğmesi mürekkeptir. Yıkıcı teyitte (Reddet, Elden çıkar, Ters kayıt) ana eylem mürekkep kalır, yanında "Geri alınamaz" durur. Araç düğmelerine (Önceki/Sonraki, yakınlaştırma) uygulanmaz.
 - **17.** Veriyi değiştiren eylem düğmedir; yalnız başka bir yeri açan eylem bağlantıdır (Belgeyi aç, Faturayı göster). Vazgeç açık düğmedir. Bölme başlığındaki Kapat küçük açık düğmedir.
 
@@ -198,7 +199,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - **24.** Grafikte ve sonuç yazısında kısa tutar ("653 bin", "3,5 milyon"); tamı üzerine gelince ya da basınca. Döküm, defter, kalem tablosu, belge başlığı ve tutar girilen alanlar tam tutarla kalır.
 
 **Dönüş ve onay linki.** Bu iki kural masaüstünde de telefonda da geçerlidir.
-- **27.** Kapanmış belgeden Masa'ya dönünce Kapandı seçicisi o belgeyi gösterecek en dar aralığa geçer (Bugün, Bu hafta, Bu ay); seçili aralık zaten gösteriyorsa değişmez. Geçicidir, hatırlanan seçim değişmez. Bu aydan önce kapanan belge Masa'da yoktur, aramada da çıkmaz.
+- **27.** Kapanmış belgeden Masa'ya dönünce Kapandı seçicisi o belgeyi gösterecek en dar aralığa geçer (Bugün, Bu hafta, Bu ay); seçili aralık zaten gösteriyorsa değişmez. Geçicidir, hatırlanan seçim değişmez. Belge'den "← Masa" cümlesi satırın hangi grupta, kapanmışsa hangi aralıkta açılacağını söyler. Bu aydan önce kapanan belge Masa'da yoktur, aramada da çıkmaz.
 - **28.** Onay linki kopyalanmadan arama ya da palet açılmaz, "Çıkış yap" çalışmaz; odak "Linki kopyala"ya gider ve düğme ekranda görünür. Dil değiştirmek serbesttir.
 
 ---
@@ -215,7 +216,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - İki kademe vardır: mürekkep (ana) ve açık (ikincil). Beyaz ya da renkli istisna yoktur.
 - Kısa satır düğmelerle tek satıra sığmıyorsa düğmelerin üstüne alınır; düğmeler tek satırda kalır.
 - "Yeniden dene" tek başına durduğu her yerde mürekkeptir.
-- Ölçüsü: §6.2.
+- Boyu: §6.3.
 
 ### 8.3 Alan
 - Alan hatası alanın altında, yalnız ana düğmeye basınca yazar; odak ilk hatalı alana gider, alan düzeltilince uyarı kalkar.
@@ -285,6 +286,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - Onay linki satırın içinde, bir kez gösterilir. "Yalnız bir kez gösterilir; kopyalamadan kapatılamaz." Kopyalanana kadar satır kapanmaz, başka satır açılmaz. Kopyalama başarısız olursa "Kopyalanamadı; linki seçip elle kopyalayın."; elle kopyalama da kilidi açar.
 - E-posta ulaşmadıysa kime ulaşmadığı ve neden yazar: "Asıl onaycıya ulaşmadı: alıcı adresi reddedildi."
 - Desteklenmeyen içerik tek cümle ve sebep listesidir; değeri varsa yanında yazar ("KDV oranı: %18"). Tek çıkış Elden çıkar.
+- Dövizli belge "Düzeltilemeyenler"dedir, sebebi "Para birimi: USD"dir. Tutarı kendi para birimiyle yazılır (§11.1); bu grubun toplamı yazılmaz.
 - Geçerli imza Masa'da yazılmaz; "TEST KÖKÜ" ve imza sorunu görünür.
 
 ### 9.4 Masa: satırdaki işler (Dilim 30)
@@ -346,7 +348,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 
 ### 9.11 Klavye ve palet (Dilim 38)
 - Palet Ctrl K (Mac'te ⌘ K) ile açılıp kapanır; Esc ya da dışına basmak kapatır, odak eski yerine döner. İş sürerken açılmaz ve tuş tarayıcıya geçmez. Giriş'te ve Onaycı'da palet ve kısayol yoktur.
-- Arama fatura no, VKN, dosya adı ve tedarikçi adına bakar; büyük/küçük ve Türkçe harf fark etmez. En çok 8 sonuç: "İlk 8 belge görünüyor; yazmayı sürdürün." Sonuç yoksa "Sonuç yok. Arama yalnız Masa'daki belgelerde yapılır." Masa ve Belge paletinde "Belgeler yükleniyor…" ve "Belgeler alınamadı." yazar. Finans'ta belge aranmaz.
+- Arama fatura no, VKN, dosya adı ve tedarikçi adına bakar; büyük/küçük ve Türkçe harf fark etmez. En çok 8 sonuç: "İlk 8 belge görünüyor; yazmayı sürdürün." Sonuç yoksa "Sonuç yok. Arama yalnız Masa'daki belgelerde yapılır." Masa ve Belge paletinde "Belgeler yükleniyor…", "Belgeler alınamadı." ve "Yeniden dene" aynıdır; bu sırada komutlar çalışır. Finans'ta belge aranmaz.
 - Paletin içindeki söz sayfaya göredir: Masa ve Belge "Belge ara ya da komut yaz"; Bütçe "Departman, dönem ya da komut ara"; Yönetim ve Finans'ın Belge'si "Komut ara".
 - Tek tuşlu kısayollar yazı alanında, teyit, form ya da pencere açıkken, iş sürerken ve Ctrl, ⌘ ya da Alt ile basılınca çalışmaz. `1`–`5` yoktur.
 - Yapılamayan işte neden görünüyorsa odak ona gider; görünmüyorsa sonuç yerinde tek cümle yazar.
@@ -416,9 +418,11 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 | | Türkçe | İngilizce |
 |---|---|---|
 | Tutar | `497.431,90 ₺` | `₺497,431.90` |
+| Dövizli tutar | `1.250,00 USD` | `1,250.00 USD` |
 | Yüzde | `%81` | `81%` |
 | Tarih | `17.12 11:02` | `2026-12-13 09:40` |
 
+- Dövizli belgenin tutarı kendi para birimiyle yazılır; ₺ hiç çıkmaz.
 - Bu yılın tarihi kısa, başka yılınki yılıyla yazılır. İngilizcede bu yılın kısa biçimi kaynakta yok. Saat Europe/Istanbul'dur.
 - Kısa tutarda kalan aşağı, eksik yukarı yuvarlanır. Kısa yüzde aşağı yuvarlanır; sıfırdan büyük ama birin altındaysa "<%1".
 - İngilizcede sayı 1 ise söz tekildir: "1 document", "1 of 5 checks holds".
@@ -427,6 +431,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 ### 11.2 Sözlük
 - "Onay linki" her yerde budur. "Çıkış yap" ("Oturumu kapat" değil). "Faturayı göster" faturanın kendisini, "Belgeyi aç" yalnız Belge sayfasını açar.
 - Bütçedeki tutar "onay bekleyen"dir ("ayrılan" değil). Eksik tutar "eksik"tir: "Bütçede 25.250,00 eksik".
+- Faturayı kesen her yerde "tedarikçi"dir; dosyada okunamayan alan sayılırken de.
 - Arşivli departmanın yanında her yerde "(arşivli)" yazar.
 - Kimlik 10 haneliyse "VKN", 11 haneliyse "TCKN"dir.
 - Yeni metin iki sözlüğe birlikte girer (`i18n/tr`, `i18n/en`).
@@ -461,6 +466,5 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 ## 13. Taşınmayan ve ertelenen
 
 - **Tuvalden taşınmaz:** `.sim-deutan`, `.sim-protan` ve `.sim-gri` deneme takımları; levhalardaki örnek firma, tutar ve tarihler.
-- **Ek Not 4'ü bekler:** düğme ölçüleri ve "Entegrasyona hazır"ın uyum turu. Sonuçları gelmeden hiçbir belgeye kural olarak yazılmaz.
 - **v3 sonrası, çizilmedi:** koyu tema, onaycı adı, faturanın üstünde yer işaretleme, telefon çekim ekranı ve fotoğraf küçültme, "Sonraki açık döneme al".
 - **Denenmedi:** gerçek telefonda hiçbir levha; Safari ve Firefox; ekran okuyucu; 768–1199 dokunmatik tablet.

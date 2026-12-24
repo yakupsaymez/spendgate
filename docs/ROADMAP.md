@@ -455,7 +455,7 @@ Girdi ön koşulu:
 
 Kurallar ADR-0022, ADR-0023, ADR-0024 ve `docs/DESIGN.md`'dedir. Bu bölüm 25–46'nın her birinde geçerlidir; dilim bölümlerinde yinelenmez.
 
-**Satır numaraları (`L<n>`).** Savak'ın kaçırmama listesi 233 satırdır ve depo dışında durur. Dilim planı, PR ve canlı kontrol bu numaralarla konuşur; her kabul ölçütü liste olmadan da anlaşılır. "Satırlar" satırı, o dilimde kapanan numaraları sayar; "Burada kanıtlanan parça" başka dilimde kapanan satırın buradaki kısmıdır ve sayıma girmez. Bir satır ancak kanıtı görülünce kapanır. 25–46'da 210 satır kapanır. 8 satırı hazırlık PR'ı kapattı (L176–L182, L220), 12 satırda iş yoktur, 3 satır (L214–L216) Dilim 42'nin planında karara bağlanır.
+**Satır numaraları (`L<n>`).** Savak'ın kaçırmama listesi 234 satırdır ve depo dışında durur. Dilim planı, PR ve canlı kontrol bu numaralarla konuşur; her kabul ölçütü liste olmadan da anlaşılır. "Satırlar" satırı, o dilimde kapanan numaraları sayar; "Burada kanıtlanan parça" başka dilimde kapanan satırın buradaki kısmıdır ve sayıma girmez. Bir satır ancak kanıtı görülünce kapanır. 25–46'da 211 satır kapanır. 8 satırı hazırlık PR'ı kapattı (L176–L182, L220), 12 satırda iş yoktur, 3 satır (L214–L216) Dilim 42'nin planında karara bağlanır.
 
 **Levhalar.** Adlar "Entegrasyona hazır" tuvalindeki dosya adlarıdır.
 
@@ -485,7 +485,7 @@ Kurallar ADR-0022, ADR-0023, ADR-0024 ve `docs/DESIGN.md`'dedir. Bu bölüm 25�
 
 43 uzun süre takılırsa ürün sahibine sorulur: 45 öne alınabilir, o zaman v4.1 numarası 45'in olur. Aynı mühürde 43 ile 45 birlikte bulunmaz.
 
-**Bitti ölçütü (arayüz dilimleri).** İlgili satırların kanıtı; önce `npm run check`, ardından `npm run test:e2e`; sayfanın e2e'leri yeni ekrana göre yazılmış; ekranda ham çeviri anahtarı ve konsolda DOM iç içelik uyarısı yok; TR ve EN; canlı kontrol onayı; her levha için ekran görüntüsüyle yan yana karşılaştırma ve sapma listesi (`docs/DESIGN.md` §1.1 sapma sayılmaz). Masaüstü sayfa dilimi 768 ve 1024 px'te dokunulan öğeleri ölçer (L221). Ana JS parçasının boyutu PR'da önce ve sonra yazılır (L185).
+**Bitti ölçütü (arayüz dilimleri).** İlgili satırların kanıtı; önce `npm run check`, ardından `npm run test:e2e`; sayfanın e2e'leri yeni ekrana göre yazılmış; ekranda ham çeviri anahtarı ve konsolda DOM iç içelik uyarısı yok; TR ve EN; canlı kontrol onayı; her levha için ekran görüntüsüyle yan yana karşılaştırma ve sapma listesi. Masaüstü sayfa dilimi 768 ve 1024 px'te dokunulan öğeleri ölçer (L221). Her sayfa dilimi kendi düğmelerini de ölçer (L234; satır 25'te kapanır, bu ölçüm sayıma girmez). Ana JS parçasının boyutu PR'da önce ve sonra yazılır (L185).
 
 **Kapsam dışı (hepsinde).** O dilimin sayfası olmayan her şey; telefon düzeni (28, 39, 40 ve 41 dışında); `screens.css` (42 dışında); üretim yığını.
 
@@ -495,17 +495,16 @@ Kurallar ADR-0022, ADR-0023, ADR-0024 ve `docs/DESIGN.md`'dedir. Bu bölüm 25�
 
 Kapsam: Savak'ın stil katmanı, renkleri, üç yazı tipi ve ilk bileşenleri (üst şerit, dil seçici, düğme, alan, bildirim) en küçük tam sayfada, Giriş'te kanıtlanır. Arayüzde ürünün adı Savak olur (ADR-0023 §2).
 Levhalar (4): `Giris`, `GirisTelefon`, `GirisTelefonHaller`, `BHY_Giris`.
-Satırlar (16): L2, L3, L4, L12, L45, L60, L61, L62, L63, L64, L65, L183, L184, L206, L209, L213.
+Satırlar (17): L2, L3, L4, L12, L45, L60, L61, L62, L63, L64, L65, L183, L184, L206, L209, L213, L234.
 Burada kanıtlanan parça: L221'in kuralı ortak bileşende kurulur; satır 38'de kapanır.
 Şema etkisi: yok.
 Bağımlılık: hazırlık PR'ı.
 `docs/PRODUCT.md` değişir: EF8 (yalnız ürün adı; yeni metin 27'dedir).
-Kapsam dışı: yalnız başka sayfaların kullanacağı bileşen ve yardımcılar. Düğme ölçüleri Ek Not 4 ile kesinleşir (G25.3).
+Kapsam dışı: yalnız başka sayfaların kullanacağı bileşen ve yardımcılar.
 
 Girdi ön koşulu:
 - **G25.1** Ürün sahibi bu dilimi ayrıca açmıştır.
 - **G25.2** `v3.0.0` imajı ve `v3.0.0` şemalı bir yedek `~/spendgate-arsiv` altındadır; dosya adları ve SHA256 özetleri keşif dosyasına yazılır (ADR-0023 §9). Bu kanıt bu dilim birleşmeden tamamlanır; "merge sonrası"na bırakılamaz.
-- **G25.3** Ek Not 4 gelmiştir; gelmeden plan yoktur. Düğme ölçüleri bu dilimin PR'ında `docs/DESIGN.md` §6.2'ye işlenir.
 
 Keşif ön koşulu:
 - **K25.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
@@ -516,7 +515,7 @@ Keşif ön koşulu:
 - **AC25.1** (L2, L184) Given Savak stilleri, When `npm run check` koşar, Then katman sırası `reset, base, primitives, screens, savak`'tır; Savak stilleri yalnız token kullanır, tuvalden ham renk ya da boşluk kopyalanmamıştır; Savak bileşenleri ayrı adla gelir; `screens.css` farkı sıfırdır. Ad ve Giriş dışındaki e2e beklentileri değişmeden yeşildir.
 - **AC25.2** (L3, L209) Given üretim paketi, When Giriş açılır, Then Barlow Semi Condensed 400–600, Chivo Mono 400–500 ve Zilla Slab 600 depodaki dosyalardan yüklenir, tarayıcı başka bir adrese istek göndermez ve 700 ağırlık hiçbir yerde yoktur. Alt küme dosyalarında Türkçe harfler, `₺ − ≤ ≠ →` ve tablo rakamları ölçülmüştür; eksik glif varsa dilim durur ve sorar.
 - **AC25.3** (L4) Given istemci kaynakları, When eski ad aranır, Then hiçbir sonuç çıkmaz ve ekranda Savak yazar: sözlükteki uygulama adı, adı bölerek yazan logo bileşeni, ticari fatura uyarısı, "kendi adresinden açın" cümlesi ve sayfa başlığı. Eski üst çubuk da yeni adı taşır.
-- **AC25.4** (L12, L213) Given 375, 767, 768, 1199, 1200 ve 1440 px genişlik, When Giriş açılır, Then düzen yalnız 768 ve 1200'de değişir ve sayfa yatay kaymaz. Tuvaldeki 760 sınırı kodda 768'dir.
+- **AC25.4** (L12, L213) Given 375, 767, 768, 1199, 1200 ve 1440 px genişlik, When Giriş açılır, Then düzen yalnız 768 ve 1200'de değişir ve sayfa yatay kaymaz.
 - **AC25.5** (L45) Given Giriş, When üst şerit görünür, Then dil seçici şeridin sağ ucundadır ("Türkçe · English"). Yeni şerit yalnız Savak'a geçmiş sayfada görünür; geçmemiş sayfa eski üst çubuğunu korur (ADR-0022 §3).
 - **AC25.6** (L61) Given yazılmış e-posta ve görünen bir bildirim, When dil değişir, Then e-posta yerinde kalır ve bildirim yeni dile döner.
 - **AC25.7** (L62) Given açılışta kesik ağ ya da 500 yanıtı, When uygulama açılır, Then form yerine "Sunucuya ulaşılamadı." ya da "Beklenmeyen bir yanıt geldi." ve "Yeniden dene" görünür; basınca "Açılıyor…" yazar.
@@ -525,6 +524,7 @@ Keşif ön koşulu:
 - **AC25.10** (L60) Given kendi hesabını pasife alan FINANCE kullanıcısı, When Giriş'e düşer, Then "Hesabınız pasife alındı." / "Your account was deactivated." görür.
 - **AC25.11** (L183) Given `tests/design-tokens.test.ts`, When koşar, Then Savak'ın yazı ve zemin çiftlerinin karşıtlığını da ölçer; Eşik çiftleri 42'ye kadar ölçülmeye devam eder.
 - **AC25.12** (L206) Given 375 px genişlik, When Giriş alanları ölçülür, Then alan 48 px boyunda, yazısı 16 px'tir ve gerçek iPhone'da alana dokununca sayfa büyümez.
+- **AC25.13** (L234) Given Savak'ın ortak düğme bileşeni, When Giriş 375, 768 ve 1440 px'te açılır (e2e kutu ölçümü), Then bütün boylar bileşende tek yerden gelir (`docs/DESIGN.md` §6.3): 1200 ve üstünde normal 34, küçük 26 px; 768–1199'da en az 40; telefonda 48, araç düğmeleri en az 44; Giriş'in düğmesi 768 ve üstünde 44 px. Giriş'te görünmeyen boyu, onu ilk kullanan sayfa dilimi ölçer.
 
 ## Dilim 26 — Okuma Modelleri: Masa, Belge, Onaycı
 
@@ -583,7 +583,7 @@ Keşif ön koşulu:
 - **AC27.10** (L150) Given yenilenmiş, karar verilmiş ya da süresi dolmuş link, When açılır, Then üçünde de aynı metin görünür. TR: "Link geçersiz" / "Link yenilenmiş, faturaya karar verilmiş ya da onay süresi dolmuş." / "Son gelen e-postadaki linki deneyin; o da açılmazsa operatöre sorun." EN: "Link no longer valid" / "The link was replaced, the invoice was decided, or its approval window ended." / "Try the link in the latest email; if that fails, ask the operator."
 - **AC27.11** (L152) Given `--livecheck up --tls --ops` yığını, When onay e-postası ve bir işletim uyarısı gider, Then e-postanın konusu ve göndereni ile uyarının konusu Savak yazar; `[livecheck]` etiketi yerindedir.
 - **AC27.12** (L161) Given yerinde teyit, When açılır, Then odak Vazgeç'tedir ve Esc vazgeçer; istek sürerken ana düğme, Vazgeç ve Esc kapalıdır.
-- **AC27.13** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez; "Ham XML'i indir" ve "Yeni sekmede aç" dahildir.
+- **AC27.13** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez; "Ham XML'i indir" ve "Yeni sekmede aç" dahildir. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir, Onayla ve Reddet 44 px'tir (L234).
 
 ## Dilim 28 — Onaycı Telefon, Fatura Hata Sayfası
 
@@ -611,7 +611,7 @@ Keşif ön koşulu:
 - **AC28.6** (L155) Given telefonda e-Fatura görüntüleyicisi, When "Ham XML'i indir" ölçülür, Then dokunma alanı en az 44 px'tir.
 - **AC28.7** (L173) Given 767 px ve altı, When Onayla ya da Reddet'e basılır, Then teyit alttan açılan penceredir, odak Vazgeç'tedir ve Esc vazgeçer.
 - **AC28.8** (L204) Given onaycının dosya isteği, When loglar ve yönlendirme başlığı okunur, Then token hiçbirinde yoktur; K28.2'de seçilen yol uygulanmıştır (#105).
-- **AC28.9** (L56 parçası) Given 320, 375, 430 ve 767 px, When onaycı sayfaları açılır, Then sayfa yatay kaymaz ve dokunulan her şey en az 44 px'tir. PDF bağının yanında "yeni sekmede açılır" / "opens in a new tab" yazar.
+- **AC28.9** (L56 parçası) Given 320, 375, 430 ve 767 px, When onaycı sayfaları açılır, Then sayfa yatay kaymaz ve dokunulan her şey en az 44 px'tir. PDF bağının yanında "yeni sekmede açılır" / "opens in a new tab" yazar. Dilim 375 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 29 — Masa 1: Liste
 
@@ -626,7 +626,6 @@ Kapsam dışı: satırda düzeltme ve yeniden gönderme (30); yükleme formu (31
 
 Girdi ön koşulu:
 - **G29.1** Bu aydan önce reddedilen ya da elden çıkarılan belgenin nerede bulunacağı sorusuna tasarımcının cevabı gelmiştir. Böyle bir belge Masa'da ve aramada yoktur; defterde yalnız onay ve ters kayıt vardır ve onu yalnız FINANCE açar. Cevap gelmeden plan yoktur.
-- **G29.2** Dövizli belgenin tutarının nasıl görüneceği (#165) mimarca söylenmiştir.
 
 Keşif ön koşulu:
 - **K29.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
@@ -647,9 +646,9 @@ Keşif ön koşulu:
 - **AC29.11** (L19) Given departman bütçeleri, When ayın kapalı olup olmadığı sorulur, Then yalnız ayın bütün bütçeleri kapalıysa ay kapalıdır; bütçesi hiç girilmemiş departman sayılmaz. Kural tek yardımcıdadır.
 - **AC29.12** (L11, L154) Given kısa tutar ve İngilizce arayüz, When gösterilir, Then kalan aşağı, eksik yukarı yuvarlanır; İngilizcede `₺497,431.90`, `2026-12-13 09:40` ve `81%` yazar (bu yılın kısa biçimi K27.4'ün cevabına uyar); sayı 1 ise söz tekildir ("1 document").
 - **AC29.13** (L164, L210) Given bütçe çubuğu, When çizilir, Then genişliği yüzde sınıfıyla verilir (`design-lock` yeşil) ve arduvaz parçanın anlamı yanındaki yazıda da okunur. Yetmezse tasarıma dönülür.
-- **AC29.14** (L197) Given USD fatura, When Masa'da görünür, Then tutarın yanında ₺ yazmaz; biçim G29.2'deki cevaba uyar (#165).
+- **AC29.14** (L197) Given USD fatura, When Masa'da görünür, Then tutar kendi para birimiyle yazılır, TR "1.250,00 USD", EN "1,250.00 USD"; ₺ hiç çıkmaz. Belge "Düzeltilemeyenler"dedir, sebebi "Para birimi: USD"dir ve bu grubun toplamı yazılmaz (#165).
 - **AC29.15** (L98) Given Masa, When `1`–`5` tuşlarına basılır, Then hiçbir şey olmaz; sekmeler ve sekme adresleri kalkmıştır.
-- **AC29.16** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez; şeritteki "Ara", Kapandı seçicisi, hesap menüsünün satırları ve "Kayıtlı belgeyi aç" dahildir.
+- **AC29.16** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez; şeritteki "Ara", Kapandı seçicisi, hesap menüsünün satırları ve "Kayıtlı belgeyi aç" dahildir. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 30 — Masa 2: Satırdaki İşler
 
@@ -676,7 +675,7 @@ Keşif ön koşulu:
 - **AC30.8** (L110) Given açık soru ya da teyit, When Ctrl ↵ basılır, Then hiçbir istek gitmez.
 - **AC30.9** (L113, L160) Given düzeltme, iş ve sonuç, When cümleler değişir, Then alanın altındaki şeridin yeri baştan ayrılıdır ve hiçbir öğe yer değiştirmez (e2e kutu ölçümü).
 - **AC30.10** (L223 parçası) Given kapısı geçen ama sunulamayan düzeltme, When Masa'da kaydedilecektir, Then `docs/DESIGN.md` §11.3'teki üç cümleden uygun olanı yazar (bütçe girilmemiş, dönem kapalı, bütçe eksik).
-- **AC30.11** (L221 parçası) Given 768 ve 1024 px, When açılan satırdaki dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez.
+- **AC30.11** (L221 parçası) Given 768 ve 1024 px, When açılan satırdaki dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 31 — Yükleme Akışı
 
@@ -701,7 +700,7 @@ Keşif ön koşulu:
 - **AC31.7** (L153) Given yanıtı kopan yükleme, When form bunu fark eder, Then "Yüklendi." yazmaz ve belge açılmaz; "Sunucudan yanıt gelmedi; belge yüklenmiş olabilir. Yeniden yüklemeden önce listeyi yenileyin." ve "Listeyi yenile" görünür.
 - **AC31.8** (L123) Given kutunun dışına bırakılan dosya, When bırakılır, Then sayfa değişmez.
 - **AC31.9** (L218) Given okunamayan PDF ya da görsel, When "Yeniden yükle"ye basılır, Then form eski belgenin departmanıyla açılır ve eskisinin listede kalacağını söyler; departman arşivliyse seçilmemiş gelir.
-- **AC31.10** (L221 parçası) Given 768 ve 1024 px, When yükleme formundaki dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez.
+- **AC31.10** (L221 parçası) Given 768 ve 1024 px, When yükleme formundaki dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 32 — Belge 1: Sayfa
 
@@ -728,7 +727,7 @@ Keşif ön koşulu:
 - **AC32.8** (L201) Given Belge, When kalemler ve tutarlar görünür, Then "Kalemler" başlığı bir kezdir ve Net sütunu öteki tutarlarla hizalıdır (#166, #167).
 - **AC32.9** (L225) Given Bugün seçiliyken bu ay kapanmış belge, When Belge'den Masa'ya dönülür, Then Kapandı o belgeyi gösteren en dar aralığa geçer ve satır görünür; yenilemeden sonra hatırlanan seçim Bugün'dür. Seçili aralık zaten gösteriyorsa değişmez. Bu aydan önce kapanan belge Masa'da yoktur.
 - **AC32.10** (L224 parçası) Given Belge'de kopyalanmamış onay linki, When palet, "Çıkış yap", ‹ ›, "← Masa" ya da Kapat denenir, Then çalışmaz ve odak "Linki kopyala"ya gider.
-- **AC32.11** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez; "Ham XML'i indir", "Yeni sekmede aç" ve "Kayıtlı belgeyi aç" dahildir.
+- **AC32.11** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez; "Ham XML'i indir", "Yeni sekmede aç" ve "Kayıtlı belgeyi aç" dahildir. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 33 — Belge 2: Düzeltme
 
@@ -752,7 +751,7 @@ Keşif ön koşulu:
 - **AC33.5** (L203) Given ETTN'siz eski e-Fatura, When departman değişikliği denenir, Then `500` değil `409` döner (#80).
 - **AC33.6** (L223) Given doğru düzeltilmiş ama sunulamayan belge, When kaydedilecektir, Then tek cümle yazar; ay adı belgenin ayıdır. TR "Kaydedilir ama sunulamaz: Aralık bütçesi girilmedi." / EN "It can be saved but not submitted: no budget entered for December." · TR "Kaydedilir ama sunulamaz: Kasım 2026 dönemi kapalı." / EN "It can be saved but not submitted: the November 2026 period is closed." · TR "Kaydedilir ama sunulamaz: bütçede <tutar> eksik." / EN "It can be saved but not submitted: <tutar> short in the budget."
 - **AC33.7** (L111 parçası) Given Belge'de kaydedilmemiş değer, When ‹ ›, "← Masa", "Çıkış yap" ya da üst menü denenir, Then yerinde sorulur.
-- **AC33.8** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir; basınca düzeltilen değerler dahildir ve alanları üst üste binmez.
+- **AC33.8** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir; basınca düzeltilen değerler dahildir (dokunma alanı üstündeki adı da kaplar) ve alanları üst üste binmez. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 34 — Bütçe Okuma Modelleri ve CSV
 
@@ -793,7 +792,7 @@ Keşif ön koşulu:
 - **AC35.1** (L35) Given bütçesi dolu, 0 ve girilmemiş departmanlar, When grafik açılır, Then "Kalan" her yerde bütçe − deftere işlenen − onay bekleyendir ve toplamlar defterle tutar. Bütçe 0 ise "Aralık bütçesi 0,00.", girilmemişse "Aralık bütçesi girilmedi." yazar ve çubuk çizilmez. Deneme alanı hiçbir şey kaydetmez.
 - **AC35.2** (L33) Given defter, When tür süzgeci ve sayfa değişir, Then 25'erli sayfa gelir, eski satırlar soluk durur; "CSV indir" ve toplam süzgecin tamamıdır. Süzgeç seçiliyken Birikimli yoktur.
 - **AC35.3** (L166) Given defterden açılmış Belge, When "← Bütçe"ye basılır, Then aynı ay, departman, sayfa ve satıra dönülür.
-- **AC35.4** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir, alanları üst üste binmez ve defter tablosu taşmaz.
+- **AC35.4** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir, alanları üst üste binmez ve defter tablosu taşmaz. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 36 — Bütçe 2: Bütçe, Dönem, Ters Kayıt
 
@@ -813,7 +812,7 @@ Keşif ön koşulu:
 - **AC36.3** (L36) Given işlenen ve onay bekleyen toplamının altında yeni bütçe, When kaydedilir, Then tek cümle nedenini yazar (`LIMIT_BELOW_COMMITTED`) ve bütçe değişmez.
 - **AC36.4** (L37) Given sonraki ayın sekmesi, When bütçe girilir, Then kaydedilir ve o ayda görünür.
 - **AC36.5** (L111 parçası) Given Bütçe'de kaydedilmemiş değer, When "Çıkış yap" ya da üst menü denenir, Then ortadaki pencerede sorulur ve dönüş düğmesi "Forma dön"dür.
-- **AC36.6** (L221 parçası) Given 768 ve 1024 px, When bütçe, dönem ve ters kayıt adımlarındaki dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez.
+- **AC36.6** (L221 parçası) Given 768 ve 1024 px, When bütçe, dönem ve ters kayıt adımlarındaki dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 37 — Yönetim
 
@@ -838,7 +837,7 @@ Keşif ön koşulu:
 - **AC37.6** (L174) Given son aktif FINANCE hesabı, When satır açılır, Then "Pasife al…" baştan kapalıdır ve nedeni yanındadır.
 - **AC37.7** (L175) Given üç bölümden birinin isteği düşer, When Yönetim açılır, Then ötekiler çalışır ve düşen bölüm kendi yerinde "Yeniden dene" gösterir.
 - **AC37.8** (L111) Given Masa, Belge, Bütçe ve Yönetim'de kaydedilmemiş değer, When "Çıkış yap" ya da üst menü denenir, Then dördünde de sorulur (e2e dördünde).
-- **AC37.9** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez.
+- **AC37.9** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 38 — Klavye ve Palet
 
@@ -857,7 +856,7 @@ Keşif ön koşulu:
 - **AC38.1** (L52, L102) Given her sayfa, When yardım açılır, Then yalnız o sayfada çalışan tuşlar görünür; tek tuşlu kısayollar yazı alanında, teyit, form ya da pencere açıkken, iş sürerken ve Ctrl, ⌘ ya da Alt ile çalışmaz.
 - **AC38.2** (L92, L93) Given arama, When tedarikçi adı, "inv" ya da "sahin" yazılır, Then ad, INV2026 ve Şahin bulunur; büyük/küçük ve Türkçe harf fark etmez.
 - **AC38.3** (L94, L95) Given 8'den çok ve sıfır sonuç, When palet arar, Then "İlk 8 belge görünüyor; yazmayı sürdürün." ya da "Sonuç yok. Arama yalnız Masa'daki belgelerde yapılır." yazar.
-- **AC38.4** (L96) Given Masa ve Belge paleti, When belgeler geç gelir ya da alınamaz, Then "Belgeler yükleniyor…" ya da "Belgeler alınamadı." yazar. Belge paletinin levhasında bu iki hâl yoktur; kural kazanır.
+- **AC38.4** (L96) Given Masa ve Belge paleti, When belgeler geç gelir ya da alınamaz, Then ikisinde de "Belgeler yükleniyor…" ya da "Belgeler alınamadı." ve "Yeniden dene" görünür; bu sırada komutlar çalışır.
 - **AC38.5** (L97, L53) Given Masa paleti, When açılır, Then "Gruba git" seçili dönemin dolu gruplarını sayılarıyla gösterir; sekme süzgeçleri ve "Dil" satırı yoktur.
 - **AC38.6** (L99, L100, L101) Given Shift D ve Sıradaki iş, When basılır, Then Shift D dönem seçicinin sırasıyla gezer; Sıradaki iş, sunulamayanlar dışında bütün Sizde'yi, ay seçiliyken yalnız o ayda görünenleri gezer.
 - **AC38.7** (L103, L106) Given süren iş, When Ctrl K basılır, Then palet açılmaz ve tuş tarayıcıya geçmez. Pencerenin dışına basınca palet kapanır.
@@ -865,7 +864,7 @@ Keşif ön koşulu:
 - **AC38.9** (L105) Given kaydedilmemiş değer, When paletten başka yere gidilir, Then paletin içinde sorulur ve "Düzeltmeye dön" (Finans'ta "Forma dön") değeri korur.
 - **AC38.10** (L114, L115, L116, L117, L118) Given FINANCE paleti, When açılır, Then departmanlar sayfadaki sırayla görünür, bütçesi olmayan "bütçe girilmedi" der; "Bütçeyi değiştir…", Klavye kısayolları ve Yönetim satırları vardır; "Zarf limiti" ve "Tüm dönemler" yoktur.
 - **AC38.11** (L224) Given Masa ve Belge'de kopyalanmamış onay linki, When arama, palet ya da "Çıkış yap" denenir, Then açılmaz ve çalışmaz; odak "Linki kopyala"ya gider ve düğme ekranda görünür. Dil değiştirmek serbesttir. Kanıt masaüstü genişliğindedir; telefonda arama ve menü 41'de geldiği için telefon genişliğindeki e2e oradadır (AC41.9).
-- **AC38.12** (L221) Given 768 ve 1024 px, When palet ve yardım dahil bütün masaüstü sayfaları ölçülür, Then dokunulan her şey en az 40 px'tir ve alanları üst üste binmez: "Ham XML'i indir", şeritteki "Ara", Kapandı seçicisi, hesap menüsünün satırları, basınca düzeltilen değerler, "Yeni sekmede aç" ve "Kayıtlı belgeyi aç" adlarıyla ölçülür.
+- **AC38.12** (L221) Given 768 ve 1024 px, When palet ve yardım dahil bütün masaüstü sayfaları ölçülür, Then dokunulan her şey en az 40 px'tir ve alanları üst üste binmez: "Ham XML'i indir", şeritteki "Ara", Kapandı seçicisi, hesap menüsünün satırları, basınca düzeltilen değerler, "Yeni sekmede aç" ve "Kayıtlı belgeyi aç" adlarıyla ölçülür. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 39 — Telefon 1: Masa ve Yükleme
 
@@ -890,7 +889,7 @@ Keşif ön koşulu:
 - **AC39.4** (L169) Given telefonda yükleme, When form açılır, Then tek düğme "Dosya seç"tir ve bir seferde tek dosya seçilir; sürükleme sözü yoktur.
 - **AC39.5** (L139, L140) Given yüklerken kopan bağlantı, When telefon sayfaya döner, Then "Sunucudan yanıt gelmedi; belge yüklenmiş olabilir…" ve "Listeyi yenile" görünür; liste kendiliğinden de yenilenir.
 - **AC39.6** (L131, L141, L142, L207) Given gerçek iPhone ve Android, When yükleme denenir, Then klavye açıkken alan ve düğmeler görünür; "Dosya seç" menüsü, kamera ve fotoğraf türü yazılır; kilitlenip dönünce sonuç kaybolmaz; akış sekme kapatma uyarısına dayanmaz. iPhone fotoğrafı HEIC gelirse ürün sahibine sorulur.
-- **AC39.7** (L56 parçası) Given 320, 375, 430 ve 767 px, When Masa ve yükleme açılır, Then sayfa yatay kaymaz ve dokunulan her şey en az 44 px'tir.
+- **AC39.7** (L56 parçası) Given 320, 375, 430 ve 767 px, When Masa ve yükleme açılır, Then sayfa yatay kaymaz ve dokunulan her şey en az 44 px'tir. Dilim 375 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 40 — Telefon 2: Belge ve Fatura
 
@@ -914,7 +913,7 @@ Keşif ön koşulu:
 - **AC40.3** (L167) Given görsel ve e-Fatura, When "Faturayı göster"e basılır, Then Savak'ta tam ekran açılır ve sorun cümlesi başlığın altındadır; kapanınca Belge'de aynı yere dönülür.
 - **AC40.4** (L168) Given tutmayan kontrol, When Belge açılır, Then "Hesaplananı yaz: tutar" düğmelerin ilkidir; basınca düğmeler yer değiştirmez.
 - **AC40.5** (L147, L208) Given gerçek iPhone ve Android, When PDF yeni sekmede açılıp dönülür, Then açılıp açılmadığı, indirilip indirilmediği, Belge'nin ve yazılan değerin yerinde olup olmadığı yazılır. Telefon arkadaki sekmeyi yenileyip değeri siliyorsa çözüm ürün sahibine sorulur.
-- **AC40.6** (L56 parçası) Given 320, 375, 430 ve 767 px, When Belge ve fatura açılır, Then sayfa yatay kaymaz ve dokunulan her şey en az 44 px'tir.
+- **AC40.6** (L56 parçası) Given 320, 375, 430 ve 767 px, When Belge ve fatura açılır, Then sayfa yatay kaymaz ve dokunulan her şey en az 44 px'tir. Dilim 375 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 41 — Telefon 3: Bütçe, Arama, Hesap Menüsü
 
@@ -943,7 +942,7 @@ Keşif ön koşulu:
 - **AC41.7** (L229) Given gerçek iPhone ve Android, When ay listesine dokunulur, Then telefonun kendi listesi görünür ve sonraki ay, bu ay ve önceki bütün aylar seçilebilir.
 - **AC41.8** (L49) Given telefonda FINANCE, When Yönetim adresi açılır, Then "Yönetim masaüstünde açılır." ve "← Bütçe" / "Administration opens on desktop." ve "← Budget" görünür (e2e 375 px).
 - **AC41.9** (L224 ve L225 parçaları) Given telefonda kopyalanmamış onay linki, When arama ya da "Çıkış yap" denenir, Then çalışmaz ve odak "Linki kopyala"ya gider. Given aramadan açılan kapanmış belge, When Masa'ya dönülür, Then Kapandı aralığı AC32.9'daki gibi geçici genişler.
-- **AC41.10** (L56) Given 320–767 px, When Onaycı, Masa, yükleme, Belge, fatura, Bütçe, arama ve hesap menüsü açılır, Then hiçbirinde sayfa yatay kaymaz.
+- **AC41.10** (L56) Given 320–767 px, When Onaycı, Masa, yükleme, Belge, fatura, Bütçe, arama ve hesap menüsü açılır, Then hiçbirinde sayfa yatay kaymaz. Dilim 375 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 42 — Temizlik
 
@@ -951,11 +950,8 @@ Kapsam: Eşik'ten iz kalmaz: `screens.css`, eski token'lar, iki eski yazı tipi 
 Satırlar (4): L185, L188, L189, L205.
 Şema etkisi: yok.
 Bağımlılık: 25–41.
-Kapsam dışı: yeni davranış; uyum turunun getirdiği ve temizliğe sığmayan değişiklik (küçük bir ek dilime gider).
+Kapsam dışı: yeni davranış.
 Not: L214 (Safari ve Firefox), L215 (ekran okuyucu ve %200 yakınlaştırma) ve L216 (768–1199 dokunmatik tablet) sahipsizdir ve sayıma girmez. Bu dilimin canlı kontrolüne alınıp alınmayacaklarına ürün sahibi bu dilimin planında karar verir.
-
-Girdi ön koşulu:
-- **G42.1** Ek Not 4 (uyum turu) gelmiştir. Uyum turunu bekleyen tek dilim budur; 25 aynı nottan yalnız düğme ölçülerini bekler (G25.3).
 
 Keşif ön koşulu:
 - **K42.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
