@@ -2,6 +2,7 @@
 
 - Durum: Accepted
 - Durum: Kısmen değiştirildi (ADR-0008 §2)
+- Durum: Kısmen değiştirildi (ADR-0022 §1)
 - Tarih: 2026-12-06
 
 ## Bağlam
