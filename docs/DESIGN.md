@@ -6,7 +6,9 @@ Bu dosya arayüz tasarımının depodaki kaynağıdır (ADR-0022 §1). Şema, s�
 
 Uygulama yerleri: token'lar `src/client/tokens.css`, Savak bileşenleri ayrı adla `src/client/ui/`, ekranlar `src/client/screens/`. `screens/screens.css` donmuştur ve Dilim 42'de silinir; Savak ekranının stili kendi klasöründeki `.css` dosyasında, `savak` katmanındadır. Katman sırası: `reset, base, primitives, screens, savak`.
 
-**Tuval sürümü:** "Entegrasyona hazır" `1798128410-051d`, 113 levha, 28 ortak kural. Notların tamamı ve ölçüler Ek Not 2 sürümünden (`1798117715-7a9d`) okundu; sonraki farklar Ek Not 3'ten (telefonda Bütçe ve Yönetim adresi) ve Ek Not 4'ten (düğme boyları, 40 px kuralı, eşikler, dövizli tutar) işlendi. Telefonda Bütçe'nin stil dosyası okunmadı. Tuvalde sonradan görülen fark, numaralı bir ek not gelmeden koda geçmez (ADR-0022 §11).
+**Tuval sürümü:** "Entegrasyona hazır" `1798131838-10bd`, 113 levha, 28 ortak kural. Tasarım bu sürümde donduruldu. Kaynak yalnız bu tuval ve notlarıdır; "Son hâller" arşivdir, "Çalışma" boştur. Tuvalin sürümü bununla aynı değilse ve ek not gelmemişse uygulanmaz, sorulur (ADR-0022 §1).
+
+Notların tamamı ve ölçüler Ek Not 2 sürümünden (`1798117715-7a9d`) okundu. Sonraki farklar ek notlardan işlendi: Ek Not 3 (telefonda Bütçe ve Yönetim adresi), Ek Not 4 (düğme boyları, 40 px kuralı, eşikler, dövizli tutar), Ek Not 5 (düğme boylarının son hâli, "Yeniden dene", kapalı dönem notu, makbuzların adım şeridi). Telefonda Bütçe'nin stil dosyası okunmadı.
 
 ---
 
@@ -151,11 +153,12 @@ Kendi zemininde: geçen 6,37, duran 5,12, elle düzeltilen 5,05; mürekkep üst�
 | Genişlik | Boy |
 |---|---|
 | 1200 px ve üstü | Normal **34 px**, küçük **26 px** |
-| 768–1199 px | En az **40 px** |
-| Telefon | Ana eylemler, teyit düğmeleri ve "Yeniden dene" **48 px**; araç düğmeleri (Kapat, +, −, Sığdır), "‹ Önceki / Sonraki ›" ve "Belge yükle" en az **44 px** |
+| 768–1199 px | Dokunulan her şey en az **40 px** |
+| Telefon | Ana eylemler, teyit düğmeleri, "Yeniden dene" ve giriş alanları **48 px**; araç düğmeleri (Kapat, +, −, Sığdır), sayfa düğmeleri (‹ Önceki, Sonraki ›) ve "Belge yükle" en az **44 px** |
 
-- **Küçük düğme** yalnız bir alanın ya da dosyanın yanında ve pencere, bölme başlığında durur: "Hesaplananı yaz", "Dosya seç", yükleme formundaki "Değiştir", başlıktaki "Kapat". Öteki bütün düğmeler normaldir; Bütçe'deki "Değiştir…" de.
-- **İstisna:** Giriş ve onaycının Onayla / Reddet düğmeleri 768 px ve üstünde 44 px'tir.
+- **Küçük düğme** yalnız şunlardır: "Hesaplananı yaz", yükleme formundaki "Dosya seç" ve "Değiştir", başlıktaki "Kapat". Öteki bütün düğmeler normaldir; Bütçe'deki "Değiştir…" ve paletteki "Yeniden dene" de.
+- **"Yeniden dene"** her yerde koyudur; telefonda yazısı 16 px'tir.
+- **İstisna:** Giriş'in ve onaycının karar düğmeleri 768 px ve üstünde **44 px**, telefonda **52 px**'tir. Onaycının teyit adımındaki "Vazgeç" de telefonda 52 px'tir. Tuvaldeki kural 8 bu istisna için "1200 ve üstünde 44 px" der; Ek Not 5 esastır.
 - 34 ve 26 eylem düğmeleri içindir. Şerit, menü satırı, sekme gibi seçiciler ve açılır başlıklar 1200 px ve üstünde levhadaki ölçüsünde kalır.
 - Boylar ortak bileşende tek yerden gelir (Dilim 25).
 
@@ -215,7 +218,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 ### 8.2 Düğme
 - İki kademe vardır: mürekkep (ana) ve açık (ikincil). Beyaz ya da renkli istisna yoktur.
 - Kısa satır düğmelerle tek satıra sığmıyorsa düğmelerin üstüne alınır; düğmeler tek satırda kalır.
-- "Yeniden dene" tek başına durduğu her yerde mürekkeptir.
+- "Yeniden dene" her yerde mürekkeptir.
 - Boyu: §6.3.
 
 ### 8.3 Alan
@@ -269,6 +272,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - Çok istekte: "Kısa sürede çok fazla deneme yapıldı. Birkaç dakika bekleyip yeniden deneyin."
 - Süre sayfa açıkken dolarsa Onayla ve Reddet kapanır: "Onay süresi doldu; operatörden belgeyi yeniden onaya sunmasını isteyin." "Faturayı göster" kalkar, açık fatura kapanır, altındakiler oynamaz.
 - Makbuzda, geçersiz link sayfasında ve süre dolduktan sonra fatura bağı yoktur: eski link faturayı da açmaz.
+- Makbuzların adım şeridinde de "Yüklendi" yoktur (§9.6).
 - "(İstanbul)" bir kez yazar: kararda "Son karar 17.12 21:53 (İstanbul)", makbuzda karar damgasında.
 - 768–1199'da fatura kararın altında tam genişlikte, 1200 ve üstünde yandadır. PDF 1200 ve üstünde açık, altında kapalı gelir; e-Fatura hep kapalı gelir.
 - Onaycı adı yoktur; e-posta, damgada rol yazar.
@@ -336,6 +340,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - Üç iş de satırın içinde, yerinde yapılır. Sonraki ayın bütçesi önceden girilebilir.
 - Ay bitmeden kapatma düğmesi kapalıdır: "Ay sonundan sonra kapatılabilir."
 - Departmanlar ayrı istekle, sırayla kapanır. Sonuç her satırda yazar: "Kapandı · 17.12.2026", "Kapanmadı: onay bekleyen belge var.", "Yanıt gelmedi; kapanmış olabilir.", "Sıra gelmedi; dönemi açık." Yanıt gelmezse sıra durur; kapananlar kapalı kalır.
+- Kapalı dönemin defterinde "Değiştir…" yerine hep aynı not durur: "Dönem kapalı; yalnız ters kayıt açık." Bu not yalnız masaüstündedir.
 - Kapalı ayda ters kayıt açıktır ve o ayın bütçesine döner. Gerekçe zorunludur, en çok 500 karakterdir; 400'den sonra sayaç görünür.
 
 ### 9.10 Yönetim (Dilim 37)
@@ -395,7 +400,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - Aylar telefonun kendi listesiyle seçilir: sonraki ay, bu ay ve önceki bütün aylar.
 - Departmanlar alt altadır. Satıra basınca sırayla onay bekleyenler, "Sunulamayanlar" / "Cannot be submitted" ("Toplama girmez." / "Not in the total.") ve defter açılır. Birden çok departman açık kalabilir; ay değişince hepsi kapanır. Dokunulan satır oynamaz.
 - Arşivli departman yalnız o ay bütçesi varsa görünür. Bütçesi girilmemiş departman her zaman görünür, açılmaz.
-- Kısmen kapalı ayda satırda "Kapandı · tarih", tam kapalı ayda mühür de vardır.
+- Kısmen kapalı ayda satırda "Kapandı · tarih", tam kapalı ayda mühür de vardır. "Dönem kapalı; yalnız ters kayıt açık." telefonda yazmaz.
 - Defterde tür süzgeci ve 25'erli sayfa vardır; Birikimli yoktur. Toplamın adı süzgece göre değişir. Yükleniyor ve alınamadı ayrılmış yerindedir. Açılan kayıtta saat, onaycı, fatura tarihi ve "Belgeyi aç" durur.
 - "← Bütçe" ve telefonun geri hareketi aynı aya, departmana, süzgece, sayfaya ve satıra döner; satır açık ve ekrandadır.
 - Sayfa sonunda bir kez: "Bütçe değiştirme, dönem kapatma ve ters kayıt masaüstünde yapılır." / "Changing a budget, closing a period and reversing an entry are done on desktop."

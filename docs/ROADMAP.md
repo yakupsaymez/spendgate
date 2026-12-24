@@ -485,7 +485,7 @@ Kurallar ADR-0022, ADR-0023, ADR-0024 ve `docs/DESIGN.md`'dedir. Bu bölüm 25�
 
 43 uzun süre takılırsa ürün sahibine sorulur: 45 öne alınabilir, o zaman v4.1 numarası 45'in olur. Aynı mühürde 43 ile 45 birlikte bulunmaz.
 
-**Bitti ölçütü (arayüz dilimleri).** İlgili satırların kanıtı; önce `npm run check`, ardından `npm run test:e2e`; sayfanın e2e'leri yeni ekrana göre yazılmış; ekranda ham çeviri anahtarı ve konsolda DOM iç içelik uyarısı yok; TR ve EN; canlı kontrol onayı; her levha için ekran görüntüsüyle yan yana karşılaştırma ve sapma listesi. Masaüstü sayfa dilimi 768 ve 1024 px'te dokunulan öğeleri ölçer (L221). Her sayfa dilimi kendi düğmelerini de ölçer (L234; satır 25'te kapanır, bu ölçüm sayıma girmez). Ana JS parçasının boyutu PR'da önce ve sonra yazılır (L185).
+**Bitti ölçütü (arayüz dilimleri).** İlgili satırların kanıtı; önce `npm run check`, ardından `npm run test:e2e`; sayfanın e2e'leri yeni ekrana göre yazılmış; ekranda ham çeviri anahtarı ve konsolda DOM iç içelik uyarısı yok; TR ve EN; canlı kontrol onayı; her levha için ekran görüntüsüyle yan yana karşılaştırma ve sapma listesi. Masaüstü sayfa dilimi 768 ve 1024 px'te dokunulan öğeleri ölçer (L221). Her sayfa dilimi kendi düğmelerini de ölçer (L234; satır 25'te kapanır, bu ölçüm sayıma girmez). Telefon dilimlerinin (28, 39, 40, 41) canlı kontrolünde gerçek iPhone ve Android denemesi yapılır. Ana JS parçasının boyutu PR'da önce ve sonra yazılır (L185).
 
 **Kapsam dışı (hepsinde).** O dilimin sayfası olmayan her şey; telefon düzeni (28, 39, 40 ve 41 dışında); `screens.css` (42 dışında); üretim yığını.
 
@@ -510,7 +510,7 @@ Keşif ön koşulu:
 - **K25.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
 - **K25.2** `tests/design-tokens.test.ts` 11 Eşik rengini, `tests/client-fonts.test.ts` iki eski yazı tipini birebir sayar. İkisinin Savak'ı eskilerle birlikte nasıl ölçeceği yazılır.
 - **K25.3** Ürün adının istemcide geçtiği bütün yerler `dosya:satır` ile. Logo bileşeni adı iki parçaya böldüğü için düz metin araması onu bulmaz.
-- **K25.4** `docs/DESIGN.md`'deki ölçüler tuvaldeki güncel stille karşılaştırılır; belge Ek Not 2 sürümünden okundu, tuval ilerledi. Fark varsa hangisinin geçerli olduğu sorulur.
+- **K25.4** `docs/DESIGN.md`'deki ölçüler tuvalin donmuş sürümündeki (`1798131838-10bd`) stille karşılaştırılır; belge Ek Not 2 sürümünden okundu, sonraki farklar ek notlardan işlendi. Fark varsa hangisinin geçerli olduğu sorulur.
 
 - **AC25.1** (L2, L184) Given Savak stilleri, When `npm run check` koşar, Then katman sırası `reset, base, primitives, screens, savak`'tır; Savak stilleri yalnız token kullanır, tuvalden ham renk ya da boşluk kopyalanmamıştır; Savak bileşenleri ayrı adla gelir; `screens.css` farkı sıfırdır. Ad ve Giriş dışındaki e2e beklentileri değişmeden yeşildir.
 - **AC25.2** (L3, L209) Given üretim paketi, When Giriş açılır, Then Barlow Semi Condensed 400–600, Chivo Mono 400–500 ve Zilla Slab 600 depodaki dosyalardan yüklenir, tarayıcı başka bir adrese istek göndermez ve 700 ağırlık hiçbir yerde yoktur. Alt küme dosyalarında Türkçe harfler, `₺ − ≤ ≠ →` ve tablo rakamları ölçülmüştür; eksik glif varsa dilim durur ve sorar.
@@ -524,7 +524,7 @@ Keşif ön koşulu:
 - **AC25.10** (L60) Given kendi hesabını pasife alan FINANCE kullanıcısı, When Giriş'e düşer, Then "Hesabınız pasife alındı." / "Your account was deactivated." görür.
 - **AC25.11** (L183) Given `tests/design-tokens.test.ts`, When koşar, Then Savak'ın yazı ve zemin çiftlerinin karşıtlığını da ölçer; Eşik çiftleri 42'ye kadar ölçülmeye devam eder.
 - **AC25.12** (L206) Given 375 px genişlik, When Giriş alanları ölçülür, Then alan 48 px boyunda, yazısı 16 px'tir ve gerçek iPhone'da alana dokununca sayfa büyümez.
-- **AC25.13** (L234) Given Savak'ın ortak düğme bileşeni, When Giriş 375, 768 ve 1440 px'te açılır (e2e kutu ölçümü), Then bütün boylar bileşende tek yerden gelir (`docs/DESIGN.md` §6.3): 1200 ve üstünde normal 34, küçük 26 px; 768–1199'da en az 40; telefonda 48, araç düğmeleri en az 44; Giriş'in düğmesi 768 ve üstünde 44 px. Giriş'te görünmeyen boyu, onu ilk kullanan sayfa dilimi ölçer.
+- **AC25.13** (L234) Given Savak'ın ortak düğme bileşeni, When Giriş 375, 768 ve 1440 px'te açılır (e2e kutu ölçümü), Then bütün boylar bileşende tek yerden gelir (`docs/DESIGN.md` §6.3): 1200 ve üstünde normal 34, küçük 26 px; 768–1199'da en az 40; telefonda 48, araç ve sayfa düğmeleri ile "Belge yükle" en az 44; Giriş'in düğmesi 768 ve üstünde 44 px, telefonda 52 px. Giriş'te görünmeyen boyu, onu ilk kullanan sayfa dilimi ölçer.
 
 ## Dilim 26 — Okuma Modelleri: Masa, Belge, Onaycı
 
@@ -583,7 +583,7 @@ Keşif ön koşulu:
 - **AC27.10** (L150) Given yenilenmiş, karar verilmiş ya da süresi dolmuş link, When açılır, Then üçünde de aynı metin görünür. TR: "Link geçersiz" / "Link yenilenmiş, faturaya karar verilmiş ya da onay süresi dolmuş." / "Son gelen e-postadaki linki deneyin; o da açılmazsa operatöre sorun." EN: "Link no longer valid" / "The link was replaced, the invoice was decided, or its approval window ended." / "Try the link in the latest email; if that fails, ask the operator."
 - **AC27.11** (L152) Given `--livecheck up --tls --ops` yığını, When onay e-postası ve bir işletim uyarısı gider, Then e-postanın konusu ve göndereni ile uyarının konusu Savak yazar; `[livecheck]` etiketi yerindedir.
 - **AC27.12** (L161) Given yerinde teyit, When açılır, Then odak Vazgeç'tedir ve Esc vazgeçer; istek sürerken ana düğme, Vazgeç ve Esc kapalıdır.
-- **AC27.13** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez; "Ham XML'i indir" ve "Yeni sekmede aç" dahildir. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir, Onayla ve Reddet 44 px'tir (L234).
+- **AC27.13** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez; "Ham XML'i indir" ve "Yeni sekmede aç" dahildir. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir. Onaycının karar düğmeleri 44 px'tir; teyit adımındaki "Vazgeç" de ölçülür (L234).
 
 ## Dilim 28 — Onaycı Telefon, Fatura Hata Sayfası
 
@@ -611,7 +611,7 @@ Keşif ön koşulu:
 - **AC28.6** (L155) Given telefonda e-Fatura görüntüleyicisi, When "Ham XML'i indir" ölçülür, Then dokunma alanı en az 44 px'tir.
 - **AC28.7** (L173) Given 767 px ve altı, When Onayla ya da Reddet'e basılır, Then teyit alttan açılan penceredir, odak Vazgeç'tedir ve Esc vazgeçer.
 - **AC28.8** (L204) Given onaycının dosya isteği, When loglar ve yönlendirme başlığı okunur, Then token hiçbirinde yoktur; K28.2'de seçilen yol uygulanmıştır (#105).
-- **AC28.9** (L56 parçası) Given 320, 375, 430 ve 767 px, When onaycı sayfaları açılır, Then sayfa yatay kaymaz ve dokunulan her şey en az 44 px'tir. PDF bağının yanında "yeni sekmede açılır" / "opens in a new tab" yazar. Dilim 375 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
+- **AC28.9** (L56 parçası) Given 320, 375, 430 ve 767 px, When onaycı sayfaları açılır, Then sayfa yatay kaymaz ve dokunulan her şey en az 44 px'tir. PDF bağının yanında "yeni sekmede açılır" / "opens in a new tab" yazar. Dilim 375 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir. Onaycının karar düğmeleri ve teyit adımındaki "Vazgeç" 52 px'tir (L234).
 
 ## Dilim 29 — Masa 1: Liste
 
@@ -623,6 +623,7 @@ Burada kanıtlanan parça: L221 (Masa listesi ve üst şerit), L224 (Masa).
 Bağımlılık: 25, 26.
 `docs/PRODUCT.md` değişir: O5 ("süzülebilir" yerine "kendi grubunda görünür"; AC18.1'in yeni metni).
 Kapsam dışı: satırda düzeltme ve yeniden gönderme (30); yükleme formu (31); ayrı Belge sayfası (32); yeni palet (38).
+Not: L210 (arduvaz rengin karşıtlığı) ve L211 (karantina sözleri) bu dilimin planında bakılır.
 
 Girdi ön koşulu:
 - **G29.1** Bu aydan önce reddedilen ya da elden çıkarılan belgenin nerede bulunacağı sorusuna tasarımcının cevabı gelmiştir. Böyle bir belge Masa'da ve aramada yoktur; defterde yalnız onay ve ters kayıt vardır ve onu yalnız FINANCE açar. Cevap gelmeden plan yoktur.
@@ -739,6 +740,7 @@ Burada kanıtlanan parça: L111 (Belge), L221 (düzeltme).
 Bağımlılık: 32.
 `docs/PRODUCT.md` değişir: Q1, Q2, Q6 (ADR-0024 §1; AC15.11, AC23D.2 ve AC23D.7'nin yeni metni).
 Kapsam dışı: kalem ekleme ve silme; kalem açıklamasını değiştirme.
+Not: Bütün alanlar tablosunda sütun enleri orantılıdır; 1200 ve üstünde değer, not ya da düğme değişince sütun kaymaz. Çok uzun tutarda sütun büyür, tutar kesilmez; bu bilinçlidir. 768'deki levhada kalan 3,5 px'lik kayma kodda taklit edilmez.
 
 Keşif ön koşulu:
 - **K33.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.

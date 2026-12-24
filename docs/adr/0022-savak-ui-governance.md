@@ -19,6 +19,9 @@ ADR-0001..0021 burada açıkça değiştirilen dışında geçerlidir. Kısmen d
    "Entegrasyona hazır" tuvalindeki levhalardır. Kaynak sırası değişmez: şema ve sözleşmeler, ADR'ler,
    `docs/PRODUCT.md`, sonra `docs/DESIGN.md`. Tasarım bir ürün kuralını sessizce değiştirmez; değiştirecekse
    ADR gerekir. Belge ile levha çelişirse tahminle çözülmez, sorulur.
+   - Tasarım kapandı: "Entegrasyona hazır" `1798131838-10bd` sürümünde donduruldu. Kaynak yalnız bu tuval ve
+     notlarıdır; "Son hâller" arşivdir, "Çalışma" boştur.
+   - Tuvalin sürümü bununla aynı değilse ve ek not gelmemişse uygulanmaz, sorulur.
 2. **Geçiş ekran ekran yapılır; eski ekran değişmez.** Savak stilleri ayrı dosyalarda ve ayrı stil
    katmanındadır. Katman sırası `reset, base, primitives, screens, savak` olur. Savak bileşenleri ayrı adla
    gelir; eski bileşen yerinde değiştirilmez. `src/client/screens/screens.css` Dilim 42'ye kadar donuktur
