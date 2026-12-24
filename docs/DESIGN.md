@@ -1,442 +1,466 @@
-# SpendGate arayüz tasarımı — Eşik v4
+# Savak arayüz tasarımı
 
-Bu dosya UI tasarımının tek doğruluk kaynağıdır (Dilim 7, Faz A.3'te `design-lab/SPEC.md`'den kalıcılaştırıldı). Kod ile bu dosya çelişirse bu dosya düzeltilir ya da kod buna uydurulur; kaynak sıralamasında şema, kontratlar ve ADR'ler bu dosyanın üstündedir.
+Bu dosya arayüz tasarımının depodaki kaynağıdır (ADR-0022 §1). Şema, sözleşmeler, ADR'ler ve `docs/PRODUCT.md` bu dosyanın üstündedir. Ayrıntı ve örnek, depo dışındaki "Entegrasyona hazır" tuvalinin levhalarındadır.
 
-Uygulama yerleri: token'lar `src/client/tokens.css`, ilkel bileşenler `src/client/ui/`, ekranlar `src/client/screens/` (Masa `desk/`, Bütçe `budget/`, Yönetim `admin/`, Onaycı `approver/`, klavye ve palet `keys/`). `screens/screens.css` donmuştur; yeni ekranın stili kendi klasöründeki `.css` dosyasındadır (ör. `admin/admin.css`).
+**Koddaki "DESIGN §" atıfları, o ekran Savak'a geçene kadar arşivdeki Eşik metnini gösterir:** `docs/archive/DESIGN-esik-v4.md`. Bu dosyanın bölüm numaraları o atıflarla ilgisizdir. Bir ekran geçtiğinde atıfı aynı dilimde yenilenir.
+
+Uygulama yerleri: token'lar `src/client/tokens.css`, Savak bileşenleri ayrı adla `src/client/ui/`, ekranlar `src/client/screens/`. `screens/screens.css` donmuştur ve Dilim 42'de silinir; Savak ekranının stili kendi klasöründeki `.css` dosyasında, `savak` katmanındadır. Katman sırası: `reset, base, primitives, screens, savak`.
+
+**Tuval sürümü:** "Entegrasyona hazır" `1798121001-585c`, 113 levha, 28 ortak kural. Notların tamamı ve ölçüler bir önceki sürümden (`1798117715-7a9d`) okundu; aradaki fark (telefonda Bütçe ve Yönetim adresi) Ek Not 3'ten işlendi. Telefonda Bütçe'nin stil dosyası okunmadı. Tuvalde sonradan görülen fark, numaralı bir ek not gelmeden koda geçmez (ADR-0022 §11).
 
 ---
 
-## 1. Karar özeti
+## 1. Geçiş tablosu
+
+Bir ekran kendi dilimi birleşince bu dosyaya uyar. O ana kadar o ekranda arşivdeki Eşik metni geçerlidir. Tablo Dilim 42'de kalkar.
+
+| Ekran | Dilim | Bu dosyada |
+|---|---|---|
+| Giriş, yeni üst şerit | 25 | §8.1, §9.1 |
+| Onaycı, masaüstü | 27 | §9.2 |
+| Onaycı, telefon; yeni sekmedeki fatura hata sayfası | 28 | §10.2, §10.6 |
+| Masa: liste | 29 | §9.3 |
+| Masa: satırdaki işler | 30 | §9.4 |
+| Yükleme | 31 | §9.5 |
+| Belge: sayfa | 32 | §9.6 |
+| Belge: düzeltme | 33 | §9.7 |
+| Bütçe: grafik ve defter | 35 | §9.8 |
+| Bütçe: bütçe, dönem kapatma, ters kayıt | 36 | §9.9 |
+| Yönetim | 37 | §9.10 |
+| Klavye yardımı ve palet | 38 | §9.11 |
+| Telefon: Masa ve yükleme | 39 | §10.3, §10.4 |
+| Telefon: Belge ve fatura | 40 | §10.5, §10.6 |
+| Telefon: Bütçe, arama, hesap menüsü | 41 | §10.7, §10.8 |
+
+Yeni üst şerit yalnız Savak'a geçmiş sayfalarda görünür. Geçmemiş sayfa eski üst çubuğunu korur; ürün adı onda da 25'te değişir (ADR-0023 §2).
+
+### 1.1 Levha eski, kural kazanır
+
+Aşağıdaki yerlerde levha henüz eski hâli gösterir. Koda kural yazılır; yan yana karşılaştırmada bunlar levhaya uydurulmaz ve sapma sayılmaz.
+
+| Yer | Levhada | Kural |
+|---|---|---|
+| 768–1199 px'te dokunulan öğeler | "Ham XML'i indir" 18 px (Onaycı ve Belge), şeritteki "Ara" 32, Kapandı seçicisi 37, hesap menüsünün satırları 32, basınca düzeltilen değerler 16–19, "Yeni sekmede aç" 17, "Kayıtlı belgeyi aç" 18 | En az 40 px; dokunma alanları üst üste binmez (§6.2) |
+| Onay linki kopyalanmadan masaüstünde palet | Açılıyor, sonuca basınca nedensiz kapanıyor | Açılmaz; odak "Linki kopyala"ya gider (§7, kural 28) |
+| Masaüstünde kapanmış belgeden "← Masa" | Kapandı aralığı değişmiyor, satır görünmüyor | Aralık geçici genişler (§7, kural 27) |
+| Masaüstü Belge paleti | "Belgeler yükleniyor…" ve "Belgeler alınamadı." yok | Masa paletindeki gibi yazar (§9.11) |
+| Stil dosyalarındaki 760 px | 760 | 768 (§6.1) |
+
+---
+
+## 2. Karar özeti
 
 | Konu | Karar |
 |---|---|
-| Yön | Eşik v4 |
-| Tema | Açık tema, varsayılan ve tek tema. **Koyu tema ERTELENDİ**; production'a koyu tema ve tema düğmesi konmaz. |
-| Gövde fontu | Nunito Sans (aday "b") |
-| Kod fontu | Source Code Pro (yalnız VKN, fatura no, link) |
-| Vurgu | "c", gece laciverti `#1C2F5E` |
-| Tek sinyal rengi | Kırmızı `#C2202B`: logo çizgisi ve "dur" bilgisi |
-| Yerleşim | Kalıcı iki bölme (liste + seçili belge); overlay çekmece yok |
-| Durum | Bu hâliyle kilitli. Cilalama (§9) ayrı aşama. |
-
-Prototipte duran ama production'a **taşınmayacak** deneme parçaları: `?font=`, `?accent=`, `?dark=`, `?theme=` parametreleri, palet içindeki "Deneme" komutları, üst çubuktaki tema düğmesi, Noto Sans / Reddit Sans / Noto Sans Mono / Reddit Mono dosyaları.
+| Ürün adı | Savak |
+| Tema | Tek tema, açık. Koyu tema yoktur. |
+| Yazı | Barlow Semi Condensed (gövde), Chivo Mono (kod), Zilla Slab (logo) |
+| Renk | Mürekkep ve taş zemin; dört anlam rengi (§4) |
+| Yerleşim | Gruplar ve yerinde açılan satır; Belge ayrı sayfadır |
+| Teyit | Yerinde; ortada pencere yalnız §8.4'teki yerlerde |
+| Sonuç | Yerinde; ayrı bildirim (toast) yok |
+| Genişlik | 767'ye kadar telefon, 768–1199 tek sütun, 1200 ve üstü iki sütun |
 
 ---
 
-## 2. Fontlar
+## 3. Yazı
 
-### 2.1 Dosyalar
+| Rol | Yazı tipi | Ağırlık |
+|---|---|---|
+| Gövde | Barlow Semi Condensed | 400, 500, 600 |
+| Kod: VKN/TCKN, fatura no, onay linki | Chivo Mono | 400, 500 |
+| Logo | Zilla Slab | 600 |
 
-| Rol | Aile | Sürüm | Lisans | Dosya | Boyut | Eksen |
-|---|---|---|---|---|---|---|
-| Gövde (her şey) | **Nunito Sans** | 3.101 | SIL OFL 1.1 — `src/client/fonts/OFL-NunitoSans.txt` | `src/client/fonts/nunito-sans.woff2` | 22 880 B | `wght` 400–600 |
-| Kod | **Source Code Pro** | 1.026 | SIL OFL 1.1 — `src/client/fonts/OFL-SourceCodePro.txt` | `src/client/fonts/source-code-pro.woff2` | 25 056 B | `wght` 400–500 |
+- Temel boy 15 px, satır yüksekliği 1,35. Rakamlar tablo genişliğindedir (`tabular-nums lining-nums`).
+- En kalın yazı 600'dür; 700 kullanılmaz. `font-synthesis: none`: tarayıcı sahte kalın ya da eğik üretmez.
+- Yazı dosyaları depodadır; CDN'e istek gitmez. Türkçe harfler, `₺ − ≤ ≠ →` ve tablo rakamları alt küme dosyasında ölçülür (Dilim 25).
 
-- İkisi de self-host edilir ve `index.html`'de preload edilir; CDN yok. OFL metinleri fontlarla birlikte dağıtılır.
-- Dosyalar özgün değişken fontlardan (Google Fonts deposu, `ofl/nunitosans`, `ofl/sourcecodepro`) üretilmiş alt kümelerdir:
-  - Nunito Sans: `wdth=100`, `opsz=12`, `YTLC` varsayılan değerde sabitlendi; `wght` 400–600'e kırpıldı.
-  - Source Code Pro: `wght` 400–500'e kırpıldı.
-  - Karakter kümesi: Basic Latin, Latin-1, Latin Extended-A (Türkçe tam), genel noktalama, `₺ € − ≤ ≥ ≠ ← ↑ → ↓ ↵ ⌘ ⌫ …`. Tüm OpenType özellikleri korundu.
-- Nunito Sans'ta `→` (U+2192) glifi yok. Production'da font ödünç alınmaz: `→` gereken yerlerde `ArrowGlyph` SVG'si kullanılır (§8.3); sistem fontuna düşmesine izin verilmez.
-- `@font-face` tanımları `src/client/tokens.css` içindedir (`font-display: swap`); yığınlar `var(--ft), sans-serif` ve `var(--fc), monospace`.
+**Ölçek:** 12 · 12,5 · 13 · 13,5 · 14 · 14,5 · 15 · 16 · 17 · 19 · 22 px. Levhayla farkı: 15,5 px 15'e, 20 px 19'a, 21 px 22'ye yazılır. 14,5 px bugünkü `--fs-*` ölçeğinde yoktur, 25'te eklenir. Levhada geçen başka bir boy ölçeğe eklenmez, en yakınına yazılır.
 
-### 2.2 Ölçülen özellikler (Nunito Sans)
+---
 
-- Türkçe glifler `ğĞşŞıİçÇöÖüÜ` ve `₺` tam.
-- **`tnum` özelliği yok.** Rakamların hepsi zaten tek genişlikte (600/1000 em, 400/500/600 ağırlıklarının üçünde de), yani tutar sütunu hizalı. `font-variant-numeric: tabular-nums` yine de yazılır (zararsız, font değişirse güvence).
-- 0/O: sıfır dar (O genişliğinin %77'si). Çizgili sıfır yok.
-- 1/l/I: `l` kuyruklu, `I` düz çubuk, `1` bayraklı. **Bilinen zayıflık:** 12–13 px'te "AI" ile "Al" birbirine yaklaşıyor. Bu yüzden kod niteliğindeki her şey (VKN, fatura no, link, dosya adı) mono yazılır ve §8(c) "AI okudu" tekrarını kaldırır.
-- x-yüksekliği 0,484 em; `n` ilerleme genişliği 0,553 em.
+## 4. Renk
 
-Source Code Pro: sıfır çizgili (`font-feature-settings: "zero"` ayrıca açık), `I` çentikli, `l` kuyruklu.
+Adlar tuvaldeki adlardır; token adları 25'te `src/client/tokens.css`'te kesinleşir ve Eşik token'larıyla çakışmaz.
 
-### 2.3 Ağırlık düzeni (kural)
+| Rol | Tuvaldeki ad | Değer |
+|---|---|---|
+| Zemin | `--zemin` | `#D8D6CD` |
+| Yüzey, ikinci yüzey | `--yuzey`, `--yuzey-2` | `#F2F1EB`, `#C9C7BD` |
+| Metin, ikinci metin | `--metin`, `--metin-2` | `#171B1D`, `#474D50` |
+| Çizgi, güçlü çizgi | `--cizgi`, `--cizgi-guclu` | `#B4B2A8`, `#6A6F71` |
+| Mürekkep ve üstündeki yazı | `--demir`, `--demir-ustu` | `#2A2F32`, `#F2F1EB` |
+| Geçen (yeşil) ve zemini | `--d-gecen`, `--d-gecen-zemin` | `#1F4D3F`, `#C9D6CB` |
+| Duran (kiremit) ve zemini | `--d-duran`, `--d-duran-zemin` | `#853F23`, `#E4CFC2` |
+| Elle düzeltilen (pirinç) ve zemini | `--d-el`, `--d-el-zemin` | `#6B5210`, `#E3D5A8` |
+| Odak | `--odak` | `#1F4D3F` |
+| Henüz olmamış (arduvaz) | adı yok | `#8FA3B3` |
+| Ayraç, "bu belge" | adı yok | `#536F86` |
 
-| Ağırlık | Nerede |
-|---|---|
-| 400 | Gövde metni, tutarlar, gerekçe, sekme, etiket, form alanı, kod |
-| 500 | Tedarikçi adı (liste), düğme metni, cümle içi vurgu (`b`, `strong`), tutmayan değer (çipte), `h4`, "dur" metni |
-| 600 | Yalnız: sayfa/belge başlığı, grup ve bölüm başlıkları (`h1`–`h3`), logo, seçili satırın tedarikçi adı |
-| 700+ | **Hiçbir yerde.** Dosyada da yok. `font-synthesis: none` yazılır ki tarayıcı sahte kalın üretmesin. |
+- Notlarda ve bu dosyada geçen **"kırmızı nokta"** stilde kiremittir (`--d-duran`). Ayrı bir kırmızı yoktur.
+- **Arduvaz** yalnız "henüz olmamış" demektir: onay bekleyen ya da denenen tutar. Onay bekleyen için pirinç kullanılmaz.
+- **Kiremit** bütçe çubuğunda yalnız sınırın ötesindeki eksik parçadadır.
+- Renkli düğme yoktur (§8.2).
 
-Hiyerarşi kalınlıkla değil boyut, ton (mürekkep / gri) ve boşlukla kurulur. Tutarlar ayrı fontla, ayrı ağırlıkla ya da soluk kuruşla yazılmaz: metin fontu, çevresindeki metnin ağırlığı ve rengi, kuruş dahil.
+### 4.1 Ölçülmüş karşıtlık
 
-### 2.4 Tip ölçeği
+Oranlar WCAG 2 formülüyle yukarıdaki değerlerden hesaplandı.
 
-Taban: `font: 400 15px/1.5 var(--ft), sans-serif; font-variant-numeric: tabular-nums; font-synthesis: none`.
-
-| Öğe | Boyut | Ağırlık | Not |
+| Yazı ya da şekil | Zeminde | Yüzeyde | İkinci yüzeyde |
 |---|---|---|---|
-| Belge başlığı (sağ bölme `h2`) | 22 px (≤700 px ekranda 19 px) | 600 | satır yüksekliği 1,3; harf aralığı −0,01em |
-| Diyalog başlığı | 18 px | 600 | |
-| Logo | 17 px | 600 | harf aralığı −0,01em |
-| Belge tutarı (sağ başlık) | 16 px | 400 | yanındaki "net · brüt …" 13 px gri |
-| Palet arama alanı | 16 px | 400 | |
-| Gövde, tedarikçi adı, liste tutarı, sekme, form alanı, `h4`, büyük çip | 15 px | 400 / 500 | |
-| Düğme, gerekçe (tek satırlı geniş liste), belge bilgisi, geçmiş, üst gezinme | 14 px | 500 / 400 | |
-| Çip | 13,5 px | 400 | çip içi etiket 12,5 px gri |
-| Grup başlığı, bölüm başlığı (`h3`), gerekçe (iki satırlı dar liste), küçük düğme, dönem süzgeci, durum satırı, geçmiş alt satırı | 13 px | 600 (başlıklar) / 400 | bölüm başlığı gri |
-| Sayaç (sekme ve grup), palet grup adı, çip etiketi | 12,5 px | 400 | |
-| Alan etiketi, kaynak notu, "elle" işareti | 12 px | 400 | |
-| `kbd` | 11 px / 16 px | 400 | |
-| Kod (mono) | çevresinin 0,92 katı | 400 | |
+| Metin | 11,91 | 15,32 | 10,23 |
+| İkinci metin | 5,90 | 7,59 | 5,07 |
+| Güçlü çizgi | 3,50 | 4,50 | 3,00 |
+| Çizgi | 1,46 | 1,88 | 1,25 |
+| Geçen | 6,58 | 8,47 | 5,65 |
+| Duran | 5,28 | 6,79 | 4,53 |
+| Elle düzeltilen | 5,08 | 6,54 | 4,36 |
+| Ayraç | 3,62 | 4,66 | 3,11 |
+| Arduvaz | 1,79 | 2,30 | 1,54 |
+
+Kendi zemininde: geçen 6,37, duran 5,12, elle düzeltilen 5,05; mürekkep üstündeki yazı 11,96.
+
+- Elle düzeltilen rengi ikinci yüzeyde 4,36'dır; küçük yazı için aranan 4,5'in altında kalır. Böyle bir kullanım gerekirse tasarıma sorulur.
+- Arduvazın ve ince çizginin karşıtlığı düşüktür. **Anlam yalnız renge bırakılmaz:** arduvaz parçanın anlamı yanındaki yazıda da okunur. Yetmezse tasarıma dönülür (Dilim 29).
 
 ---
 
-## 3. Renk token'ları
+## 5. Boşluk, köşe, çizgi
 
-Zemin beyazdır. Sistem tek renklidir: mürekkep + griler; vurgu yalnız üç işte; kırmızı yalnız "dur" ve logo.
-
-| Token | Hex | Rol |
-|---|---|---|
-| `--bg` | `#FFFFFF` | Sayfa, bölmeler, diyalog, düğme zemini |
-| `--s1` | `#F6F6F7` | Hover tonu (satır, süzgeç, palet seçeneği), link bandı, arama düğmesi |
-| `--s2` | `#EDEDF0` | Düğme hover'ı, seçili süzgeç, sayaç hapı, çip/denklem operatör kutusu |
-| `--line` | `#E2E2E6` | Ayırıcı çizgiler (satır arası, bölme arası, başlık altı). Dekoratif; kontrast aranmaz. |
-| `--ctl` | `#84848C` | Kontrol kenarlığı (düğme, alan, çip, `kbd`, diyalog) |
-| `--ink` | `#131315` | Metin, ikon, seçili sekme alt çizgisi, tutmayan çipin kenarlığı |
-| `--mute` | `#5C5C64` | İkincil metin: gerekçe, etiket, sayaç, bölüm başlığı, AI kaynak notu |
-| `--acc` | `#1C2F5E` | **Vurgu c.** Yalnız: seçili satır sol çubuğu, odak halkası, birincil düğme zemini |
-| `--on-acc` | `#FFFFFF` | Birincil düğme metni |
-| `--sel` | `#E6EAF3` | Seçili satır zemini (liste ve palet) |
-| `--stop` | `#C2202B` | "Dur": engelleyen bilgi, okunamayan alan kenarlığı, logo çizgisi |
-| `--scrim` | `rgb(20 20 24 / .35)` | Diyalog arkası |
-
-### Kontrast oranları (WCAG 2.x)
-
-| Ön / arka | `--bg` | `--s1` | `--s2` | `--sel` |
-|---|---|---|---|---|
-| `--ink` | 18,6 | 17,2 | 15,9 | 15,4 |
-| `--mute` | 6,6 | 6,1 | 5,7 | 5,5 |
-| `--stop` | 5,9 | 5,5 | — | 4,9 |
-| `--acc` (çubuk, halka) | 13,0 | — | — | 10,8 |
-| `--ctl` (kenarlık) | 3,7 | 3,4 | — | — |
-
-`--on-acc` / `--acc` (birincil düğme metni): **13,0**. `--line` / `--bg`: 1,3 (dekoratif).
-Metin eşiği 4,5, grafik/kenarlık eşiği 3,0; tablodaki bütün kullanılan çiftler eşiğin üstünde.
-
-Vurgu kuralı: `--acc` yukarıdaki üç iş dışında hiçbir yerde kullanılmaz. Sekme ve gezinme alt çizgileri `--ink`'tir, bağlantılar metin rengindedir. Birincil düğme hover'ı: `color-mix(in srgb, var(--acc) 86%, var(--bg))`.
+- **Boşluk** bugünkü `--sp-*` ölçeğinden seçilir. Tuvalde sık geçip ölçekte olmayan değerler: 26 px (11 kez), 30 px ve 1,5 px (6'şar kez). Ölçeğe eklenip eklenmeyeceklerine 25 karar verir; eklenmeyen, ölçekteki en yakın değere yazılır.
+- **Köşe** 2 px'tir.
+- **Kenarlık** 1,5 px'tir: menüde ve pencerede mürekkep; alanda ve seçicide güçlü çizgi.
+- **Açılan satırın** solunda 3 px mürekkep dikey çizgi durur (§7, kural 14).
+- **Odak** 2 px'lik çizgidir ve kenarlığın yerine geçer; ikinci çizgi olarak eklenmez (§7, kural 15).
+- Damga ve mühürdeki çift çerçeve damga biçimidir, çizgi kuralının dışındadır.
 
 ---
 
-## 4. Logo
+## 6. Genişlikler
 
-Yazı markası: `Spend` + kırmızı dikey çizgi + `Gate`. Simge, kutu, "≤" yok.
+### 6.1 Düzen eşikleri
 
-- Metin: Nunito Sans 17 px, ağırlık 600, harf aralığı −0,01em, renk `--ink`.
-- Çizgi: genişlik 3 px, yükseklik 19 px, köşe yarıçapı 1,5 px, renk `--stop`, iki yanında 4 px boşluk; metinle dikey ortalı.
-- İşaretleme: `<a class="brand" aria-label="SpendGate">Spend<i aria-hidden="true"></i>Gate</a>`; ekran okuyucu "SpendGate" okur.
-- Başka boyutta kullanılırsa oran korunur: çizgi yüksekliği ≈ yazı boyutunun 1,12 katı, genişliği ≈ 0,18 katı.
-
----
-
-## 5. Sinyal kuralları
-
-1. **Kırmızı yalnız sonraki adımı engelleyen şeyde kullanılır.** Kırmızı taşıyabilenlerin tam listesi: logo çizgisi; listede "Sunulamaz: … eksik" / "Sunulamaz: zarf yok"; detayda "Tutmuyor" etiketi; detayda "Kapı durdurur: N kontrol tutmuyor"; okunamayan form alanının kenarlığı.
-2. **Yapılabilecek bir eylemi olan belge kırmızı taşımaz.** Karantinadaki düzeltilebilir belge, elden çıkarılabilir belge, sunulabilir belge listede gri gerekçeyle durur. Kırmızı, operatörün ilerleyemediği duruma (bütçe yetmiyor, zarf yok) ayrılır.
-3. **Satır başına en çok bir kırmızı öğe.** Glif + metin tek mesajdır.
-4. **Renk tek başına anlam taşımaz.** Her "dur" mesajı sekizgen dur glifi + sözcükle gelir; durum her zaman glif + sözcüktür.
-5. **Listede çip yok.** Liste gerekçeyi düz metinle söyler ("Satır 1 KDV'si: 18,00 ₺ fark · tolerans 0,01"). Karşılaştırma çipi yalnız detay bölmesinde ve "Onaya sun" teyit penceresinde görünür.
-6. **Çipin kendisi kırmızı olmaz.** Tutmayan çip: kenarlık `--ink`, tutmayan değer ağırlık 500 + altı çizili. Kırmızı olan yanındaki "Tutmuyor" etiketidir.
-7. **Eksi tutar kırmızı değildir**; gerçek eksi işareti (`−`, U+2212) yeter.
-8. Aciliyet (onay süresinin 6 saatten azı kaldı) kırmızı değildir: `--ink` kenarlıklı kutu içinde süre.
-9. Yeşil, sarı, turuncu, mor yoktur. "Geçti" durumu renksizdir: onay glifi + "Kapıdan geçti".
-
----
-
-## 6. Bileşen envanteri
-
-Ortak: köşe yarıçapı düğme 6 px, alan/çip/operatör 5 px, `kbd` ve "elle" işareti 4 px, link bandı 7 px, denklem kutusu ve yükleme açılırı 8 px, diyalog 10 px. Glifler 14×14 px, `viewBox 0 0 14 14`, dolgusuz, `stroke: currentColor`, kalınlık 1,4, yuvarlak uç. Odak: `outline: 2px solid var(--acc); outline-offset: 2px` (satırda `-2px`).
-
-### 6.1 Üst çubuk
-- Yükseklik en az 50 px, yatay iç boşluk 20 px, alt çizgi `--line`.
-- İçerik: logo · ekran gezinmesi (etkin olan `--ink` + 2 px alt çizgi; OPERATOR: Masa; FINANCE: Bütçe · Yönetim, §8.8) · arama düğmesi (250 px, `--s1` zemin, sağında `⌘ K`) · kullanıcı · dil seçici · `?` (kısayol yardımı).
-- <1280 px: kullanıcı adı gizlenir. ≤900 px: sarar, gezinme ikinci satıra iner ve yatay kayar.
-
-### 6.2 Link bandı (tek gösterimlik onay linki)
-- Konum: üst çubuğun altında, tam genişlik, 20 px yan boşluk. En az 40 px yükseklik, `--ctl` kenarlık, `--s1` zemin, 13,5 px.
-- İçerik: başlık "Onay linki hazır, yalnız bir kez gösterilir" (600) · tedarikçi + tutar (gri) · link (mono, tek satır, taşarsa üç nokta) · **Linki kopyala** (küçük birincil) · **Kapat** (küçük ikincil) · "Kopyalamadan kapatılamaz" (gri).
-- Davranış: Kapat, kopyalanana kadar `aria-disabled`; tıklanırsa kapanmaz ve nedenini duyurur. Kopyalayınca düğme "Kopyalandı" olur, odak Kapat'a geçer. Kapatınca link bir daha gösterilmez.
-- ≤700 px: sarar, link kendi satırına geçer.
-- Birden çok link (yedek onaycı, ADR-0011): başlık "Onay linkleri hazır, yalnız bir kez gösterilir" tam satır; her alıcı kendi satırında "Asıl · adres" / "Yedek · adres" + link + **Linki kopyala**. Kapat, **bütün** linkler kopyalanana kadar `aria-disabled` ("Hepsini kopyalamadan kapatılamaz"). Tek linkte bant v2 ile aynıdır. Yeniden gönderim yanıtı da bu bantta, tek link olarak gösterilir.
-
-### 6.3 Sekmeler (süzgeç)
-- Beş sekme: Sizde bekleyen · Onayda · Okunuyor · Kapanan · Tümü. `role="tablist"`.
-- Düğme iç boşluğu 11 px × 10 px; pasif `--mute`, hover'da `--ink`; seçili `--ink` + alt kenarda 2 px `--ink` çizgi (vurgu değil).
-- Sayaç: 12,5 px, `--s2` hap (yarıçap 9 px, yatay 6 px).
-- Kısayol `1`–`5`. Dar ekranda yatay kayar.
-
-### 6.4 Dönem süzgeci
-- Bölmeli düğme grubu: Tüm dönemler + her dönem. `--line` kenarlık, 13 px; seçili `--s2` zemin + `--ink` metin (`aria-pressed`); hover `--s1`.
-- Sekmelerin sağında, `margin-left: auto`. Kısayol `Shift+D` sıradaki döneme geçer.
-- Yanında: **Sıradaki iş** `N` ve **Belge yükle** `U` (ikincil düğmeler). 1280 px'te hepsi tek satıra sığar.
-- Teslim edilemedi süzgeci (AC18.1): dönem süzgecinin sağında, yalnız teslim edilemeyen onay e-postalı belge varken (ya da süzgeç açıkken) görünen aç/kapa düğmesi: dur glifi + "Teslim edilemedi" + sayaç, `--stop` metin, `--line` kenarlık; açıkken `--stop` kenarlık + `--s2` zemin (`aria-pressed`). Açılınca Onayda sekmesine geçer ve yalnız bu belgeleri gösterir.
-
-### 6.5 Grup başlığı
-- Liste duruma göre gruplanır; başlık durumu bir kez söyler: glif + ad + `·` + sayı ("Aritmetik tutmuyor · 3").
-- 13 px, 600, `--ink`; nokta ve sayı `--mute`. İç boşluk 18 px üst, 16 px yan, 6 px alt.
-- Grup sırası: karantina (önce düzeltilebilir: mükerrer, aritmetik; sonra okunamadı, imza doğrulanamadı, desteklenmeyen) → kapıdan geçti → onay süresi doldu → onay bekliyor (süresi en yakın önce) → okunuyor → kapananlar.
-- Satırlar `aria-labelledby` ile başlığa bağlıdır.
-
-### 6.6 Liste satırı
-- Tek bir bağlantıdır (`<a class="row" href="?doc=…">`); içinde düğme, çip, açılır kapanır hiçbir şey yok.
-- İçerik: durum glifi (sözcük yalnız ekran okuyucuya) · tedarikçi adı (15 px, 500, tek satır, üç nokta) · tutar (15 px, 400, sağa dayalı; yoksa gri "tutar yok") · kısa gerekçe (gri, tek satır, üç nokta).
-- Dar liste (kapsayıcı <720 px; masaüstündeki 440 px'lik sol bölme ve telefon): iki satır, ızgara `14px 1fr auto`; gerekçe adın altında 13 px. İç boşluk 9 px × 16 px (dokunmatikte 11 px dikey). Satır yüksekliği ≈ 62 px.
-- Geniş liste (kapsayıcı ≥720 px; <1280 px ekranlarda tam genişlik liste): tek satır, ızgara `14px minmax(180px,.8fr) minmax(0,1.4fr) 150px`, en az 42 px, gerekçe 14 px.
-- Gerekçe önceliği: engelleyen neden (kırmızı, dur glifli) → kapı gerekçesi / bütçe önizlemesi → teslim edilemeyen onay e-postası (kırmızı, dur glifli "Onay e-postası teslim edilemedi"; ADR-0011 §1) → kalan onay süresi (saat glifli) → durum sözü.
-- Durumlar: varsayılan (zemin yok, üstte `--line`) · hover (`--s1` zemin, başka hiçbir değişiklik) · seçili (§6.7) · klavye odağı (içe dönük 2 px `--acc` halka).
-
-### 6.7 Seçili satır
-- Zemin `--sel`, solda içe dönük 3 px `--acc` çubuk, tedarikçi adı 600. `aria-current="true"`.
-- ≥1280 px'te her zaman tam bir satır seçilidir (liste boş değilse).
-
-### 6.8 Sağ bölme başlığı (yapışkan)
-- Yapışkan, `--bg` zeminli, altında `--line`. İç boşluk 18 px üst, 32 px yan, 16 px alt (≤900 px: 12 px × 16 px).
-- Sol: durum satırı (glif + tam durum sözü, 13 px gri) · belge başlığı (§2.4) · tutar satırı (net, yanında "net · brüt …" gri; onaydaysa kalan süre).
-- Sağ: eylem düğmeleri, sağa dayalı (≤900 px'te başlığın altına iner, sola dayalı). **Eylem düğmeleri ekranda yalnız burada vardır.**
-- <1280 px'te başlığın üstünde gezinme satırı: `← Liste` · `↑` · `↓` · "4 / 13".
-
-### 6.9 Düğmeler
-
-| Tür | Görünüm | Kullanım |
-|---|---|---|
-| Birincil | zemin ve kenarlık `--acc`, metin `--on-acc`; içindeki `kbd` beyaz kenarlıklı | Belgenin bir sonraki adımı: **Kaydet** `⌘ ↵`, **Onaya sun…** `S`; ayrıca Linki kopyala, teyit penceresinin onay düğmesi, Yükle. Bir görünümde en çok bir tane. |
-| İkincil | zemin `--bg`, kenarlık `--ctl`, metin `--ink` | Sıradaki iş, Belge yükle, Kapat, Vazgeç, ← Liste, gezinme okları, Linki yeniden gönder… |
-| Tehlikeli | **İkincil ile aynı görünüm**; kırmızı değil | **Elden çıkar…** `⌫`. Tehlike rengi yok; güvence davranıştadır: etiket `…` ile biter, teyit penceresi açar, pencerede odak Vazgeç'te başlar, tek tuşla tamamlanmaz. |
-
-- Ölçü: en az 32 px yükseklik, iç boşluk 4 px × 14 px, 14 px / 500, yarıçap 6 px. Küçük: 28 px, 2 px × 9 px, 13 px. Dokunmatikte 40 px / 36 px.
-- Durumlar: hover (ikincil `--s2`; birincil §3'teki karışım) · odak halkası · pasif (`opacity: .45`, `cursor: not-allowed`).
-- Kısayol ipucu düğmenin içinde `kbd` olarak yazar; ≤700 px'te gizlenir.
-- Hangi düğme ne zaman görünür (production hedefi, §8(b) uygulanmış hâli):
-
-| Belge durumu | Sağ başlıkta |
+| Genişlik | Düzen |
 |---|---|
-| Karantina, düzeltilebilir (aritmetik, mükerrer) | Kaydet (birincil; değişiklik yokken pasif) · Elden çıkar… |
-| Karantina, düzeltilemez (okunamadı, desteklenmeyen) | Elden çıkar… |
-| Kapıdan geçti / süresi doldu, bütçe yetiyor | Onaya sun… (birincil; süresi dolmuşsa "Yeniden sun…") · Elden çıkar… |
-| Kapıdan geçti, bütçe yetmiyor ya da zarf yok | kırmızı "Sunulamaz: …" metni · Elden çıkar… |
-| Onayda | **Linki yeniden gönder…** (ikincil; ADR-0011, §6.13) |
-| Deftere işlenmiş, reddedilmiş, ters kayıt, elden çıkarılmış | düğme yok; gri durum sözü |
+| 767 px'e kadar | Telefon (§10) |
+| 768–1199 px | Tek sütun |
+| 1200 px ve üstü | İki sütun |
 
-### 6.10 Karşılaştırma çipi (imza öğe)
-- Her kapı kararı "sol ⋛ sağ" biçimindedir: `[etiket değer] [operatör] [etiket değer]`.
-- Ölçü: yükseklik 28 px, `--ctl` kenarlık, yarıçap 5 px, 13,5 px; yan hücre iç boşluğu 10 px, etiket 12,5 px gri; operatör kutusu en az 26 px, `--s2` zemin, iki yanında çizgi. Büyük çip (bütçe ön kontrolü, teyit penceresi): 36 px, 15 px, operatör 32 px; ≤700 px'te 30 px / 13 px.
-- Tutan çip: nötr. Tutmayan çip: kenarlık ve operatör çizgileri `--ink`; tutmayan değer 500 + alt çizgi (1,5 px, 3 px aralık).
-- Çip çiftleri: "okunan ≠ hesaplanan" ve "fark > tolerans". Mükerrer: "fatura no = kayıtlı". Bütçe: "net ≤ kullanılabilir".
-- Değerler birimsiz tutardır (metin fontu, tablo rakamı); kodlar mono.
-- Formül ipucu (ör. "net + KDV = brüt"): çipe **tıklayınca** ya da **klavye odağıyla** çipin altında koyu kutuda açılır; `Esc` ya da başka yere tıklama kapatır. Hover'da açılmaz. Ekran okuyucuya çipin metninde "Tutuyor/Tutmuyor: … Formül: …" olarak hep vardır.
+- Sayfa düzenini yalnız bu iki eşik değiştirir. Tuvaldeki 760 px, koda 768 sınırıyla yazılır.
+- **İçerik sığdırma ayarları** düzen eşiği değildir: 900, 927,98 ve 1429,98 px tablo ve satır sığdırır; 560, 374 ve 359,98 px telefonda düğme ve sütun ayarıdır.
+- 768'de kalem ve defter tabloları taşmaz. 320 px'ten başlayarak hiçbir genişlikte sayfa yatay kaymaz.
 
-### 6.11 Düzeltme alanı (AI / insan ayrımı)
-- Düzeltilebilir belgede her tutmayan kontrol, düzenlenebilir bir denklemdir: `Net + KDV = Brüt`, `satır net × %20 = satır KDV`, `satır 1 + satır 2 + … = başlık net`. Mükerrerde: `Fatura no = kayıtlı belge`.
-- Denklem kutusu: `--line` kenarlık, yarıçap 8 px, iç boşluk 14 px, başlık 15 px / 500.
-- Terim: üstte etiket (12 px gri) · alan · altta kaynak notu (12 px, en az 18 px yükseklik).
-- Alan: 128 px genişlik, iç boşluk 6 px × 8 px, `--ctl` kenarlık, 15 px metin fontu, tablo rakamı, sağa dayalı, `inputmode="decimal"`. Fatura no alanı 190 px, mono, sola dayalı. Sabit terim (KDV oranı) alan değil düz metindir.
-- Operatörler: `+ ×` düz işaret; `=`/`≠` kutusu 28×36 px, `--ctl` kenarlık, `--s2` zemin. Tutmuyorsa kutu `≠` olur ve kenarlığı 2 px `--ink`.
-- **Canlı kapı:** her tuşta kapı taslak üzerinde yeniden hesaplanır; operatör kutusu ve özet satırı anında güncellenir. Kaydet'e basılana kadar belge değişmez.
-- Özet: tutmuyorsa kırmızı dur glifli "Kapı durdurur: N kontrol tutmuyor."; tutuyorsa gri "Kapı geçirir: bütün kontroller tutuyor."
-- Okunamayan giriş: `aria-invalid="true"`, 2 px `--stop` kenarlık; kaydetme reddedilir. Tutar biçimi TR `1.234,56`, EN `1,234.56`.
-- **AI / insan ayrımı:** AI'ın okuduğu değer işaretsiz, dik durur. İnsanın yazdığı değer "elle" işareti taşır: kesikli `--ctl` kenarlıklı küçük kutu + kalem glifi + metin ("elle, kaydedilmedi" / "elle düzeltildi"), yanında üstü çizili gri eski değer. (Her alanın altına "AI okudu" yazılması kusurdur, §8(c).)
-- "AI okudu ↔ insan yazdı" bölümü: kaydedilmiş her düzeltme bir satır: alan adı · üstü çizili eski değer → "elle" işaretli yeni değer · kim, ne zaman. e-Fatura XML'inde yalnız departman değişebildiği ve AI çalışmadığı için bu bölümün başlığı "Departman değişikliği"dir (EN "Department change"); satır biçimi aynıdır.
-- Para: tamsayı kuruş; kayan nokta yok. Satır KDV'si `floor((net × oran + 50) / 100)`.
+### 6.2 Dokunma alt sınırları
 
-### 6.12 Sağ bölme gövdesi
-- İç boşluk 4 px üst, 32 px yan, 72 px alt (≤900 px: 16 px yan). Bölümler arası 28 px.
-- Kapsayıcı ≥880 px: iki sütun, `minmax(0,1fr) 300px`, aralık 56 px. Daha darsa tek sütun.
-- Ana sütun sırası: Kapı karşılaştırması → Yerinde düzeltme → AI okudu ↔ insan yazdı. Yan sütun: Geçmiş → Belge bilgisi.
-- Teslim edilemeyen onay e-postası (AC18.1): kapı bölümünün mevcut notlarının altında `notice--problem` kutusu, başlık "Onay e-postası teslim edilemedi", altında alıcı başına "adres (rol) · hata sınıfı" ve ne yapılacağı cümlesi. Ham SMTP metni gösterilmez. Mevcut notların yeri değişmez.
-- Kapı karşılaştırması: gerekçe cümlesi; tutmayan kontroller (etiket + çipler); "N/M kontrol geçti" açılır listesi (`<details>`, tıklamayla açılır); sunulabilir belgelerde bütçe ön kontrolü (büyük çip + cümle + "Limit − bloke − defter = kullanılabilir" satırı).
-- Geçmiş: her olay iki satır (olay; altında gri 13 px "tarih saat · kim"). Belge bilgisi: iki sütunlu tanım listesi, 14 px; VKN, fatura no, dosya adı mono.
-- Tarih saat İstanbul saatiyle; TR `gg.aa.yyyy ss:dd`, EN `yyyy-aa-gg ss:dd`.
-
-### 6.13 Teyit penceresi
-- Yerel `<dialog>`, kip. Genişlik `min(500px, 94vw)`, iç boşluk 22 px, `--ctl` kenarlık, yarıçap 10 px.
-- İçerik: başlık · tedarikçi + tutar · (sunmada) büyük bütçe çipi + cümle · gri sonuç notu · sağ altta **Vazgeç** `Esc` (ikincil, ilk odak) ve onay düğmesi (birincil).
-- Onaya sun ve Elden çıkar her zaman buradan geçer.
-- **Linki yeniden gönder…** (ADR-0011, ikincil düğme, onaydaki belgenin başlığında): yedek onaycı varsa alıcı seçimi radyo grubudur ("Asıl · adres", "Yedek · adres"); teslim edilemeyen rol önseçilidir, kullanılabilir linki olmayan rol pasif ve "bu rolün linki yok" notludur. Yedek yoksa seçim yoktur, yalnız "Alıcı: adres" yazar. Not: eski link geçersiz olur, 72 saatlik süre uzamaz.
-
-### 6.14 Komut paleti
-- `⌘K` / `Ctrl+K` ya da arama düğmesi. Yerel `<dialog>`, genişlik `min(640px, 94vw)`, üstten %12.
-- Arama alanı (16 px, kenarlıksız, altında çizgi; `role="combobox"`), sonuç listesi (`role="listbox"`, en çok %52 ekran yüksekliği), alt bilgi satırı (`↑ ↓ gez · ↵ seç · Esc kapat`).
-- Sonuçlar gruplu: Belgeler (durum glifi + sözü, tedarikçi, fatura no mono, tutar; en çok 8) · seçili belgenin eylemleri · Süzgeç · Fatura dönemi · Ekrana git · Komut. Arama tedarikçi, fatura no, VKN ve dosya adında yapılır.
-- Seçenek: iç boşluk 7 px × 10 px, yarıçap 6 px; hover `--s1`; seçili `--sel` + 3 px `--acc` sol çubuk; sağında kısayol `kbd`.
-- Davranış: `↑ ↓` dolaşır (uçlarda döner), `↵` çalıştırır, `Esc` ya da dışına tıklama kapatır. Süzgeç dışındaki bir belge seçilirse süzgeç o belgenin sekmesine geçer.
-
-### 6.15 Kısayol yardım katmanı
-- `?` tuşu ya da üst çubuktaki `?`. Yerel `<dialog>`, genişlik `min(820px, 94vw)`.
-- Başlık + Kapat `Esc`; üç sütun (her biri en az 220 px): Her yerde · Liste · Seçili belge. Her satır `kbd` + açıklama, 14 px.
-- Altında not: yazı alanındayken tek tuş kısayolları çalışmaz; Onaya sun ve Elden çıkar tek tuşla tamamlanmaz.
-
-### 6.16 Belge yükleme açılırı
-- "Belge yükle" düğmesinin altında, sağa hizalı, 280 px, `--ctl` kenarlık, yarıçap 8 px. Departman seçimi · Dosya seç · dosya adı · Yükle (birincil). Tıklamayla ya da `U` ile açılır, `Esc` kapatır.
+- 768–1199 px'te dokunulan her şey en az **40 px**'tir; bu genişlik tablet de olabilir.
+- Telefonda dokunulan her şey en az **44 px**'tir.
+- Dokunma alanları üst üste binmez.
+- Telefonda giriş alanı 48 px boyunda, yazısı 16 px'tir: daha küçük yazıda iPhone sayfayı büyütür.
+- **Düğme ölçüleri Ek Not 4 ile kesinleşir.** O güne kadar bu dosyada düğme yüksekliği yazmaz.
 
 ---
 
-## 7. Etkileşim modeli
+## 7. Ortak kurallar
 
-### 7.1 Kalıcı iki bölme (≥1280 px)
-- Uygulama pencereyi doldurur (`100dvh`); sayfa kaymaz. Üst çubuk, link bandı ve süzgeç çubuğu sabittir.
-- Sol bölme 440 px, sağında `--line`; sağ bölme kalan genişlik. **Her birinin kendi kaydırması vardır.** Sağ bölmenin başlığı ve eylemleri yapışkandır.
-- İlk açılışta listenin ilk belgesi seçili gelir ve sağda açıktır; URL'ye `doc` yazılmaz.
-- Seçim değişince sağ bölme yerinde güncellenir: animasyon yok, kaydırma başa döner.
-- Sağ bölme hiç kapanmaz. Liste boşsa "Bu süzgeçte belge yok. Yeni belgeyi Belge yükle ile ekleyin." yazar.
-- **Boş durumlar sonraki adımı söyler (AC14.4).** Yalnız metindir, mevcut `.empty` sınıfıyla çizilir; boşken tablo iskeleti çizilmez. Masa (yalnız OPERATOR): Belge yükle. Bütçe (FINANCE'in ilk ekranı) sol bölme: departman yoksa "Önce Yönetim'de departman ve operatör açın", varsa Zarf limiti. Bütçe sağ bölmesi zarf yokken: defterin ilk zarf ve ilk onayla oluşacağı. Defter kayıtları boşken: kayıtların onaylanan belgelerle oluşacağı. Yönetim › Departmanlar: Yeni departman. Bütçe'deki iki metin departman ve zarf sorgularının ikisi de bitince görünür; bekleme sırasında yalnız yükleniyor göstergesi vardır.
+Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımcının iç usulüdür, kod işi yoktur.
 
-### 7.2 Hover
-- Hover **yalnız zemin tonu** verir (satır, palet seçeneği, süzgeç `--s1`; düğme `--s2`).
-- Hover ile hiçbir öğe belirmez, kaybolmaz, yer değiştirmez ya da boyut değiştirmez. Tooltip yok; `title` niteliği hiçbir öğede kullanılmaz.
-- Bilgi ipuçları yalnız klavye odağı ya da bilinçli tıklamayla açılır (§6.10).
-- Kabul ölçütü (prototipte otomatik sınanıyor): imleç liste ve bölme üzerinde gezdirilirken her öğenin kutusu, `display`, `visibility`, `opacity` ve `::after` içeriği değişmez.
+**Bilgi**
+- **1.** Satırda yalnız eylemin adı durur. Yanına süre, kural, açıklama yazılmaz.
+- **2.** Ek bilgi yalnız tıklayınca, o eylemin yerinde açılır.
+- **3.** Açık ayrıntıda her bilgi bir kez geçer. Satırda ya da grup başlığında görünen durum, süre, tutar, ad yeniden yazılmaz.
+- **4.** Uyarı tek kısa cümledir. İstisna: ticari fatura uyarısı iki satırdır, hep görünür (§11.3).
+- **6.** Bir öğe için verilen karar, o öğenin geçtiği bütün sayfalarda geçerlidir.
+- **10.** Durum adı tekrar edilmez: grup başlığından ve satır başındaki işaretten bellidir. Yalnız başlığın görünmediği yerde yazılır (tek başına açılan Belge, gruplanmamış liste). Grubun söylemediği bilgi kalır: alt tür, sorun, yapılacak iş, sonuç, sebep.
+- **11.** Satırın altındaki kısa bilgi okunur koyulukta durur. Kalıp: önce sonuç ya da sebep, sonra kim.
 
-### 7.3 Klavye haritası (tamamı)
+**Uyarı ve düğme**
+- **5, 9.** Uyarının tek biçimi vardır: kırmızı noktalı cümle, her sayfada aynı yerde. Teyit sorusunda nokta olmaz; nokta yalnız gerçek uyarıdadır, örneğin "Geri alınamaz"da.
+- **8.** Aynı türden düğme her sayfada aynı renk ve biçimdedir.
+- **13.** Yan yana düğmelerde ana eylem mürekkep, öteki açıktır. Üçlüde ana eylem mürekkep, öteki ikisi açıktır; üçüncü kademe yoktur. Tek duran eylem düğmesi mürekkeptir. Yıkıcı teyitte (Reddet, Elden çıkar, Ters kayıt) ana eylem mürekkep kalır, yanında "Geri alınamaz" durur. Araç düğmelerine (Önceki/Sonraki, yakınlaştırma) uygulanmaz.
+- **17.** Veriyi değiştiren eylem düğmedir; yalnız başka bir yeri açan eylem bağlantıdır (Belgeyi aç, Faturayı göster). Vazgeç açık düğmedir. Bölme başlığındaki Kapat küçük açık düğmedir.
 
-| Tuş | Ne yapar |
-|---|---|
-| `⌘K` / `Ctrl+K` | Komut paletini açar/kapatır (her yerde, yazı alanında da) |
-| `?` | Kısayol yardımı |
-| `Esc` | Açık diyaloğu kapatır · yazı alanındaysa belge başlığına çıkar · yükleme açılırını kapatır · açık formül ipucunu kapatır · ≥1280 px'te odağı seçili satıra verir · <1280 px'te listeye döner |
-| `↓` / `j` | Sonraki belgeyi seçer; sağ bölme ve URL izler |
-| `↑` / `k` | Önceki belgeyi seçer |
-| `↵` | Seçili (ya da odaktaki) belgenin detayına geçer: odak belge başlığına; <1280 px'te tam ekran açar |
-| `1` … `5` | Süzgeç sekmesi |
-| `Shift+D` | Sonraki fatura dönemi |
-| `U` | Belge yükle açılırı |
-| `N` | Sıradaki işi (ilk düzeltilebilir belgeyi) seçer, ilk alana odaklar |
-| `E` | Seçili belgede düzeltme alanına odaklar (hedef: ilk **tutmayan** alan, §8(b)) |
-| `⌘↵` / `Ctrl+↵` | Düzeltmeyi kaydeder, kapıyı çalıştırır (yazı alanındayken de) |
-| `S` | Onaya sun: teyit penceresini açar |
-| `⌫` / `Delete` | Elden çıkar: teyit penceresini açar |
-| `Tab` | Doğal sıra: atlama bağlantısı → üst çubuk → süzgeçler → liste satırları → sağ bölme eylemleri → gövde |
+**Grup ve satır**
+- **12.** Her grup başlığına basınca açılıp kapanır. Yalnız en acil grup açık gelir. İki istisna: Kapandı'da Bugün seçiliyken gruplar açık gelir; "Onayda" kapalıyken de 12 saatten az kalan belge görünür.
+- **14.** Açılan alanın zemini her yerde aynı krem zemindir, beyaz olmaz. Açılan belge satırının solunda kalın mürekkep dikey çizgi durur; grup başlığına, düğmeye, bağlantıya, sekmeye konmaz.
+- **15.** Hiçbir çizgi çift, kesik ya da üst üste görünmez. Adım şeridinde de çizgi düzdür; gelinmeyen adım soluktur. Dosya kutusu düz çizgilidir; dosya üzerine sürüklenince çizgi koyulaşır.
+- **16.** Yalnız bir düğme için ayrı boş alan açılmaz. Ayrıntı alanı ancak gösterilecek içerik varsa açılır.
 
-Kurallar:
-- Tek tuş kısayolları yazı alanında (`input`, `select`, `textarea`) ve bir diyalog açıkken çalışmaz.
-- Odak bir düğme ya da bağlantıdayken `↵`/boşluk o denetimi çalıştırır; satır bağlantısı istisnadır (`E`, `S`, `⌫` satırdayken de çalışır).
-- `j`/`k` sonrası odak seçili satırda kalır; <1280 px'te belge açıksa belge başlığına gider.
-- Eylem yapılamıyorsa (ör. sunulamaz belgede `S`) hiçbir şey açılmaz; neden canlı bölgede duyurulur.
-- Bütün durum değişiklikleri `role="status"` canlı bölgesinde duyurulur.
+**Kaydetme ve bekleme**
+- **18.** Kontrol kapısı geçmiyorsa ana eylem "Kaydet"tir, onaya sunma kapalıdır. Kapı geçiyorsa tek düğme "Kaydet ve onaya sun"dur; "Yalnız kaydet" yoktur.
+- **19.** Sonuç satırın ya da alanın içinde görünür.
+- **20.** İş sürerken ana düğme, Vazgeç ve Esc kapalıdır; gönderilen istek durdurulamaz. Yanında kısa bir satır durur ("Gönderiliyor…"). Yüklemede yalnız form kilitlenir.
+- **26.** Kaydedilmemiş değer varken sayfadan ayrılmak sorar: "Yazılanlar silinsin mi?", "Sil ve çık" ve dönüş düğmesi. Masa ve Belge'de soru yerinde, Bütçe ve Yönetim'de ortadaki penceredir. Sekmeyi kapatırken ve yenilerken tarayıcının kendi uyarısı çıkar. Süren yükleme kaydedilmemiş değer sayılmaz; Savak içinde sayfa değiştirmek ve "Çıkış yap" sormaz, yalnız sekme kapatma ve yenileme uyarır.
 
-### 7.4 1280 px altı
-- Liste tam genişlik olur (tek satırlı geniş düzen, §6.6); sayfa normal kayar. Sağ bölme ekranda yoktur ve otomatik seçim yapılmaz.
-- Bir belgeye tıklamak/dokunmak ya da `↵`, belgeyi **tam ekran** açar: üst çubuk, band, süzgeçler ve liste gizlenir; yalnız belge kalır. Tek tıklama/dokunuş yeter.
-- Belge başlığının üstünde `← Liste`, `↑`, `↓` ve "4 / 13" bulunur. `← Liste`, `Esc` ve tarayıcının Geri düğmesi listeye, **kalınan kaydırma konumuna** döner; odak o satıra gelir.
-- Açarken geçmişe bir kayıt eklenir (`pushState`); bu yüzden Geri listeye döner.
-- Pencere 1280 px'in üstüne çıkarsa ve seçim yoksa ilk belge seçilir.
+**Geçmiş ve grafik**
+- **21.** Geçmiş'te her olay tek satırdır: olay · tarih saat · tutar · kime ya da kim. Örnek: "Onaya sunuldu · 15.12 10:26 · 13.260,00 · asıl onaycıya". Ulaşmayan e-posta olay değildir, belgenin durumunda yazar.
+- **22.** Arduvaz yalnız "deneme / henüz olmamış" rengidir (§4).
+- **23.** Ayraç, çubukta "bu belge" parçasını gösteren, uçları kıvrık 1,5 px çizgidir; çubuğun altında durur, üstünde yazı olmaz. Tutar, parçanın üzerine gelince ya da basınca görünür.
+- **24.** Grafikte ve sonuç yazısında kısa tutar ("653 bin", "3,5 milyon"); tamı üzerine gelince ya da basınca. Döküm, defter, kalem tablosu, belge başlığı ve tutar girilen alanlar tam tutarla kalır.
 
-### 7.5 390 px
-- §7.4 ile aynı mantık. Farklar: liste satırı iki satırlı dar düzende; üst çubuk sarar; link bandı sarar; `kbd` ipuçları gizlenir; düğmeler 40 px; belge başlığı 19 px ve eylemler başlığın altında; çipler kapsayıcıdan taşmaz.
-- Yatay taşma hiçbir genişlikte yoktur (TR ve EN, 390 / 1024 / 1279 / 1280 / 1440 px sınandı).
-
-### 7.6 URL
-- `?doc=<id>`: seçili belge. Kullanıcı seçimi değiştirdikçe güncellenir. ≥1280 px'te `replaceState` (j/k geçmişi kirletmez); <1280 px'te belge açılırken `pushState`.
-- `?doc=` ile açılan sayfa o belgeyi seçili getirir; <1280 px'te doğrudan tam ekran açar. Belge geçerli süzgeçte değilse süzgeç belgenin sekmesine geçer.
-- `?tab=mine|approval|reading|closed|all` (varsayılan `mine` yazılmaz), `?p=<dönem>`, `?lang=tr|en`.
-- Tarayıcı Geri/İleri seçimi ve açık/kapalı durumu geri yükler.
-
-### 7.7 Kaydet sonrası gruba kayma ve seçimin kaderi
-- Kaydet → kapı yeniden çalışır.
-  - **Geçerse:** belge "Kapıdan geçti" grubuna taşınır. Satırlar yeni yerlerine 160 ms'de kayar (`ease-out`, FLIP); renk parlaması yok; `prefers-reduced-motion`'da hareket yok. **Seçim belgeyle birlikte kalır**; sağ bölme yerinde güncellenir ve "Onaya sun…" çıkar. Odak belge başlığına gelir.
-  - **Geçmezse:** belge karantinada kalır, kalan tutmayan kontrol sağda görünür, odak ilk alana döner.
-- Onaya sun / Elden çıkar → belge geçerli listeden çıkar. ≥1280 px: seçim, **onun yerine kayan satıra** geçer (sonuncuysa bir üsttekine). <1280 px: listeye dönülür. Onaya sunmada link bandı üstte belirir.
-- Sekme ya da dönem değişince: ≥1280 px'te yeni listenin ilk belgesi seçilir.
+**Dönüş ve onay linki.** Bu iki kural masaüstünde de telefonda da geçerlidir.
+- **27.** Kapanmış belgeden Masa'ya dönünce Kapandı seçicisi o belgeyi gösterecek en dar aralığa geçer (Bugün, Bu hafta, Bu ay); seçili aralık zaten gösteriyorsa değişmez. Geçicidir, hatırlanan seçim değişmez. Bu aydan önce kapanan belge Masa'da yoktur, aramada da çıkmaz.
+- **28.** Onay linki kopyalanmadan arama ya da palet açılmaz, "Çıkış yap" çalışmaz; odak "Linki kopyala"ya gider ve düğme ekranda görünür. Dil değiştirmek serbesttir.
 
 ---
 
-## 8. Production kararları (prototipte olmayan ya da değişen)
+## 8. Bileşenler
 
-### 8.1 Liste satırı
-- **1. satır:** fatura no (Source Code Pro 500). Fatura no yoksa (UPLOADED, PARSE_FAILED) dosya adı (Nunito Sans 500) başlık olur ve 2. satırda tekrar edilmez.
-- **2. satır:** departman · dönem · dosya adı (Nunito Sans 400, taşarsa kısaltılır; tam hâli detayda). Boş parça ve ayracı basılmaz.
-- **3. satır:** tek gerekçe (öncelik: dur → kapı/bütçe → süre → durum sözü). Tutar sağda; net yoksa "—", asla "0,00".
-- VKN detayda kalır. ⌘K araması fatura no, VKN ve dosya adında çalışır. Tedarikçi adı veri modelinde yoktur.
-- Satır bir `<a href="?doc=…">`: sol tık sayfayı yenilemeden seçer (tek gösterimlik link bellekte yaşar); Cmd/Ctrl/Shift/orta tık tarayıcıya bırakılır.
+### 8.1 Üst şerit
+- Mürekkep zeminlidir. Logo, sayfalar, Masa'da dönem seçici, arama ve hesap menüsü buradadır; yerleşimi levhadan alınır.
+- OPERATOR'da Masa; FINANCE'te Bütçe ve Yönetim durur. Finans Masa'yı görmez.
+- Dil seçici Giriş'te ve Onaycı'da şeridin sağ ucundadır: "Türkçe · English". Bu sayfalarda palet yoktur.
+- Arama kutusunda kısayol yazar; Mac'te ⌘ ile (⌘ K). Masa ve Belge'de "Ara"nın üzerine gelince "Belge, VKN, fatura no ara" çıkar.
 
-### 8.2 Bütçe ön kontrolü
-- Yalnız EXTRACTED ve EXPIRED belgelerde, belgenin kendi zarfı için hesaplanır (domain `precheck`).
-- "Zarf yok" ve "N ₺ eksik" kırmızı "dur"dur; satır başına tek kırmızı öğe.
-- Ön kontrol yalnız bilgidir: sunma kilit altında yine 409 dönebilir; sözlük mesajı teyit penceresinde gösterilir ve liste yenilenir.
+### 8.2 Düğme
+- İki kademe vardır: mürekkep (ana) ve açık (ikincil). Beyaz ya da renkli istisna yoktur.
+- Kısa satır düğmelerle tek satıra sığmıyorsa düğmelerin üstüne alınır; düğmeler tek satırda kalır.
+- "Yeniden dene" tek başına durduğu her yerde mürekkeptir.
+- Ölçüsü: §6.2.
 
-### 8.3 Tipografi kuralları
-- Nunito Sans 400–500; 600 yalnız başlıklar (h1–h3, logo, belge başlığı) ve seçili satır. 700 ve üstü yasak.
-- Mono yalnız VKN/TCKN, fatura no ve onay linki. Dosya adı her yerde gövde fontudur.
-- `→` için font ödünç alınmaz; `ui/glyphs.tsx` içindeki `ArrowGlyph` (14×14 SVG) kullanılır. `↔` metinde kullanılmaz.
-- Para birimi ₺: TR `3.500,00 ₺`, EN `₺3,500.00`. Tarih/saat: TR `gg.aa.yyyy SS:dd`, EN `yyyy-aa-gg SS:dd` (Europe/Istanbul).
+### 8.3 Alan
+- Alan hatası alanın altında, yalnız ana düğmeye basınca yazar; odak ilk hatalı alana gider, alan düzeltilince uyarı kalkar.
+- Odaklanan alanda tek çizgi vardır.
+- Değişen değerin altında "okunan 2.094,00" durur; elle değişen "elle düzeltildi", kaydedilmemişse "elle düzeltildi, kaydedilmedi" yazar.
 
-### 8.4 Token disiplini
-- Token'lar tek katmanlı semantik rollerdir (`--bg --s1 --s2 --line --ctl --ink --mute --acc --on-acc --sel --stop --scrim`); ilkel palet yok. Koyu tema ileride aynı adları yeniden tanımlar.
-- Renk yalnız `var(--…)`; boşluk yalnız `var(--…)`, `0`, `auto`; `calc()` içinde yalnız `var()`. TSX'te `style` niteliği yok (Faz B'de `check-boundaries` ile kilitlenir).
+### 8.4 Teyit
+- Teyit yerindedir: soru ve sonuç üstte, düğmeler altta tek satırda. İlk odak Vazgeç'tedir, Esc vazgeçer; iş sürerken Esc kapalıdır.
+- Pencere yalnız şuralardadır: telefonda onaycının kararı (alttan açılır); Bütçe ve Yönetim'de ayrılma sorusu, palette kaydedilmemiş değer sorusu (ortada).
+- Teyit, soru ve sonuç geldiğinde hiçbir şey yer değiştirmez; en uzun cümlenin yeri baştan ayrılır.
 
-### 8.5 Teyit ve hover
-- Teyit penceresi yalnız SUBMIT, DISCARD, APPROVE, REJECT, REVERSE ve yönetimde ARCHIVE, DISABLE ve geri alma (UNARCHIVE) için; ilk odak Vazgeç; tek tuşla tamamlanmaz. Limit kaydetme modalsızdır (yeni "kullanılabilir" satır içinde görünür). Yönetim formları (yeni departman, düzenle, yeni kullanıcı, şifre yenile, yeniden aç) aynı pencere iskeletini kullanır (§8.8).
-- Dönem kapatma (Dilim 10, AC10.3) geri alınamaz; bu yüzden ConfirmDialog ister: ilk odak Vazgeç, onay düğmesi "Dönemi kapat".
-- Hover yalnız zemin tonunu değiştirir; hover'la açılan içerik ve `title` niteliği yoktur.
+### 8.5 Grup listesi
+- Masaüstünde grupta 5 satır görünür; gerisi kutunun içinde satır satır kayar. Altında "9 belgenin 5'i görünüyor; kaydırın." yazar. En acil satır üsttedir.
+- Açılan satır kutunun dışına çıkar ve bütün görünür; ikinci bir kaydırmaya girmez.
+- Telefonda kutu içi kaydırma yoktur (§10.3).
 
-### 8.6 Bütçe (FINANCE)
-```
-┌ Spend|Gate   Bütçe                     [ Ara…  ⌘K ]  finans  TR|EN  ? ┐
-├───────────────────────────┬─────────────────────────────────────────────┤
-│ Kasım 2026                │ Operations · Kasım 2026                      │
-│ ▌Operations  38.200,00 ₺  │ Limit − bloke − defter = kullanılabilir      │
-│   kullanılabilir · %38    │ Limit [ 100.000,00 ]  [Kaydet]               │
-│                           │ Deftere işlenenler · 7                       │
-│                           │  ABC2026000000001  15.11.2026 · 1234567890   │
-│                           │                     12.480,00 ₺ [Ters kayıt…]│
-│                           │ Ters kayıtlar · 1   −3.500,00 ₺ (kırmızı)    │
-└───────────────────────────┴─────────────────────────────────────────────┘
-```
-- Oranlar gri; ters kaydın negatif tutarı kırmızıdır (`--stop`). Ters kayıt zorunlu gerekçeli teyit penceresiyle yapılır.
+### 8.6 Bütçe çubuğu
+- İşlenen koyu ya da gri, onay bekleyen arduvaz, kalan boştur. %80 ve üstü işlenen satır koyudur.
+- "Kalan" tek anlamdadır: bütçe − deftere işlenen − onay bekleyen.
+- Yazısı sağda, ayrılı yerdedir. Bütçenin iki katına kadar ölçeklidir; fazlasında eksik parça kesik işaretiyle kısalır. Bütçe sınırı ve eksik tutar hep okunur.
+- Bütçe 0 ise çubuk yoktur: "Aralık bütçesi 0,00." Bütçe hiç girilmemişse "Aralık bütçesi girilmedi." 0 geçerli bir bütçedir.
+- Genişlik yüzde sınıflarıyla verilir (ADR-0022 §8).
 
-### 8.7 Onaycı
-- Yalnız linkle açılır; klavye kısayolu yok. Kalan süre düz metindir. Onayla/Reddet teyit penceresiyle.
-- Karar sonrası makbuz; süresi dolmuş/kullanılmış link (410) ve geçersiz link (404) ayrı ekranlar. Kimlik yerine yalnız rol gösterilir.
+### 8.7 Fatura bölmesi
+- Çerçeve Savak'ındır. PDF'i tarayıcı gösterir: PDF'te yakınlaştırma ve sayfa sayısı yoktur. Görselde yakınlaştırma Savak'ındır.
+- e-Fatura kendi alan görüntüleyicisiyle açılır; "Ham XML'i indir" bağlantısı vardır. XML olduğu gibi gösterilmez.
+- "Tarayıcı bu PDF'i burada gösteremiyor." ve "Yeni sekmede aç" · "Fatura alınamadı." ve "Yeniden dene" · "Bu belgenin dosyası saklanmadı." · "Saklama süresi dolduğu için dosya kaldırıldı." Belgenin geri kalanı çalışmaya devam eder.
+- Dosya bilgisi tür ve boyuttur: "PDF · 240 KB". Faturanın üstünde yer işaretlenmez.
 
-### 8.8 Yönetim (FINANCE, Dilim 8; geri alma ve olay kaydı Dilim 19)
-- Adres `/?view=admin`; üst çubukta "Bütçe · Yönetim" sekmeleri. Düz sol tık sayfayı yenilemeden geçer (`pushState`), değiştirici tuşlu tık tarayıcıya bırakılır; F5 görünümü korur. OPERATOR bu adresi açarsa URL köke döner.
-- Tek kaydırmalı sütun (24 px üst, 32 px yan, 72 px alt; ≤900 px'te 16 px), iki bölüm arası 40 px. Bölüm başlığı 16 px / 600 + gri "· N" sayısı; sağında tek ikincil küçük düğme.
-```
-┌ Spend|Gate   Bütçe   Yönetim             [ Ara…  ⌘K ]  finance@… (Finans)  TR|EN  ? ┐
-│ Departmanlar · 3                                           [Yeni departman…]       │
-│  Ad          Onaycı e-postası          Durum     Eylemler                          │
-│  Operations  approver@…                Aktif     [Düzenle…] [Arşivle…]             │
-│  Facilities  facilities-approver@…     Arşivli   [Geri al…]                        │
-│ Kullanıcılar · 3                                            [Yeni kullanıcı…]       │
-│  E-posta              Rol       Durum   Açılış             Eylemler                │
-│  finance@… (siz)      Finans    Aktif   07.12.2026 10:00   [Şifre yenile…] [Pasife al…] │
-│  eski@…               Operatör  Pasif   01.12.2026 09:00   [Yeniden aç…]           │
-│ Olay kaydı · 42                     Olay [Tümü ▾]  Hedef [Tümü ▾]                   │
-│  Zaman             Aktör        Olay                Hedef        Değişiklik          │
-│  15.12.2026 10:02  finance@…    Departman güncel.   Operations   Yedek: b@… → —      │
-│  15.12.2026 10:01  finance@…    Yeniden açıldı      eski@…       Durum: Pasif → Aktif│
-│  07.12.2026 09:00  Sistem       Kullanıcı açıldı    finance@…    Rol: Finans         │
-│  ‹ Önceki   1 / 2   Sonraki ›                                                       │
-└────────────────────────────────────────────────────────────────────────────────────┘
-```
-- Tablolar `.tbl` ilkelidir. Rol ve durum düz metindir; "Arşivli" ve "Pasif" gri (`.mute`), rozet ya da renk yoktur. Arşivli satırın tek eylemi "Geri al…", pasif satırın tek eylemi "Yeniden aç…"tır (Dilim 19, ADR-0012 §7–§8).
-- Bütün formlar `ConfirmDialog` + `Field` ile açılır; değerler göndermeden önce `src/contracts/admin.ts` şemasıyla doğrulanır. Şifre alanları `type="password"`, `autocomplete="new-password"`; pencere her açılışta boş başlar. Form penceresinde (yeniden açma dahil: yeni şifre zorunludur) ilk odak ilk alandadır; yalnız teyit olan ARCHIVE, DISABLE ve geri alma pencerelerinde Vazgeç'tedir.
-- Hatalar pencere içinde `ErrorNotice` ile (kırmızı yalnız engelleyen bilgi, §5): `LAST_FINANCE_ADMIN`, `EMAIL_ALREADY_EXISTS`, `DEPARTMENT_ALREADY_EXISTS`, `DEPARTMENT_ARCHIVED`, `USER_DISABLED`, `USER_ACTIVE`, `DEPARTMENT_ACTIVE`. Başarı, sayfa başında `DoneNotice` canlı bölgesinde duyurulur.
-- **Olay kaydı** (AC19.6) üçüncü bölümdür: başlık satırında iki seçici (Olay, Hedef; "Tümü" varsayılan), sayfa başına 25 satır, yeniden eskiye; altında Önceki / Sonraki. Süzgeç değişince sayfa 1'e döner. Aktör yoksa gri "Sistem" yazar. Değişiklik sütunu gri tek satırdır: değişen her alan `Alan: önce → sonra`; durum alanları "Aktif / Pasif / Arşivli" diye okunur; açılış olayı yalnız rolü ya da onaycıyı, şifre olayı "Yalnız şifre", değişmeyen güncelleme "Değişiklik yok" der. Ham jsonb gösterilmez. Olay kaydı ad ve e-postaları tekrarladığı için testler satırları Departmanlar/Kullanıcılar bölgelerinden arar.
-- Kendi hesabını pasife alma ya da kendi şifresini yenileme oturumu bitirir: önbellek temizlenir, URL köke döner, giriş formu görünür (şifre yenilemede "Şifreniz değişti" notu).
-- Arşivli departman her yerde adıyla okunur, yanına gri "(arşivli)" yazılır (liste, detay, bütçe, onay sayfası). Yükleme ve zarf seçicileri yalnız aktif departmanları listeler; karantina düzeltmesindeki seçici, belgenin mevcut arşivli departmanını "(arşivli)" etiketiyle tutar.
+### 8.8 Yükleniyor ve alınamadı
+- Yükleniyor hâli tek kısa satırdır; iskelet çizgi yoktur.
+- Yanıt gelmediğinde "gönderilemedi" denmez: işin yapılmış olabileceği yazar ve ana düğme sayfayı ya da listeyi yeniler.
 
 ---
 
-## 9. Prototip kusurlarının production çözümü
+## 9. Sayfa kararları
 
-- **(a)** Tutmayan kontrol tek yerde ve canlıdır: düzenlenebilir denklem. Geçen kontroller kapalı `<details>` içindeki kontrol tablosundadır. Kırmızı "dur" bölmede bir kez.
-- **(b)** "Düzelt" düğmesi yok; düzeltilebilir belge doğrudan düzenlenebilir gelir. `E` ilk tutmayan alana odaklar. Kaydet ve `⌘↵` değişiklik yokken ya da geçersiz alan varken pasiftir.
-- **(c)** "AI okudu" açıklaması bölüm başında bir kez; yalnız insan değişikliği "elle" işareti ve üstü çizili eski değerle gösterilir.
-- **(d)** Tüm kontrol sayıları domain `arithmeticChecks`'ten gelir; liste ve detay aynı kaynağı kullanır.
-- **(e)** Reddedilen eylemin sonucu görünür satır içi nottur (ör. link bandında "Önce linki kopyalayın"); yalnız ekran okuyucuya yazılmaz.
-- Düzeltme taslağı belge kimliğine bağlıdır; j/k geçişinde kirli girdi başka belgeye sızmaz.
+### 9.1 Giriş (Dilim 25)
+- Form her genişlikte en çok 380 px'tir, ortadadır.
+- Aynı anda tek bildirim vardır, alanların üstünde durur. Alan hatası varken üst bildirim görünmez.
+- Dil değişince yazılmış e-posta ve bildirim kalır, bildirim yeni dile döner.
+- Açılışta sunucuya ulaşılamazsa "Sunucuya ulaşılamadı.", beklenmeyen yanıtta "Beklenmeyen bir yanıt geldi."; ikisinde de "Yeniden dene", basınca "Açılıyor…".
+- "Giriş yapılıyor…" satırının yeri baştan ayrılıdır; form oynamaz.
+- Kendini pasife alan kişi "Hesabınız pasife alındı." / "Your account was deactivated." görür.
+
+### 9.2 Onaycı (Dilim 27)
+- Onaycı bütçe grafiği ve "Kalan" görmez; "Bütçeye sığıyor." okur. Klavye kısayolu ve palet yoktur.
+- Teyit karar alanında yerindedir. Onayda "İlk karar kesindir.", rette "Geri alınamaz." yazar.
+- Yanıt gelmezse: "Sunucudan yanıt gelmedi; karar kaydedilmiş olabilir. Yeniden deneyin."; teyit ve Vazgeç açık kalır.
+- Çok istekte: "Kısa sürede çok fazla deneme yapıldı. Birkaç dakika bekleyip yeniden deneyin."
+- Süre sayfa açıkken dolarsa Onayla ve Reddet kapanır: "Onay süresi doldu; operatörden belgeyi yeniden onaya sunmasını isteyin." "Faturayı göster" kalkar, açık fatura kapanır, altındakiler oynamaz.
+- Makbuzda, geçersiz link sayfasında ve süre dolduktan sonra fatura bağı yoktur: eski link faturayı da açmaz.
+- "(İstanbul)" bir kez yazar: kararda "Son karar 17.12 21:53 (İstanbul)", makbuzda karar damgasında.
+- 768–1199'da fatura kararın altında tam genişlikte, 1200 ve üstünde yandadır. PDF 1200 ve üstünde açık, altında kapalı gelir; e-Fatura hep kapalı gelir.
+- Onaycı adı yoktur; e-posta, damgada rol yazar.
+- Geçersiz link metni: §11.3.
+
+### 9.3 Masa: liste (Dilim 29)
+- Üç bölüm vardır: Sizde, Başkasında, Kapandı. 768–1199'da alt alta, 1200'de iki sütun. Belge sayacı yalnız Sizde'yi sayar.
+- Grup adları: "Onayda", "E-posta ulaşmadı", "Süresi doldu", "Karantina" (yalnız elle düzeltilebilen belgeler), "Düzeltilemeyenler" / "Cannot be corrected", "Sunulamayanlar" / "Cannot be submitted". Hangi grubun hangi bölümde durduğu levhadan alınır.
+- "Okunuyor" satırı yoktur; belge okuma bitince oluşur.
+- Kapandı seçicisi Bugün / Bu hafta / Bu ay'dır; varsayılan Bugün, tarayıcıda hatırlanır. Hafta pazartesi başlar. Saat kapanış saatidir.
+- Dönem faturanın ayıdır, Kapandı seçicisi kapanış gününe bakar; ikisi birlikte süzer. Dönem "Tüm dönemler" ile açılır. Ay seçilince tarihi okunamayan açık iş gizleniyorsa tek satır söyler: "Tarihi okunamayan 3 açık iş bu ayda görünmüyor." Yanında "Tüm dönemler".
+- "Sunulursa X kalır" denir; "onaylanırsa" denmez, çünkü tutar sunulunca ayrılır.
+- Sunmayı engelleyen dört neden: bütçe yetmiyor, bütçe girilmemiş, dönem kapalı, departman arşivli.
+- Sunmadan önce onaycı adresi görünmez: "Onay e-postası departman onaycısına gider."
+- Onay linki satırın içinde, bir kez gösterilir. "Yalnız bir kez gösterilir; kopyalamadan kapatılamaz." Kopyalanana kadar satır kapanmaz, başka satır açılmaz. Kopyalama başarısız olursa "Kopyalanamadı; linki seçip elle kopyalayın."; elle kopyalama da kilidi açar.
+- E-posta ulaşmadıysa kime ulaşmadığı ve neden yazar: "Asıl onaycıya ulaşmadı: alıcı adresi reddedildi."
+- Desteklenmeyen içerik tek cümle ve sebep listesidir; değeri varsa yanında yazar ("KDV oranı: %18"). Tek çıkış Elden çıkar.
+- Geçerli imza Masa'da yazılmaz; "TEST KÖKÜ" ve imza sorunu görünür.
+
+### 9.4 Masa: satırdaki işler (Dilim 30)
+- Başlıkta "Hesap tutmuyor", değer düzelince "Hesap tutuyor"; yanında kontrol sayısı ("11 kontrolün 10'u tutuyor").
+- Alanın altında tek şerit durur: solda "okunan 2.094,00 · elle düzeltildi, kaydedilmedi", yanında o anki tek cümle. Yeri en uzun cümleye göre ayrılıdır.
+- Kaydedilmemiş değer varken satırdan ayrılmanın her yolu sorar: N, başka satır, satırı ya da grubu kapatmak, Esc, dönem değiştirmek, "Belgeyi aç", "Bütün alanları düzelt". Soru satırın içinde, düğmelerin üstündedir; odak "Düzeltmeye dön"dedir. Kaydedilmiş ama tutmayan değerde sorulmaz.
+- Kayıt tutup sunma olmazsa: "Düzeltme kaydedildi; belge sunulmadı: …" ve nedeni.
+- Bu arada durum değiştiyse belge yeni yerinde açılır, üstünde tek satır: "Belge sunulmadı; bütçe bu arada doldu."
+- Mükerrerde "kayıtlı belge" denir ve durumu gösterilir. Anahtar VKN ve fatura no'dur. Engel kalkınca belge kendiliğinden açılmaz: "Bu belgeyi elden çıkarıp dosyayı yeniden yükleyin."
+- Yeniden gönderme onaycı başına 5'tir; teyit "Eski link geçersiz olur, süre uzamaz." der. Dolan onaycının düğmesi kapalı durur ve yanında nedeni yazar. Süre dolduysa "Link gönderilmedi; süre … doldu.", karar verildiyse "Link gönderilmedi; bu arada karar verildi."
+- Düzeltme doğru ama belge sunulamıyorsa tek cümle çıkar (§11.3).
+
+### 9.5 Yükleme (Dilim 31)
+- Form Masa'da, yerinde açılır. Departman seçilmemiş gelir; tek departman varsa seçili gelir. Eksik olan "Yükle"nin yanında yazar.
+- Yükleme sürerken yalnız form kilitlidir; Masa çalışır, ikinci yükleme başlamaz. Yaklaşık 10 saniye sonra "Yükleniyor… Okuma birkaç dakika sürebilir."
+- Bitince operatör meşgul değilse yeni belge açılır; meşgulse ekran değişmez, formun yerinde "Yüklendi.", "Yüklenen belgeyi aç" ve "Kapat" durur.
+- Yanıt gelmezse form kilitli kalır, tek düğme "Listeyi yenile"dir. "Yüklendi." yazmaz, belge açılmaz.
+- "Yeniden yükle" yalnız okunamayan PDF ve görseldedir; formu eski belgenin departmanıyla açar ve eskisinin listede kalacağını söyler. Departman arşivliyse seçilmemiş gelir.
+- Formun boyu hiç değişmez. Uzun dosya adı ortadan kısalır, uzantı hep görünür.
+
+### 9.6 Belge: sayfa (Dilim 32)
+- Belge ayrı sayfadır. ‹ › ve sayaç yalnız Sizde'yi gezer. Finans defterden açınca salt okunur: üstte "← Bütçe"; eylem, ‹ › ve sayaç yoktur.
+- Kontrol sayısı belgeden gelir: "n kontrolün n'si", sekiz kontrol türü. İskonto, Tevkifat, Belge iskontosu ve Ödenecek yalnız doluyken çizilir. Bütçeden düşen tutar her zaman KDV hariçtir.
+- Tutarlar kalemlerin altında ayrı tablodadır: Okunan ve Hesaplanan yan yana. Tutar sütunu 99.999.999,99'u her genişlikte tam gösterir.
+- Geçerse yalnız sunulabilir ya da bütçesi yetmeyen belgededir; karantinada yoktur. Sunulunca yerine onaycılar ve "Son karar" gelir.
+- Adım şeridinde "Yüklendi" yoktur. Düzeltilemeyen belge "Düzeltilemez" yazar; Geçmiş'te olay "Karantinaya alındı" kalır.
+- e-Fatura imzası: "İmza geçerli · KamuSM" (deneme kökünde "TEST KÖKÜ"), "İmzalayan tedarikçi olmayabilir.", "İptal durumu denetlenmedi." PDF belgede imza satırı yoktur.
+- Kimlik: tedarikçinin TCKN'si Belge'de tam, Masa'da ve Onaycı'da maskelidir. İmzalayanınki Belge'de de maskelidir. Sertifika numarası yalnız Belge'dedir.
+- Fatura bölmesi kapalı gelir: 1200 ve üstünde sağda, altında kalemlerin üstünde açılır.
+
+### 9.7 Belge: düzeltme (Dilim 33)
+- İlk açılışta tutmayan değer ve dört başlık alanı düzeltilir. "Bütün alanları düzelt" gerisini yerinde açar; 768 px ve üstündedir. Kalem eklenmez, silinmez; açıklama düz yazıdır; oranlar listeden seçilir.
+- "Hesaplananı yaz" yalnız sonuç tarafına yazar: satır KDV'si, ara toplam, başlık KDV, tevkifat, KDV dahil toplam, ödenecek. Satır net ya da belge iskontosu tutmuyorken hiçbir kontrolde çıkmaz. Bir kontrol ötekini kendiliğinden düzeltmez; tek istisna, tevkifatsız belgede Ödenecek'in KDV dahil toplamla aynı değeri almasıdır.
+- Ara toplam değişince: "Bütçeden düşecek tutar … yerine … olur."
+- e-Fatura'da hiçbir alan değişmez, departman da (ADR-0024 §1).
+
+### 9.8 Bütçe: grafik ve defter (Dilim 35)
+- Sözler "bütçe", "onay bekleyen", "deftere işlenen"dir; "zarf" denmez.
+- Satıra basınca yanda deneme açılır. Bekleyenler baştan içeridedir; basınca çıkar ve "reddedilirse X kalır" yazar. Sunulamayan belge denemeye girmez, altta durur. Deneme hiçbir şey kaydetmez.
+- Dönem seçici: sonraki ay, bu ay ve önceki iki ay sekme; daha eskisi "Daha eski aylar" listesinde. Sekme sayısı değişmez.
+- Defter yeniden eskiye sıralanır: tür süzgeci (Tümü, Onaylanan, Ters kayıt), 25'erli sayfa, "CSV indir". CSV ve toplam süzgecin tamamıdır. Süzgeç seçiliyken Birikimli yoktur.
+- Defter grafikten ayrı yüklenir. Sayfa ya da süzgeç değişirken eski satırlar soluk durur.
+- Ayın bütün departman bütçeleri kapalıysa ay kapalıdır; bütçesi hiç girilmemiş departman sayılmaz. Bir kısmı kapalıysa "kısmen kapalı" yazar.
+- "← Bütçe" aynı aya, departmana, sayfaya ve satıra döner.
+
+### 9.9 Bütçe: bütçe, dönem, ters kayıt (Dilim 36)
+- Üç iş de satırın içinde, yerinde yapılır. Sonraki ayın bütçesi önceden girilebilir.
+- Ay bitmeden kapatma düğmesi kapalıdır: "Ay sonundan sonra kapatılabilir."
+- Departmanlar ayrı istekle, sırayla kapanır. Sonuç her satırda yazar: "Kapandı · 17.12.2026", "Kapanmadı: onay bekleyen belge var.", "Yanıt gelmedi; kapanmış olabilir.", "Sıra gelmedi; dönemi açık." Yanıt gelmezse sıra durur; kapananlar kapalı kalır.
+- Kapalı ayda ters kayıt açıktır ve o ayın bütçesine döner. Gerekçe zorunludur, en çok 500 karakterdir; 400'den sonra sayaç görünür.
+
+### 9.10 Yönetim (Dilim 37)
+- Üç bölüm ayrı yüklenir; biri düşünce ötekiler çalışır.
+- Eylem, teyit ve form açık satırın içindedir. Aynı anda tek satır ya da tek form açıktır.
+- Hiçbir şey değişmediyse "Kaydet" kapalıdır. Boşluk ve e-postada büyük harf değişiklik sayılmaz.
+- Bu arada başkası değiştirdiyse: "Kaydedilmedi; departman bu arada değişmiş." Satır yeni hâlini gösterir, form yalnız kapatılır (ADR-0024 §3).
+- Son aktif Finans hesabında "Pasife al…" baştan kapalıdır, nedeni yanındadır.
+- Olay kaydında yapan e-postasıyla, sistemin yaptığı "sistem" yazar. Tarih yılıyladır.
+
+### 9.11 Klavye ve palet (Dilim 38)
+- Palet Ctrl K (Mac'te ⌘ K) ile açılıp kapanır; Esc ya da dışına basmak kapatır, odak eski yerine döner. İş sürerken açılmaz ve tuş tarayıcıya geçmez. Giriş'te ve Onaycı'da palet ve kısayol yoktur.
+- Arama fatura no, VKN, dosya adı ve tedarikçi adına bakar; büyük/küçük ve Türkçe harf fark etmez. En çok 8 sonuç: "İlk 8 belge görünüyor; yazmayı sürdürün." Sonuç yoksa "Sonuç yok. Arama yalnız Masa'daki belgelerde yapılır." Masa ve Belge paletinde "Belgeler yükleniyor…" ve "Belgeler alınamadı." yazar. Finans'ta belge aranmaz.
+- Paletin içindeki söz sayfaya göredir: Masa ve Belge "Belge ara ya da komut yaz"; Bütçe "Departman, dönem ya da komut ara"; Yönetim ve Finans'ın Belge'si "Komut ara".
+- Tek tuşlu kısayollar yazı alanında, teyit, form ya da pencere açıkken, iş sürerken ve Ctrl, ⌘ ya da Alt ile basılınca çalışmaz. `1`–`5` yoktur.
+- Yapılamayan işte neden görünüyorsa odak ona gider; görünmüyorsa sonuç yerinde tek cümle yazar.
+- Yardım yalnız o sayfada çalışan tuşları gösterir.
 
 ---
 
-## 10. Cilalama (ertelenen)
+## 10. Telefon
 
-v2.0 sonrası; ROADMAP'e ancak ADR ile girer. Bu aşamada yapılmaz.
+767 px'e kadar. Aynı kod, aynı söz, aynı sayılar; yalnız yerleşim değişir.
 
-- [ ] Mono font uyumu: Source Code Pro'nun Nunito Sans yanında boyu, koyuluğu, satır hizası.
-- [ ] Vurgu karakteri: gece lacivertinin mürekkepten ayrışması; seçili satır zemini ve odak halkasının belirginliği.
-- [ ] Koyu tema (bütünüyle ertelendi; tema düğmesi yok).
-- [ ] Vurucu anlar: kapıdan geçme, onaya sunma, link kopyalama geri bildirimi; gruba kayma hareketinin karakteri.
-- [ ] Boş durumlar: boş süzgeç, hiç belge yok, sıradaki iş kalmadı, arama sonucu yok.
-- [ ] Formül ipucunun alttaki satırın üstüne binmesi.
-- [ ] 390 px'te yapışkan başlığın yüksekliği.
+### 10.1 Ortak
+- Savak'ın kendi açtığı belge ya da form, başlığıyla ekranın üst kısmına gelir. Kullanıcının dokunduğu satır yerinden oynamaz. Bağlar sayfayı başa atmaz.
+- Düğmeler alt altadır; 560 px ve üstünde yan yana. Vazgeç ana düğmeyle aynı boydadır; ayrımı renk yapar.
+- Değer telefonda yazılmaz: yalnız "Hesaplananı yaz" ve arşivli departmanın yerine seçim vardır. "Başka bir değer masaüstünde yazılır."; mükerrerde "Fatura no masaüstünde yazılır."
+- Telefonda olmayanlar: yan yana karşılaştırma, dönem süzgeci, kısayollar, grup tutarı, Yönetim.
+
+### 10.2 Onaycı (Dilim 28)
+- Karar teyidi alttan açılan penceredir. İçerik en çok 600 px'tir, ortadadır.
+- PDF yeni sekmede açılır; bağın yanında "yeni sekmede açılır" / "opens in a new tab" yazar. Görsel ve e-Fatura Savak'ta açılır, onlarda bu söz yoktur.
+- Görsel açıkken link geçersiz olduysa görüntüleyicide geçersiz link metni çıkar; "Yeniden dene" yoktur.
+
+### 10.3 Masa (Dilim 39)
+- Kapalı satırda yalnız belge ve yapılacak iş yazar; sebep, uyarı, durum, departman ve fatura no açılınca görünür. Tek toplam "Sunulacak N belge"nindir.
+- Grupta 3 satır görünür; altında "Kalan N belgeyi göster" / "Kalan N belgeyi gizle". Liste yerinde uzar. 12 saatten az kalan belge hiç gizlenmez.
+- Mükerrerde kayıtlı belgenin bilgisi düğmelerin üstündedir: elden çıkarma geri alınamaz.
+
+### 10.4 Yükleme (Dilim 39)
+- Tek düğme "Dosya seç"tir; telefonun kendi menüsü açılır. Çekim ekranı ve küçültme yoktur; bir seferde tek dosya.
+- Bağlantı kopunca "Sunucudan yanıt gelmedi; belge yüklenmiş olabilir…" ve "Listeyi yenile"; dönünce liste kendiliğinden de yenilenir. Sekme kapatma uyarısı telefonda çıkmayabilir, akış ona dayanmaz.
+
+### 10.5 Belge (Dilim 40)
+- Sıra: durum, ad, tutar; ticari uyarı ve sorun; "Faturayı göster"; düğmeler; Geçerse; belge bilgileri; Toplamlar, Kontrol kapısı, Kalemler, Geçmiş.
+- "Hesaplananı yaz: tutar" düğmelerin ilkidir; basınca düğmeler yer değiştirmez.
+- Telefonun geri hareketi "← Masa" ile aynıdır: son bakılan belgenin satırı, grubu açık olarak ekrandadır. Kaydedilmemiş değer varsa sorar; açık fatura varsa yalnız onu kapatır.
+
+### 10.6 Fatura (Dilim 28 ve 40)
+- Görsel ve e-Fatura Savak'ta tam ekrandır; PDF tarayıcının görüntüleyicisinde, yeni sekmededir. Sorun cümlesi başlığın altındadır; onaycıda sorun cümlesi olmaz.
+- Görsel sığdırılmış açılır; iki parmak, çift dokunuş, "−", "+", "Sığdır"; en çok 4 kat. Sayfanın kendisi büyümez, parmakların altındaki nokta yerinde kalır.
+- Yeni sekmede açılamayan fatura için sade sayfa çıkar: "Fatura alınamadı." ve "Yeniden dene"; "Oturumunuz kapandı."; "Saklama süresi dolduğu için dosya kaldırıldı." Onaycıda oturum cümlesi yoktur, link geçersizse §11.3'teki metin çıkar; sayfanın dili karar sayfasınınkiyle aynıdır.
+
+### 10.7 Bütçe ve Yönetim adresi (Dilim 41)
+- Finans telefonda Bütçe'yi salt okur: aynı ayda masaüstüyle aynı rakam, aynı sıra ve aynı sözler. Değiştiren düğme, deneme ve "CSV indir" yoktur.
+- Aylar telefonun kendi listesiyle seçilir: sonraki ay, bu ay ve önceki bütün aylar.
+- Departmanlar alt altadır. Satıra basınca sırayla onay bekleyenler, "Sunulamayanlar" / "Cannot be submitted" ("Toplama girmez." / "Not in the total.") ve defter açılır. Birden çok departman açık kalabilir; ay değişince hepsi kapanır. Dokunulan satır oynamaz.
+- Arşivli departman yalnız o ay bütçesi varsa görünür. Bütçesi girilmemiş departman her zaman görünür, açılmaz.
+- Kısmen kapalı ayda satırda "Kapandı · tarih", tam kapalı ayda mühür de vardır.
+- Defterde tür süzgeci ve 25'erli sayfa vardır; Birikimli yoktur. Toplamın adı süzgece göre değişir. Yükleniyor ve alınamadı ayrılmış yerindedir. Açılan kayıtta saat, onaycı, fatura tarihi ve "Belgeyi aç" durur.
+- "← Bütçe" ve telefonun geri hareketi aynı aya, departmana, süzgece, sayfaya ve satıra döner; satır açık ve ekrandadır.
+- Sayfa sonunda bir kez: "Bütçe değiştirme, dönem kapatma ve ters kayıt masaüstünde yapılır." / "Changing a budget, closing a period and reversing an entry are done on desktop."
+- Departman yoksa: "Henüz departman yok. Önce masaüstünde, Yönetim'de departman açın." / "No departments yet. Open one in Administration on desktop first."
+- Yönetim adresi: "Yönetim masaüstünde açılır." ve "← Bütçe" / "Administration opens on desktop." ve "← Budget".
+
+### 10.8 Arama ve hesap menüsü (Dilim 41)
+- Şeritteki simgenin adı "Belge ara" / "Search documents"tır; masaüstündeki "Ara"nın sözü ayrıdır (§8.1). Arama tam ekrandır, yalnız belge arar.
+- Boşken: "Fatura no, VKN, tedarikçi ya da dosya adı yazın." / "Type an invoice no, tax ID, supplier or file name."
+- Sonuç satırı: fatura no (okunamadıysa dosya adı), altında tedarikçi · departman, sağda Masa'daki grup adı. Basınca Belge açılır; "← Masa" belgenin satırına döner, aramaya dönülmez.
+- Hesap menüsü her roldedir: e-posta, rol, dil, "Çıkış yap". Finans telefonda arama yapmaz.
+- Telefonun geri hareketi arama ya da menü açıkken yalnız onu kapatır.
+
+---
+
+## 11. Dil, tarih, tutar
+
+### 11.1 Biçim
+
+| | Türkçe | İngilizce |
+|---|---|---|
+| Tutar | `497.431,90 ₺` | `₺497,431.90` |
+| Yüzde | `%81` | `81%` |
+| Tarih | `17.12 11:02` | `2026-12-13 09:40` |
+
+- Bu yılın tarihi kısa, başka yılınki yılıyla yazılır. İngilizcede bu yılın kısa biçimi kaynakta yok. Saat Europe/Istanbul'dur.
+- Kısa tutarda kalan aşağı, eksik yukarı yuvarlanır. Kısa yüzde aşağı yuvarlanır; sıfırdan büyük ama birin altındaysa "<%1".
+- İngilizcede sayı 1 ise söz tekildir: "1 document", "1 of 5 checks holds".
+- Defter CSV'si her dilde Türkçedir (ADR-0024 §2).
+
+### 11.2 Sözlük
+- "Onay linki" her yerde budur. "Çıkış yap" ("Oturumu kapat" değil). "Faturayı göster" faturanın kendisini, "Belgeyi aç" yalnız Belge sayfasını açar.
+- Bütçedeki tutar "onay bekleyen"dir ("ayrılan" değil). Eksik tutar "eksik"tir: "Bütçede 25.250,00 eksik".
+- Arşivli departmanın yanında her yerde "(arşivli)" yazar.
+- Kimlik 10 haneliyse "VKN", 11 haneliyse "TCKN"dir.
+- Yeni metin iki sözlüğe birlikte girer (`i18n/tr`, `i18n/en`).
+
+### 11.3 Birebir sözler
+
+**Ticari fatura uyarısı** (Onaycı kararı ve makbuzları, Masa, Belge, e-Fatura görüntüleyicisi, telefon). İki satırdır, kapanmaz.
+- TR: "Ticari fatura: Savak'taki karar GİB'e gitmez. Yanıtı 8 gün içinde ayrıca verin." / "Savak bu süreyi izlemez."
+- EN: "Commercial invoice: Your decision in Savak does not reach GİB. Respond there separately within 8 days." / "Savak does not track this deadline."
+
+**Link geçersiz** (geçersiz link sayfası, yeni sekme ve görsel görüntüleyici; telefonda ve masaüstünde). Sunucu nedeni ayırmaz.
+- TR: "Link geçersiz" / "Link yenilenmiş, faturaya karar verilmiş ya da onay süresi dolmuş." / "Son gelen e-postadaki linki deneyin; o da açılmazsa operatöre sorun."
+- EN: "Link no longer valid" / "The link was replaced, the invoice was decided, or its approval window ended." / "Try the link in the latest email; if that fails, ask the operator."
+
+**Düzeltme doğru ama belge sunulamıyor.** Ay adı örnektir; belgenin ayı yazılır.
+- TR "Kaydedilir ama sunulamaz: Aralık bütçesi girilmedi." / EN "It can be saved but not submitted: no budget entered for December."
+- TR "Kaydedilir ama sunulamaz: Kasım 2026 dönemi kapalı." / EN "It can be saved but not submitted: the November 2026 period is closed."
+- TR "Kaydedilir ama sunulamaz: bütçede <tutar> eksik." / EN "It can be saved but not submitted: <tutar> short in the budget."
+
+---
+
+## 12. Token disiplini
+
+- Renk yalnız `var(--…)`; boşluk yalnız `var(--…)`, `0`, `auto`; `calc()` içinde yalnız `var()`. TSX'te `style` niteliği yok. `tokens.css` ve `src/client/ui/` dışında `scripts/boundaries/design-lock.mjs` bunu `check`'te düşürür.
+- Tuval stilleri kopyalanmaz; ölçüsü okunur, token'larla yeniden yazılır.
+- Veriye bağlı genişlik ve yakınlaştırma yüzde sınıflarıyla verilir (ADR-0022 §8).
+- Hareket kısadır (0,15–0,22 sn) ve `prefers-reduced-motion` altında kapanır.
+- Bir bileşen ya da yardımcı, ilk kullanıldığı dilimde gelir; Knip kullanılmayanı düşürür.
+
+---
+
+## 13. Taşınmayan ve ertelenen
+
+- **Tuvalden taşınmaz:** `.sim-deutan`, `.sim-protan` ve `.sim-gri` deneme takımları; levhalardaki örnek firma, tutar ve tarihler.
+- **Ek Not 4'ü bekler:** düğme ölçüleri ve "Entegrasyona hazır"ın uyum turu. Sonuçları gelmeden hiçbir belgeye kural olarak yazılmaz.
+- **v3 sonrası, çizilmedi:** koyu tema, onaycı adı, faturanın üstünde yer işaretleme, telefon çekim ekranı ve fotoğraf küçültme, "Sonraki açık döneme al".
+- **Denenmedi:** gerçek telefonda hiçbir levha; Safari ve Firefox; ekran okuyucu; 768–1199 dokunmatik tablet.

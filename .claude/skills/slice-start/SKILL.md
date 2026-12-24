@@ -14,7 +14,7 @@ Prepare Slice `<id>` with the Dual-Filter flow. Filter 1 is read-only: create NO
 3. Run `xray-explorer` on every affected existing flow and record exact `file:line` facts (contracts, schema, routes, tests).
 4. Line budget: run `wc -l` on every file to be touched. Any file at `300+` lines (cap `350`) gets a pre-split plan (Pre-Feature Safe Refactoring, done first while tests are green).
 5. Decide architectural seams: what lives in `src/domain/` (pure) vs `src/server/` (shell), transaction/lock boundaries, new contracts in `src/contracts/`, migrations, and new API prefixes for the `vite.config.ts` dev proxy.
-6. If UI changes: draw an Eşik v4 ASCII mockup. Styles go in a new modular `.css` file (`screens.css` is frozen) under `scripts/boundaries/design-lock.mjs`.
+6. If UI changes: draw an ASCII mockup and name the Savak boards it follows; the mockup does not replace the board (ADR-0022 §11). Styles go in a new modular `.css` file in the `savak` layer (`screens.css` is frozen until Slice 42) under `scripts/boundaries/design-lock.mjs`.
 
 **Plan output (max 35 lines; the precondition lines come first and do not count toward the 35-line / 15-file limits)**
 - Target branch `slice/<id lowercased>-<slug>` (e.g. `13A` → `slice/13a-<slug>`), `file:line` discovery summary, pre-split plan, seam decisions, files to create/edit (max 15), exact failing tests per AC, ASCII mockup if UI.

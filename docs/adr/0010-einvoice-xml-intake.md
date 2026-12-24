@@ -1,6 +1,7 @@
 # ADR 0010 — e-Fatura (UBL-TR) XML Alımı: Ayrıştırma, Eşleme, Yönlendirme ve Kâhin
 
 - Durum: Accepted
+- Durum: Kısmen değiştirildi (ADR-0024 §1)
 - Tarih: 2026-12-10
 - Kabul: 2026-12-10, ürün sahibi
 

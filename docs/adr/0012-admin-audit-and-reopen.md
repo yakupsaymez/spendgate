@@ -1,6 +1,7 @@
 # ADR 0012 — Yönetim Denetim İzi ve Geri Alma
 
 - Durum: Accepted
+- Durum: Kısmen değiştirildi (ADR-0024 §3)
 - Tarih: 2026-12-15
 - Kabul: 2026-12-15, ürün sahibi (`docs/discovery/slice-19.md`, "Ürün sahibi kararları"; eleştirmen bulguları 1–9 dahil plan onayı)
 
