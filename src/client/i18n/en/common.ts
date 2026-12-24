@@ -1,7 +1,7 @@
 import type { common as tr } from "../tr/common";
 
 export const common: typeof tr = {
-  appName: "SpendGate",
+  appName: "Savak",
   skipToContent: "Skip to content",
   loading: "Loading…",
   lang: { groupLabel: "Language", tr: "Türkçe", en: "English" },

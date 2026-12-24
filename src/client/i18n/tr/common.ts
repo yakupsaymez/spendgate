@@ -1,6 +1,6 @@
 /** Shell, auth and the shared action vocabulary: every action keeps one verb root (label → done). */
 export const common = {
-  appName: "SpendGate",
+  appName: "Savak",
   skipToContent: "İçeriğe geç",
   loading: "Yükleniyor…",
   lang: { groupLabel: "Dil", tr: "Türkçe", en: "English" },

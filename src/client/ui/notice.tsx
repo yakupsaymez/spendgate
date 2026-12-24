@@ -32,7 +32,7 @@ export function DoneNotice({ children }: { children: string }) {
   );
 }
 
-/** A fixed note about a deadline SpendGate does not track; not live, read with the page. */
+/** A fixed note about a deadline Savak does not track; not live, read with the page. */
 export function DeadlineNotice({ children }: { children: string }) {
   return (
     <div className="notice" role="note">

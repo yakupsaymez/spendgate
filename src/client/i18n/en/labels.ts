@@ -98,7 +98,7 @@ export const labels: typeof tr = {
     },
     FORBIDDEN_ORIGIN: {
       what: "This request came from another site and was blocked.",
-      fix: "Open SpendGate from its own address and try again.",
+      fix: "Open Savak from its own address and try again.",
     },
     RESERVATION_EXPIRED: {
       what: "The approval period has run out; the document is now expired.",

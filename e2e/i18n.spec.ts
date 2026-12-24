@@ -17,6 +17,14 @@ async function expectNoRawKeys(page: Page) {
   expect(KEYS.filter((k) => text.includes(k))).toEqual([]);
 }
 
+test("AC25.3: the page title and the Desk's old bar say Savak", async ({ page }) => {
+  await login(page, E2E_OPERATOR);
+  await expect(page).toHaveTitle("Savak");
+  const bar = page.getByRole("banner");
+  await expect(bar.locator(".brand")).toHaveText("Savak");
+  await expect(bar.getByRole("button", { name: tr.common.shortcuts })).toBeVisible();
+});
+
 test("TR is the default; EN survives F5, applies to every screen and carries over to the approver", async ({
   page,
   context,
