@@ -90,6 +90,20 @@ Commit 3 incelemesinin koşulları (2026-12-26 18:20):
 - **N2** Onaycıya departman kimliği gitmediğini ölçen test, eski ve yeni departmanın UUID'sini ham yanıtta arar.
 - **N3** `vite.samples.config.ts` `tsconfig.json`'ın `include` listesindedir; yoksa `tsc` onu görmez.
 
+Commit 5 incelemesinin koşulları (2026-12-26 18:45, engelleyici yok):
+
+- **Kırmızı koşu.** Commit 5'in testleri koddan önce yazıldı ama uygulamadan önce koşulmadı; eleştirmen kendi kopyasında 10 mutant denedi ve 10'u da testlerde kırmızı verdi. Bu cümle PR gövdesine de yazılır.
+- **C1, C2** ADR-0026'nın madde numaraları koddaki atıflarla aynıdır. PRODUCT'ta Masa sınırı I4'e geçti; belge listesi ve defter sayfası §8'de #43 ile kaldı.
+- **G3** Ters kayıt gerekçesini OPERATOR da görür (PRODUCT L5, AC26.1). Bu bütünüyle yeni değildir: `GET /documents/:id` olay geçmişini her oturuma `b24c45b`'de de veriyordu (`src/server/document-read.ts:81-111`), belge bölmesi gerekçeyi gösteriyordu (`src/client/screens/audit-trail.tsx:50`). Yeni olan Masa yanıtıdır.
+- **C4** ROADMAP yaması #179'u ve G27.2'yi Dilim 27'ye ekler. G27.2 bakım PR'ına (#183) bağlıdır: `var/patches/slice-26-roadmap.patch` (git dışı), sha256 `aea9ececd886c10711a315194b701d29f10153e39358b388e092cd29186b063b`; ürün sahibi uygular.
+- **C5** aşağıdaki canlı kontrol listesindedir.
+
+## Canlı kontrol listesine girecekler
+
+- `--tls --samples` gerçek yığında ilk kez burada koşar. Örnek adımı hata verirse betik FINANCE şifresini basmadan durur (`scripts/smoke-livecheck.mjs`, `upTls`). Çaresi `--livecheck down`, sonra yeniden `up`'tır.
+- K1'in iki komutu: `/desk` isteklerinin `durationMs` değerleri ve durum başına satır sayısı.
+- Ürün sahibi bir belgeyi eski Masa'da elden çıkarır; örneklerde o durum yoktur.
+
 ## Seam kararları
 
 - **Masa penceresi:** `listDesk(db, now)` = bütün açık belgeler + penceredeki bütün kapanmışlar + en yeni 200 kapanmış belge (bugünkü listenin üst kümesi). Pencere, İstanbul saatiyle bu ayın başı ile bu haftanın pazartesisinden erken olanda başlar ve kapanış anına bakar. Sınıf, dokuz durumun hepsini isteyen tek tablodadır; SQL "kapanmış olmayan her şey açıktır" der.
