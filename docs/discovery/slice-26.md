@@ -74,6 +74,8 @@ Bütün AC'ler okundu; bu dilimin eklediklerinden başka okuma alanı kalmıyor.
 
 Livecheck ve üretim veritabanının adı aynıdır (`spendgate`, `docker-compose.yml:10`); ada bakmak ayırt etmez. Dev'in koruması (`assertDemoDatabase`, `src/db/seed-demo.ts:110,116`) 0 diff kalır.
 
+**Konteynerde denendi (2026-12-26).** `--livecheck up --port 3399 --samples` 13 belge yazdı: Masa'da yedi durum (elden çıkarma yok), dört karantina nedeni ve üç bütçe ön izlemesi (`OK`, `NO_ENVELOPE`, `SHORT`) görüldü, 13 PDF'in hepsi API'den açıldı. `LIVECHECK_PROJECT=spendgate` ile aynı paket ağsız kapta 1 koduyla durdu. `spendgate:smoke` imajında adımın dosyası yoktur. Yığın `down` ile silindi; üretim yığınının kap kimlikleri ve başlangıç saatleri önce ve sonra aynıydı. TLS yolu yalnız sahte docker ile sınandı (`tests/livecheck-samples.test.ts`); gerçek yığında ilk kez canlı kontrolde koşar.
+
 ## Eleştirmen koşulları (plan r2, 2026-12-26 17:35)
 
 - **K1 — AC26.9 ölçümü ürün sahibindedir.** Canlı kontrol sürerken ajana iş gitmez. Canlı kontrol listesi iki tek satırlık komut verir: biri API logundan yalnız `/desk` isteklerinin `durationMs` değerlerini basar, öteki salt okunur `SELECT` ile durum başına satır sayısını. Çıktılarında şifre, e-posta ve token yoktur. Sayıları PR gövdesine ajan, canlı kontrol onayından sonra yazar.

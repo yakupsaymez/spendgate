@@ -30,6 +30,26 @@ services:
     image: spendgate:smoke
     # Image-only: spendgate:smoke is built by migrate's build section, not pulled.
     pull_policy: build
+  # AC26.7 (ADR-0026 §5): `--samples` only, run once after the seed. The bundle is built on this
+  # machine (npm run build:samples) and mounted; no image holds it. The project name is compose's
+  # own value: under any other `-p` the step stops before it connects. The OPERATOR it opens gets
+  # this run's FINANCE password, through the environment only.
+  samples:
+    image: spendgate:smoke
+    # Image-only: spendgate:smoke is built by migrate's build section, not pulled.
+    pull_policy: build
+    profiles: ["samples"]
+    command: ["node", "samples/livecheck-samples.mjs"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://spendgate:${POSTGRES_PASSWORD:?set by scripts/smoke.mjs}@postgres:5432/spendgate
+      FILE_STORAGE_DIR: /app/var/storage
+      LIVECHECK_PROJECT: ${COMPOSE_PROJECT_NAME}
+      SPENDGATE_ADMIN_PASSWORD: ${SPENDGATE_ADMIN_PASSWORD:-}
+    volumes:
+      - storage:/app/var/storage
+      - ./var/livecheck/samples:/app/samples:ro
+    restart: "no"
   # ADR-0015 §3: own tag and only this project's named volumes, no host path.
   ops:
     image: spendgate-ops:smoke

@@ -9,6 +9,9 @@
 // TRUST_PROXY=true. The FINANCE password is random per run and printed only when the seed
 // created the account; it is never written to a file. root.crt is copied to var/livecheck/ for
 // the second device.
+//
+// `--samples` (AC26.7, ADR-0026 §5), with or without `--tls`: after the seed, writes sample PDFs
+// with read fields, the quarantine reasons and an OPERATOR (src/db/livecheck-samples.ts).
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
@@ -208,6 +211,13 @@ async function selfCheck(host, ca, admin, seeded) {
   console.log(`livecheck: https login 200, session cookie ${flags.join("; ")}`);
 }
 
+/** Built before anything starts, so a build error leaves no half-made stack behind. */
+function buildSamples() {
+  const res = spawnSync("npm", ["run", "build:samples"], { stdio: "inherit" });
+  if (res.error) throw res.error;
+  if (res.status !== 0) throw new Error("npm run build:samples failed; nothing was started");
+}
+
 async function upTls(argv, stack, env, tools) {
   const host = tlsHost(argv);
   const tls = tlsStack(stack);
@@ -222,6 +232,8 @@ async function upTls(argv, stack, env, tools) {
   const ops = argv.includes("--ops");
   if (ops) tenv.CERT_CHECK_URL = `https://${host}`;
   await assertPortsFree(tools.compose, tls, tenv);
+  const samples = argv.includes("--samples");
+  if (samples) buildSamples();
   mkdirSync(dirname(ROOT_ON_HOST), { recursive: true });
   tools.compose(tls, tenv, ["up", "--build", "-d", ...(ops ? ["--scale", "ops=0"] : [])]);
   let seeded = true;
@@ -230,6 +242,8 @@ async function upTls(argv, stack, env, tools) {
   } catch {
     seeded = false;
   }
+  if (samples && seeded) tools.compose(tls, tenv, ["run", "--rm", "samples"]);
+  else if (samples) console.log("livecheck: no samples; the installation is not a new one");
   const ca = await exportRoot(tools.compose, tls, tenv);
   if (ops) tools.compose(tls, tenv, ["up", "-d", "--no-deps", "ops"]);
   await selfCheck(host, ca, tls.admin, seeded);
@@ -275,7 +289,8 @@ export async function livecheck(argv, port, tools) {
     process.stdout.write(logs);
     return;
   }
-  if (action !== "up") throw new Error("--livecheck up|down|retention|logs [--tls [--host H]]");
+  if (action !== "up")
+    throw new Error("--livecheck up|down|retention|logs [--tls [--host H]] [--samples]");
   if (argv.includes("--ops")) {
     // B11: the real alert channel, off-site store and heartbeat, from the .env allowlist only.
     delete env.ALERT_CHANNEL;
@@ -287,8 +302,11 @@ export async function livecheck(argv, port, tools) {
     return;
   }
   await assertPortsFree(compose, stack, env);
+  const samples = argv.includes("--samples");
+  if (samples) buildSamples();
   compose(stack, env, ["up", "--build", "-d"]);
   compose(stack, env, ["run", "--rm", "seed"]);
+  if (samples) compose(stack, env, ["run", "--rm", "samples"]);
   console.log(`livecheck: ${appOrigin(stack, env)}`);
   console.log(`livecheck: FINANCE ${stack.admin.email} / ${stack.admin.password} (placeholder)`);
   console.log("livecheck: stop with `npm run smoke -- --livecheck down`");

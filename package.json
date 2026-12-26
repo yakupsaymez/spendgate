@@ -19,6 +19,7 @@
     "test:e2e": "node scripts/check-skips.mjs --reset playwright && playwright test && node scripts/check-skips.mjs --playwright",
     "build": "vite build",
     "build:server": "vite build --config vite.server.config.ts",
+    "build:samples": "vite build --config vite.samples.config.ts",
     "start": "node dist-server/server.mjs",
     "dev:server": "tsx watch src/server/index.ts",
     "dev:client": "vite",
