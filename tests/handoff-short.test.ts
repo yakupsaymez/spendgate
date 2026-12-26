@@ -1,5 +1,13 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -75,14 +83,23 @@ function repo(files: Record<string, string> = {}, notes: Notes = {}) {
   return root;
 }
 
-function handoff(root: string, ...args: string[]) {
-  const res = spawnSync(process.execPath, [SCRIPT, ...args, "--print", "--offline"], {
+function run(root: string, args: string[], env: Record<string, string> = {}) {
+  const res = spawnSync(process.execPath, [SCRIPT, ...args, "--print"], {
     cwd: root,
     encoding: "utf8",
-    env: { ...cleanEnv(), HOME: root },
+    env: { ...cleanEnv(), HOME: root, ...env },
   });
   expect(res.status, res.stderr).toBe(0);
   return res.stdout;
+}
+const handoff = (root: string, ...args: string[]) => run(root, [...args, "--offline"]);
+
+/** Without --offline, against a fake `gh` whose shell body is `script`. */
+function online(script: string) {
+  const bin = mkdtempSync(join(tmpdir(), "sg-gh-"));
+  roots.push(bin);
+  writeFileSync(join(bin, "gh"), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  return run(repo(), ["9"], { PATH: `${bin}:${process.env.PATH}` });
 }
 
 describe("short slice package (ADR-0027 §2)", () => {
@@ -100,6 +117,7 @@ describe("short slice package (ADR-0027 §2)", () => {
       "docs/PROCESS.md",
       "docs/PRODUCT.md",
       "docs/MILESTONES.md",
+      "docs/ELESTIRMEN.md",
       "npm run handoff -- 9 --full",
     ]) {
       expect(out, part).toContain(part);
@@ -113,14 +131,23 @@ describe("short slice package (ADR-0027 §2)", () => {
     expect(clean).toContain("- Keşif: henüz yok (docs/discovery/slice-9.md)");
   });
 
-  it("prints every Durum line next to the path of a directly cited ADR, and only of those", () => {
+  it("prints every Durum line of the ADRs that the slice and the shared section cite, and only of those", () => {
     const out = handoff(repo(), "9");
     expect(out).toContain(
       "- docs/adr/0001-first.md | Durum: Accepted ; Kısmen değiştirildi (ADR-0002 §1)\n",
     );
-    for (const other of ["0002-second", "0003-third", "0004-fourth"]) {
-      expect(out, other).not.toContain(other);
-    }
+    expect(out).toContain("- docs/adr/0004-fourth.md | Durum: Accepted\n");
+    for (const other of ["0002-second", "0003-third"]) expect(out, other).not.toContain(other);
+  });
+
+  it("gives the number of open issues and the command that lists them in one line", () => {
+    const list = "Liste: gh issue list --limit 100\n";
+    const count = "issue list --state open --limit 1000 --json number --jq length";
+    expect(online(`[ "$*" = "${count}" ] && echo 37; exit 0`)).toContain(
+      `\nAçık issue: 37. ${list}`,
+    );
+    expect(online("exit 1")).toContain(`\nAçık issue sayısı görülemedi. ${list}`);
+    expect(handoff(repo(), "9")).toContain(`\nAçık issue sayısı görülemedi (--offline). ${list}`);
   });
 
   it("ends with the full text of the newest note, chosen by its time and not by its name", () => {
@@ -169,9 +196,12 @@ describe("short slice package (ADR-0027 §2)", () => {
       "x";
     const prs = "1\ttitle\tbranch\n".repeat(30);
     for (const id of ids) {
-      const { text } = shortPackage({ root: process.cwd(), id, sh, prs });
+      const { text } = shortPackage({ root: process.cwd(), id, sh, prs, issues: "x" });
       expect(text, id).toContain(`## Dilim ${id} — `);
+      expect(text, id).toContain("- docs/adr/0023-product-rename-savak.md | Durum: ");
       expect(lineCount(text), id).toBeLessThanOrEqual(LIMIT);
+      const named = [...text.matchAll(/docs\/[A-Z]+\.md/g)].map((m) => m[0]);
+      expect(named.filter((path) => !existsSync(path))).toEqual([]);
     }
   });
 });

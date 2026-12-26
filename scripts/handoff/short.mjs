@@ -53,7 +53,7 @@ function sliceLines(root, id) {
   const section = sliceSection(roadmap, id);
   if (section) {
     const shared = sections(roadmap).find((s) => s.startsWith(SHARED));
-    return { section, lines: [section.trimEnd(), "", ...(shared ? [shared.trimEnd(), ""] : [])] };
+    return [section.trimEnd(), "", ...(shared ? [shared.trimEnd(), ""] : [])];
   }
   const dir = join(root, "docs/archive");
   const archive = (existsSync(dir) ? readdirSync(dir) : [])
@@ -62,7 +62,7 @@ function sliceLines(root, id) {
   const where = archive
     ? `Dilim ${id} arşivdedir: docs/archive/${archive}`
     : `docs/ROADMAP.md içinde "## Dilim ${id}" bölümü yok.`;
-  return { section: "", lines: [`## Dilim ${id}`, "", where, ""] };
+  return [`## Dilim ${id}`, "", where, ""];
 }
 
 /** The newest var/reports/<id>/devir*.md in full, with a warning when a commit came after it. */
@@ -87,10 +87,10 @@ function noteLines(root, id, sh) {
 }
 
 /** `text` is the counted part, `note` the handoff note printed after it. */
-export function shortPackage({ root, id, sh, prs }) {
-  const { section, lines } = sliceLines(root, id);
+export function shortPackage({ root, id, sh, prs, issues }) {
+  const lines = sliceLines(root, id);
   const discovery = `docs/discovery/slice-${id.toLowerCase()}.md`;
-  const cited = new Set(cites(section));
+  const cited = new Set(cites(lines.join("\n")));
   const adrs = adrFiles(root)
     .filter((f) => cited.has(f.slice(0, 4)))
     .map((f) => {
@@ -107,13 +107,16 @@ export function shortPackage({ root, id, sh, prs }) {
     "## Açık PR'lar",
     ...cut(prs, MAX_PRS),
     "",
+    issues,
+    "",
     ...lines,
     "## Yollar",
     "- Kurallar: CLAUDE.md; komut ve mekanizma ayrıntısı: docs/PROCESS.md",
     "- Şartname: docs/PRODUCT.md; tasarım: docs/DESIGN.md; dilim tablosu: docs/MILESTONES.md",
     `- Keşif: ${existsSync(join(root, discovery)) ? discovery : `henüz yok (${discovery})`}`,
+    "- Eleştirmenin usulü (kural kaynağı değildir): docs/ELESTIRMEN.md",
     "",
-    "## Bölümün andığı ADR'ler",
+    "## Dilimin ve ortak bölümün andığı ADR'ler",
     ...(adrs.length > 0 ? adrs : ["Yok."]),
   ];
   return { text: `${text.join("\n")}\n`, note: `${noteLines(root, id, sh).join("\n")}\n` };

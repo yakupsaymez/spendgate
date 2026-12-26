@@ -43,6 +43,14 @@ const ghList = (ghArgs, what, none) => {
 };
 const prs = () => ghList(["pr", "list", "--state", "open"], "PR listesi", "Açık PR yok.");
 
+/** The short package gives only the number of open issues and where to look. */
+function issueLine() {
+  const open = ["issue", "list", "--state", "open", "--limit", "1000"];
+  const count = gh([...open, "--json", "number", "--jq", "length"]);
+  const state = count === null ? unseen("Açık issue sayısı") : `Açık issue: ${count}.`;
+  return `${state} Liste: gh issue list --limit 100`;
+}
+
 function requiredChecks() {
   const ids = gh(["api", "repos/{owner}/{repo}/rulesets", "--jq", ".[].id"]);
   if (ids === null) return [unseen("Ruleset zorunlu denetimleri")];
@@ -181,7 +189,8 @@ const fullLines = () => [
 ];
 
 function shortText() {
-  const { text, note } = shortPackage({ root: ROOT, id: sliceId, sh, prs: prs() });
+  const github = { prs: prs(), issues: issueLine() };
+  const { text, note } = shortPackage({ root: ROOT, id: sliceId, sh, ...github });
   return `${text}\n${note}`;
 }
 
