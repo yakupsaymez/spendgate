@@ -10,6 +10,7 @@ import { maskTaxIdOrNull } from "../domain/tax-id";
 import { listEnvelopes } from "./budget-store";
 import { closings, onDesk } from "./desk-closing";
 import { deliveryFailures, resendTargets } from "./desk-delivery";
+import { registeredDocuments } from "./desk-registered";
 import { amountsOf, lineFieldsOf } from "./document-read";
 
 type DocRow = typeof documents.$inferSelect;
@@ -132,11 +133,12 @@ export async function listDesk(db: Db, now: Date): Promise<DeskRow[]> {
   const docs = rows.map((r) => r.d);
   const ids = docs.map((d) => d.id);
   const reserved = docs.filter((d) => d.status === "RESERVED").map((d) => d.id);
-  const [failures, lines, due, holders, envelopes, targets, closed] = await Promise.all([
+  const [failed, lines, due, holders, registered, envelopes, targets, closed] = await Promise.all([
     deliveryFailures(db),
     linesByDocument(db, ids),
     deadlines(db, ids),
     duplicateHolders(db, docs),
+    registeredDocuments(db, docs),
     listEnvelopes(db),
     resendTargets(db, reserved),
     closings(db, docs),
@@ -153,10 +155,14 @@ export async function listDesk(db: Db, now: Date): Promise<DeskRow[]> {
       quarantineReason: d.quarantineReason,
       manuallyCorrected: d.manuallyCorrected,
       createdAt: d.createdAt,
+      source: d.source,
       invoiceNo: d.invoiceNo,
       supplierTaxId: maskTaxIdOrNull(d.supplierTaxId),
+      supplierName: d.supplierName,
+      einvoiceProfile: d.einvoiceProfile,
       invoiceDate: d.invoiceDate,
       period,
+      currency: d.currency,
       departmentId: d.departmentId,
       departmentName,
       departmentArchived: departmentArchivedAt !== null,
@@ -166,11 +172,12 @@ export async function listDesk(db: Db, now: Date): Promise<DeskRow[]> {
       closing: closed.get(d.id) ?? null,
       ...gateOf(d, lines.get(d.id) ?? []),
       duplicateOf: holders.get(d.id) ?? null,
+      registeredDocument: registered.get(d.id) ?? null,
       precheck:
         precheckApplies(d.status) && d.netMinor !== null
           ? precheck(balance, d.netMinor, balance?.closedAt != null)
           : null,
-      deliveryFailures: failures.get(d.id) ?? [],
+      deliveryFailures: failed.get(d.id) ?? [],
       resendTargets: targets.get(d.id) ?? [],
     });
   });

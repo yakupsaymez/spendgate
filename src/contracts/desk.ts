@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { ROLES } from "./auth";
 import { APPROVER_ROLES } from "./budget";
-import { DOCUMENT_STATUSES, type DocumentStatus, QUARANTINE_REASONS } from "./documents";
+import {
+  DOCUMENT_SOURCES,
+  DOCUMENT_STATUSES,
+  type DocumentStatus,
+  QUARANTINE_REASONS,
+} from "./documents";
 
 /**
  * ADR-0026 §1: open work or closed. Every status must choose a side here (a new one breaks the
@@ -89,11 +94,15 @@ export type DeliveryFailure = z.output<typeof deliveryFailureSchema>;
 /**
  * ADR-0011 §3: who a resend for `role` would reach (the department's current address), and
  * whether it can be made (a usable link exists and the department still has that address).
+ * AC26.6: how often the role's link was sent again on this reservation (the first one does not
+ * count), and whether it has a link at all: a backup added after SUBMIT has none.
  */
 const resendTargetSchema = z.object({
   role: z.enum(APPROVER_ROLES),
   recipient: z.string(),
   usable: z.boolean(),
+  resendCount: z.int().nonnegative(),
+  hasLink: z.boolean(),
 });
 export type ResendTarget = z.output<typeof resendTargetSchema>;
 
@@ -117,7 +126,17 @@ const closingSchema = z.object({
   decidedByRole: z.enum(APPROVER_ROLES).nullable(),
   reversalReason: z.string().nullable(),
 });
-export type Closing = z.input<typeof closingSchema>;
+
+/** D1, AC16.1, AC9.3: tax id + invoice number, the e-Fatura's ETTN, or the file itself. */
+export const DUPLICATE_KEYS = ["D1", "ETTN", "FILE"] as const;
+/** AC26.2 / ADR-0026 §3: the document registered under the key a duplicate collided on. */
+const registeredDocumentSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(DOCUMENT_STATUSES),
+  invoiceDate: z.string().nullable(),
+  key: z.enum(DUPLICATE_KEYS),
+});
+export type RegisteredDocument = z.output<typeof registeredDocumentSchema>;
 
 /** One row of the operator desk: everything the list shows without opening the document. */
 export const deskRowSchema = z.object({
@@ -127,10 +146,16 @@ export const deskRowSchema = z.object({
   quarantineReason: z.enum(QUARANTINE_REASONS).nullable(),
   manuallyCorrected: z.boolean(),
   createdAt: instant,
+  source: z.enum(DOCUMENT_SOURCES),
   invoiceNo: z.string().nullable(),
   supplierTaxId: listTaxIdSchema,
+  /** AC26.2: read from an e-Fatura only; null when none was stored. */
+  supplierName: z.string().nullable(),
+  einvoiceProfile: z.string().nullable(),
   invoiceDate: z.string().nullable(),
   period: z.string().nullable(),
+  /** As read: a quarantined document may carry a currency other than TRY (AC1.7). */
+  currency: z.string().nullable(),
   departmentId: z.uuid(),
   departmentName: z.string(),
   /** AC8.4: the document stays readable; new money into the department is refused. */
@@ -144,6 +169,7 @@ export const deskRowSchema = z.object({
   failingCount: z.int().nonnegative(),
   checkCount: z.int().nonnegative(),
   duplicateOf: z.object({ id: z.uuid(), invoiceDate: z.string().nullable() }).nullable(),
+  registeredDocument: registeredDocumentSchema.nullable(),
   precheck: precheckSchema.nullable(),
   /** Empty unless the document is RESERVED and an approval email could not be delivered. */
   deliveryFailures: z.array(deliveryFailureSchema),

@@ -1,9 +1,11 @@
 // Slice 26: the fields and the window of GET /desk that the Savak pages read (AC26.1, AC26.3,
 // ADR-0024 §4, ADR-0026). Closing times come from the reservation, the ledger or the audit trail.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CLOSED_STATUSES, DESK_LIMIT, type DeskRow, deskRowSchema } from "../src/contracts/desk";
-import type { DocumentStatus } from "../src/contracts/documents";
+import type { DocumentFields, DocumentStatus } from "../src/contracts/documents";
 import {
   auditEvents,
   budgetEnvelopes,
@@ -13,8 +15,10 @@ import {
 } from "../src/db/schema";
 import { expireDueReservations } from "../src/server/sla-store";
 import { approvers, BACKUP_EMAIL } from "./approvers";
-import { netInvoice } from "./fixtures";
-import { output, setupDocumentsSuite } from "./harness";
+import { netInvoice, twoLineInvoice } from "./fixtures";
+import { EINVOICE_FIXTURES } from "./fixtures/einvoice/synthetic";
+import { asFile, demoPdf } from "./fixtures/files";
+import { type DocBody, output, setupDocumentsSuite } from "./harness";
 
 const s = setupDocumentsSuite();
 const { h } = s;
@@ -34,17 +38,18 @@ async function rowOf(id: string): Promise<DeskRow> {
   return row;
 }
 
+type Raw = typeof documents.$inferInsert;
 let seq = 0;
 /** A complete document row of any status, written past the routes (no event, no reservation). */
-const rawDocument = (status: DocumentStatus, createdAt: Date, label: string) => {
+const rawDocument = (status: DocumentStatus, createdAt: Date, label: string): Raw => {
   seq += 1;
   return {
     status,
-    quarantineReason: status === "QUARANTINED" ? ("ARITHMETIC_MISMATCH" as const) : null,
+    quarantineReason: status === "QUARANTINED" ? "ARITHMETIC_MISMATCH" : null,
     departmentId: h.departmentId,
     uploadedBy: h.operatorId,
     fileName: `${label}-${seq}.pdf`,
-    source: "LLM" as const,
+    source: "LLM",
     supplierTaxId: "1234567890",
     invoiceNo: `RAW${seq}`,
     invoiceNoNormalized: `RAW${seq}`,
@@ -59,7 +64,7 @@ const rawDocument = (status: DocumentStatus, createdAt: Date, label: string) => 
     createdAt,
   };
 };
-const insertRaw = async (values: ReturnType<typeof rawDocument>[]) =>
+const insertRaw = async (values: Raw[]) =>
   (await h.conn.db.insert(documents).values(values).returning({ id: documents.id })).map(
     (r) => r.id,
   );
@@ -130,6 +135,17 @@ afterAll(() => a.setBackup(null));
 
 describe("AC26.1 a closed document says when and how it closed", () => {
   const soon = () => new Date(Date.now() + 60_000);
+  const closing = (
+    closed: Date | null,
+    decided: Date | null,
+    decidedByRole: string | null = null,
+    reversalReason: string | null = null,
+  ) => ({
+    closedAt: closed?.toISOString() ?? null,
+    decidedAt: decided?.toISOString() ?? null,
+    decidedByRole,
+    reversalReason,
+  });
 
   it("APPROVED: closing and decision time are the decision, with the deciding role", async () => {
     const r = await a.reserved(2071);
@@ -138,12 +154,7 @@ describe("AC26.1 a closed document says when and how it closed", () => {
     s.setNow(at);
     await a.approval().approve.$post({ param: { token: r.tokens.PRIMARY as string } });
     s.setNow(null);
-    expect((await rowOf(r.id)).closing).toEqual({
-      closedAt: at.toISOString(),
-      decidedAt: at.toISOString(),
-      decidedByRole: "PRIMARY",
-      reversalReason: null,
-    });
+    expect((await rowOf(r.id)).closing).toEqual(closing(at, at, "PRIMARY"));
   });
 
   it("REJECTED by the backup names the backup", async () => {
@@ -152,12 +163,7 @@ describe("AC26.1 a closed document says when and how it closed", () => {
     s.setNow(at);
     await a.approval().reject.$post({ param: { token: r.tokens.BACKUP as string } });
     s.setNow(null);
-    expect((await rowOf(r.id)).closing).toEqual({
-      closedAt: at.toISOString(),
-      decidedAt: at.toISOString(),
-      decidedByRole: "BACKUP",
-      reversalReason: null,
-    });
+    expect((await rowOf(r.id)).closing).toEqual(closing(at, at, "BACKUP"));
   });
 
   it("REVERSED closes at the reversal; the decision time stays the approval's", async () => {
@@ -171,14 +177,9 @@ describe("AC26.1 a closed document says when and how it closed", () => {
       .select()
       .from(ledgerEntries)
       .where(and(eq(ledgerEntries.documentId, r.id), eq(ledgerEntries.kind, "REVERSAL")));
-    const { closing } = await rowOf(r.id);
-    expect(closing).toEqual({
-      closedAt: reversal?.createdAt.toISOString(),
-      decidedAt: at.toISOString(),
-      decidedByRole: "PRIMARY",
-      reversalReason: "Yanlış dönem",
-    });
-    expect(closing?.closedAt).not.toBe(closing?.decidedAt);
+    const reversedOn = reversal?.createdAt as Date;
+    expect(reversedOn).not.toEqual(at);
+    expect((await rowOf(r.id)).closing).toEqual(closing(reversedOn, at, "PRIMARY", "Yanlış dönem"));
   });
 
   it("DISCARDED closes at the discard and has no decision, even after an expired submission", async () => {
@@ -196,12 +197,7 @@ describe("AC26.1 a closed document says when and how it closed", () => {
       .select()
       .from(auditEvents)
       .where(and(eq(auditEvents.documentId, doc.id), eq(auditEvents.event, "DISCARDED")));
-    expect((await rowOf(doc.id)).closing).toEqual({
-      closedAt: event?.createdAt.toISOString(),
-      decidedAt: null,
-      decidedByRole: null,
-      reversalReason: null,
-    });
+    expect((await rowOf(doc.id)).closing).toEqual(closing(event?.createdAt as Date, null));
   });
 
   it("an old decision without a role reads as null; a closing with no source keeps the desk up", async () => {
@@ -210,19 +206,95 @@ describe("AC26.1 a closed document says when and how it closed", () => {
     await h.conn.db
       .insert(auditEvents)
       .values({ documentId: old, event: "APPROVED", after: { status: "POSTED" } });
-    expect((await rowOf(old)).closing).toEqual({
-      closedAt: at.toISOString(),
-      decidedAt: at.toISOString(),
-      decidedByRole: null,
-      reversalReason: null,
-    });
+    expect((await rowOf(old)).closing).toEqual(closing(at, at));
     const [bare] = await insertRaw([rawDocument("DISCARDED", new Date(), "no-source")]);
-    expect((await rowOf(bare as string)).closing).toEqual({
-      closedAt: null,
-      decidedAt: null,
-      decidedByRole: null,
-      reversalReason: null,
+    expect((await rowOf(bare as string)).closing).toEqual(closing(null, null));
+  });
+});
+
+describe("AC26.2 e-Fatura facts and the registered document of a duplicate (ADR-0026 §3)", () => {
+  const xmlFile = (name: string) =>
+    new File([readFileSync(join(EINVOICE_FIXTURES, name), "utf8")], name);
+  async function uploaded(file: File, script?: ReturnType<typeof output>) {
+    const res = await s.uploadFile(file, script);
+    expect(res.status).toBe(201);
+    return (await res.json()) as unknown as DocBody;
+  }
+
+  it("a commercial e-Fatura carries its supplier name and profile; a PDF has neither", async () => {
+    const xml = await uploaded(xmlFile("ticari-satis-iskonto.xml"));
+    expect(await rowOf(xml.id)).toMatchObject({
+      supplierName: "AAA Anonim Şirketi",
+      einvoiceProfile: "TICARIFATURA",
+      source: "EINVOICE_XML",
+      currency: "TRY",
+      registeredDocument: null,
     });
+    const pdf = await s.uploadOk(output(netInvoice(100, "2076-01-15")));
+    expect(await rowOf(pdf.id)).toMatchObject({
+      supplierName: null,
+      einvoiceProfile: null,
+      source: "LLM",
+      currency: "TRY",
+    });
+  });
+
+  it("D1: the live holder comes first, else the last closed one that ever held the key", async () => {
+    const raw = netInvoice(100, "2076-02-15");
+    const first = await s.uploadOk(output(raw));
+    const conflict = await s.uploadOk(output(raw));
+    const other = await s.uploadOk(output(raw));
+    const registered = async () => (await rowOf(conflict.id)).registeredDocument;
+    const d1 = { invoiceDate: "2076-02-15", key: "D1" };
+    const as = (id: string, status: string) => ({ id, status, ...d1 });
+    expect(await registered()).toEqual(as(first.id, "EXTRACTED"));
+
+    await s.discard(first.id);
+    expect(await registered()).toEqual(as(first.id, "DISCARDED"));
+    // Closed later, but it never passed the gate, so it was never registered under the key.
+    await s.discard(other.id);
+    expect(await registered()).toEqual(as(first.id, "DISCARDED"));
+    expect((await rowOf(conflict.id)).duplicateOf).toBeNull();
+
+    const second = await s.uploadOk(output(raw));
+    expect(await registered()).toEqual(as(second.id, "EXTRACTED"));
+    await s.discard(second.id);
+    expect(await registered()).toEqual(as(second.id, "DISCARDED"));
+  });
+
+  it("ETTN and FILE conflicts name the document that holds that key", async () => {
+    const holder = await uploaded(xmlFile("temel-satis.xml"));
+    const twin = await uploaded(xmlFile("temel-satis-ettn-ikiz.xml"));
+    expect(await rowOf(twin.id)).toMatchObject({
+      duplicateOf: null,
+      registeredDocument: { id: holder.id, status: "EXTRACTED", key: "ETTN" },
+    });
+
+    const file = asFile(demoPdf("file-twin"), "file-twin.pdf");
+    const broken = await uploaded(file, output(twoLineInvoice(5_002)));
+    const live = await uploaded(file, output(twoLineInvoice()));
+    const fields = broken.fields as DocumentFields;
+    const lines = fields.lines.map((l, i) => (i === 1 ? { ...l, vatMinor: 5_000 } : l));
+    expect((await s.correct(broken.id, { ...fields, lines })).status).toBe(200);
+    expect((await rowOf(broken.id)).registeredDocument).toMatchObject({ id: live.id, key: "FILE" });
+  });
+
+  it("the audited key decides: no other key is tried; an old event without one means D1", async () => {
+    const holder = rawDocument("EXTRACTED", OLD, "holder");
+    const conflict: Raw = {
+      ...holder,
+      status: "QUARANTINED",
+      quarantineReason: "DUPLICATE_CONFLICT",
+    };
+    const [held, named, old] = await insertRaw([holder, conflict, conflict]);
+    const event = { event: "QUARANTINED" as const };
+    await h.conn.db.insert(auditEvents).values([
+      { ...event, documentId: named as string, after: { duplicateKey: "FILE" } },
+      { ...event, documentId: old as string, after: { status: "QUARANTINED" } },
+    ]);
+    expect((await rowOf(named as string)).registeredDocument).toBeNull();
+    expect((await rowOf(named as string)).duplicateOf?.id).toBe(held);
+    expect((await rowOf(old as string)).registeredDocument).toMatchObject({ id: held, key: "D1" });
   });
 });
 

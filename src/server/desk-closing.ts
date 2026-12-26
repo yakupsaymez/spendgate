@@ -1,11 +1,18 @@
 import { and, desc, eq, gte, inArray, notInArray, or, type SQL, sql } from "drizzle-orm";
-import { APPROVER_ROLES } from "../contracts/budget";
-import { CLOSED_STATUSES, type Closing, DESK_LIMIT } from "../contracts/desk";
+import { APPROVER_ROLES, type ApproverRole } from "../contracts/budget";
+import { CLOSED_STATUSES, DESK_LIMIT } from "../contracts/desk";
 import type { DocumentStatus } from "../contracts/documents";
 import type { Db } from "../db/client";
 import { auditEvents, documents, ledgerEntries, reservations } from "../db/schema";
 
 const DECISIONS = ["APPROVED", "REJECTED"] as const;
+
+type Closing = {
+  closedAt: Date | null;
+  decidedAt: Date | null;
+  decidedByRole: ApproverRole | null;
+  reversalReason: string | null;
+};
 
 /**
  * ADR-0024 §4, ADR-0026 §2: the current Europe/Istanbul month, or the current week (from Monday)
@@ -103,7 +110,7 @@ export async function closings(
   const decidedAt = new Map(decisions.map((r) => [r.documentId, r.at]));
   const reversal = new Map(reversals.map((r) => [r.documentId, r]));
   const discardedAt = new Map<string, Date>();
-  const role = new Map<string, Closing["decidedByRole"]>();
+  const role = new Map<string, ApproverRole | null>();
   for (const e of events) {
     if (e.event === "DISCARDED") discardedAt.set(e.documentId, e.at);
     else role.set(e.documentId, roleOf(e.after));

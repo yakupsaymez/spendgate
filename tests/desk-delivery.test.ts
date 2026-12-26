@@ -6,6 +6,7 @@ import { documents, outboxMessages } from "../src/db/schema";
 import { OUTBOX_MAX_ATTEMPTS, OUTBOX_TOKEN_INACTIVE } from "../src/domain/outbox";
 import type { EmailSenderPort } from "../src/server/email";
 import { deliverOutbox } from "../src/server/outbox-store";
+import { expireDueReservations } from "../src/server/sla-store";
 import { approvers, BACKUP_EMAIL, PRIMARY_EMAIL } from "./approvers";
 import { setupDocumentsSuite, TEST_ORIGIN } from "./harness";
 
@@ -114,21 +115,54 @@ describe("AC18.1 an undelivered approval email shows on the desk", () => {
 
   it("ADR-0011 §3 resend targets: current addresses; a removed backup stays listed but unusable", async () => {
     const r = await a.reserved(2018);
+    const link = { usable: true, hasLink: true, resendCount: 0 };
     expect((await rowOf(r.id))?.resendTargets).toEqual([
-      { role: "PRIMARY", recipient: PRIMARY_EMAIL, usable: true },
-      { role: "BACKUP", recipient: BACKUP_EMAIL, usable: true },
+      { role: "PRIMARY", recipient: PRIMARY_EMAIL, ...link },
+      { role: "BACKUP", recipient: BACKUP_EMAIL, ...link },
     ]);
     await a.setBackup(null);
     try {
       expect((await rowOf(r.id))?.resendTargets).toEqual([
-        { role: "PRIMARY", recipient: PRIMARY_EMAIL, usable: true },
-        { role: "BACKUP", recipient: BACKUP_EMAIL, usable: false },
+        { role: "PRIMARY", recipient: PRIMARY_EMAIL, ...link },
+        { role: "BACKUP", recipient: BACKUP_EMAIL, ...link, usable: false },
       ]);
     } finally {
       await a.setBackup(BACKUP_EMAIL);
     }
     await a.approval().approve.$post({ param: { token: r.tokens.PRIMARY as string } });
     expect((await rowOf(r.id))?.resendTargets).toEqual([]);
+  });
+
+  it("AC26.6 counts resends per role on the active reservation; a backup added later has no link", async () => {
+    const counts = async (id: string) =>
+      (await rowOf(id))?.resendTargets.map((t) => [t.role, t.resendCount, t.hasLink]);
+    s.setNow(new Date("2020-01-01T09:00:00Z"));
+    const r = await a.reserved(2019);
+    await a.resendOk(r.id, "PRIMARY");
+    await a.resendOk(r.id, "PRIMARY");
+    await a.resendOk(r.id, "BACKUP");
+    s.setNow(null);
+    expect(await counts(r.id)).toEqual([
+      ["PRIMARY", 2, true],
+      ["BACKUP", 1, true],
+    ]);
+
+    // Submitted again: a new reservation starts its own count (ADR-0011 §6).
+    await expireDueReservations(h.conn.db, new Date());
+    await a.setBackup(null);
+    try {
+      await s.submitOk(r.id);
+    } finally {
+      await a.setBackup(BACKUP_EMAIL);
+    }
+    expect(await counts(r.id)).toEqual([
+      ["PRIMARY", 0, true],
+      ["BACKUP", 0, false],
+    ]);
+    expect((await rowOf(r.id))?.resendTargets[1]).toMatchObject({
+      recipient: BACKUP_EMAIL,
+      usable: false,
+    });
   });
 
   it("not flagged: TOKEN_INACTIVE, a sent row, a decided document", async () => {
