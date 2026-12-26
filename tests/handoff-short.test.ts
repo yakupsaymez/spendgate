@@ -97,6 +97,7 @@ describe("short slice package (ADR-0027 §2)", () => {
       "## Savak dilimlerinde ortak (25–46)\n\nShared rule, ADR-0004.",
       "- Keşif: docs/discovery/slice-9.md",
       "CLAUDE.md",
+      "docs/PROCESS.md",
       "docs/PRODUCT.md",
       "docs/MILESTONES.md",
       "npm run handoff -- 9 --full",

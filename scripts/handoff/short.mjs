@@ -109,7 +109,7 @@ export function shortPackage({ root, id, sh, prs }) {
     "",
     ...lines,
     "## Yollar",
-    "- Kurallar: CLAUDE.md",
+    "- Kurallar: CLAUDE.md; komut ve mekanizma ayrıntısı: docs/PROCESS.md",
     "- Şartname: docs/PRODUCT.md; tasarım: docs/DESIGN.md; dilim tablosu: docs/MILESTONES.md",
     `- Keşif: ${existsSync(join(root, discovery)) ? discovery : `henüz yok (${discovery})`}`,
     "",
