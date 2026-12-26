@@ -8,8 +8,8 @@ import { deliveryErrorClass, isDeadLetter } from "../domain/outbox";
 /**
  * AC18.1 / ADR-0011 §1: undelivered approval emails of RESERVED documents, per document. Only a
  * still-usable link counts: once the token is used up (decided, replaced, expired reservation)
- * its failed email no longer matters. Not bound to the desk's 200-row window, so an old document
- * submitted late is never hidden.
+ * its failed email no longer matters. RESERVED documents are open work and never cut from the
+ * desk (ADR-0024 §4), so an old document submitted late is never hidden.
  */
 export async function deliveryFailures(db: Db): Promise<Map<string, DeliveryFailure[]>> {
   const rows = await db
@@ -68,11 +68,13 @@ export async function resendTargets(db: Db, ids: string[]): Promise<Map<string, 
     .innerJoin(departments, eq(departments.id, documents.departmentId))
     .where(and(inArray(documents.id, ids), eq(documents.status, "RESERVED")));
   if (docs.length === 0) return map;
-  const live = await db
+  // Every link of the active reservation: a resend uses up the old one, so used ones are the count.
+  const issued = await db
     .select({
       documentId: reservations.documentId,
       role: approvalTokens.approverRole,
       sentTo: approvalTokens.approverEmail,
+      consumedAt: approvalTokens.consumedAt,
     })
     .from(approvalTokens)
     .innerJoin(reservations, eq(reservations.id, approvalTokens.reservationId))
@@ -83,19 +85,22 @@ export async function resendTargets(db: Db, ids: string[]): Promise<Map<string, 
           docs.map((d) => d.id),
         ),
         isNull(reservations.releasedAt),
-        isNull(approvalTokens.consumedAt),
       ),
     );
   for (const d of docs) {
     const targets: ResendTarget[] = [];
     for (const role of APPROVER_ROLES) {
       const current = role === "PRIMARY" ? d.approverEmail : d.backupApproverEmail;
-      const token = live.find((l) => l.documentId === d.id && l.role === role);
+      const mine = issued.filter((l) => l.documentId === d.id && l.role === role);
+      const token = mine.find((l) => l.consumedAt === null);
       if (!token && current === null) continue;
       targets.push({
         role,
         recipient: current ?? token?.sentTo ?? "",
         usable: token !== undefined && current !== null,
+        // ADR-0011 §6: the original link counts as one issue, not as a resend.
+        resendCount: Math.max(mine.length - 1, 0),
+        hasLink: token !== undefined,
       });
     }
     map.set(d.id, targets);

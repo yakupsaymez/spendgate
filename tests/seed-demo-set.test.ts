@@ -48,7 +48,7 @@ const counts = async () =>
 describe("rich demo set for live review (A7)", () => {
   it("covers every status, every quarantine reason and both budget stops, through the real routes", async () => {
     await runDemoSeed(conn.db, CREDS, NOW, blobs);
-    const rows = await listDesk(conn.db);
+    const rows = await listDesk(conn.db, NOW);
     expect(rows.length).toBeGreaterThanOrEqual(38);
     expect(new Set(rows.map((r) => r.status))).toEqual(
       new Set([

@@ -200,7 +200,13 @@ export async function submitDocument(
       actorId,
       event: "SUBMITTED",
       before: { status: doc.status },
-      after: { status: "RESERVED", period, amountMinor: doc.netMinor },
+      // AC26.5: the roles the links went to, never an address. Older events have no such key.
+      after: {
+        status: "RESERVED",
+        period,
+        amountMinor: doc.netMinor,
+        recipients: links.map((l) => l.role),
+      },
     });
     const primary = links.find((l) => l.role === "PRIMARY");
     if (!primary) throw new Error("submit issued no primary link");

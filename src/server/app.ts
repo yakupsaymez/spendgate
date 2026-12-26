@@ -99,7 +99,7 @@ export function createApp(
     })
     .route("/", documentRoutes(db, extractor, auth, { blobs, now }, { ...intake, trustStore }))
     .route("/", budgetRoutes(db, auth, now))
-    .route("/", readModelRoutes(db, auth))
+    .route("/", readModelRoutes(db, auth, now))
     .route("/", healthRoutes(db, blobs, health))
     .route("/admin", adminRoutes(db, auth));
 

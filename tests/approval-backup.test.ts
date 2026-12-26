@@ -2,7 +2,8 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { auditEvents, ledgerEntries, reservations } from "../src/db/schema";
 import { approvers, BACKUP_EMAIL, PRIMARY_EMAIL } from "./approvers";
-import { setupDocumentsSuite } from "./harness";
+import { netInvoice } from "./fixtures";
+import { output, setupDocumentsSuite } from "./harness";
 
 const s = setupDocumentsSuite();
 const { h } = s;
@@ -21,6 +22,47 @@ const decisionAudit = async (documentId: string) =>
   (await h.conn.db.select().from(auditEvents).where(eq(auditEvents.documentId, documentId))).find(
     (e) => e.event === "APPROVED" || e.event === "REJECTED",
   );
+
+describe("Slice 26 — who a document was sent to (AC26.4, AC26.5, ADR-0026 §4)", () => {
+  const submittedAfter = async (documentId: string) =>
+    (await s.detail(documentId)).audit.filter((e) => e.event === "SUBMITTED").map((e) => e.after);
+
+  it("AC26.4 each link's view names the role that link was sent to", async () => {
+    const r = await a.reserved(2080);
+    for (const role of ["PRIMARY", "BACKUP"] as const) {
+      const res = await a.approval().$get({ param: { token: r.tokens[role] as string } });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ approverRole: role });
+    }
+  });
+
+  it("AC26.5 SUBMITTED carries the recipients' roles, never an address", async () => {
+    const both = await a.reserved(2080);
+    await a.setBackup(null);
+    let single: typeof both;
+    try {
+      single = await a.reserved(2080);
+    } finally {
+      await a.setBackup(BACKUP_EMAIL);
+    }
+    const facts = { status: "RESERVED", amountMinor: 100_000 };
+    expect(await submittedAfter(both.id)).toEqual([
+      { ...facts, period: both.period, recipients: ["PRIMARY", "BACKUP"] },
+    ]);
+    expect(await submittedAfter(single.id)).toEqual([
+      { ...facts, period: single.period, recipients: ["PRIMARY"] },
+    ]);
+  });
+
+  it("K26.4 a SUBMITTED event from before Slice 26 is answered as it was written", async () => {
+    const doc = await s.uploadOk(output(netInvoice(100_000, "2080-01-15")));
+    const old = { status: "RESERVED", period: "2080-01", amountMinor: 100_000 };
+    await h.conn.db
+      .insert(auditEvents)
+      .values({ documentId: doc.id, actorId: h.operatorId, event: "SUBMITTED", after: old });
+    expect(await submittedAfter(doc.id)).toEqual([old]);
+  });
+});
 
 describe("Slice 18 — backup approver: one reservation, two links (ADR-0008 §7)", () => {
   it("AC18.4 SUBMIT with a backup → one reservation, two tokens, two outbox rows, two links", async () => {

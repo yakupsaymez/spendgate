@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { count, eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { and, count, eq } from "drizzle-orm";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   approvalTokens,
   auditEvents,
@@ -200,5 +200,64 @@ describe("APPROVER view (Q1, Q2)", () => {
     expect(await head.text()).toBe("");
 
     expect(await snapshot()).toEqual(before);
+  });
+});
+
+describe("AC26.4 role, period and times for the approver (ADR-0026 §4)", () => {
+  const SUBMITTED = new Date("2026-12-01T09:00:00Z");
+  const DECIDED = new Date("2026-12-02T10:30:00Z");
+  afterEach(() => s.setNow(null));
+
+  /** A clean invoice of Operations, submitted without any correction. */
+  async function plainAndReserved() {
+    const doc = await s.uploadOk(output(twoLineInvoice()));
+    await s.setEnvelope(10_000_000, "2026-11");
+    return { id: doc.id, token: await s.submitOk(doc.id) };
+  }
+  const reservationOf = async (documentId: string) =>
+    (await h.conn.db.select().from(reservations).where(eq(reservations.documentId, documentId)))[0];
+
+  /** Neither department's id (old or new) nor any address reaches the link holder. */
+  function expectNothingInternal(raw: string) {
+    expect(raw).not.toContain(h.departmentId);
+    expect(raw).not.toContain(h.otherDepartmentId);
+    expect(raw).not.toContain("@");
+  }
+
+  it.each([
+    ["a plain document", "approve", "POSTED", plainAndReserved],
+    ["a plain document", "reject", "REJECTED", plainAndReserved],
+    ["a document moved to another department", "approve", "POSTED", movedAndReserved],
+    ["a document moved to another department", "reject", "REJECTED", movedAndReserved],
+  ] as const)("%s, %s → %s", async (_name, decision, status, reserve) => {
+    s.setNow(SUBMITTED);
+    const { id, token } = await reserve();
+    const [gate] = await h.conn.db
+      .select({ at: auditEvents.createdAt })
+      .from(auditEvents)
+      .where(and(eq(auditEvents.documentId, id), eq(auditEvents.event, "EXTRACTED")));
+
+    const opened = await s.approval().$get({ param: { token } });
+    expect(opened.status).toBe(200);
+    const view = await opened.text();
+    expect(JSON.parse(view)).toMatchObject({
+      approverRole: "PRIMARY",
+      period: "2026-11",
+      submittedAt: SUBMITTED.toISOString(),
+      gatePassedAt: gate?.at.toISOString(),
+    });
+    // The decision time belongs to the decision's own answer; an open link has none to show.
+    expect(JSON.parse(view)).not.toHaveProperty("decidedAt");
+    expectNothingInternal(view);
+
+    s.setNow(DECIDED);
+    const decided = await s.approval()[decision].$post({ param: { token } });
+    expect(decided.status).toBe(200);
+    const answer = await decided.text();
+    expect(JSON.parse(answer)).toEqual({ status, decidedAt: DECIDED.toISOString() });
+    // The same instant the database keeps, not a second reading of the clock.
+    const stored = (await reservationOf(id))?.releasedAt;
+    expect(JSON.parse(answer).decidedAt).toBe(stored?.toISOString());
+    expectNothingInternal(answer);
   });
 });

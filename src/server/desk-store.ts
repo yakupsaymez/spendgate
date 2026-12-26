@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { CURRENCY } from "../contracts/budget";
-import { DESK_LIMIT, type DeskRow, deskRowSchema } from "../contracts/desk";
+import { type DeskRow, deskRowSchema } from "../contracts/desk";
 import { LIVE_STATUSES } from "../contracts/documents";
 import type { Db } from "../db/client";
 import { approvalTokens, departments, documentLines, documents, reservations } from "../db/schema";
@@ -8,7 +8,9 @@ import { periodOf, precheck, precheckApplies } from "../domain/budget";
 import { arithmeticChecks } from "../domain/document";
 import { maskTaxIdOrNull } from "../domain/tax-id";
 import { listEnvelopes } from "./budget-store";
+import { closings, onDesk } from "./desk-closing";
 import { deliveryFailures, resendTargets } from "./desk-delivery";
+import { registeredDocuments } from "./desk-registered";
 import { amountsOf, lineFieldsOf } from "./document-read";
 
 type DocRow = typeof documents.$inferSelect;
@@ -24,11 +26,8 @@ const withDepartment = (db: Db) =>
     .from(documents)
     .innerJoin(departments, eq(departments.id, documents.departmentId));
 
-const recentDocuments = (db: Db) =>
-  withDepartment(db).orderBy(desc(documents.createdAt), desc(documents.id)).limit(DESK_LIMIT);
-
-const documentsById = (db: Db, ids: string[]) =>
-  withDepartment(db).where(inArray(documents.id, ids));
+const deskDocuments = (db: Db, now: Date) =>
+  withDepartment(db).where(onDesk(db, now)).orderBy(desc(documents.createdAt), desc(documents.id));
 
 async function linesByDocument(db: Db, ids: string[]) {
   const map = new Map<string, LineRow[]>();
@@ -125,32 +124,28 @@ function gateOf(d: DocRow, lines: LineRow[]) {
 }
 
 /**
- * The operator desk: newest documents with everything the list row says, plus every RESERVED
- * document with an undelivered approval email however old it is (AC18.1).
+ * The operator desk, newest first, with everything the list row says. Open work is never cut
+ * (ADR-0024 §4), so a RESERVED document with an undelivered approval email is always here
+ * however old it is (AC18.1). `now` picks the month and week of closed documents (`onDesk`).
  */
-export async function listDesk(db: Db): Promise<DeskRow[]> {
-  const failures = await deliveryFailures(db);
-  const recent = await recentDocuments(db);
-  const missing = [...failures.keys()].filter((id) => !recent.some((r) => r.d.id === id));
-  const older = missing.length === 0 ? [] : await documentsById(db, missing);
-  const docs = [...recent, ...older].sort(
-    (a, b) => b.d.createdAt.getTime() - a.d.createdAt.getTime() || (a.d.id < b.d.id ? 1 : -1),
-  );
-  const ids = docs.map((r) => r.d.id);
-  const reserved = docs.filter((r) => r.d.status === "RESERVED").map((r) => r.d.id);
-  const [lines, due, holders, envelopes, targets] = await Promise.all([
+export async function listDesk(db: Db, now: Date): Promise<DeskRow[]> {
+  const rows = await deskDocuments(db, now);
+  const docs = rows.map((r) => r.d);
+  const ids = docs.map((d) => d.id);
+  const reserved = docs.filter((d) => d.status === "RESERVED").map((d) => d.id);
+  const [failed, lines, due, holders, registered, envelopes, targets, closed] = await Promise.all([
+    deliveryFailures(db),
     linesByDocument(db, ids),
     deadlines(db, ids),
-    duplicateHolders(
-      db,
-      docs.map((r) => r.d),
-    ),
+    duplicateHolders(db, docs),
+    registeredDocuments(db, docs),
     listEnvelopes(db),
     resendTargets(db, reserved),
+    closings(db, docs),
   ]);
   const balances = new Map(envelopes.map((e) => [`${e.departmentId}|${e.period}`, e]));
 
-  return docs.map(({ d, departmentName, departmentArchivedAt }) => {
+  return rows.map(({ d, departmentName, departmentArchivedAt }) => {
     const period = d.invoiceDate === null ? null : periodOf(d.invoiceDate);
     const balance = period === null ? null : (balances.get(`${d.departmentId}|${period}`) ?? null);
     return deskRowSchema.parse({
@@ -160,23 +155,29 @@ export async function listDesk(db: Db): Promise<DeskRow[]> {
       quarantineReason: d.quarantineReason,
       manuallyCorrected: d.manuallyCorrected,
       createdAt: d.createdAt,
+      source: d.source,
       invoiceNo: d.invoiceNo,
       supplierTaxId: maskTaxIdOrNull(d.supplierTaxId),
+      supplierName: d.supplierName,
+      einvoiceProfile: d.einvoiceProfile,
       invoiceDate: d.invoiceDate,
       period,
+      currency: d.currency,
       departmentId: d.departmentId,
       departmentName,
       departmentArchived: departmentArchivedAt !== null,
       netMinor: d.netMinor,
       grossMinor: d.grossMinor,
       expiresAt: due.get(d.id) ?? null,
+      closing: closed.get(d.id) ?? null,
       ...gateOf(d, lines.get(d.id) ?? []),
       duplicateOf: holders.get(d.id) ?? null,
+      registeredDocument: registered.get(d.id) ?? null,
       precheck:
         precheckApplies(d.status) && d.netMinor !== null
           ? precheck(balance, d.netMinor, balance?.closedAt != null)
           : null,
-      deliveryFailures: failures.get(d.id) ?? [],
+      deliveryFailures: failed.get(d.id) ?? [],
       resendTargets: targets.get(d.id) ?? [],
     });
   });

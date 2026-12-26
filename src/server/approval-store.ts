@@ -4,6 +4,7 @@ import type { Db } from "../db/client";
 import {
   approvalTokens,
   auditEvents,
+  budgetEnvelopes,
   departments,
   documents,
   ledgerEntries,
@@ -22,9 +23,11 @@ export async function findToken(db: Db, rawToken: string) {
   const [row] = await db
     .select({
       tokenId: approvalTokens.id,
+      approverRole: approvalTokens.approverRole,
       consumedAt: approvalTokens.consumedAt,
       expiresAt: approvalTokens.expiresAt,
       reservationId: reservations.id,
+      submittedAt: reservations.submittedAt,
       releasedAt: reservations.releasedAt,
       envelopeId: reservations.envelopeId,
       documentId: reservations.documentId,
@@ -47,9 +50,17 @@ export async function readApproval(db: Db, rawToken: string, now: Date) {
       d: documents,
       departmentName: departments.name,
       departmentArchivedAt: departments.archivedAt,
+      period: budgetEnvelopes.period,
+      gatePassedAt: auditEvents.createdAt,
     })
     .from(documents)
     .innerJoin(departments, eq(departments.id, documents.departmentId))
+    .innerJoin(budgetEnvelopes, eq(budgetEnvelopes.id, t.envelopeId))
+    // A document passes the gate once: fields are frozen from then on, so there is one such event.
+    .leftJoin(
+      auditEvents,
+      and(eq(auditEvents.documentId, documents.id), eq(auditEvents.event, "EXTRACTED")),
+    )
     .where(eq(documents.id, t.documentId));
   if (!doc) return "NOT_FOUND" as const;
   const state = { ...t, reservationActive: t.releasedAt === null, documentStatus: doc.d.status };
@@ -87,6 +98,12 @@ export async function readApproval(db: Db, rawToken: string, now: Date) {
     ettn: d.ettn,
     // ADR-0016 §8: only a VALID document reaches the approver; no certificate serial here.
     signature: approverSignatureOf(d),
+    // AC26.4 / ADR-0026 §4: whom this link was sent to, the budget month and the times so far. The
+    // decision's time is in the decision's own answer: a decided link opens nothing (410).
+    approverRole: t.approverRole,
+    period: doc.period,
+    submittedAt: t.submittedAt,
+    gatePassedAt: doc.gatePassedAt,
     expiresAt: t.expiresAt,
     lines,
     corrections,
@@ -142,6 +159,7 @@ export async function decideToken(db: Db, rawToken: string, decision: Decision, 
       // ADR-0008 §7: the address the deciding link was sent to, and that link's role.
       after: { status, approver: tok.approverEmail, role: tok.approverRole },
     });
-    return "OK" as const;
+    // AC26.4: `now` is what `released_at` holds; the answer never reads the clock again.
+    return { status, decidedAt: now } as const;
   });
 }

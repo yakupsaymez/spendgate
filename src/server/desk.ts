@@ -8,10 +8,10 @@ import { ledgerCsv, listLedgerPage } from "./ledger-query";
 import type { Auth, Env } from "./session";
 
 /** Read models of the product UI; they decide nothing and write nothing. */
-export function readModelRoutes(db: Db, auth: Auth) {
+export function readModelRoutes(db: Db, auth: Auth, now: () => Date) {
   const { requireSession, requireRole } = auth;
   return new Hono<Env>()
-    .get("/desk", requireSession, async (c) => c.json(await listDesk(db), 200))
+    .get("/desk", requireSession, async (c) => c.json(await listDesk(db, now()), 200))
     .get("/budget/ledger", requireSession, requireRole("FINANCE"), async (c) =>
       c.json(await listEnvelopeLedgers(db), 200),
     )

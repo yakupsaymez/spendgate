@@ -1,5 +1,6 @@
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { config } from "./compose-config";
+import { config, tpl } from "./compose-config";
 
 const LIVECHECK = ["docker-compose.livecheck.yml"];
 const LIVECHECK_TLS = [...LIVECHECK, "docker-compose.livecheck-tls.yml"];
@@ -52,6 +53,58 @@ describe("the signature test root (ADR-0016 §9)", () => {
       "tests/fixtures/einvoice/signing/test-root.pem",
     );
     expect(found?.read_only).toBe(true);
+  });
+});
+
+// AC26.7 (ADR-0026 §5): the sample documents are written by a service that only the live check's
+// file defines. It learns the project from compose itself, so it stops under any other name.
+describe("the samples service (AC26.7)", () => {
+  /** The project name the step would see, as compose fills it in for `-p <project>` (K2). */
+  function projectSeen(project: string): string | undefined {
+    const files = ["docker-compose.yml", ...LIVECHECK].flatMap((f) => ["-f", f]);
+    const res = spawnSync(
+      "docker",
+      [
+        ...["compose", "-p", project, "--env-file", "/dev/null", ...files, "--profile", "samples"],
+        ...["config", "--format", "json"],
+      ],
+      {
+        encoding: "utf8",
+        env: { PATH: process.env.PATH, HOME: process.env.HOME, POSTGRES_PASSWORD: "placeholder" },
+      },
+    );
+    expect(res.status, res.stderr).toBe(0);
+    return JSON.parse(res.stdout).services.samples.environment.LIVECHECK_PROJECT;
+  }
+
+  it("is not in the default compose nor in the smoke", () => {
+    expect(config().services).not.toHaveProperty("samples");
+    expect(config("docker-compose.smoke.yml").services).not.toHaveProperty("samples");
+  });
+
+  it("gets the project name from compose, never as fixed text", () => {
+    const { LIVECHECK_PROJECT } = environment("samples", LIVECHECK);
+    expect(LIVECHECK_PROJECT).toBe(tpl("#{COMPOSE_PROJECT_NAME}"));
+    expect(projectSeen("spendgate-livecheck")).toBe("spendgate-livecheck");
+    expect(projectSeen("spendgate-elsewhere")).toBe("spendgate-elsewhere");
+  });
+
+  it.each([
+    ["plain", LIVECHECK],
+    ["TLS", LIVECHECK_TLS],
+  ])("%s: starts only by name, publishes no port, writes only its own store", (_name, files) => {
+    const samples = config(...files).services.samples;
+    expect(samples).toMatchObject({ image: "spendgate:smoke", profiles: ["samples"] });
+    expect(samples?.ports ?? []).toEqual([]);
+    expect(samples?.depends_on ?? {}).toEqual({});
+    const mounts = (samples?.volumes ?? []).map((v) => ({
+      ...{ type: v.type, target: v.target, read_only: v.read_only ?? false },
+      source: v.source?.replace(`${process.cwd()}/`, ""),
+    }));
+    expect(mounts).toEqual([
+      { type: "volume", source: "storage", target: "/app/var/storage", read_only: false },
+      { type: "bind", source: "var/livecheck/samples", target: "/app/samples", read_only: true },
+    ]);
   });
 });
 

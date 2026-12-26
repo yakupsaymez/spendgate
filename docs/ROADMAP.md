@@ -553,17 +553,18 @@ Keşif ön koşulu:
 
 ## Dilim 27 — Onaycı Masaüstü, E-posta ve Uyarı Adı
 
-Kapsam: Karar sayfası, makbuzlar, link sayfaları ve fatura bölmesi Savak'a geçer; onay e-postası ve uyarı Savak adını taşır.
+Kapsam: Karar sayfası, makbuzlar, link sayfaları ve fatura bölmesi Savak'a geçer; onay e-postası ve uyarı Savak adını taşır. Giriş'in iPhone'daki beyaz zemini düzelir (#179).
 Levhalar (8): `Onayci`, `Onayci1024`, `OnayciIngilizce`, `OnayciTevkifat`, `OnayciDuzeltmeGenis`, `Makbuz`, `RetMakbuzu`, `BHY_Onayci`.
 Satırlar (15): L9, L10, L18, L21, L23, L41, L42, L44, L69, L70, L71, L150, L152, L156, L161.
 Burada kanıtlanan parça: L221 (Onaycı).
 Şema etkisi: yok.
 Bağımlılık: 25, 26.
 `docs/PRODUCT.md` değişir: EF8 (AC16.4'ün yeni metni), X16 (uyarı konusu).
-Kapsam dışı: 767 px ve altı; yeni sekmedeki hata sayfası (28).
+Kapsam dışı: 767 px ve altı (AC27.14 dışında); yeni sekmedeki hata sayfası (28).
 
 Girdi ön koşulu:
 - **G27.1** Ürün sahibi, uyarı e-postasının konusuna bağlı bir posta kuralı olup olmadığını söylemiştir.
+- **G27.2** Bakım PR'ı (#183: kısa devir paketi ve kural dosyaları) birleşmiştir.
 
 Keşif ön koşulu:
 - **K27.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
@@ -584,6 +585,7 @@ Keşif ön koşulu:
 - **AC27.11** (L152) Given `--livecheck up --tls --ops` yığını, When onay e-postası ve bir işletim uyarısı gider, Then e-postanın konusu ve göndereni ile uyarının konusu Savak yazar; `[livecheck]` etiketi yerindedir.
 - **AC27.12** (L161) Given yerinde teyit, When açılır, Then odak Vazgeç'tedir ve Esc vazgeçer; istek sürerken ana düğme, Vazgeç ve Esc kapalıdır.
 - **AC27.13** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez; "Ham XML'i indir" ve "Yeni sekmede aç" dahildir. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir. Onaycının karar düğmeleri 44 px'tir; teyit adımındaki "Vazgeç" de ölçülür (L234).
+- **AC27.14** (#179) Given gerçek iPhone'da Safari, When Giriş açılır ve sayfa sınırın ötesine kaydırılır, Then durum çubuğunun ve alt çubuğun arkası sayfanın zeminindedir, beyaz alan yoktur; Savak'a geçmemiş ekranların zemini değişmez (ADR-0022 §2).
 
 ## Dilim 28 — Onaycı Telefon, Fatura Hata Sayfası
 

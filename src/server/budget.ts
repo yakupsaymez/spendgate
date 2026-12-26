@@ -32,7 +32,7 @@ export function budgetRoutes(db: Db, auth: Auth, now: () => Date) {
       const outcome = await decideToken(db, c.req.valid("param").token, decision, now());
       if (outcome === "NOT_FOUND") return c.json({ error: outcome satisfies ApiErrorCode }, 404);
       if (outcome === "GONE") return c.json({ error: "TOKEN_GONE" satisfies ApiErrorCode }, 410);
-      return c.json({ status: decision === "APPROVE" ? "POSTED" : "REJECTED" }, 200);
+      return c.json(outcome, 200);
     });
 
   return new Hono<Env>()
