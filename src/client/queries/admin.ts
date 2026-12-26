@@ -9,7 +9,7 @@ import type { AdminEvent, AdminSubjectKind } from "../../contracts/admin";
 import type { Role } from "../../contracts/auth";
 import { api } from "../api";
 import { call, failure } from "../api-error";
-import { signOutLocally } from "../session";
+import { type SessionEnd, signOutLocally } from "../session";
 
 const USERS_KEY = ["admin", "users"] as const;
 const DEPARTMENTS_KEY = ["admin", "departments"] as const;
@@ -127,8 +127,8 @@ export function useEnableUser(id: string) {
 }
 
 /** An admin action that ended the caller's own session signs the browser out at once. */
-const afterAccountChange = (qc: QueryClient, ended: boolean, passwordChanged: boolean) => {
-  if (ended) signOutLocally(qc, passwordChanged);
+const afterAccountChange = (qc: QueryClient, ended: boolean, why: SessionEnd) => {
+  if (ended) signOutLocally(qc, why);
   else refreshUsers(qc);
 };
 
@@ -164,7 +164,7 @@ export function useResetPassword(id: string) {
       if (res.status !== 200) throw await failure(res);
       return res.json();
     },
-    onSuccess: (body) => afterAccountChange(qc, body.endedOwnSession, true),
+    onSuccess: (body) => afterAccountChange(qc, body.endedOwnSession, "passwordChanged"),
   });
 }
 
@@ -176,6 +176,6 @@ export function useDisableUser(id: string) {
       if (res.status !== 200) throw await failure(res);
       return res.json();
     },
-    onSuccess: (body) => afterAccountChange(qc, body.endedOwnSession, false),
+    onSuccess: (body) => afterAccountChange(qc, body.endedOwnSession, "disabled"),
   });
 }

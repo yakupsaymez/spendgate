@@ -17,12 +17,33 @@ async function expectNoRawKeys(page: Page) {
   expect(KEYS.filter((k) => text.includes(k))).toEqual([]);
 }
 
-test("AC25.3: the page title and the Desk's old bar say Savak", async ({ page }) => {
+test("AC25.3, AC25.5: Giriş has the new strip; the Desk and the approver keep the old bar", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const bar = page.getByRole("banner");
+  const languages = bar.getByRole("group", { name: tr.common.lang.groupLabel });
+  await expect(languages.getByRole("button")).toHaveText(["Türkçe", "English"]);
+  await expect(languages).toHaveText("Türkçe·English");
+  await expect(languages.getByRole("button", { pressed: true })).toHaveText("Türkçe");
+  await expect(bar).toHaveClass("sv-strip");
+  await expect(bar).toContainText("Savak");
+  const [strip, last] = [
+    await bar.boundingBox(),
+    await languages.getByRole("button", { name: "English" }).boundingBox(),
+  ];
+  // The right end: the strip's 24 px padding, less the 8 px the button hangs over it.
+  expect((last?.x ?? 0) + (last?.width ?? 0)).toBeCloseTo((strip?.width ?? 0) - 16, 0);
+
   await login(page, E2E_OPERATOR);
   await expect(page).toHaveTitle("Savak");
-  const bar = page.getByRole("banner");
   await expect(bar.locator(".brand")).toHaveText("Savak");
   await expect(bar.getByRole("button", { name: tr.common.shortcuts })).toBeVisible();
+  await expect(page.locator(".sv-strip")).toHaveCount(0);
+
+  await page.goto(`/approve/${"x".repeat(43)}`);
+  await expect(bar.locator(".brand")).toHaveText("Savak");
+  await expect(page.locator(".sv-strip")).toHaveCount(0);
 });
 
 test("TR is the default; EN survives F5, applies to every screen and carries over to the approver", async ({

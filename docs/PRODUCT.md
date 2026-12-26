@@ -157,13 +157,13 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 
 ### Oturum (S)
 - **S1** Oturum cookie'si `HttpOnly`, `SameSite=Strict` ve production'da `Secure`'dur; kayıt sunucudadır, logout onu geçersiz kılar. [AC0.1] [AC0.5]
-- **S2** Korunan her route oturumu ve rolü sunucuda doğrular: oturum yoksa 401, rol yetersizse 403. [AC0.3] [AC4.8]
+- **S2** Korunan her route oturumu ve rolü sunucuda doğrular: oturum yoksa 401, rol yetersizse 403. İstemci 401'i giriş formuyla karşılar; açılışta sunucuya ulaşılamazsa ya da beklenmeyen bir yanıt gelirse form yerine bunu ve "Yeniden dene"yi gösterir. [AC0.3] [AC4.8] [AC25.7]
 - **S3** Süresi dolmuş oturum kayıtları işçi tarafından silinir; aktif oturumlar korunur. [AC6.1]
 - **S16** Onay e-postası (`SMTP_*`) ve işletim uyarısı (`ALERT_SMTP_*`) aynı aktarım kuralından geçer: 465'te örtük TLS; başka portta loopback dışındaki sunucuya STARTTLS zorunludur, sunucu sunmazsa gönderim kimlik bilgisi gitmeden düşer. `SMTP_ALLOW_PLAINTEXT=true` (uyarı için `ALERT_SMTP_ALLOW_PLAINTEXT=true`) düz metne izin verir ve yalnız kullanıcı ve şifre yokken kabul edilir; ikisi birlikte verilirse açılış reddedilir. Compose'daki Mailpit bu izinle çalışır. [ADR-0015 §9]
 
 ### Kullanıcı ve departman yönetimi (U)
 - **U1** FINANCE arayüzden departman ve kullanıcı açar; yeni kullanıcı seed gerekmeden giriş yapar. OPERATOR yönetim uçlarında 403 alır. [AC8.1]
-- **U2** Kullanıcı silinmez, pasife alınır (`disabled_at`): oturumları düşer, açık cookie anında 401, yeni giriş reddedilir. [ADR-0004 §4] [AC8.2]
+- **U2** Kullanıcı silinmez, pasife alınır (`disabled_at`): oturumları düşer, açık cookie anında 401, yeni giriş reddedilir. Kendi hesabını pasife alan FINANCE nedenini Giriş'te okur. [ADR-0004 §4] [AC8.2] [AC25.10]
 - **U3** Son aktif FINANCE hesabı pasife alınamaz: 409 `LAST_FINANCE_ADMIN`. [ADR-0004 §4] [AC8.3]
 - **U4** Arşivli departmana belge yüklenemez (409 `DEPARTMENT_ARCHIVED`); geçmiş defter ve audit okunabilir kalır. [AC8.4]
 - **U5** Şifre yenilenince eski şifre ve eski oturumlar 401 alır. [AC8.5]

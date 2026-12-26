@@ -48,6 +48,25 @@ Tasarım kaynağı: `~/spendgate-kaynak/savak-25-20261224/` (salt okunur, depo d
 7. **TS6** Başlık 22 px, üst boşluk 72 px (levhada 26 ve 80); sapma listesine yazılır.
 8. **TS7** Eski üst çubukta kırmızı çubuk kalkar, düz "Savak" yazar; yazı tipi ve renk kalır. Dilim 42'ye kadar geçicidir.
 9. **TS8** `autocomplete` bugünkü gibi `username` / `current-password` kalır (levhada `off`); sapma listesine yazılır.
+10. **TS9** (2026-12-26) "İçeriğe geç" bağı Savak'ın sayfa kökünde kalır (levhada çizilmemiş, eski çerçevede var). Metin aynıdır, stil Savak token'larıyla yazılır; sapma listesine yazılır.
+11. **TS10** (2026-12-26) `role="alert"` yalnız üst bildirimdedir. Alan hatası alanına `aria-describedby` ve `aria-invalid` ile bağlanır; odak ilk hatalı alana gidince orada okunur. Levhada alan hataları da `role="alert"` taşır; sapma listesine yazılır.
+
+### C3 notları (eleştirmen K1–K5, T2; 2026-12-26)
+
+- **K1 — önden yükleme:** `index.html:7-8` dokunulmaz, Savak yazı tipleri eklenmez. Aynı sayfa hem Giriş'i hem Eşik'te kalan ekranları (Masa, Bütçe, Yönetim, Onaycı) açar: iki satır kalkarsa o ekranların yazısı geç gelir, Savak dosyaları eklenirse aynı uyarı onlarda çıkar. Bedeli Giriş'te 48 kB'lık indirme (girişten sonraki ekran bunu kullanır) ve konsolda iki "preloaded but not used" uyarısıdır. Canlı kontrolde Giriş'in konsolunda bu iki uyarı ile tarayıcının `/auth/me` için yazdığı 401 satırından (oturum yok; bugün de vardır) başka bir şey olmamalıdır. `index.html`'deki iki satır, Eşik yazı tipleriyle birlikte Dilim 42'de kalkar.
+- **K2:** `FORBIDDEN_ORIGIN`'in İngilizcesi `docs/DESIGN.md` §9.1'e eklendi.
+- **K3:** `e2e/i18n.spec.ts`'teki AC25.3 testi Onaycı'nın çubuğuna (`PlainFrame`) da bakar.
+- **K4:** `tests/client-fonts.test.ts`'teki dış adres testi `src/client` altındaki `.ts` ve `.tsx` dosyalarını da tarar.
+- **K5:** `tests/savak-layer.test.ts` üç beklentiyi `savak.css` ve `login.css` için birlikte ölçer.
+- **T2 — odağın düğmeye dönmesi levhadandır:** `levha/Giris.dc.html:53-54` (`BHY_Giris.dc.html:53-54` aynı). Satır 53 gönderirken odağın düğmede olup olmadığını saklar; satır 54 yanıt gelince, odak sayfaya düşmüşse (`document.activeElement === document.body`) `dg.focus({ preventScroll: true })` çağırır. Satır 49'daki komut ayrıdır, ilk hatalı alana gider.
+- **Yinelenen hata:** eski bildirim yeni yanıta kadar yerinde kalır (levha). Aynı hata ikinci kez gelirse bildirim öğesi yenilenir; yoksa ekran okuyucu ikinci yanıtı duyurmaz.
+- **`aria-invalid` hep yazılır** (`true` ya da `false`, levhadaki gibi): yazılmazsa tarayıcı boş zorunlu alanı düğmeye basılmadan da hatalı bildirir.
+- **Küçük düğmenin telefondaki boyu:** §6.2'nin alt sınırı olan 44 px yazıldı; ilk kullanan dilim kesinleştirir (plan madde 7).
+- **Bayt karşılaştırması (AC25.1):** Masa'daki PDF kutusunun yuvarlak köşesi parça parça çizilince 1–2 piksel değişebiliyor (Savak'tan bağımsız; 5 koşunun 1–2'sinde). Test iki görüntüden önce de sayfayı baştan çizdirir; karşılaştırma bayt bayt kalır, 10/10 yeşil.
+- **`e2e/auth.spec.ts`, düşen oturum testi:** Masa'da açık belge varsa departmanlar önbellekte olur, yükleme formu istek atmaz ve test düşer. Tam koşunun sırası bunu gizliyordu. Test artık belgesiz başlar.
+- **Açık soru (TS11):** açılışta "Yeniden dene"ye klavyeyle basılınca düğme kalkar ("Açılıyor…"); yine ulaşılamazsa düğme geri gelir ama odak sayfanın başında kalır. Levha da böyledir (`levha/Giris.dc.html:59`: odak komutu yok). Kod levhaya uyar; ürün sahibine C3 durağında sorulur.
+
+**Levhadan sapma listesi (canlı kontrol):** başlık 22 px ve üst boşluk 72 px (TS6), `autocomplete` (TS8), "İçeriğe geç" bağı (TS9), alan hatasının duyurulması (TS10), yazı boylarında 15,5 yerine 15 px (`docs/DESIGN.md` §3).
 
 ## Keşif olguları
 

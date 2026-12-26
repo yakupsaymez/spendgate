@@ -4,13 +4,13 @@ import { brotliDecompressSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
 const root = join(process.cwd(), "src/client");
-const cssFiles = (dir: string): string[] =>
+const filesEnding = (ending: RegExp, dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) return cssFiles(path);
-    return name.endsWith(".css") ? [path] : [];
+    if (statSync(path).isDirectory()) return filesEnding(ending, path);
+    return ending.test(name) ? [path] : [];
   });
-const allCss = cssFiles(root).map((p) => [p, readFileSync(p, "utf8")] as const);
+const allCss = filesEnding(/\.css$/, root).map((p) => [p, readFileSync(p, "utf8")] as const);
 const tokens = readFileSync(join(root, "tokens.css"), "utf8");
 const isSavak = (css: string) => css.includes("@layer savak {");
 
@@ -66,6 +66,9 @@ describe("Eşik and Savak fonts (docs/archive/DESIGN-esik-v4.md §2; docs/DESIGN
     for (const [path, css] of [...allCss, ["index.html", html] as const]) {
       expect(css, path).not.toMatch(/@import|https?:\/\/|url\(\s*["']?\/\//);
     }
+    const scripts = filesEnding(/\.tsx?$/, root);
+    expect(scripts.length).toBeGreaterThan(50);
+    expect(scripts.filter((p) => /https?:\/\//.test(readFileSync(p, "utf8")))).toEqual([]);
   });
 
   it("never asks for a weight above 600; 700+ does not exist", () => {

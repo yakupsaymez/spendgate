@@ -11,27 +11,33 @@ import { ApiError, call, failure } from "./api-error";
 import { navigate } from "./route";
 
 const ME_KEY = ["auth", "me"] as const;
-const EXPIRED_KEY = ["auth", "expired"] as const;
-const PASSWORD_CHANGED_KEY = ["auth", "passwordChanged"] as const;
+const END_KEY = ["auth", "end"] as const;
+
+/** Why the last session ended, when it was not the user's own "sign out" (AC25.10). */
+export type SessionEnd = "expired" | "passwordChanged" | "disabled";
+
+const setSessionEnd = (qc: QueryClient, end: SessionEnd | null) => qc.setQueryData(END_KEY, end);
 
 /**
  * Ends the session in the browser: the live ME query first, so every observer (App, Frame) sees
  * the sign-out, then everything of the previous user; the URL drops back to the root screen.
  * Used by logout and when an admin action ended the caller's own session (AC8.2, AC8.5).
  */
-export function signOutLocally(qc: QueryClient, passwordChanged = false): void {
-  qc.setQueryData(PASSWORD_CHANGED_KEY, passwordChanged);
+export function signOutLocally(qc: QueryClient, end: SessionEnd | null): void {
+  setSessionEnd(qc, end);
   qc.setQueryData(ME_KEY, null);
   qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "auth" });
   navigate("/", true);
 }
 
-/** The caller's own password was just changed: the login form says why the session ended. */
-export function usePasswordChanged(): boolean {
-  return (
-    useQuery({ queryKey: PASSWORD_CHANGED_KEY, queryFn: () => false, staleTime: Infinity }).data ??
-    false
-  );
+/** The login form says why the session ended. */
+export function useSessionEnd(): SessionEnd | null {
+  const end = useQuery<SessionEnd | null>({
+    queryKey: END_KEY,
+    queryFn: () => null,
+    staleTime: Infinity,
+  });
+  return end.data ?? null;
 }
 
 /**
@@ -48,15 +54,20 @@ export function createQueryClient(): QueryClient {
   const onSessionError = (err: unknown) => {
     if (!(err instanceof ApiError) || err.code !== "UNAUTHENTICATED") return;
     if (client.getQueryData(ME_KEY) === null) return;
-    client.setQueryData(EXPIRED_KEY, true);
+    setSessionEnd(client, "expired");
     client.setQueryData(ME_KEY, null);
   };
   return client;
 }
 
+/**
+ * `data` is undefined until the server has answered once, null when nobody is signed in. Offline,
+ * the request runs and fails (`networkMode`), so the page can say so instead of waiting.
+ */
 export function useMe() {
   return useQuery({
     queryKey: ME_KEY,
+    networkMode: "always",
     queryFn: async () => {
       const res = await call(() => api.auth.me.$get());
       if (res.ok) return res.json();
@@ -67,23 +78,17 @@ export function useMe() {
   });
 }
 
-export function useSessionExpired(): boolean {
-  return (
-    useQuery({ queryKey: EXPIRED_KEY, queryFn: () => false, staleTime: Infinity }).data ?? false
-  );
-}
-
 export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
+    networkMode: "always",
     mutationFn: async (creds: { email: string; password: string }) => {
       const res = await call(() => api.auth.login.$post({ json: creds }));
       if (!res.ok) throw await failure(res);
       return res.json();
     },
     onSuccess: (me) => {
-      qc.setQueryData(EXPIRED_KEY, false);
-      qc.setQueryData(PASSWORD_CHANGED_KEY, false);
+      setSessionEnd(qc, null);
       qc.setQueryData(ME_KEY, me);
     },
   });
@@ -93,6 +98,6 @@ export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => call(() => api.auth.logout.$post()),
-    onSettled: () => signOutLocally(qc),
+    onSettled: () => signOutLocally(qc, null),
   });
 }

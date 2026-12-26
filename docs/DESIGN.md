@@ -215,6 +215,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - Zemini `#171B1D`'dir (`--sv-strip`), düğmenin mürekkebi değildir; içindeki odak çizgisi açık renktir (ADR-0025 §2). Logo, sayfalar, Masa'da dönem seçici, arama ve hesap menüsü buradadır; yerleşimi levhadan alınır.
 - OPERATOR'da Masa; FINANCE'te Bütçe ve Yönetim durur. Finans Masa'yı görmez.
 - Dil seçici Giriş'te ve Onaycı'da şeridin sağ ucundadır: "Türkçe · English". Bu sayfalarda palet yoktur.
+- Şeritten önce "İçeriğe geç" / "Skip to content" bağı vardır; yalnız klavye odağı alınca görünür. Levhada çizilmemiştir (ürün sahibi, 2026-12-26).
 - Arama kutusunda kısayol yazar; Mac'te ⌘ ile (⌘ K). Masa ve Belge'de "Ara"nın üzerine gelince "Belge, VKN, fatura no ara" çıkar.
 
 ### 8.2 Düğme
@@ -226,6 +227,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 ### 8.3 Alan
 - Alan hatası alanın altında, yalnız ana düğmeye basınca yazar; odak ilk hatalı alana gider, alan düzeltilince uyarı kalkar.
 - Odaklanan alanda tek çizgi vardır.
+- Alan hatası `role="alert"` taşımaz; alanına `aria-describedby` ve `aria-invalid` ile bağlanır. `alert` yalnız üst bildirimdedir. Levhada alan hataları da `alert`'tir (ürün sahibi, 2026-12-26).
 - Giriş'in alanları `username` ve `current-password` olarak işaretlidir; levhadaki `autocomplete="off"` uygulanmaz (ADR-0025 §9).
 - Değişen değerin altında "okunan 2.094,00" durur; elle değişen "elle düzeltildi", kaydedilmemişse "elle düzeltildi, kaydedilmedi" yazar.
 
@@ -263,7 +265,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 ### 9.1 Giriş (Dilim 25)
 - Form her genişlikte en çok 380 px'tir, ortadadır. Başlık 22 px, üst boşluk 72 px'tir (levhada 26 ve 80; ADR-0025 §7).
 - Bildirim kiremit ve noktalıdır; "Şifreniz değişti; yeni şifreyle giriş yapın." ile "Hesabınız pasife alındı." yeşil ve noktasızdır.
-- İstek başka bir adresten geldiği için engellenirse: "Bu istek engellendi; Savak'ı kendi adresinden açıp yeniden deneyin." (ADR-0025 §6).
+- İstek başka bir adresten geldiği için engellenirse: "Bu istek engellendi; Savak'ı kendi adresinden açıp yeniden deneyin." / "This request was blocked; open Savak from its own address and try again." (ADR-0025 §6).
 - Aynı anda tek bildirim vardır, alanların üstünde durur. Alan hatası varken üst bildirim görünmez.
 - Dil değişince yazılmış e-posta ve bildirim kalır, bildirim yeni dile döner.
 - Açılışta sunucuya ulaşılamazsa "Sunucuya ulaşılamadı.", beklenmeyen yanıtta "Beklenmeyen bir yanıt geldi."; ikisinde de "Yeniden dene", basınca "Açılıyor…".

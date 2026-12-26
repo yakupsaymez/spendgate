@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+// @ts-expect-error — plain .mjs script module, no declarations
+import { checkDesignLock } from "../scripts/boundaries/design-lock.mjs";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
 
 const root = process.cwd();
@@ -24,6 +26,66 @@ describe("AC25.1: Savak is the last style layer", () => {
       .filter((p) => p.endsWith(".css"))
       .flatMap((p) => [...read(p).matchAll(/@layer [^{;]+;/g)].map((m) => m[0]));
     expect(orders).toHaveLength(1);
+  });
+});
+
+const uncommented = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+/** Every stylesheet of the savak layer, the shared one first. */
+const savakSheets = () =>
+  filesIn("src/client")
+    .filter((p) => p.endsWith(".css") && /@layer savak\s*\{/.test(read(p)))
+    .map((p) => [p, uncommented(read(p))] as const);
+
+describe("AC25.1: the savak stylesheets", () => {
+  it("are the shared one and the login screen's", () => {
+    expect(savakSheets().map(([p]) => p)).toEqual([
+      "src/client/screens/login/login.css",
+      "src/client/ui/savak.css",
+    ]);
+  });
+
+  it("hold nothing outside the layer, and every selector starts with .sv-", () => {
+    for (const [path, css] of savakSheets()) {
+      expect(css.trim(), path).toMatch(/^@layer savak \{[\s\S]*\}$/);
+      expect(css.match(/^@layer/gm), path).toHaveLength(1);
+      const selectors = [...css.matchAll(/([^{};]+)\{/g)]
+        .map((m) => (m[1] ?? "").trim())
+        .filter((s) => !s.startsWith("@"))
+        .flatMap((s) => s.split(",").map((part) => part.trim()));
+      expect(selectors.length, path).toBeGreaterThan(5);
+      expect(
+        selectors.filter((s) => !s.startsWith(".sv-")),
+        path,
+      ).toEqual([]);
+    }
+  });
+
+  it("pass the design lock where it is not exempt (docs/DESIGN.md §12)", () => {
+    const report = (rel: string, source: string) => {
+      const found: string[] = [];
+      checkDesignLock(rel, source, (line: number, message: string) =>
+        found.push(`${line}: ${message}`),
+      );
+      return found;
+    };
+    const bad = ".sv-x { margin: 3px; color: #fff; }";
+    expect(report("src/client/screens/x.css", bad)).toHaveLength(2);
+    for (const [path, css] of savakSheets()) {
+      expect(report("src/client/screens/x.css", css), path).toEqual([]);
+    }
+    expect(report("src/client/screens/x.tsx", read("src/client/ui/savak.tsx"))).toEqual([]);
+  });
+
+  it("change the layout at 768 and 1200 only, and write no other raw px", () => {
+    const conditions = savakSheets().flatMap(([, css]) =>
+      [...css.matchAll(/@(?:media|container)\s*([^{]+)\{/g)].map((m) => (m[1] ?? "").trim()),
+    );
+    expect([...new Set(conditions)].sort()).toEqual(["(min-width: 1200px)", "(min-width: 768px)"]);
+    // A token's own name may end in px (--sp-2px); a value never does.
+    const rawPx = (css: string) =>
+      css.replace(/@media[^{]+\{/g, "").match(/(?<![\w.-])-?[\d.]+px/g) ?? [];
+    expect(rawPx("a { top: var(--sp-2px); left: -3px; width: calc(1.5px * 2) }")).toHaveLength(2);
+    for (const [path, css] of savakSheets()) expect(rawPx(css), path).toEqual([]);
   });
 });
 

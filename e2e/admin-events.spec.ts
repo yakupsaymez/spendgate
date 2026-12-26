@@ -68,7 +68,7 @@ test("AC19.4–AC19.6: re-enable, restore and read the event log from the Admin 
   await op.getByLabel(tr.common.auth.email).fill(OP.email);
   await op.getByLabel(tr.common.auth.password).fill(OP.password);
   await op.getByRole("button", { name: tr.common.actions.login.label }).click();
-  await expect(op.getByRole("alert")).toContainText(tr.labels.errors.INVALID_CREDENTIALS.what);
+  await expect(op.getByRole("alert")).toHaveText(tr.common.auth.failed.credentials);
   await login(op, { email: OP.email, password: NEW_PASSWORD });
 
   // AC19.5: archive, then restore; the operator can upload into it again.
