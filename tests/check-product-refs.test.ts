@@ -23,6 +23,7 @@ function run(productText: string) {
     "docs/adr/0002-money.md": ADR,
     "docs/ROADMAP.md": ROADMAP,
     "docs/archive/ROADMAP-v1-v2.md": "- **AC0.1** Given z\n",
+    "docs/archive/ROADMAP-v3.md": "- **AC23C.7** Given w\n",
   };
   for (const [rel, content] of Object.entries(files)) {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
@@ -50,6 +51,14 @@ describe("check-product-refs (AC13B.3)", () => {
     ].join("\n");
     const res = run(product(rules));
     expect(res.status, res.output).toBe(0);
+  });
+
+  it("accepts an AC that only the v3 archive defines, and names every source (ADR-0027 §1)", () => {
+    const res = run(product("- **M1** a [AC23C.7]"));
+    expect(res.status, res.output).toBe(0);
+    expect(run(product("- **M1** a [AC23C.8]")).output).toContain(
+      "docs/ROADMAP.md or docs/archive/ROADMAP-v3.md or docs/archive/ROADMAP-v1-v2.md",
+    );
   });
 
   it("fails on a rule without a reference, with file:line", () => {

@@ -2,7 +2,7 @@
 
 > Doğruluk kaynağı sıralaması (üstteki kazanır): `src/contracts/` + `src/db/schema*.ts` + `drizzle/` > `docs/adr/` > bu dosya ve `docs/ROADMAP.md`. Bu dosya kural **koymaz**, kuralları **özetler**; şartname ile ADR çelişirse ADR kazanır ve çelişki bir hatadır (ADR-0008 §2).
 > v1.0 metni `docs/archive/PRODUCT-v1.0.md`'dedir; tarihseldir, doğruluk kaynağı değildir. v1'den farklar §7'dedir.
-> **Referans biçimi:** §2–§7'deki her madde ve tablo satırı bir kuraldır ve en az bir referans taşır: `[ADR-000N §M]` (ADR'nin "Karar" bölümündeki M numaralı madde) ya da `[ACn.m]` (`docs/ROADMAP.md` veya `docs/archive/ROADMAP-v1-v2.md`). §1 anlatıdır. §8 eki kural sayılmaz ve ADR/AC referans denetimine girmez; her satırı bir GitHub issue referansı `[#N]` taşır.
+> **Referans biçimi:** §2–§7'deki her madde ve tablo satırı bir kuraldır ve en az bir referans taşır: `[ADR-000N §M]` (ADR'nin "Karar" bölümündeki M numaralı madde) ya da `[ACn.m]` (`docs/ROADMAP.md`, `docs/archive/ROADMAP-v3.md` veya `docs/archive/ROADMAP-v1-v2.md`). §1 anlatıdır. §8 eki kural sayılmaz ve ADR/AC referans denetimine girmez; her satırı bir GitHub issue referansı `[#N]` taşır.
 > Kural kimlikleri (M1, E3, A3…) kodda atıf olarak kullanılır; kimlik değiştirilmez, yeni kural yeni kimlik alır.
 
 ## 1. Problem

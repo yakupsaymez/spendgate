@@ -8,7 +8,12 @@ import { join, resolve } from "node:path";
 
 const ROOT = resolve(process.argv[2] ?? process.cwd());
 const PRODUCT = "docs/PRODUCT.md";
-const AC_SOURCES = ["docs/ROADMAP.md", "docs/archive/ROADMAP-v1-v2.md"];
+/** The roadmap and its archived slices; the archives are a citation source only (ADR-0027 §1). */
+const AC_SOURCES = [
+  "docs/ROADMAP.md",
+  "docs/archive/ROADMAP-v3.md",
+  "docs/archive/ROADMAP-v1-v2.md",
+];
 const RULE_SECTIONS = [2, 3, 4, 5, 6, 7];
 const APPENDIX_SECTION = 8;
 const REF = /\[(?:ADR-(\d{4}) §(\d+)|(AC\d+[A-Z]?\.\d+)|#(\d+))\]/g;
