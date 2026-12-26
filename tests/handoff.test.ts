@@ -103,20 +103,29 @@ describe("handoff (AC13B.11)", () => {
     expect(synced.split("\n## ")[0]).toContain("- 0a1b-synced-entry");
   });
 
-  it("slice mode adds the section, the whole PRODUCT.md and the cited ADRs incl. the scope ADR", () => {
-    const out = handoff("13b");
-    expect(out).toContain("## Dilim 13B — Süreç Mekanizmaları");
+  it("takes the slice table from MILESTONES.md in every full package (ADR-0027 §1)", () => {
+    const table = readFileSync("docs/MILESTONES.md", "utf8").split("\n");
+    const rows = table.filter((l) => l.startsWith("|")).join("\n");
+    expect(rows).toContain("| 46 |");
+    for (const out of [handoff(), handoff("46", "--full")]) {
+      expect(out).toContain(`## Özet (docs/MILESTONES.md)\n${rows}\n`);
+    }
+  });
+
+  it("--full adds the section, the whole PRODUCT.md and the cited ADRs incl. the scope ADR", () => {
+    const out = handoff("46", "--full");
+    expect(out).toContain("## Dilim 46 — Ad: Veri");
     expect(out).toContain(readFileSync("docs/PRODUCT.md", "utf8").trimEnd());
     expect(out).toContain("### docs/adr/0006-migration-safety.md");
     expect(out).toContain("### docs/adr/0008-v3-scope-and-contract-consolidation.md");
     expect(out).toContain(
       readFileSync("docs/adr/0008-v3-scope-and-contract-consolidation.md", "utf8").trimEnd(),
     );
-    expect(handoff()).not.toContain("## Dilim 13B — Süreç Mekanizmaları");
+    expect(handoff()).not.toContain("## Dilim 46 — Ad: Veri");
   });
 
-  it("never prints docs/archive content in either mode", () => {
-    const outputs = [handoff(), handoff("13B")];
+  it("never prints docs/archive content in any mode", () => {
+    const outputs = [handoff(), handoff("46", "--full"), handoff("46"), handoff("5")];
     for (const file of readdirSync("docs/archive")) {
       const first = readFileSync(join("docs/archive", file), "utf8").split("\n")[0] as string;
       for (const out of outputs) expect(out, file).not.toContain(first);
@@ -133,7 +142,7 @@ describe("handoff (AC13B.11)", () => {
   });
 
   it("reports the line count of the text it hands over, as wc -l counts it", () => {
-    for (const mode of [[], ["13b"]]) {
+    for (const mode of [[], ["46"], ["46", "--full"]]) {
       const { out, err } = handoffWithReport(...mode);
       const reported = /HAZIR: (\d+) satırlık/.exec(err)?.[1];
       expect(reported, err).toBe(String(out.split("\n").length - 1));
@@ -181,8 +190,8 @@ function handoffIn(root: string, ...args: string[]) {
 }
 
 describe("handoff (AC23B.4–6)", () => {
-  it("AC23B.4: slice mode follows every Durum chain of a cited ADR to its end, in full text", () => {
-    const out = handoffIn(project({}), "9");
+  it("AC23B.4: --full follows every Durum chain of a cited ADR to its end, in full text", () => {
+    const out = handoffIn(project({}), "9", "--full");
     for (const [file, n] of [
       ["0001-first.md", "0001"],
       ["0002-second.md", "0002"],

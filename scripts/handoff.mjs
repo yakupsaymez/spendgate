@@ -1,19 +1,31 @@
 #!/usr/bin/env node
-// Handoff package (AC13B.11): the whole project state for a new session or an outside reviewer.
-// Usage: npm run handoff [-- <slice id>] [--print] [--offline]
-//   no slice id: general state; with a slice id (e.g. 13B) also that ROADMAP section, the whole
-//   PRODUCT.md and the full text of every ADR the section or the ROADMAP introduction cites.
+// Handoff package (AC13B.11, ADR-0027 §2).
+// Usage: npm run handoff [-- <slice id> [--full]] [--print] [--offline]
+//   no slice id: the general state, for a reader without the repository;
+//   <slice id>: the short package (scripts/handoff/short.mjs), paths instead of file texts;
+//   <slice id> --full: the general state, that ROADMAP section, the whole PRODUCT.md and the full
+//   text of every ADR the section or the ROADMAP introduction cites.
 //   --print writes to stdout instead of the clipboard; --offline skips GitHub calls.
 // docs/archive/ is never printed.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { projectClaudeSummary, userLevelSummary } from "./handoff/claude.mjs";
+import {
+  adrFiles,
+  adrStates,
+  cites,
+  sections,
+  shortPackage,
+  sliceSection,
+  stateLines,
+} from "./handoff/short.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
 const print = args.includes("--print");
 const offline = args.includes("--offline");
+const full = args.includes("--full");
 const sliceId = args.find((a) => !a.startsWith("--"))?.toUpperCase() ?? null;
 
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
@@ -24,11 +36,20 @@ const sh = (cmd, cmdArgs, timeout = 5000) => {
 const gh = (ghArgs) => (offline ? null : sh("gh", ghArgs, 8000));
 const unseen = (what) => `${what} görülemedi${offline ? " (--offline)" : ""}.`;
 
-/** `## ` sections of a Markdown file, keyed by heading line. */
-const sections = (text) => text.split(/^(?=## )/m);
-const adrFiles = readdirSync(join(ROOT, "docs/adr"))
-  .filter((f) => /^\d{4}-.*\.md$/.test(f))
-  .sort();
+/** A GitHub list; a call that failed says so and never reads as an empty list. */
+const ghList = (ghArgs, what, none) => {
+  const out = gh(ghArgs);
+  return out === null ? unseen(what) : out || none;
+};
+const prs = () => ghList(["pr", "list", "--state", "open"], "PR listesi", "Açık PR yok.");
+
+/** The short package gives only the number of open issues and where to look. */
+function issueLine() {
+  const open = ["issue", "list", "--state", "open", "--limit", "1000"];
+  const count = gh([...open, "--json", "number", "--jq", "length"]);
+  const state = count === null ? unseen("Açık issue sayısı") : `Açık issue: ${count}.`;
+  return `${state} Liste: gh issue list --limit 100`;
+}
 
 function requiredChecks() {
   const ids = gh(["api", "repos/{owner}/{repo}/rulesets", "--jq", ".[].id"]);
@@ -57,12 +78,22 @@ function ciJobs() {
   return out;
 }
 
+/** The slice table; docs/MILESTONES.md is its only place (ADR-0027 §1). */
+function sliceTable() {
+  const path = "docs/MILESTONES.md";
+  const rows = existsSync(join(ROOT, path))
+    ? read(path)
+        .split("\n")
+        .filter((l) => l.startsWith("|"))
+    : [];
+  return [`## Özet (${path})`, ...(rows.length > 0 ? rows : ["Dilim tablosu yok."])];
+}
+
 function adrList() {
-  return adrFiles.map((f) => {
+  return adrFiles(ROOT).map((f) => {
     const text = read(`docs/adr/${f}`);
     const title = /^# (.*)$/m.exec(text)?.[1] ?? f;
-    const states = [...text.matchAll(/^- Durum: (.*)$/gm)].map((m) => m[1]);
-    return `- ${f} — ${title} | Durum: ${states.join(" ; ") || "?"}`;
+    return `- ${f} — ${title} | Durum: ${adrStates(text).join(" ; ") || "?"}`;
   });
 }
 
@@ -76,21 +107,15 @@ function allowlistSummary() {
 
 function sliceMode(id) {
   const roadmap = read("docs/ROADMAP.md");
-  const all = sections(roadmap);
-  const section = all.find((s) => new RegExp(`^## Dilim ${id}\\b`).test(s));
+  const section = sliceSection(roadmap, id);
   if (!section) return [`## Dilim ${id}`, `docs/ROADMAP.md içinde "## Dilim ${id}" bölümü yok.`];
-  // A range such as "ADR-0001..0007" is a blanket statement, not a citation; the introduction names
-  // the scope ADR by path (docs/adr/0008-…).
-  const cites = (text) =>
-    [...text.matchAll(/docs\/adr\/(\d{4})-|ADR-(\d{4})(?!\.\.)/g)].map((m) => m[1] ?? m[2]);
-  const cited = new Set([...cites(all[0]), ...cites(section)]);
+  const cited = new Set([...cites(sections(roadmap)[0]), ...cites(section)]);
   // AC23B.4 (#78): an ADR named in a `- Durum:` line of a selected ADR is selected too, until the
   // chain ends (ADR-0008 → ADR-0010 …).
   for (let grew = true; grew; ) {
     grew = false;
-    for (const f of adrFiles.filter((name) => cited.has(name.slice(0, 4)))) {
-      const states = [...read(`docs/adr/${f}`).matchAll(/^- Durum: (.*)$/gm)].map((m) => m[1]);
-      for (const ref of states.flatMap(cites)) {
+    for (const f of adrFiles(ROOT).filter((name) => cited.has(name.slice(0, 4)))) {
+      for (const ref of adrStates(read(`docs/adr/${f}`)).flatMap(cites)) {
         if (cited.has(ref)) continue;
         cited.add(ref);
         grew = true;
@@ -104,36 +129,29 @@ function sliceMode(id) {
     "",
   );
   out.push(`## Dilimin ve yol haritası girişinin andığı ADR'ler, Durum zincirleriyle (tam metin)`);
-  for (const f of adrFiles.filter((name) => cited.has(name.slice(0, 4)))) {
+  for (const f of adrFiles(ROOT).filter((name) => cited.has(name.slice(0, 4)))) {
     out.push(`### docs/adr/${f}`, read(`docs/adr/${f}`).trimEnd(), "");
   }
   return out;
 }
 
-const branch = sh("git", ["branch", "--show-current"]) || "detached";
-const status = sh("git", ["status", "--porcelain"]) ?? "";
-const lines = [
-  "/devir",
-  "",
-  "# CANLI REPO DEVİR PAKETİ (OTOMATİK ÜRETİLDİ)",
-  `- Tarih (UTC): ${new Date().toISOString().replace(/\.\d+Z$/, "Z")}`,
-  `- Aktif dal: ${branch} @ ${sh("git", ["rev-parse", "--short", "HEAD"])}`,
-  `- Çalışma ağacı: ${status === "" ? "0 diff (temiz)" : `kirli\n${status}`}`,
-  `- Kip: ${sliceId ? `dilim ${sliceId}` : "genel durum"}`,
+const fullLines = () => [
+  ...stateLines(sh, sliceId ? `dilim ${sliceId}` : "genel durum"),
   "",
   "## Son 10 commit",
   sh("git", ["log", "--oneline", "-10"]) ?? "",
   "",
   "## Açık PR'lar",
-  gh(["pr", "list", "--state", "open"]) || (offline ? unseen("PR listesi") : "Açık PR yok."),
+  prs(),
   "",
   "## Açık issue'lar",
-  gh(["issue", "list", "--state", "open", "--limit", "100"]) ||
-    (offline ? unseen("Issue listesi") : "Açık issue yok."),
+  ghList(
+    ["issue", "list", "--state", "open", "--limit", "100"],
+    "Issue listesi",
+    "Açık issue yok.",
+  ),
   "",
-  sections(read("docs/ROADMAP.md"))
-    .find((s) => s.startsWith("## Özet"))
-    ?.trimEnd() ?? "## Özet\nROADMAP'te özet tablosu yok.",
+  ...sliceTable(),
   "",
   "## ADR'ler (başlık + tüm Durum satırları)",
   ...adrList(),
@@ -170,8 +188,14 @@ const lines = [
   read("CLAUDE.md").trimEnd(),
 ];
 
-const payload = `${lines.join("\n")}\n`;
-// Count newlines of the text handed over (as `wc -l` does); entries of `lines` hold whole files.
+function shortText() {
+  const github = { prs: prs(), issues: issueLine() };
+  const { text, note } = shortPackage({ root: ROOT, id: sliceId, sh, ...github });
+  return `${text}\n${note}`;
+}
+
+const payload = sliceId && !full ? shortText() : `${fullLines().join("\n")}\n`;
+// Count newlines of the text handed over (as `wc -l` does); entries of fullLines hold whole files.
 const count = payload.split("\n").length - 1;
 const copied = !print && spawnSync("pbcopy", { input: payload }).status === 0;
 if (copied) {
