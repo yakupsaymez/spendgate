@@ -1,6 +1,7 @@
 # ADR 0022 — Savak Arayüz Yönetişimi
 
 - Durum: Accepted
+- Durum: Kısmen değiştirildi (ADR-0028 §2)
 - Tarih: 2026-12-24
 - Kabul: 2026-12-24, ürün sahibi (hazırlık PR'ı planı; eleştirmen notları dahil)
 

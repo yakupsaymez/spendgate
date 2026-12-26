@@ -5,6 +5,15 @@
  * Phone first. The layout changes at 768 and 1200 only.
  */
 @layer savak {
+  /*
+   * The ground behind the page's box: iOS Safari shows it in overscroll and behind its bars (#179).
+   * Only while a Savak page is on screen; an old screen keeps base.css's white.
+   */
+  html:has(.sv-page),
+  body:has(.sv-page) {
+    background: var(--sv-ground);
+  }
+
   .sv-page {
     position: relative;
     min-height: 100dvh;

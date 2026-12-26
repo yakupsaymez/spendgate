@@ -1,6 +1,7 @@
 # ADR 0027 — Kısa Devir Paketi ve Kural Dosyaları
 
 - Durum: Accepted
+- Durum: Kısmen değiştirildi (ADR-0028 §9, §11)
 - Tarih: 2026-12-26
 
 ## Bağlam

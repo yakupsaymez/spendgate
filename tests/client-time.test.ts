@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   formatCalendarDate,
   formatInstant,
+  formatMoment,
   formatPeriod,
   remainingUntil,
 } from "../src/client/format/time";
@@ -18,6 +19,28 @@ describe("Europe/Istanbul display (A1)", () => {
       expect(formatInstant("2026-03-28T21:30:00Z", "tr")).toBe("29.03.2026 00:30");
       expect(formatInstant("2026-03-28T21:30:00Z", "en")).toBe("2026-03-29 00:30");
     }
+  });
+
+  // AC27.1 (L9, K27.4): the year is read in Istanbul, three hours ahead of the stored UTC value.
+  it("writes this year's instants short in TR; another year's, and every EN one, with the year", () => {
+    const now = new Date("2026-12-26T09:00:00Z");
+    for (const tz of ["UTC", "America/Los_Angeles", "Asia/Tokyo"]) {
+      process.env.TZ = tz;
+      expect(formatMoment("2026-12-17T18:53:00Z", "tr", now)).toBe("17.12 21:53");
+      expect(formatMoment("2026-12-17T18:53:00Z", "en", now)).toBe("2026-12-17 21:53");
+      // The first and the last minute of the Istanbul year.
+      expect(formatMoment("2025-12-31T21:00:00Z", "tr", now)).toBe("01.01 00:00");
+      expect(formatMoment("2025-12-31T20:59:00Z", "tr", now)).toBe("31.12.2025 23:59");
+      expect(formatMoment("2026-12-31T20:59:00Z", "tr", now)).toBe("31.12 23:59");
+      expect(formatMoment("2026-12-31T21:00:00Z", "tr", now)).toBe("01.01.2027 00:00");
+      expect(formatMoment("2026-12-31T21:00:00Z", "en", now)).toBe("2027-01-01 00:00");
+    }
+  });
+
+  it("takes the year of `now` in Istanbul too: at 00:00 the old year's instants grow longer", () => {
+    const deadline = "2026-12-31T20:59:00Z";
+    expect(formatMoment(deadline, "tr", new Date("2026-12-31T20:59:59Z"))).toBe("31.12 23:59");
+    expect(formatMoment(deadline, "tr", new Date("2026-12-31T21:00:00Z"))).toBe("31.12.2026 23:59");
   });
 
   it("never shifts a calendar date or period across a UTC boundary", () => {

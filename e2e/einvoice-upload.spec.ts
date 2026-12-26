@@ -49,7 +49,23 @@ async function expectParsedPreview(scope: Locator, fields: { invoiceNo: string; 
   }
 }
 
-const ticari = (scope: Locator | Page, text = e.ticari) => scope.getByText(text, { exact: true });
+/** AC27.3: the commercial invoice warning, word for word; two lines, in one fixed note. */
+const TICARI = {
+  tr: [
+    "Ticari fatura: Savak'taki karar GİB'e gitmez. Yanıtı 8 gün içinde ayrıca verin.",
+    "Savak bu süreyi izlemez.",
+  ],
+  en: [
+    "Commercial invoice: Your decision in Savak does not reach GİB. Respond there separately within 8 days.",
+    "Savak does not track this deadline.",
+  ],
+};
+const ticari = (scope: Locator | Page, lang: "tr" | "en" = "tr") =>
+  scope.getByRole("note").filter({ hasText: TICARI[lang][0] });
+async function expectTicari(scope: Locator, lang: "tr" | "en" = "tr") {
+  await expect(ticari(scope, lang)).toBeVisible();
+  await expect(ticari(scope, lang).locator("p")).toHaveText(TICARI[lang]);
+}
 
 test("XML → EXTRACTED with the e-Fatura badge, no rendering, raw file as an attachment; same on the approver screen", async ({
   page,
@@ -96,21 +112,21 @@ test("AC16.4: a TICARIFATURA shows the fixed warning on the desk and the approve
   await upload(page, file.name, "Operations", file);
   const pane = sheet(page);
   await expectStatus(pane, "EXTRACTED");
-  await expect(ticari(pane)).toBeVisible();
+  await expectTicari(pane);
   const link = await submitForApproval(page);
 
   await page.getByRole("button", { name: tr.common.lang.en }).click();
   const enPane = page.getByRole("region", { name: en.desk.paneLabel });
-  await expect(ticari(enPane, en.documents.einvoice.ticari)).toBeVisible();
+  await expectTicari(enPane, "en");
 
   const approver = await context.newPage(); // same context: opens in EN
   await approver.goto(link);
   const enApproval = approver.getByRole("region", { name: en.approval.title });
-  await expect(ticari(enApproval, en.documents.einvoice.ticari)).toBeVisible();
+  await expectTicari(enApproval, "en");
   await expect(enApproval).toContainText(en.documents.einvoice.scenario("TICARIFATURA", "SATIS"));
   await approver.getByRole("button", { name: en.common.lang.tr }).click();
   const trApproval = approver.getByRole("region", { name: tr.approval.title });
-  await expect(ticari(trApproval)).toBeVisible();
+  await expectTicari(trApproval);
   await expect(trApproval.getByText(e.badge, { exact: true })).toBeVisible();
 });
 
@@ -130,7 +146,7 @@ test("AC16.4: the warning shows on a TICARIFATURA whose fields were not written 
   await upload(page, file.name, "Operations", file);
   const pane = sheet(page);
   await expectStatus(pane, "QUARANTINED", "UNSUPPORTED_CONTENT");
-  await expect(ticari(pane)).toBeVisible();
+  await expectTicari(pane);
   await expect(pane.getByText(e.noPreview)).toBeVisible();
 });
 

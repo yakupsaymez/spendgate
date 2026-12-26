@@ -44,7 +44,11 @@ describe("AC25.1: the savak stylesheets", () => {
     ]);
   });
 
-  it("hold nothing outside the layer, and every selector starts with .sv-", () => {
+  // #179 (AC27.14): the one rule that reaches past the page's own box. It names html and body only
+  // while a Savak page is on screen, so an old screen's ground stays as it was.
+  const GROUND = ["html:has(.sv-page)", "body:has(.sv-page)"];
+
+  it("hold nothing outside the layer, and every selector starts with .sv- but the ground's", () => {
     for (const [path, css] of savakSheets()) {
       expect(css.trim(), path).toMatch(/^@layer savak \{[\s\S]*\}$/);
       expect(css.match(/^@layer/gm), path).toHaveLength(1);
@@ -56,8 +60,15 @@ describe("AC25.1: the savak stylesheets", () => {
       expect(
         selectors.filter((s) => !s.startsWith(".sv-")),
         path,
-      ).toEqual([]);
+      ).toEqual(path === "src/client/ui/savak.css" ? GROUND : []);
     }
+  });
+
+  it("the ground's rule sets the background and nothing else; base.css keeps the old one", () => {
+    const css = uncommented(read("src/client/ui/savak.css"));
+    const rule = /html:has\(\.sv-page\),\s*body:has\(\.sv-page\)\s*\{([^}]*)\}/.exec(css);
+    expect(rule?.[1]?.trim()).toBe("background: var(--sv-ground);");
+    expect(read("src/client/base.css")).toMatch(/\n {2}body \{\n {4}background: var\(--bg\);/);
   });
 
   it("pass the design lock where it is not exempt (docs/DESIGN.md §12)", () => {
@@ -112,13 +123,35 @@ describe("AC25.3: the product is called Savak in the client", () => {
     expect(tr.labels.errors.FORBIDDEN_ORIGIN.fix).toBe(
       "Savak'ı kendi adresinden açıp yeniden deneyin.",
     );
-    expect(tr.documents.einvoice.ticari).toBe(
-      "Savak'taki onay ya da ret GİB'e iletilmez. Ticari faturaya kabul ya da red yanıtı, faturanın alıcıya iletilmesinden itibaren 8 gün içinde entegratörden ya da GİB portalından ayrıca verilmelidir. Savak bu süreyi izlemez.",
-    );
+    expect(tr.documents.einvoice.ticari.answer).toContain("Savak'taki karar");
     expect(en.labels.errors.FORBIDDEN_ORIGIN.fix).toBe(
       "Open Savak from its own address and try again.",
     );
     const turkish = filesIn("src/client/i18n/tr").map(read).join("\n");
     expect(turkish).not.toMatch(/Savak'(?:i|te|teki|e|in|den)(?!\p{L})/u);
   });
+});
+
+describe("AC27.3 (L18): the commercial invoice warning", () => {
+  /** Word for word from docs/ROADMAP.md, AC27.3. */
+  const TICARI = {
+    tr: [
+      "Ticari fatura: Savak'taki karar GİB'e gitmez. Yanıtı 8 gün içinde ayrıca verin.",
+      "Savak bu süreyi izlemez.",
+    ],
+    en: [
+      "Commercial invoice: Your decision in Savak does not reach GİB. Respond there separately within 8 days.",
+      "Savak does not track this deadline.",
+    ],
+  } as const;
+
+  it.each(["tr", "en"] as const)(
+    "is the same two lines in the %s dictionary and in DESIGN",
+    (l) => {
+      const { answer, untracked } = DICTIONARIES[l].documents.einvoice.ticari;
+      expect([answer, untracked]).toEqual(TICARI[l]);
+      const design = read("docs/DESIGN.md");
+      expect(design).toContain(`- ${l.toUpperCase()}: "${answer}" / "${untracked}"`);
+    },
+  );
 });

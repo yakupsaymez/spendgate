@@ -17,7 +17,7 @@ Tasarım kaynağı depo dışındadır: `~/spendgate-kaynak/savak-27-20261226/`.
 - **K27.1** KARŞILANDI: migration yok. Konu ve gönderen satırda saklanmaz (`src/db/schema-budget.ts:114-147`), gönderirken eklenir; kuyruktaki e-posta da yeni adla gider. Onay yanıtının alanları Dilim 26'da geldi (`src/server/approval-store.ts:73-110`).
 - **K27.2** KARŞILANDI: onaycı kendi bölmesini alır (`invoice-pane.tsx`); `file-preview.tsx`, `preview.css`, `screens.css` ve `screens/desk/` 0 diff kalır. Masa'nın da kullandığı üç dosyada değişen: `notice.tsx` — `DeadlineNotice` tek metin yerine iki satır alır (tek kullananı ticari uyarıdır); `einvoice-preview.tsx` — `TicariNotice` yeni iki satırı verir, başka satırı değişmez; `signature.tsx` — yalnız onaycının kullandığı `SignatureMark` silinir, Masa'nın çizdiği hiçbir şey değişmez.
 - **K27.3** KARŞILANDI: yedi sabit sınıf (`.sv-zoom--100, 125, 150, 200, 250, 300, 400`) genişliği yüzdeyle verir; `scripts/boundaries/design-lock.mjs:47-50` yüzdeyi yasaklamaz. İmlecin altındaki nokta `scrollLeft/scrollTop` ile yerinde tutulur; `.style` yok.
-- **K27.4** KARŞILANDI: ürün sahibi 2026-12-26: İngilizcede yıl hep yazılır (`2026-12-17 21:53`), Türkçede bu yılın anları kısadır (`17.12 21:53`), fatura tarihi iki dilde de yılıyladır | KALAN: `docs/DESIGN.md` §11.1, commit C2
+- **K27.4** KARŞILANDI: ürün sahibi 2026-12-26: İngilizcede yıl hep yazılır (`2026-12-17 21:53`), Türkçede bu yılın anları kısadır (`17.12 21:53`), fatura tarihi iki dilde de yılıyladır. C2'de `docs/DESIGN.md` §11.1'e ve ADR-0028 §8'e yazıldı.
 
 ## Kapsam dışı ve yasaklar
 
@@ -110,3 +110,18 @@ Sonra `adversarial-reviewer` ve `/slice-finish`. PR'a ana JS boyutunun önceki v
 | `masa-uyari-en.png` | `a00aa0bb9d506a23eb4ffd0c607c426c44c1e2b4ac05d87c251e9fe0e6b61afc` |
 
 C3 ve C4 sonunda ilk iki özet aynı kalmalıdır; son ikisi yeni metinle değişir.
+
+### C2 — ortak kural ve belgeler
+
+- **Önce kırmızı:** kod ve belge değişmeden `vitest run` üç dosyada (`client-time`, `old-screens`, `savak-layer`): 19 testten **7 düştü**, 12 geçti. Playwright `approver-layout` ve `einvoice-upload`: 11 testten **4 düştü**. Biri zemindir (`rgb(216, 214, 205)` yerine saydam ve beyaz), ikisi iki satırlık metindir. Dördüncüsü (AC16.1, ETTN ikizi) dolaylıdır: düşen testten sonra Playwright işçiyi yeniden başlatır, `beforeAll(resetDocuments)` belgeleri siler ve ikizin canlı eşi kalmaz. Kodla birlikte o da yeşildir. `tests/old-screens.test.ts` baştan yeşildir: `formatMoment`'ın eski ekrana girmesini engelleyen bekçidir. Günlükler: `var/reports/27/c2-kirmizi-{vitest,e2e}.log` (git dışı).
+- **Koddan sonra:** Playwright `approver-layout`, `einvoice-upload`, `old-screens` ve `savak`: 22/22. `savak.spec.ts` "savak katmanı olmadan eski ekranlar bayt bayt aynı" testi #179 kuralıyla da yeşildir.
+- **Eski Masa (ara karşılaştırma, `var/reports/27/c2`):** `masa-tr.png` ve `masa-en.png` yukarıdaki özetlerle aynı. Uyarının yeni özetleri: TR `02eb1e1f77ade9c4044c7dd5961b33309333a16df6429a6b0c9d63db30b9b5f2`, EN `80c242d21670ddbf64f6ebbf89fbd10ab0af7d9fe6d6a95761b6f4f144efd11a`.
+- **Yamalar** (git dışı; `5da58c6` üstüne hazırlandı, C2 iki dosyaya da dokunmaz; `git apply --check` temiz, uygulanmadı):
+
+| Yama | sha256 |
+|---|---|
+| `var/patches/slice-27-roadmap.patch` | `dbaeb5b72366767643f53453857faa2b5e5856ac2ae055f38a7d13494acfc362` |
+| `var/patches/188-gate-runner.patch` | `f1befa4eb62ff58cd073797343d28b88c45cca4d6ae0a1d567b3db2a5bbebbe6` |
+
+- **Plana ek:** ADR-0028 §11, ADR-0027 §5'i değiştirir; #188'in yaması `gate-runner`'a `var/` altına çıktı yazdırır, §5 ise "dosya değiştirmez" diyordu.
+- Değişen kod dosyası: C1'de 6, C2'de 6 (`time.ts`, `savak.css`, `notice.tsx`, `einvoice-preview.tsx`, `documents.ts` TR ve EN); toplam **12 / 28**.
