@@ -5,7 +5,7 @@ import { copyFileSync, createReadStream, mkdirSync, readFileSync, writeFileSync 
 import { join } from "node:path";
 import { V2_IMAGE } from "./names.mjs";
 
-/** docs/ROADMAP.md, G24.1. */
+/** docs/archive/ROADMAP-v3.md, G24.1. */
 export const BACKUP = "20261207T234923Z";
 const IMAGE = "spendgate-v2.0.0-image.tar.gz";
 const IMAGE_SHA256 = "197daf0cf1b603ceb5dbb14fc38912ee1780339bc83e628b5082d693efd3fe3e";
