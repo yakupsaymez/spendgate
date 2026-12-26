@@ -152,10 +152,11 @@ describe("AC18.1 an undelivered approval email shows on the desk", () => {
     expect((await rowOf(decided.id))?.deliveryFailures).toEqual([]);
   });
 
-  it(`an old RESERVED document with a dead email stays listed past ${DESK_LIMIT} newer documents`, async () => {
+  it(`an old RESERVED document with a dead email stays listed past ${DESK_LIMIT} newer closed documents`, async () => {
     const r = await a.reserved(2005);
     await kill(r.id, PRIMARY_EMAIL, "Connection timeout");
     const filler = Array.from({ length: DESK_LIMIT + 1 }, (_, i) => ({
+      status: "DISCARDED" as const,
       departmentId: h.departmentId,
       uploadedBy: h.operatorId,
       fileName: `filler-${i}.pdf`,
@@ -169,7 +170,7 @@ describe("AC18.1 an undelivered approval email shows on the desk", () => {
     expect(row?.deliveryFailures).toEqual([
       { role: "PRIMARY", recipient: PRIMARY_EMAIL, errorClass: "TIMEOUT" },
     ]);
-    // Newest first still holds across the window and the dead-letter extras.
+    // Newest first still holds across open work and the newest closed documents (ADR-0024 §4).
     const times = rows.map((x) => Date.parse(x.createdAt));
     expect(times).toEqual([...times].sort((p, q) => q - p));
     expect(rows.filter((x) => x.fileName.startsWith("filler-"))).toHaveLength(DESK_LIMIT);

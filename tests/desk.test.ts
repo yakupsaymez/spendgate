@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CURRENCY } from "../src/contracts/budget";
-import { DESK_LIMIT, type DeskRow, deskRowSchema } from "../src/contracts/desk";
+import { CLOSED_STATUSES, DESK_LIMIT, type DeskRow, deskRowSchema } from "../src/contracts/desk";
 import { documents } from "../src/db/schema";
 import { arithmeticChecks } from "../src/domain/document";
 import { expireDueReservations } from "../src/server/sla-store";
@@ -18,6 +18,8 @@ async function rows(): Promise<DeskRow[]> {
   expect(res.status).toBe(200);
   return deskRowSchema.array().parse(await res.json());
 }
+
+const isClosed = (r: DeskRow) => CLOSED_STATUSES.some((status) => status === r.status);
 
 const rowOf = async (id: string) => {
   const row = (await rows()).find((r) => r.id === id);
@@ -160,8 +162,12 @@ describe("GET /desk (Slice 7 read model)", () => {
     expect(await res.text()).not.toContain("@");
   });
 
-  it(`returns at most ${DESK_LIMIT} rows, newest first`, async () => {
+  // ADR-0024 §4: the limit is for closed documents only; AC26.3 (tests/desk-read-fields.test.ts)
+  // measures what it must not cut.
+  it(`lists at most ${DESK_LIMIT} closed documents from before this month, newest first`, async () => {
+    const open = (await rows()).filter((r) => !isClosed(r));
     const values = Array.from({ length: DESK_LIMIT + 1 }, (_, i) => ({
+      status: "DISCARDED" as const,
       departmentId: h.departmentId,
       uploadedBy: h.operatorId,
       fileName: `bulk-${i}.pdf`,
@@ -170,7 +176,10 @@ describe("GET /desk (Slice 7 read model)", () => {
     }));
     await h.conn.db.insert(documents).values(values);
     const all = await rows();
-    expect(all).toHaveLength(DESK_LIMIT);
+    // This suite's own closed document is newer than the bulk, so it is one of the 200.
+    expect(all.filter(isClosed)).toHaveLength(DESK_LIMIT);
+    expect(all.filter((r) => !isClosed(r))).toHaveLength(open.length);
+    expect(all.some((r) => r.fileName === "bulk-0.pdf")).toBe(false);
     const times = all.map((r) => r.createdAt);
     expect([...times].sort().reverse()).toEqual(times);
   });

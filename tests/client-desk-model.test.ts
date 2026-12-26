@@ -35,6 +35,7 @@ function row(overrides: Partial<DeskRow>): DeskRow {
     netMinor: 10_000,
     grossMinor: 12_000,
     expiresAt: null,
+    closing: null,
     failingCheck: null,
     failingCount: 0,
     checkCount: 7,

@@ -8,8 +8,8 @@ import { deliveryErrorClass, isDeadLetter } from "../domain/outbox";
 /**
  * AC18.1 / ADR-0011 §1: undelivered approval emails of RESERVED documents, per document. Only a
  * still-usable link counts: once the token is used up (decided, replaced, expired reservation)
- * its failed email no longer matters. Not bound to the desk's 200-row window, so an old document
- * submitted late is never hidden.
+ * its failed email no longer matters. RESERVED documents are open work and never cut from the
+ * desk (ADR-0024 §4), so an old document submitted late is never hidden.
  */
 export async function deliveryFailures(db: Db): Promise<Map<string, DeliveryFailure[]>> {
   const rows = await db

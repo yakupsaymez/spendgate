@@ -1,7 +1,30 @@
 import { z } from "zod";
 import { ROLES } from "./auth";
 import { APPROVER_ROLES } from "./budget";
-import { DOCUMENT_STATUSES, QUARANTINE_REASONS } from "./documents";
+import { DOCUMENT_STATUSES, type DocumentStatus, QUARANTINE_REASONS } from "./documents";
+
+/**
+ * ADR-0026 §1: open work or closed. Every status must choose a side here (a new one breaks the
+ * build), because a document wrongly read as closed could drop off the desk unseen.
+ */
+const DESK_SIDE = {
+  UPLOADED: "OPEN",
+  EXTRACTED: "OPEN",
+  QUARANTINED: "OPEN",
+  RESERVED: "OPEN",
+  // Its approval window ended, but it can be submitted again (state table row 15).
+  EXPIRED: "OPEN",
+  POSTED: "CLOSED",
+  REJECTED: "CLOSED",
+  REVERSED: "CLOSED",
+  DISCARDED: "CLOSED",
+} as const satisfies Record<DocumentStatus, "OPEN" | "CLOSED">;
+type ClosedStatus = {
+  [K in DocumentStatus]: (typeof DESK_SIDE)[K] extends "CLOSED" ? K : never;
+}[DocumentStatus];
+export const CLOSED_STATUSES = DOCUMENT_STATUSES.filter(
+  (s): s is ClosedStatus => DESK_SIDE[s] === "CLOSED",
+);
 
 /** Pre-submit budget preview outcomes; informational only, SUBMIT decides under lock. */
 const PRECHECK_KINDS = ["OK", "SHORT", "NO_ENVELOPE", "PERIOD_CLOSED"] as const;
@@ -83,6 +106,19 @@ const listTaxIdSchema = z
   .regex(/^(\d{10}|\d{3}\*{6}\d{2})$/, "VKN or masked TCKN")
   .nullable();
 
+/**
+ * AC26.1 / ADR-0026 §1: when a closed document closed and who decided it. `closedAt` is the last
+ * step (the decision, the reversal or the discard); `decidedAt` stays the approver's decision after
+ * a reversal. A value whose source was never written is null, never guessed.
+ */
+const closingSchema = z.object({
+  closedAt: instant.nullable(),
+  decidedAt: instant.nullable(),
+  decidedByRole: z.enum(APPROVER_ROLES).nullable(),
+  reversalReason: z.string().nullable(),
+});
+export type Closing = z.input<typeof closingSchema>;
+
 /** One row of the operator desk: everything the list shows without opening the document. */
 export const deskRowSchema = z.object({
   id: z.uuid(),
@@ -102,6 +138,8 @@ export const deskRowSchema = z.object({
   netMinor: nullableMinor,
   grossMinor: nullableMinor,
   expiresAt: instant.nullable(),
+  /** Null while the document is open work. */
+  closing: closingSchema.nullable(),
   failingCheck: failingCheckSchema.nullable(),
   failingCount: z.int().nonnegative(),
   checkCount: z.int().nonnegative(),
@@ -115,8 +153,9 @@ export const deskRowSchema = z.object({
 export type DeskRow = z.output<typeof deskRowSchema>;
 
 /**
- * Most recent documents shown on the desk; older ones are reachable by id only, except RESERVED
- * documents with an undelivered approval email, which are always listed (AC18.1).
+ * ADR-0024 §4: how many closed documents the desk lists beyond the current month's (and week's),
+ * newest first. Open work and the current window are never cut (AC26.3); an older closed document
+ * is reachable by id only.
  */
 export const DESK_LIMIT = 200;
 
