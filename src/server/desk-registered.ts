@@ -22,14 +22,15 @@ function keyValue(d: KeyFields, key: DuplicateKey): string | null {
 
 /**
  * E9 (Slice 16): the key each document last collided on, as its QUARANTINED event names it. Events
- * from before Slice 16 name none; only D1 is looked up for them (ADR-0026 §3).
+ * from before Slice 16 name none; only D1 is looked up for them (ADR-0026 §3). "Last" is the
+ * table's own order, its id: `created_at` is when the transaction began.
  */
 async function collidedKeys(db: Db, ids: string[]): Promise<Map<string, DuplicateKey>> {
   const events = await db
     .select({ documentId: auditEvents.documentId, after: auditEvents.after })
     .from(auditEvents)
     .where(and(inArray(auditEvents.documentId, ids), eq(auditEvents.event, "QUARANTINED")))
-    .orderBy(asc(auditEvents.createdAt));
+    .orderBy(asc(auditEvents.id));
   return new Map(
     events.map((e) => {
       const named = (e.after as { duplicateKey?: unknown } | null)?.duplicateKey;

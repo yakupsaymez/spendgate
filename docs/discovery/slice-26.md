@@ -31,6 +31,7 @@ Savak sayfaları (27–33) bugünkü yanıtlarda olmayan alanlar istiyor. Masa d
 4. `GET /documents`'ın 200 sınırı **kalır**; kod değişmez.
 5. Dosya sınırı 15 yerine **30** (15 kod, 10 test, 5 belge); yamayla `docs/ROADMAP.md` 31.
 6. Plan sınırı 35 yerine **75** dolu satır.
+7. Commit 3 sonrası: `tsconfig.json` için 31. dosya **kabul**; yamayla `docs/ROADMAP.md` 32. RUNBOOK'ta yalnız `--samples` bayrağı anlatılır, tam komut `CLAUDE.md`'dedir (yoksa `scripts/seal/runbook-map.json` da değişirdi).
 
 ## Bugünkü durum (`dosya:satır`)
 
@@ -80,6 +81,13 @@ Livecheck ve üretim veritabanının adı aynıdır (`spendgate`, `docker-compos
 - **K3 — örnek belgelerin dosyası depoya da yazılır.** `persistExtraction`, `file` ve `storeFile` verilirse dosyayı yüklemedeki yolla, dosya kilidi altında yazar (`document-store.ts` `liveFileHolder`, `documents.ts:138-146`). Örnek adımı ikisini de verir ve livecheck'in `storage` hacmini bağlar; bu yüzden dosya Belge'de ve onay sayfasında açılır. Test bunu depodan okuyarak doğrular.
 - **K4 — kayıtlı belge "o anahtarı taşıyan son kapanmış belge"dir** (yaşayan yoksa); çakışılan belgenin kendisi olmayabilir, çünkü olay sahibin kimliğini yazmaz. ADR-0026 §3 bunu bir cümleyle söyler.
 
+Commit 3 incelemesinin koşulları (2026-12-26 18:20):
+
+- **G1** Son QUARANTINED olayı `audit_events.id` sırasıyla seçilir; `created_at` işlemin başladığı andır.
+- **N1** Karar yanıtındaki `decidedAt`, `reservations.released_at` ile aynı değerdir; saat ikinci kez okunmaz.
+- **N2** Onaycıya departman kimliği gitmediğini ölçen test, eski ve yeni departmanın UUID'sini ham yanıtta arar.
+- **N3** `vite.samples.config.ts` `tsconfig.json`'ın `include` listesindedir; yoksa `tsc` onu görmez.
+
 ## Seam kararları
 
 - **Masa penceresi:** `listDesk(db, now)` = bütün açık belgeler + penceredeki bütün kapanmışlar + en yeni 200 kapanmış belge (bugünkü listenin üst kümesi). Pencere, İstanbul saatiyle bu ayın başı ile bu haftanın pazartesisinden erken olanda başlar ve kapanış anına bakar. Sınıf, dokuz durumun hepsini isteyen tek tablodadır; SQL "kapanmış olmayan her şey açıktır" der.
@@ -100,3 +108,4 @@ Livecheck ve üretim veritabanının adı aynıdır (`spendgate`, `docker-compos
 ## Gözlenen tuhaflıklar
 
 - #181: `/slice-finish` adım 5 livecheck için yanlış seed'i anlatıyor.
+- #182: Masa her istekte `audit_events`'i olay türü ve tarihle tarıyor; bunu kapsayan indeks yok (G2). Çözüm migration ister, bu dilimin kapsamı dışındadır.

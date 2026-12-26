@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CURRENCY } from "../src/contracts/budget";
 import { CLOSED_STATUSES, DESK_LIMIT, type DeskRow, deskRowSchema } from "../src/contracts/desk";
-import { documents } from "../src/db/schema";
+import { auditEvents, documents } from "../src/db/schema";
 import { arithmeticChecks } from "../src/domain/document";
 import { expireDueReservations } from "../src/server/sla-store";
 import { invoice, line, netInvoice, twoLineInvoice } from "./fixtures";
@@ -92,6 +92,19 @@ describe("GET /desk (Slice 7 read model)", () => {
 
     expect((await s.discard(held.id)).status).toBe(200);
     expect((await rowOf(dup.id)).duplicateOf).toBeNull();
+  });
+
+  it("AC26.2 the last QUARANTINED event is the one written last, not the one with the latest time", async () => {
+    const original = netInvoice(10_000, "2026-11-20");
+    const held = await s.uploadOk(output(original));
+    const dup = await s.uploadOk(output(original));
+    // created_at is when the transaction began, so a later event can carry an earlier time.
+    const event = { documentId: dup.id, event: "QUARANTINED" as const };
+    await h.conn.db.insert(auditEvents).values([
+      { ...event, after: { duplicateKey: "FILE" }, createdAt: new Date(Date.now() + 60_000) },
+      { ...event, after: { duplicateKey: "D1" }, createdAt: new Date("2020-01-01T00:00:00Z") },
+    ]);
+    expect((await rowOf(dup.id)).registeredDocument).toMatchObject({ id: held.id, key: "D1" });
   });
 
   it("AC10.4 previews a closed period as PERIOD_CLOSED, never as covered", async () => {
