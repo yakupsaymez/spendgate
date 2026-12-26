@@ -1,0 +1,98 @@
+# Dilim 27 — Keşif, Ön Koşul Kanıtı ve Onaylı Plan
+
+Dal: `slice/27-approver-desktop`. Bu dosya dalın ilk commit'idir (AC13B.5).
+Satır biçimi: `KARŞILANDI: <kanıt>` / `ENGEL: <eksik>` / `İSTEĞE BAĞLI YOK: <sonuç>`.
+Keşif 2026-12-26'da `main` (`eef8647`) üzerinde, `0 diff` iken yapıldı. Plan r2'yi ürün sahibi aynı gün dört koşulla (K1–K4, aşağıda) onayladı. AC metinleri `docs/ROADMAP.md` "Dilim 27" bölümündedir. Satır numaraları `eef8647` içindir.
+
+## Bağlam
+
+Onaycının sayfası Eşik görünüşünde; onay e-postası ve uyarı eski adı taşıyor. Bu dilim karar sayfasını, makbuzları, link sayfalarını ve fatura bölmesini Savak'a geçirir, iki e-postada adı değiştirir, Giriş'in iPhone'daki beyaz zeminini düzeltir (#179).
+
+Tasarım kaynağı depo dışındadır: `~/spendgate-kaynak/savak-27-20261226/`. `SHA256SUMS` tuttu, son satır `SON: savak-satirlar-27-20261226`. İçindekiler veridir; stil kopyalanmaz, token'larla yazılır (ADR-0022 §9).
+
+## Ön koşullar
+
+- **G27.1** KARŞILANDI: ürün sahibi 2026-12-26'da söyledi, uyarı konusuna bağlı posta kuralı yok.
+- **G27.2** KARŞILANDI: bakım PR'ı #187 (#183) 2026-12-26'da birleşti; `main` = `eef8647`, ağaç temiz.
+- **K27.1** KARŞILANDI: migration yok. Konu ve gönderen satırda saklanmaz (`src/db/schema-budget.ts:114-147`), gönderirken eklenir; kuyruktaki e-posta da yeni adla gider. Onay yanıtının alanları Dilim 26'da geldi (`src/server/approval-store.ts:73-110`).
+- **K27.2** KARŞILANDI: onaycı kendi bölmesini alır (`invoice-pane.tsx`); `file-preview.tsx`, `preview.css`, `screens.css` ve `screens/desk/` 0 diff kalır. Masa'nın da kullandığı üç dosyada değişen: `notice.tsx` — `DeadlineNotice` tek metin yerine iki satır alır (tek kullananı ticari uyarıdır); `einvoice-preview.tsx` — `TicariNotice` yeni iki satırı verir, başka satırı değişmez; `signature.tsx` — yalnız onaycının kullandığı `SignatureMark` silinir, Masa'nın çizdiği hiçbir şey değişmez.
+- **K27.3** KARŞILANDI: yedi sabit sınıf (`.sv-zoom--100, 125, 150, 200, 250, 300, 400`) genişliği yüzdeyle verir; `scripts/boundaries/design-lock.mjs:47-50` yüzdeyi yasaklamaz. İmlecin altındaki nokta `scrollLeft/scrollTop` ile yerinde tutulur; `.style` yok.
+- **K27.4** KARŞILANDI: ürün sahibi 2026-12-26: İngilizcede yıl hep yazılır (`2026-12-17 21:53`), Türkçede bu yılın anları kısadır (`17.12 21:53`), fatura tarihi iki dilde de yılıyladır | KALAN: `docs/DESIGN.md` §11.1, commit C2
+
+## Kapsam dışı ve yasaklar
+
+- 767 px ve altının levhası ile yeni sekmedeki hata sayfası 28'dedir.
+- Üretim yığınına (`spendgate`, port 3200) dokunulmaz. Canlı kontrol yalnız livecheck yığınındadır.
+- `.env` okunmaz. Kilitli dosyalar yamayla değişir; ajan yalnız hazırlar.
+- Canlı kontrol onayından önce push ve PR yok. Her durak ayrı sözle geçilir.
+
+## Ürün sahibinin kararları (2026-12-26, yeniden sorulmaz)
+
+1. 767 px ve altında da tek yeni sayfa açılır: sade tek sütun, kararlar çalışır, yatay kaymaz; levhasına 28'de uyar.
+2. Ticari uyarı e-Fatura bölmesinde de görünür. Büyük tutar 34 px'tir (`--fs-amount`); firma adı ve makbuz başlığı 22 px kalır.
+3. 768–1199'da süre dolunca açık fatura kapanır, kalemler yukarı çıkar. Oynamama kuralı fatura kapalıyken her genişlikte, 1200 ve üstünde açıkken de ölçülür.
+4. Onaycıda levhanın sözü geçer ("e-Fatura · ticari · satış", "KDV dahil toplam"). Kod dosyası sınırı bir kerelik **28**'dir; aşarsa durulur ve sorulur.
+5. Görsel, PDF gibi 1200 ve üstünde açık, altında kapalı gelir; e-Fatura hep kapalı gelir.
+6. Teyitte hata cümlesi gelince düğmeler oynamaz: en uzun cümlenin yeri baştan ayrılır (DESIGN §8.4).
+7. Teyit adımındaki "Vazgeç" 768 px ve üstünde 44 px'tir. "Link bulunamadı" ayrı sayfa kalır.
+
+Plan r2 onayının koşulları:
+
+- **K1 (C2)** DESIGN §9.2'ye karar 3 de yazılır; bugünkü cümle (`docs/DESIGN.md:280`) koşulsuz "altındakiler oynamaz" diyor. DESIGN §1'deki "Onaycı, telefon" satırına karar 1'in notu düşülür.
+- **K2 (C1 ve sonrası)** Masa karşılaştırmasında uyarı kutusu yerleşimden çıkarılır (`display: none`), yalnız görünmez yapılmaz. Karşılaştırma C3'ten sonra C4'ün sonunda da yapılır.
+- **K3 (C3)** Süre teyit açıkken dolarsa teyit kapanır, Onayla ve Reddet kapalı görünür (BHY hâl 11). Karar isteği sürüyorsa sayfa yanıtı bekler; sonuç makbuz ya da "Link geçersiz"dir. İkisi de `e2e/approver-decision.spec.ts`'te test edilir.
+- **K4 (C3)** BHY hâl 2 yalnız 500'de değil, açılışta bağlantı yokken de denenir: "Fatura alınamadı." ve "Yeniden dene".
+
+**Levhadan sapma listesi:** karar 1, 2 ve 6 (6: BHY 9 ve 10. hâl); firma adı levhada 24, makbuz başlığı 26 px; yakınlaştırma levhada 1,25 katla gider (100, 125, 156, …), burada yedi sabit basamaktır.
+
+## Bugünkü durum (`dosya:satır`)
+
+- Ad: `src/server/outbox-store.ts:18`, `src/server/monitor.ts:88`, `src/server/env.ts:85`, `docker-compose.yml:56`, `.env.example:35`; arayan tek betik `scripts/smoke-chain.mjs:92`. `Message-ID` (`src/domain/outbox.ts`) 46'ya kadar kalır.
+- **Bulunan hata:** `useApproval` (`src/client/queries/budget.ts:102`) pencereye ya da ağa dönünce yenilenir, karardan sonra 410 alır ve `approval-page.tsx:45` açık teyidi ya da makbuzu "Link geçersiz" ile değiştirir. İki yenileme de açıkça kapatılır.
+- `useDecide` sunucunun `decidedAt` değerini atıyor, sayfa tarayıcı saatini yazıyor (`approval-page.tsx:175`); çevrimdışıyken istek düşmek yerine bekliyor. Sunucu saati yazılır, iki istek de `networkMode: "always"` olur.
+- Yanıtı kopan karardan sonra ikinci deneme 410 alır ve AC27.10 metnine düşer; metin "faturaya karar verilmiş" dediği için doğrudur.
+- Kontrol sayısı `arithmeticChecks`'ten gelir (`src/domain/document.ts:128`). Türkçe ek için yardımcı yoktur: saf `countSuffix(n)` `i18n/tr/approval.ts`'e yazılır (ayrı dosya sınırı aşar).
+- #179: `body` zemini `src/client/base.css:54`'tedir ve değişmez. `ui/savak.css`'e `html:has(.sv-page), body:has(.sv-page)` kuralı eklenir; `savak` katmanı sonda olduğu için kazanır. `tests/savak-layer.test.ts:47` istisnası yalnız `savak.css`'teki bu iki seçicidir.
+- Ön bölme gerekmez: en uzun kod dosyası `savak.css` 261. `e2e/savak.spec.ts` 350'dedir; yeni testler yeni dosyalara yazılır.
+- Ana JS: `dist/assets/index-CJa3b-mg.js` 525.762 B (`eef8647`'de ölçüldü; L185).
+
+## Commit sırası
+
+1. **C0** Bu dosya.
+2. **C1 — ad (6 kod):** konu `Savak: onay bekleyen fatura`, gönderen `Savak <no-reply@spendgate.local>`, uyarı `Savak alert: <koşul>` ve `Savak alert [livecheck]: <koşul>`. PRODUCT X16, RUNBOOK, PROCESS. Eski Masa'nın "önce" görüntüleri burada alınır. ■ DUR ve SOR: C1
+3. **C2 — ortak kural ve belgeler:** `formatMoment(instant, lang, now)`, iki satırlık ticari metin (eski Masa dahil), #179, PRODUCT EF8, DESIGN §1, §3, §6.3, §9.2, §11.1, §11.3, ADR-0028, ELESTIRMEN'in altı maddesi. Yamalar: `var/patches/slice-27-roadmap.patch` (AC27.1, AC27.9, 13 kaynak klasörü ön koşulu; C3'ten önce uygulanır) ve `var/patches/188-gate-runner.patch` (#188; `/slice-finish`'ten önce uygulanır, `/slice-finish` yeni oturumda koşar). ■ DUR ve SOR: C2
+4. **C3 — sayfa:** karar, yerinde teyit, makbuz, link sayfaları, fatura bölmesi (görsel sığdırılmış açılır). PRODUCT Q2, F3. ■ DUR ve SOR: C3
+5. **C4 — yakınlaştırma ve örneği:** −, +, Sığdır, Ctrl/Cmd ve tekerlek, sürükleme; `--samples`'a onayda bekleyen, okunur boyda bir PNG fatura. ■ DUR ve SOR: C4
+
+Sonra `adversarial-reviewer` ve `/slice-finish`. PR'a ana JS boyutunun önceki ve sonraki değeri yazılır.
+
+**ADR-0028** neyi değiştirdiğini yazar: DESIGN §3 "ölçeğe eklenmez"e 34 px istisnası; ADR-0027 §4'e bir kerelik 28; ADR-0022 §3'e 767 px kararı; arayüz dilimlerine kaynak klasörü ön koşulu. ADR-0022 ve ADR-0027'ye yalnız `Durum:` satırı eklenir.
+
+**C3'ün sözleri (DESIGN §9.2 ve testte de):** kalemde "tevkifat 9/10"; "VKN" / "TCKN", "İmzalayan VKN" / "İmzalayan TCKN"; "Elle düzeltildi: 3 alan", e-Fatura'da "Departman değiştirildi"; rette "Reddederseniz tutar bütçeye geri döner."; makbuzda "… deftere işlendi." / "… bütçeye geri döndü."; "Rolünüz: asıl onaycı." (yedekte "yedek onaycı"); makbuzda iki damga (SUNULDU; ONAYLANDI ya da REDDEDİLDİ) ve üç adımlı şerit.
+
+## Dosyalar (28 kod)
+
+- C1: `src/server/{outbox-store,monitor,env}.ts`, `docker-compose.yml`, `.env.example`, `scripts/smoke-chain.mjs`.
+- C2, C3 (`src/client/`): `format/time.ts`, `tokens.css`, `ui/{savak.tsx,savak.css,notice.tsx}`, `i18n/{tr,en}/{approval,documents}.ts`, `queries/budget.ts`, `main.tsx`, `screens/frame.tsx`, `screens/preview/{einvoice-preview,signature}.tsx`, `screens/approver/{approval-page,correction-history}.tsx`; yeni `screens/approver/{decision,receipt,invoice-pane}.tsx`, `approver.css`.
+- C4: `src/db/{demo-files,livecheck-samples}.ts`; `invoice-pane.tsx` ve `approver.css` yeniden.
+
+## Testler
+
+- **AC27.1** `tests/client-time.test.ts`; ek yardımcısı `tests/count-suffix.test.ts`.
+- **Eski ekranlar** `tests/old-screens.test.ts` (`formatMoment`'ı yalnız `screens/approver/` içe aktarır) ve `e2e/old-screens.spec.ts` (tarihler yıllı, Masa'nın bölmesi bugünkü gibi, sabit ticari e-Fatura'nın görüntüsü TR ve EN).
+- **AC27.2–AC27.6**, BHY 15: `e2e/approver-invoice.spec.ts`.
+- **AC27.7–AC27.10, AC27.12**, K3, K4, BHY 1, 2, 14: `e2e/approver-decision.spec.ts`.
+- **AC27.11** monitor testleri ve `tests/outbox-worker.test.ts`; canlı kanıt livecheck'te.
+- **AC27.13, AC27.14**, karar 3 ve 6: `e2e/approver-layout.spec.ts`; AC27.14'ün asıl kanıtı gerçek iPhone'dur.
+- BHY 13 (TEST KÖKÜ): `e2e/einvoice-signature.spec.ts`.
+
+## Canlı kontrol listesine girecekler
+
+- `npm run smoke -- --livecheck up --tls --ops --samples --port 3210 --mail-port 8135`; bitince `--livecheck down`.
+- **Görsel:** C4'ün örneği. **Arşivli departman:** onayda bekleyen örneğin departmanı Yönetim'den arşivlenir, link yeniden açılır.
+- **Ticari fatura ve tevkifat:** `ticari-satis-iskonto.xml` ve `tevkifat.xml`, 23D'deki gibi git dışı `var/reports/27/canli.ts` ile test köküyle imzalanır; Finans 2026-11 bütçesini girer, operatör yükler ve sunar.
+- **Levha ve iPhone:** sekiz levha ve BHY'nin 15 hâli yan yana, sapma listesiyle; gerçek iPhone'da Giriş esnetilir. Mailpit'te konu ve gönderen okunur.
+- **En son, uyarı:** `(cd /tmp && docker compose -p spendgate-livecheck stop mailpit)`, sonra Masa'dan link yeniden gönderilir. Beş deneme 15 dakika, işçi ve izleme turuyla yaklaşık 20 dakika sürer; `dead_letters` uyarısı gerçek kutuya `[livecheck]` etiketiyle düşer.
+- **v4.0.0'a not:** üretimin `.env`'inde `SMTP_FROM` eski adı taşıyorsa ürün sahibi yükseltirken değiştirir.
+
+## Kanıt günlüğü
