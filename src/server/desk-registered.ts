@@ -101,7 +101,8 @@ export async function registeredDocuments(
 
   const closed = await closings(db, found);
   const closedAt = (id: string) => closed.get(id)?.closedAt?.getTime() ?? 0;
-  // A live document has no closing; at most one holds a key (partial unique indexes).
+  // At most one live document holds a key (partial unique indexes). An open one comes first. A
+  // POSTED one has a closing, and it is the latest: the others gave the key up before it.
   const ranked = [...found].sort(
     (a, b) =>
       Number(closed.has(a.id)) - Number(closed.has(b.id)) ||

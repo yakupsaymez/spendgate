@@ -74,7 +74,7 @@ Bütün AC'ler okundu; bu dilimin eklediklerinden başka okuma alanı kalmıyor.
 
 Livecheck ve üretim veritabanının adı aynıdır (`spendgate`, `docker-compose.yml:10`); ada bakmak ayırt etmez. Dev'in koruması (`assertDemoDatabase`, `src/db/seed-demo.ts:110,116`) 0 diff kalır.
 
-**Konteynerde denendi (2026-12-26).** `--livecheck up --port 3399 --samples` 13 belge yazdı: Masa'da yedi durum (elden çıkarma yok), dört karantina nedeni ve üç bütçe ön izlemesi (`OK`, `NO_ENVELOPE`, `SHORT`) görüldü, 13 PDF'in hepsi API'den açıldı. `LIVECHECK_PROJECT=spendgate` ile aynı paket ağsız kapta 1 koduyla durdu. `spendgate:smoke` imajında adımın dosyası yoktur. Yığın `down` ile silindi; üretim yığınının kap kimlikleri ve başlangıç saatleri önce ve sonra aynıydı. TLS yolu yalnız sahte docker ile sınandı (`tests/livecheck-samples.test.ts`); gerçek yığında ilk kez canlı kontrolde koşar.
+**Konteynerde denendi (2026-12-26).** `--livecheck up --port 3399 --samples` 13 belge yazdı: Masa'da yedi durum (elden çıkarma yok), dört karantina nedeni ve üç bütçe ön izlemesi (`OK`, `NO_ENVELOPE`, `SHORT`) görüldü, 13 PDF'in hepsi API'den açıldı. `LIVECHECK_PROJECT=spendgate` ile aynı paket ağsız kapta 1 koduyla durdu. `spendgate:smoke` imajında adımın dosyası yoktur. Yığın `down` ile silindi; üretim yığınının kap kimlikleri ve başlangıç saatleri önce ve sonra aynıydı. TLS yolu `/slice-finish` provasında gerçek yığında denendi (`--tls --port 3300 --mail-port 8126 --samples`): 13 belge yazıldı, HTTPS girişi 200 döndü.
 
 ## Eleştirmen koşulları (plan r2, 2026-12-26 17:35)
 
@@ -100,7 +100,7 @@ Commit 5 incelemesinin koşulları (2026-12-26 18:45, engelleyici yok):
 
 ## Canlı kontrol listesine girecekler
 
-- `--tls --samples` gerçek yığında ilk kez burada koşar. Örnek adımı hata verirse betik FINANCE şifresini basmadan durur (`scripts/smoke-livecheck.mjs`, `upTls`). Çaresi `--livecheck down`, sonra yeniden `up`'tır.
+- `--tls` ile örnek adımı hata verirse betik FINANCE şifresini basmadan durur (`scripts/smoke-livecheck.mjs`, `upTls`). Çaresi `--livecheck down`, sonra yeniden `up`'tır.
 - K1'in iki komutu: `/desk` isteklerinin `durationMs` değerleri ve durum başına satır sayısı.
 - Ürün sahibi bir belgeyi eski Masa'da elden çıkarır; örneklerde o durum yoktur.
 
