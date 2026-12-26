@@ -200,11 +200,19 @@ for (const { fault, tr: turkish, en: english } of [
     await page.getByRole("button", { name: "Türkçe" }).click();
 
     held = true;
-    await retry(page).click();
+    await retry(page).press("Enter");
     await expect(said).toHaveText("Açılıyor…");
     await expect(retry(page)).toHaveCount(0);
     release();
     await expect(said).toContainText(turkish);
+    // Pressed, the button takes the focus back (TS11); a retry nobody pressed moves nothing.
+    await expect(retry(page)).toBeFocused();
+    await retry(page).blur();
+    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    await expect(said).toHaveText("Açılıyor…");
+    release();
+    await expect(retry(page)).toBeVisible();
+    await expect(retry(page)).not.toBeFocused();
 
     // Offline, the request still runs and fails; it is not parked until the network is back.
     held = false;

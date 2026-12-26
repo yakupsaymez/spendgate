@@ -12,6 +12,22 @@ export function OpeningScreen() {
   const { t } = useI18n();
   const me = useMe();
   const o = t.common.opening;
+  const button = useRef<HTMLButtonElement>(null);
+  const pressed = useRef(false);
+
+  // The button is gone while the server is asked and so loses the focus; give it back when it
+  // returns, but only after a press: `me` is also asked again when the window comes back.
+  useEffect(() => {
+    if (!me.isError || !pressed.current) return;
+    pressed.current = false;
+    if (document.activeElement === document.body) button.current?.focus({ preventScroll: true });
+  }, [me.isError]);
+
+  const onRetry = () => {
+    pressed.current = document.activeElement === button.current;
+    me.refetch();
+  };
+
   return (
     <SvPage>
       <div className="sv-opening">
@@ -21,7 +37,9 @@ export function OpeningScreen() {
               <span className="sv-stop">
                 {errorCodeOf(me.error) === "NETWORK" ? o.network : o.unexpected}
               </span>
-              <SvButton onClick={() => me.refetch()}>{t.common.actions.retry.label}</SvButton>
+              <SvButton ref={button} onClick={onRetry}>
+                {t.common.actions.retry.label}
+              </SvButton>
             </>
           ) : (
             <span className="sv-soft">{o.running}</span>

@@ -268,7 +268,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - İstek başka bir adresten geldiği için engellenirse: "Bu istek engellendi; Savak'ı kendi adresinden açıp yeniden deneyin." / "This request was blocked; open Savak from its own address and try again." (ADR-0025 §6).
 - Aynı anda tek bildirim vardır, alanların üstünde durur. Alan hatası varken üst bildirim görünmez.
 - Dil değişince yazılmış e-posta ve bildirim kalır, bildirim yeni dile döner.
-- Açılışta sunucuya ulaşılamazsa "Sunucuya ulaşılamadı.", beklenmeyen yanıtta "Beklenmeyen bir yanıt geldi."; ikisinde de "Yeniden dene", basınca "Açılıyor…".
+- Açılışta sunucuya ulaşılamazsa "Sunucuya ulaşılamadı.", beklenmeyen yanıtta "Beklenmeyen bir yanıt geldi."; ikisinde de "Yeniden dene", basınca "Açılıyor…". Deneme yine düşerse odak geri gelen düğmeye döner; kimse basmadan yenilenirse odak taşınmaz (levhada odak komutu yok).
 - "Giriş yapılıyor…" satırının yeri baştan ayrılıdır; form oynamaz.
 - Kendini pasife alan kişi "Hesabınız pasife alındı." / "Your account was deactivated." görür.
 

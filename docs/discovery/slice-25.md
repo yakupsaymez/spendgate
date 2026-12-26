@@ -50,6 +50,7 @@ Tasarım kaynağı: `~/spendgate-kaynak/savak-25-20261224/` (salt okunur, depo d
 9. **TS8** `autocomplete` bugünkü gibi `username` / `current-password` kalır (levhada `off`); sapma listesine yazılır.
 10. **TS9** (2026-12-26) "İçeriğe geç" bağı Savak'ın sayfa kökünde kalır (levhada çizilmemiş, eski çerçevede var). Metin aynıdır, stil Savak token'larıyla yazılır; sapma listesine yazılır.
 11. **TS10** (2026-12-26) `role="alert"` yalnız üst bildirimdedir. Alan hatası alanına `aria-describedby` ve `aria-invalid` ile bağlanır; odak ilk hatalı alana gidince orada okunur. Levhada alan hataları da `role="alert"` taşır; sapma listesine yazılır.
+12. **TS11** (2026-12-26) Açılışta "Yeniden dene"ye basılıp sunucuya yine ulaşılamazsa ya da beklenmeyen yanıt gelirse odak, geri gelen düğmeye döner. Kalıp giriş düğmesininkidir (T2): basarken odak düğmedeyse saklanır, düğme geri gelince odak sayfaya düşmüşse verilir. Sorgunun kendiliğinden yenilenmesinde (pencereye dönüş) odak taşınmaz. Bilinen sınır: odak düğmedeyken pencereye dönülüp sorgu kendiliğinden yenilenirse odak sayfaya düşer. Levhada odak komutu yoktur (`levha/Giris.dc.html:59`); sapma listesine yazılır.
 
 ### C3 notları (eleştirmen K1–K5, T2; 2026-12-26)
 
@@ -64,9 +65,8 @@ Tasarım kaynağı: `~/spendgate-kaynak/savak-25-20261224/` (salt okunur, depo d
 - **Küçük düğmenin telefondaki boyu:** §6.2'nin alt sınırı olan 44 px yazıldı; ilk kullanan dilim kesinleştirir (plan madde 7).
 - **Bayt karşılaştırması (AC25.1):** Masa'daki PDF kutusunun yuvarlak köşesi parça parça çizilince 1–2 piksel değişebiliyor (Savak'tan bağımsız; 5 koşunun 1–2'sinde). Test iki görüntüden önce de sayfayı baştan çizdirir; karşılaştırma bayt bayt kalır, 10/10 yeşil.
 - **`e2e/auth.spec.ts`, düşen oturum testi:** Masa'da açık belge varsa departmanlar önbellekte olur, yükleme formu istek atmaz ve test düşer. Tam koşunun sırası bunu gizliyordu. Test artık belgesiz başlar.
-- **Açık soru (TS11):** açılışta "Yeniden dene"ye klavyeyle basılınca düğme kalkar ("Açılıyor…"); yine ulaşılamazsa düğme geri gelir ama odak sayfanın başında kalır. Levha da böyledir (`levha/Giris.dc.html:59`: odak komutu yok). Kod levhaya uyar; ürün sahibine C3 durağında sorulur.
 
-**Levhadan sapma listesi (canlı kontrol):** başlık 22 px ve üst boşluk 72 px (TS6), `autocomplete` (TS8), "İçeriğe geç" bağı (TS9), alan hatasının duyurulması (TS10), yazı boylarında 15,5 yerine 15 px (`docs/DESIGN.md` §3).
+**Levhadan sapma listesi (canlı kontrol):** başlık 22 px ve üst boşluk 72 px (TS6), `autocomplete` (TS8), "İçeriğe geç" bağı (TS9), alan hatasının duyurulması (TS10), açılışta odağın "Yeniden dene"ye dönmesi (TS11), yazı boylarında 15,5 yerine 15 px (`docs/DESIGN.md` §3).
 
 ## Keşif olguları
 
