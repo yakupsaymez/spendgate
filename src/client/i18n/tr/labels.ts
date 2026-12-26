@@ -108,7 +108,7 @@ export const labels = {
     },
     FORBIDDEN_ORIGIN: {
       what: "Bu istek başka bir siteden geldiği için engellendi.",
-      fix: "SpendGate'i kendi adresinden açıp yeniden deneyin.",
+      fix: "Savak'ı kendi adresinden açıp yeniden deneyin.",
     },
     RESERVATION_EXPIRED: {
       what: "Onay süresi dolmuş; belge süresi doldu durumuna geçti.",

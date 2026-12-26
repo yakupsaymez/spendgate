@@ -1,0 +1,60 @@
+/* Giriş and the opening screen (docs/DESIGN.md §9.1). Shared pieces are in ui/savak.css. */
+@layer savak {
+  .sv-login {
+    display: flex;
+    justify-content: center;
+    padding: var(--sp-40) var(--sp-16);
+  }
+
+  .sv-login-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-16);
+    width: 100%;
+    max-width: var(--sv-form-w);
+  }
+
+  .sv-login-title {
+    font-size: var(--fs-title);
+    font-weight: var(--w-heading);
+  }
+
+  .sv-login-fields {
+    display: grid;
+    gap: var(--sp-14);
+  }
+
+  /* Its place is kept while it is empty, so the form does not move (AC25.9). */
+  .sv-login-running {
+    height: var(--sv-status-h);
+    margin: calc(-1 * var(--sp-8)) 0;
+    font-size: var(--fs-note);
+    line-height: var(--sv-status-h);
+  }
+
+  .sv-login-note {
+    font-size: var(--fs-ui);
+  }
+
+  .sv-opening {
+    padding: var(--sp-14) var(--sp-16) var(--sp-20);
+  }
+
+  .sv-opening-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-6) var(--sp-14);
+    min-height: var(--sv-touch);
+  }
+
+  @media (min-width: 768px) {
+    .sv-login {
+      padding: var(--sp-72) var(--sp-24);
+    }
+
+    .sv-opening {
+      padding: var(--sp-18) var(--sp-24) var(--sp-28);
+    }
+  }
+}

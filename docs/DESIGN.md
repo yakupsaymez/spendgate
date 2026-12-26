@@ -63,29 +63,31 @@ Yeni üst şerit yalnız Savak'a geçmiş sayfalarda görünür. Geçmemiş sayf
 
 - Temel boy 15 px, satır yüksekliği 1,35. Rakamlar tablo genişliğindedir (`tabular-nums lining-nums`).
 - En kalın yazı 600'dür; 700 kullanılmaz. `font-synthesis: none`: tarayıcı sahte kalın ya da eğik üretmez.
-- Yazı dosyaları depodadır; CDN'e istek gitmez. Türkçe harfler, `₺ − ≤ ≠ →` ve tablo rakamları alt küme dosyasında ölçülür (Dilim 25).
+- Yazı dosyaları depodadır; CDN'e istek gitmez. Türkçe harfler, `₺ − ≤ ≠` ve tablo rakamları alt küme dosyasında ölçülür (`tests/client-fonts.test.ts`).
+- **Oklar (`←`, `→`) yazı değil çizimdir:** gövde ve kod yazı tipinin kaynağında yoktur. SVG çizilir, sistem yazı tipine düşülmez (ADR-0025 §1).
 
-**Ölçek:** 12 · 12,5 · 13 · 13,5 · 14 · 14,5 · 15 · 16 · 17 · 19 · 22 px. Levhayla farkı: 15,5 px 15'e, 20 px 19'a, 21 px 22'ye yazılır. 14,5 px bugünkü `--fs-*` ölçeğinde yoktur, 25'te eklenir. Levhada geçen başka bir boy ölçeğe eklenmez, en yakınına yazılır.
+**Ölçek:** 12 · 12,5 · 13 · 13,5 · 14 · 14,5 · 15 · 16 · 17 · 19 · 22 px. Levhayla farkı: 15,5 px 15'e, 20 px 19'a, 21 ve 26 px 22'ye yazılır. 14,5 px'in token'ı `--fs-note`'tur. Levhada geçen başka bir boy ölçeğe eklenmez, en yakınına yazılır.
 
 ---
 
 ## 4. Renk
 
-Adlar tuvaldeki adlardır; token adları 25'te `src/client/tokens.css`'te kesinleşir ve Eşik token'larıyla çakışmaz.
+Token'lar `src/client/tokens.css`'tedir ve `--sv-` ile başlar; Eşik token'larıyla çakışmaz.
 
-| Rol | Tuvaldeki ad | Değer |
-|---|---|---|
-| Zemin | `--zemin` | `#D8D6CD` |
-| Yüzey, ikinci yüzey | `--yuzey`, `--yuzey-2` | `#F2F1EB`, `#C9C7BD` |
-| Metin, ikinci metin | `--metin`, `--metin-2` | `#171B1D`, `#474D50` |
-| Çizgi, güçlü çizgi | `--cizgi`, `--cizgi-guclu` | `#B4B2A8`, `#6A6F71` |
-| Mürekkep ve üstündeki yazı | `--demir`, `--demir-ustu` | `#2A2F32`, `#F2F1EB` |
-| Geçen (yeşil) ve zemini | `--d-gecen`, `--d-gecen-zemin` | `#1F4D3F`, `#C9D6CB` |
-| Duran (kiremit) ve zemini | `--d-duran`, `--d-duran-zemin` | `#853F23`, `#E4CFC2` |
-| Elle düzeltilen (pirinç) ve zemini | `--d-el`, `--d-el-zemin` | `#6B5210`, `#E3D5A8` |
-| Odak | `--odak` | `#1F4D3F` |
-| Henüz olmamış (arduvaz) | adı yok | `#8FA3B3` |
-| Ayraç, "bu belge" | adı yok | `#536F86` |
+| Rol | Tuvaldeki ad | Token | Değer |
+|---|---|---|---|
+| Zemin | `--zemin` | `--sv-ground` | `#D8D6CD` |
+| Yüzey, ikinci yüzey | `--yuzey`, `--yuzey-2` | `--sv-surface`, `--sv-surface-2` | `#F2F1EB`, `#C9C7BD` |
+| Metin, ikinci metin | `--metin`, `--metin-2` | `--sv-ink`, `--sv-ink-2` | `#171B1D`, `#474D50` |
+| Çizgi, güçlü çizgi | `--cizgi`, `--cizgi-guclu` | `--sv-line`, `--sv-line-strong` | `#B4B2A8`, `#6A6F71` |
+| Mürekkep ve üstündeki yazı | `--demir`, `--demir-ustu` | `--sv-iron`, `--sv-on-iron` | `#2A2F32`, `#F2F1EB` |
+| Üst şeridin zemini | `--metin` | `--sv-strip` | `#171B1D` |
+| Geçen (yeşil) ve zemini | `--d-gecen`, `--d-gecen-zemin` | `--sv-pass`, `--sv-pass-ground` | `#1F4D3F`, `#C9D6CB` |
+| Duran (kiremit) ve zemini | `--d-duran`, `--d-duran-zemin` | `--sv-stop`, `--sv-stop-ground` | `#853F23`, `#E4CFC2` |
+| Elle düzeltilen (pirinç) ve zemini | `--d-el`, `--d-el-zemin` | `--sv-hand`, `--sv-hand-ground` | `#6B5210`, `#E3D5A8` |
+| Odak | `--odak` | `--sv-focus` | `#1F4D3F` |
+| Henüz olmamış (arduvaz) | adı yok | `--sv-pending` | `#8FA3B3` |
+| Ayraç, "bu belge" | adı yok | `--sv-brace` | `#536F86` |
 
 - Notlarda ve bu dosyada geçen **"kırmızı nokta"** stilde kiremittir (`--d-duran`). Ayrı bir kırmızı yoktur.
 - **Arduvaz** yalnız "henüz olmamış" demektir: onay bekleyen ya da denenen tutar. Onay bekleyen için pirinç kullanılmaz.
@@ -117,11 +119,11 @@ Kendi zemininde: geçen 6,37, duran 5,12, elle düzeltilen 5,05; mürekkep üst�
 
 ## 5. Boşluk, köşe, çizgi
 
-- **Boşluk** bugünkü `--sp-*` ölçeğinden seçilir. Tuvalde sık geçip ölçekte olmayan değerler: 26 px (11 kez), 30 px ve 1,5 px (6'şar kez). Ölçeğe eklenip eklenmeyeceklerine 25 karar verir; eklenmeyen, ölçekteki en yakın değere yazılır.
-- **Köşe** 2 px'tir.
-- **Kenarlık** 1,5 px'tir: menüde ve pencerede mürekkep; alanda ve seçicide güçlü çizgi.
+- **Boşluk** `--sp-*` ölçeğinden seçilir. Ölçekte olmayan değer eklenmez, en yakınına yazılır: 26 px 24'e, 30 px 28'e, 1,5 px 2'ye, 80 px 72'ye (ADR-0025 §4, §7).
+- **Köşe** 2 px'tir; alanın köşesi 0'dır (ADR-0025 §3).
+- **Kenarlık** 1,5 px'tir: menüde ve pencerede mürekkep; alanda ve seçicide güçlü çizgi. Hatalı alanın kenarlığı 2 px kiremittir.
 - **Açılan satırın** solunda 3 px mürekkep dikey çizgi durur (§7, kural 14).
-- **Odak** 2 px'lik çizgidir ve kenarlığın yerine geçer; ikinci çizgi olarak eklenmez (§7, kural 15).
+- **Odak** 2 px'lik çizgidir. Alanda kenarlığın yerine geçer, ikinci çizgi olarak eklenmez (§7, kural 15). Düğmede 2 px dışarıdadır (ADR-0025 §5).
 - Damga ve mühürdeki çift çerçeve damga biçimidir, çizgi kuralının dışındadır.
 
 ---
@@ -210,9 +212,10 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 ## 8. Bileşenler
 
 ### 8.1 Üst şerit
-- Mürekkep zeminlidir. Logo, sayfalar, Masa'da dönem seçici, arama ve hesap menüsü buradadır; yerleşimi levhadan alınır.
+- Zemini `#171B1D`'dir (`--sv-strip`), düğmenin mürekkebi değildir; içindeki odak çizgisi açık renktir (ADR-0025 §2). Logo, sayfalar, Masa'da dönem seçici, arama ve hesap menüsü buradadır; yerleşimi levhadan alınır.
 - OPERATOR'da Masa; FINANCE'te Bütçe ve Yönetim durur. Finans Masa'yı görmez.
 - Dil seçici Giriş'te ve Onaycı'da şeridin sağ ucundadır: "Türkçe · English". Bu sayfalarda palet yoktur.
+- Şeritten önce "İçeriğe geç" / "Skip to content" bağı vardır; yalnız klavye odağı alınca görünür. Levhada çizilmemiştir (ürün sahibi, 2026-12-26).
 - Arama kutusunda kısayol yazar; Mac'te ⌘ ile (⌘ K). Masa ve Belge'de "Ara"nın üzerine gelince "Belge, VKN, fatura no ara" çıkar.
 
 ### 8.2 Düğme
@@ -224,6 +227,8 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 ### 8.3 Alan
 - Alan hatası alanın altında, yalnız ana düğmeye basınca yazar; odak ilk hatalı alana gider, alan düzeltilince uyarı kalkar.
 - Odaklanan alanda tek çizgi vardır.
+- Alan hatası `role="alert"` taşımaz; alanına `aria-describedby` ve `aria-invalid` ile bağlanır. `alert` yalnız üst bildirimdedir. Levhada alan hataları da `alert`'tir (ürün sahibi, 2026-12-26).
+- Giriş'in alanları `username` ve `current-password` olarak işaretlidir; levhadaki `autocomplete="off"` uygulanmaz (ADR-0025 §9).
 - Değişen değerin altında "okunan 2.094,00" durur; elle değişen "elle düzeltildi", kaydedilmemişse "elle düzeltildi, kaydedilmedi" yazar.
 
 ### 8.4 Teyit
@@ -258,10 +263,12 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 ## 9. Sayfa kararları
 
 ### 9.1 Giriş (Dilim 25)
-- Form her genişlikte en çok 380 px'tir, ortadadır.
+- Form her genişlikte en çok 380 px'tir, ortadadır. Başlık 22 px, üst boşluk 72 px'tir (levhada 26 ve 80; ADR-0025 §7).
+- Bildirim kiremit ve noktalıdır; "Şifreniz değişti; yeni şifreyle giriş yapın." ile "Hesabınız pasife alındı." yeşil ve noktasızdır.
+- İstek başka bir adresten geldiği için engellenirse: "Bu istek engellendi; Savak'ı kendi adresinden açıp yeniden deneyin." / "This request was blocked; open Savak from its own address and try again." (ADR-0025 §6).
 - Aynı anda tek bildirim vardır, alanların üstünde durur. Alan hatası varken üst bildirim görünmez.
 - Dil değişince yazılmış e-posta ve bildirim kalır, bildirim yeni dile döner.
-- Açılışta sunucuya ulaşılamazsa "Sunucuya ulaşılamadı.", beklenmeyen yanıtta "Beklenmeyen bir yanıt geldi."; ikisinde de "Yeniden dene", basınca "Açılıyor…".
+- Açılışta sunucuya ulaşılamazsa "Sunucuya ulaşılamadı.", beklenmeyen yanıtta "Beklenmeyen bir yanıt geldi."; ikisinde de "Yeniden dene", basınca "Açılıyor…". Deneme yine düşerse odak geri gelen düğmeye döner; kimse basmadan yenilenirse odak taşınmaz (levhada odak komutu yok).
 - "Giriş yapılıyor…" satırının yeri baştan ayrılıdır; form oynamaz.
 - Kendini pasife alan kişi "Hesabınız pasife alındı." / "Your account was deactivated." görür.
 

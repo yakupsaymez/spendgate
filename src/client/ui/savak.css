@@ -1,0 +1,261 @@
+/*
+ * Savak's shared pieces: page root, strip, button, field, notice (docs/DESIGN.md §5, §6, §8).
+ * The last layer, so it wins over the Eşik rules that reach the same elements by tag; every
+ * property those rules set on a field or a focused element is therefore written here too.
+ * Phone first. The layout changes at 768 and 1200 only.
+ */
+@layer savak {
+  .sv-page {
+    position: relative;
+    min-height: 100dvh;
+    background: var(--sv-ground);
+    color: var(--sv-ink);
+    font-family: var(--sv-font);
+    font-size: var(--fs-body);
+    font-variant-numeric: tabular-nums lining-nums;
+    line-height: var(--sv-lh);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .sv-page :focus-visible {
+    outline: var(--stroke-strong) solid var(--sv-focus);
+    outline-offset: var(--sp-2px);
+  }
+
+  /* The skip link's target is a place, not a control. */
+  .sv-main:focus-visible {
+    outline: none;
+  }
+
+  /* strip (§8.1) */
+  .sv-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--sv-strip-h-phone);
+    padding: 0 var(--sp-16);
+    background: var(--sv-strip);
+    color: var(--sv-on-iron);
+  }
+
+  .sv-strip :focus-visible {
+    outline-color: var(--sv-on-iron);
+  }
+
+  .sv-logo {
+    font-family: var(--sv-font-logo);
+    font-size: var(--fs-title);
+    font-weight: var(--w-heading);
+  }
+
+  .sv-lang {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-right: calc(-1 * var(--sp-8));
+    color: var(--sv-surface-2);
+  }
+
+  .sv-lang button {
+    align-self: stretch;
+    min-width: var(--sv-touch);
+    min-height: var(--sv-touch);
+    padding: var(--sp-3) var(--sp-8) 0;
+    border: 0;
+    border-bottom: var(--sp-3) solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font-size: var(--fs-ui);
+    font-weight: var(--w-medium);
+    cursor: pointer;
+  }
+
+  .sv-lang button[aria-pressed="true"] {
+    border-bottom-color: var(--sv-on-iron);
+    color: var(--sv-on-iron);
+  }
+
+  .sv-lang button:focus-visible {
+    outline-offset: calc(-1 * var(--sp-4));
+  }
+
+  .sv-skip {
+    position: absolute;
+    top: var(--sp-4);
+    left: var(--sp-8);
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    min-height: var(--sv-touch);
+    padding: 0 var(--sp-12);
+    border-radius: var(--sv-radius);
+    background: var(--sv-surface);
+    color: var(--sv-ink);
+    transform: translateY(-200%);
+  }
+
+  .sv-skip:focus {
+    outline-color: var(--sv-on-iron);
+    transform: none;
+  }
+
+  /* button (§6.3, §8.2): colour and shape once, then one block per size */
+  .sv-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-8);
+    border: var(--sv-stroke) solid var(--sv-iron);
+    border-radius: var(--sv-radius);
+    background: var(--sv-iron);
+    color: var(--sv-on-iron);
+    font-weight: var(--w-medium);
+    cursor: pointer;
+  }
+
+  .sv-btn:disabled {
+    border-color: var(--sv-surface-2);
+    background: var(--sv-surface-2);
+    color: var(--sv-ink-2);
+    cursor: default;
+  }
+
+  .sv-btn--normal {
+    height: var(--sv-btn-h-phone);
+    padding: 0 var(--sp-16);
+    font-size: var(--fs-lead);
+  }
+
+  /* §6.3 gives the small button no phone size: this is §6.2's floor until a slice needs one. */
+  .sv-btn--small {
+    height: var(--sv-touch);
+    padding: 0 var(--sp-9);
+    font-size: var(--fs-chip);
+  }
+
+  .sv-btn--tool {
+    height: var(--sv-btn-h-tool);
+    padding: 0 var(--sp-14);
+  }
+
+  .sv-btn--decision {
+    height: var(--sv-btn-h-decision-phone);
+    padding: 0 var(--sp-16);
+    font-size: var(--fs-brand);
+  }
+
+  /* field (§8.3) */
+  .sv-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-5);
+    min-width: 0;
+  }
+
+  .sv-field-label {
+    color: var(--sv-ink-2);
+    font-size: var(--fs-ui);
+  }
+
+  .sv-input {
+    width: 100%;
+    height: var(--sv-field-h-phone);
+    padding: 0 var(--sp-10);
+    border: var(--sv-stroke) solid var(--sv-line-strong);
+    border-radius: 0;
+    background: var(--sv-surface);
+    color: var(--sv-ink);
+    font-size: var(--fs-lead);
+  }
+
+  .sv-input[aria-invalid="true"] {
+    border: var(--stroke-strong) solid var(--sv-stop);
+  }
+
+  /* One line, not two: the focus line lies on the border (§7, rule 15). */
+  .sv-input:focus-visible {
+    outline-offset: calc(-1 * var(--sv-stroke));
+  }
+
+  /* The error border is as thick as the focus line, so here the line grows instead. */
+  .sv-input[aria-invalid="true"]:focus-visible {
+    outline-color: var(--sv-stop);
+    outline-offset: calc(var(--stroke) - var(--sv-stroke));
+  }
+
+  .sv-field-error {
+    font-size: var(--fs-ui);
+  }
+
+  /* what was said: brick with a dot for a real warning, green for a done thing (§7, rule 5) */
+  .sv-notice {
+    font-size: var(--fs-note);
+  }
+
+  .sv-pass {
+    color: var(--sv-pass);
+    font-weight: var(--w-medium);
+  }
+
+  .sv-stop {
+    padding-left: var(--sp-14);
+    color: var(--sv-stop);
+    font-weight: var(--w-medium);
+    text-indent: calc(-1 * var(--sp-14));
+  }
+
+  .sv-stop::before {
+    content: "";
+    display: inline-block;
+    width: var(--sp-7);
+    height: var(--sp-7);
+    margin-right: var(--sp-7);
+    border-radius: 50%;
+    background: currentColor;
+    vertical-align: 0.1em;
+  }
+
+  .sv-soft {
+    color: var(--sv-ink-2);
+  }
+
+  @media (min-width: 768px) {
+    .sv-strip {
+      min-height: var(--sv-strip-h);
+      padding: 0 var(--sp-24);
+    }
+
+    .sv-btn--normal,
+    .sv-btn--tool {
+      height: var(--sv-btn-h-tablet);
+      padding: 0 var(--sp-14);
+      font-size: var(--fs-body);
+    }
+
+    .sv-btn--small {
+      height: var(--sv-btn-h-tablet);
+    }
+
+    .sv-btn--decision {
+      height: var(--sv-btn-h-decision);
+      font-size: var(--fs-lead);
+    }
+
+    .sv-input {
+      height: var(--sv-field-h);
+      font-size: var(--fs-body);
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .sv-btn--normal,
+    .sv-btn--tool {
+      height: var(--sv-btn-h);
+    }
+
+    .sv-btn--small {
+      height: var(--sv-btn-h-small);
+    }
+  }
+}

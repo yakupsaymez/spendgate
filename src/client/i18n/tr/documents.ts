@@ -131,7 +131,7 @@ export const documents = {
     },
     /** AC16.4: fixed, only for TICARIFATURA. */
     ticari:
-      "SpendGate'teki onay ya da ret GİB'e iletilmez. Ticari faturaya kabul ya da red yanıtı, faturanın alıcıya iletilmesinden itibaren 8 gün içinde entegratörden ya da GİB portalından ayrıca verilmelidir. SpendGate bu süreyi izlemez.",
+      "Savak'taki onay ya da ret GİB'e iletilmez. Ticari faturaya kabul ya da red yanıtı, faturanın alıcıya iletilmesinden itibaren 8 gün içinde entegratörden ya da GİB portalından ayrıca verilmelidir. Savak bu süreyi izlemez.",
     /** AC16.3 (E6): the stored fields, as text. */
     preview: {
       label: "e-Fatura alanları",

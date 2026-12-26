@@ -109,7 +109,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **EF5** Tutarı sıfırdan büyük ek bedel (`ChargeIndicator=true`) UNSUPPORTED_CONTENT'tir; sıfır tutarlı ek bedel yok sayılır ve sayısı audit'e yazılır. [ADR-0010 §10] [AC15.7]
 - **EF6** Alıcı VKN/TCKN'si tek aday olmalı ve `COMPANY_TAX_ID`'ye eşit olmalıdır; aksi halde UNSUPPORTED_CONTENT. Tedarikçi kimliği yoksa, birden çoksa ya da 10/11 hane değilse PARSE_FAILED. [ADR-0010 §6] [AC15.10]
 - **EF7** ETTN (`cbc:UUID`) ikinci mükerrer anahtarıdır. Değer kırpılır ve küçük harfe çevrilir; yalnız harf büyüklüğü farklı iki ETTN aynı anahtardır. Anahtarı D2'deki canlı durumlar tutar (DB'de partial unique index). Başka canlı belgede aynı ETTN, VKN ve fatura no farklı olsa da DUPLICATE_CONFLICT'tir. Eksik ya da boş ETTN PARSE_FAILED (`XML_MISSING_FIELD`), GUID biçimi dışındaki ETTN PARSE_FAILED (`XML_ETTN_FORMAT`) olur. D1 kaynak gözetmez: PDF ve XML aynı anahtarda birbirini engeller. [ADR-0008 §3] [AC16.1] [AC16.2] [ADR-0010 §5]
-- **EF8** `TICARIFATURA` senaryolu belgede Masa'da ve onaycı ekranında sabit bir uyarı (TR/EN) görünür: SpendGate'teki onay/ret GİB'e iletilmez; kabul/red yanıtı 8 gün içinde entegratörden ya da GİB portalından ayrıca verilmelidir; SpendGate bu süreyi izlemez. [ADR-0008 §6] [AC16.4]
+- **EF8** `TICARIFATURA` senaryolu belgede Masa'da ve onaycı ekranında sabit bir uyarı (TR/EN) görünür: Savak'taki onay/ret GİB'e iletilmez; kabul/red yanıtı 8 gün içinde entegratörden ya da GİB portalından ayrıca verilmelidir; Savak bu süreyi izlemez. [ADR-0008 §6] [AC16.4]
 - **Q4** Anthropic adaptörü structured output kullanır, araç almaz, belge içeriğini yalnız veri sayar; zaman aşımı, şema dışı çıktı, `refusal` ve `max_tokens` PARSE_FAILED'dır ve istisna route'a sızmaz. [ADR-0002 §8] [AC3.1] [AC3.2] [AC3.3]
 - **Q5** Uygulamanın adaptör seçimi yalnız `env.ts`'tedir; production'da gerçek adaptör zorunludur ve `FakeLLMAdapter` hiçbir yoldan açılamaz. Değerlendirme düzeneği (V1) ayrı bir giriş noktasıdır; uygulama onu ve onun Gemini adaptörünü hiçbir yoldan içe aktarmaz (`check-boundaries`). [ADR-0007 §7] [AC17.8]
 - **Q6** Masa'nın karantina notu belgenin kaynağına ve gerçek sebebine uyar (TR/EN). XML yolunda AI çalışmadığı için XML belgenin hiçbir notu ve başlığı AI'dan söz etmez: ARITHMETIC_MISMATCH ve PARSE_FAILED kendi notunu alır, düzeltilen değerler başlığı "Departman değişikliği"dir (PDF'te "AI okudu · elle düzeltilen"). UNSUPPORTED_CONTENT notu kaynaktan bağımsız bir cümle ve sebep listesidir: XML'de audit'teki ham kodlar, PDF'te saklı para birimi, KDV oranı ve tevkifat oranından kapının kendi kuralıyla hesaplanan değerler. PDF'te sebep hesaplanamazsa yalnız cümle görünür. Alanı saklanmamış belgede "Belgenin alanları kaydedilmedi." yazar; PARSE_FAILED'da bu satır çizilmez. [ADR-0020 §1] [ADR-0020 §2] [AC23D.2] [AC23D.3] [AC23D.4] [AC23D.7]
@@ -157,13 +157,13 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 
 ### Oturum (S)
 - **S1** Oturum cookie'si `HttpOnly`, `SameSite=Strict` ve production'da `Secure`'dur; kayıt sunucudadır, logout onu geçersiz kılar. [AC0.1] [AC0.5]
-- **S2** Korunan her route oturumu ve rolü sunucuda doğrular: oturum yoksa 401, rol yetersizse 403. [AC0.3] [AC4.8]
+- **S2** Korunan her route oturumu ve rolü sunucuda doğrular: oturum yoksa 401, rol yetersizse 403. İstemci 401'i giriş formuyla karşılar; açılışta sunucuya ulaşılamazsa ya da beklenmeyen bir yanıt gelirse form yerine bunu ve "Yeniden dene"yi gösterir. [AC0.3] [AC4.8] [AC25.7]
 - **S3** Süresi dolmuş oturum kayıtları işçi tarafından silinir; aktif oturumlar korunur. [AC6.1]
 - **S16** Onay e-postası (`SMTP_*`) ve işletim uyarısı (`ALERT_SMTP_*`) aynı aktarım kuralından geçer: 465'te örtük TLS; başka portta loopback dışındaki sunucuya STARTTLS zorunludur, sunucu sunmazsa gönderim kimlik bilgisi gitmeden düşer. `SMTP_ALLOW_PLAINTEXT=true` (uyarı için `ALERT_SMTP_ALLOW_PLAINTEXT=true`) düz metne izin verir ve yalnız kullanıcı ve şifre yokken kabul edilir; ikisi birlikte verilirse açılış reddedilir. Compose'daki Mailpit bu izinle çalışır. [ADR-0015 §9]
 
 ### Kullanıcı ve departman yönetimi (U)
 - **U1** FINANCE arayüzden departman ve kullanıcı açar; yeni kullanıcı seed gerekmeden giriş yapar. OPERATOR yönetim uçlarında 403 alır. [AC8.1]
-- **U2** Kullanıcı silinmez, pasife alınır (`disabled_at`): oturumları düşer, açık cookie anında 401, yeni giriş reddedilir. [ADR-0004 §4] [AC8.2]
+- **U2** Kullanıcı silinmez, pasife alınır (`disabled_at`): oturumları düşer, açık cookie anında 401, yeni giriş reddedilir. Kendi hesabını pasife alan FINANCE nedenini Giriş'te okur. [ADR-0004 §4] [AC8.2] [AC25.10]
 - **U3** Son aktif FINANCE hesabı pasife alınamaz: 409 `LAST_FINANCE_ADMIN`. [ADR-0004 §4] [AC8.3]
 - **U4** Arşivli departmana belge yüklenemez (409 `DEPARTMENT_ARCHIVED`); geçmiş defter ve audit okunabilir kalır. [AC8.4]
 - **U5** Şifre yenilenince eski şifre ve eski oturumlar 401 alır. [AC8.5]

@@ -50,7 +50,7 @@ async function failedLogin(page: Page, password: string) {
   await page.getByLabel(tr.common.auth.email).fill(OP.email);
   await page.getByLabel(tr.common.auth.password).fill(password);
   await page.getByRole("button", { name: tr.common.actions.login.label }).click();
-  await expect(page.getByRole("alert")).toContainText(tr.labels.errors.INVALID_CREDENTIALS.what);
+  await expect(page.getByRole("alert")).toHaveText(tr.common.auth.failed.credentials);
 }
 
 test("AC8.1–AC8.5: FINANCE runs departments and accounts from the Admin screen", async ({
@@ -166,4 +166,46 @@ test("AC8.1–AC8.5: FINANCE runs departments and accounts from the Admin screen
     "page",
   );
   await expect(fin).not.toHaveURL(/view=admin/);
+});
+
+// Last in the file: while it runs, a second active FINANCE exists (AC8.3 above needs only one).
+test("AC25.10: a FINANCE user who ends their own session reads why, in TR and EN", async ({
+  page,
+}) => {
+  const own = { email: `fin-${run}@test.local`, password: "first-pass-1234" };
+  const you = a.users.you(own.email);
+  const alert = page.getByRole("alert");
+  const green = "rgb(31, 77, 63)";
+  const openAdmin = () => page.getByRole("link", { name: tr.common.screens.admin }).click();
+
+  await login(page, E2E_FINANCE);
+  await openAdmin();
+  await page.getByRole("button", { name: a.actions.newUser }).click();
+  const form = page.getByRole("dialog", { name: a.userForm.title });
+  await form.getByLabel(a.userForm.email).fill(own.email);
+  await form.getByLabel(a.userForm.role).selectOption({ label: tr.common.roles.FINANCE });
+  await form.getByLabel(a.userForm.password).fill(own.password);
+  await form.getByRole("button", { name: a.userForm.ok, exact: true }).click();
+  await announced(page, a.done.userCreated);
+  // Signing out by hand gives no reason: the user knows it.
+  await logout(page);
+  await expect(alert).toHaveCount(0);
+
+  await login(page, own);
+  await openAdmin();
+  const { passwordForm: pw, disableForm: off } = a;
+  const reset = await confirmRow(page, you, a.actions.resetPassword, pw.title(own.email), pw.ok);
+  await reset.dialog.getByLabel(pw.password).fill(NEW_PASSWORD);
+  await reset.confirm();
+  await expect(alert).toHaveText("Şifreniz değişti; yeni şifreyle giriş yapın.");
+  await expect(alert).toHaveCSS("color", green);
+
+  await login(page, { email: own.email, password: NEW_PASSWORD });
+  await openAdmin();
+  const disable = await confirmRow(page, you, a.actions.disable, off.title(own.email), off.ok);
+  await disable.confirm();
+  await expect(alert).toHaveText("Hesabınız pasife alındı.");
+  await expect(alert).toHaveCSS("color", green);
+  await page.getByRole("button", { name: tr.common.lang.en }).click();
+  await expect(alert).toHaveText("Your account was deactivated.");
 });
