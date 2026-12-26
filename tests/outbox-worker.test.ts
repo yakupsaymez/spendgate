@@ -83,6 +83,8 @@ describe("outbox worker (AC11.2, R3, R4)", () => {
     expect(row.attemptCount).toBe(1);
     expect(sent[0]?.messageId).toBe(`<${row.id}@spendgate>`);
     expect(sent[0]?.to).toBe(row.recipient);
+    // AC27.11: the subject is added at send time, so a row queued before the rename carries it too.
+    expect(sent[0]?.subject).toBe("Savak: onay bekleyen fatura");
     expect(sent[0]?.text).toContain(`${TEST_ORIGIN}/approve/${token}`);
     // R4: once sent, the raw link no longer sits in the database.
     expect(row.body).not.toMatch(RAW_TOKEN);

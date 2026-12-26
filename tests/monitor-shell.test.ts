@@ -84,7 +84,7 @@ describe("monitor shell (AC22.6, AC22.7, persistent start)", () => {
     const report = await monitor().tour();
     expect(report.sent).toEqual(["stale_backup"]);
     expect(mails()).toBe(1);
-    expect(subjects()).toEqual(["Subject: SpendGate alert: stale_backup"]);
+    expect(subjects()).toEqual(["Subject: Savak alert: stale_backup"]);
     expect(smtp.lines.join("\n")).not.toContain("heartbeat-secret");
   });
 
@@ -131,7 +131,7 @@ describe("monitor shell (AC22.6, AC22.7, persistent start)", () => {
     await failing().tour();
     expect(subjects()).toEqual(
       ["stale_backup", "worker_failing", "dead_letters", "certificate"].map(
-        (id) => `Subject: SpendGate alert: ${id}`,
+        (id) => `Subject: Savak alert: ${id}`,
       ),
     );
     expect(smtp.lines).toContain("Count: 2");
@@ -144,7 +144,7 @@ describe("monitor shell (AC22.6, AC22.7, persistent start)", () => {
     dead = 2;
     await same.tour();
     expect(mails()).toBe(5);
-    expect(subjects().at(-1)).toBe("Subject: SpendGate alert: dead_letters");
+    expect(subjects().at(-1)).toBe("Subject: Savak alert: dead_letters");
   });
 
   // ADR-0016 §9: an enabled test root alerts once (kept across a restart); a tagged stack never.
@@ -153,7 +153,7 @@ describe("monitor shell (AC22.6, AC22.7, persistent start)", () => {
     expect(mails()).toBe(0);
     await monitor({ signatureTestRoot: true }).tour();
     await monitor({ signatureTestRoot: true }).tour();
-    expect(subjects()).toEqual(["Subject: SpendGate alert: signature_test_root"]);
+    expect(subjects()).toEqual(["Subject: Savak alert: signature_test_root"]);
   });
 
   it("logs a condition once while the channel is disabled, again on its return, not after a restart", async () => {

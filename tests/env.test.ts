@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SMTP_TIMEOUTS } from "../src/domain/outbox";
 import {
@@ -135,6 +136,32 @@ describe("ADR-0015 §5, B10: monitor thresholds, state directories and the heart
       expect(message).toMatch(/HEARTBEAT_URL/);
       expect(message).not.toContain("heartbeat-secret");
     }
+  });
+});
+
+describe("AC27.11: the approval e-mail's default sender", () => {
+  it("is Savak when SMTP_FROM is unset or empty; a set one is kept", () => {
+    const sender = "Savak <no-reply@spendgate.local>";
+    expect(loadEnv(PROD).smtp?.from).toBe(sender);
+    expect(loadEnv({ ...PROD, SMTP_FROM: "" }).smtp?.from).toBe(sender);
+    expect(loadEnv({ ...PROD, SMTP_FROM: "Onay <a@b.example>" }).smtp?.from).toBe(
+      "Onay <a@b.example>",
+    );
+  });
+
+  it("is the same in the compose file and the example environment", () => {
+    expect(readFileSync("docker-compose.yml", "utf8")).toContain(
+      `SMTP_FROM: \${SMTP_FROM:-Savak <no-reply@spendgate.local>}`,
+    );
+    expect(readFileSync(".env.example", "utf8")).toContain(
+      "\nSMTP_FROM=Savak <no-reply@spendgate.local>\n",
+    );
+  });
+
+  it("the smoke client waits for the alert under its new subject", () => {
+    expect(readFileSync("scripts/smoke-chain.mjs", "utf8")).toContain(
+      `"Savak alert: signature_test_root"`,
+    );
   });
 });
 

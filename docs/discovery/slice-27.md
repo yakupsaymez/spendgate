@@ -96,3 +96,17 @@ Sonra `adversarial-reviewer` ve `/slice-finish`. PR'a ana JS boyutunun önceki v
 - **v4.0.0'a not:** üretimin `.env`'inde `SMTP_FROM` eski adı taşıyorsa ürün sahibi yükseltirken değiştirir.
 
 ## Kanıt günlüğü
+
+### C1 — ad
+
+- **Önce kırmızı (AC27.11):** kod değişmeden `vitest run` beş dosyada (`monitor-inputs`, `monitor-shell`, `monitor-corrupt-run`, `outbox-worker`, `env`): 77 testten **23 düştü**, 54 geçti. Nedeni hepsinde eski addır, örneğin `expected 'SpendGate: onay bekleyen fatura' to be 'Savak: onay bekleyen fatura'`. Koddan sonra aynı beş dosya ve `smoke.test.ts` yeşil: 94/94.
+- **Eski Masa, "önce":** `e2e/old-screens.spec.ts`, istemci `eef8647` ile aynıyken (`git diff eef8647 -- src/client src/contracts src/domain` boş). `SPENDGATE_SHOTS=var/reports/27/once` (git dışı); 1920×1500, sabit `ticari-satis-iskonto.xml`. Uyarı kutusu `display: none` (K2), saatler görünmez. İkinci koşu (`once-tekrar`) dört dosyada da bayt bayt aynı çıktı.
+
+| Dosya | sha256 |
+|---|---|
+| `masa-tr.png` | `1b92bf515f9a1a80ae10c6edde0d71db0eabaec7154a6efa24d28f8acaf613c7` |
+| `masa-en.png` | `8a0db815617da37589cfe59deb200abd0e9bc8384ec43ab1499baddfeaee65a9` |
+| `masa-uyari-tr.png` | `b48e0a259b862b09900998127af2b6821cfab33203921beafbf8d0b1d62d4564` |
+| `masa-uyari-en.png` | `a00aa0bb9d506a23eb4ffd0c607c426c44c1e2b4ac05d87c251e9fe0e6b61afc` |
+
+C3 ve C4 sonunda ilk iki özet aynı kalmalıdır; son ikisi yeni metinle değişir.

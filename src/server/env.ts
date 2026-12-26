@@ -80,10 +80,7 @@ const schema = z.object({
   SMTP_PORT: port,
   SMTP_USER: optional,
   SMTP_PASS: optional,
-  SMTP_FROM: z.preprocess(
-    blankToUndefined,
-    z.string().default("SpendGate <no-reply@spendgate.local>"),
-  ),
+  SMTP_FROM: z.preprocess(blankToUndefined, z.string().default("Savak <no-reply@spendgate.local>")),
   SMTP_ALLOW_PLAINTEXT: flag,
   ...OPS_FIELDS,
   DATABASE_URL: optional,

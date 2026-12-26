@@ -14,7 +14,7 @@ const HOUR = 60 * MIN;
 const T0 = Date.UTC(2026, 11, 22, 12);
 const at = (ms: number) => new Date(T0 + ms);
 const iso = (ms: number) => at(ms).toISOString();
-const MAIL = "Subject: SpendGate alert: stale_backup";
+const MAIL = "Subject: Savak alert: stale_backup";
 
 describe("monitor: corrupt run.json (AC23C.3)", () => {
   let dir = "";
