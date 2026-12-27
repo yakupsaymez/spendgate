@@ -60,7 +60,7 @@ Plan r2 onayının koşulları:
 
 1. **C0** Bu dosya.
 2. **C1 — ad (6 kod):** konu `Savak: onay bekleyen fatura`, gönderen `Savak <no-reply@spendgate.local>`, uyarı `Savak alert: <koşul>` ve `Savak alert [livecheck]: <koşul>`. PRODUCT X16, RUNBOOK, PROCESS. Eski Masa'nın "önce" görüntüleri burada alınır. ■ DUR ve SOR: C1
-3. **C2 — ortak kural ve belgeler:** `formatMoment(instant, lang, now)`, iki satırlık ticari metin (eski Masa dahil), #179, PRODUCT EF8, DESIGN §1, §3, §6.3, §9.2, §11.1, §11.3, ADR-0028, ELESTIRMEN'in altı maddesi. Yamalar: `var/patches/slice-27-roadmap.patch` (AC27.1, AC27.9, 13 kaynak klasörü ön koşulu; C3'ten önce uygulanır) ve `var/patches/188-gate-runner.patch` (#188; `/slice-finish`'ten önce uygulanır, `/slice-finish` yeni oturumda koşar). ■ DUR ve SOR: C2
+3. **C2 — ortak kural ve belgeler:** `formatMoment(instant, lang, now)`, iki satırlık ticari metin (eski Masa dahil), #179, PRODUCT EF8, DESIGN §1, §3, §6.3, §9.2, §11.1, §11.3, ADR-0028, ELESTIRMEN'in altı maddesi. Yamalar: `var/patches/slice-27-roadmap-r2.patch` ("Kapsam dışı", AC27.1, AC27.9, 13 kaynak klasörü ön koşulu; C3'ten önce uygulanır) ve `var/patches/188-gate-runner.patch` (#188; `/slice-finish`'ten önce uygulanır, `/slice-finish` yeni oturumda koşar). ■ DUR ve SOR: C2
 4. **C3 — sayfa:** karar, yerinde teyit, makbuz, link sayfaları, fatura bölmesi (görsel sığdırılmış açılır). PRODUCT Q2, F3. ■ DUR ve SOR: C3
 5. **C4 — yakınlaştırma ve örneği:** −, +, Sığdır, Ctrl/Cmd ve tekerlek, sürükleme; `--samples`'a onayda bekleyen, okunur boyda bir PNG fatura. ■ DUR ve SOR: C4
 
@@ -120,8 +120,10 @@ C3 ve C4 sonunda ilk iki özet aynı kalmalıdır; son ikisi yeni metinle deği�
 
 | Yama | sha256 |
 |---|---|
-| `var/patches/slice-27-roadmap.patch` | `dbaeb5b72366767643f53453857faa2b5e5856ac2ae055f38a7d13494acfc362` |
+| `var/patches/slice-27-roadmap-r2.patch` | `129612b06fd2a44340d613db4e1d9ec848cecee10f564a6e00ae89bfab048381` |
 | `var/patches/188-gate-runner.patch` | `f1befa4eb62ff58cd073797343d28b88c45cca4d6ae0a1d567b3db2a5bbebbe6` |
+
+  r2, ilk sürüme (`slice-27-roadmap.patch`, `dbaeb5b7…`; uygulanmaz) tek satır ekler: "Kapsam dışı" artık "767 px ve altının levhası" der (karar 1, ADR-0028 §2).
 
 - **Plana ek:** ADR-0028 §11, ADR-0027 §5'i değiştirir; #188'in yaması `gate-runner`'a `var/` altına çıktı yazdırır, §5 ise "dosya değiştirmez" diyordu.
 - Değişen kod dosyası: C1'de 6, C2'de 6 (`time.ts`, `savak.css`, `notice.tsx`, `einvoice-preview.tsx`, `documents.ts` TR ve EN); toplam **12 / 28**.

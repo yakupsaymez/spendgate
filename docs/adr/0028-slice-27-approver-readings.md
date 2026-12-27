@@ -15,7 +15,8 @@ ADR-0001..0027 burada açıkça değiştirilenler dışında geçerlidir. Deği�
 - ADR-0022 §3'teki geçiş tablosu, "Onaycı, telefon" satırı (§2).
 - ADR-0027 §4'teki 15 kod dosyası sınırı: yalnız Dilim 27 için (§9).
 - ADR-0027 §5'teki "`gate-runner` dosya değiştirmez" sınırı (§11).
-- `docs/ROADMAP.md`: AC27.1, AC27.9 ve 13 dilimin girdi ön koşulu (§3, §8, §10; yamayı ürün sahibi uygular).
+- `docs/ROADMAP.md`: Dilim 27'nin "Kapsam dışı" satırı, AC27.1, AC27.9 ve 13 dilimin girdi ön koşulu (§2, §3, §8,
+  §10; yamayı ürün sahibi uygular).
 
 ## Karar
 
