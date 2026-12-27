@@ -52,6 +52,11 @@ ADR-0001..0027 burada açıkça değiştirilenler dışında geçerlidir. Deği�
     yeri baştan iki satırdır: süre dolunca yerine geçen cümle iki satırdır ve gövde oynamaz (AC27.9).
 13. **Satır iskontosu kalemin alt satırında yazar** ("iskonto 100,00"), yoksa hiçbir şey çizilmez. Levhalarda satır
     iskontolu kalem yoktur; miktar × birim fiyat, iskonto yazmazsa satırın netini tutmaz.
+14. **Karar isteğine yanıt gelmediyse süre dolsa da teyit açık kalır** (AC27.7'nin cümlesiyle), çünkü karar
+    kaydedilmiş olabilir. Aynı düğme yeniden dener, sonucu sunucu söyler. Hangisinin önce geldiği fark etmez. Vazgeç'e
+    basılınca ya da başka bir hata gelince süre kuralı işler. Süre dolunca kapanan her şey (düğmeler, "Faturayı
+    göster", açık fatura) aynı değere bağlıdır; bu istisnada fatura da açık kalır. Teyit süre yüzünden kapanırken odak
+    içindeyse süre cümlesine gider, değilse yerinde kalır.
 
 ## Reddedilen alternatifler
 

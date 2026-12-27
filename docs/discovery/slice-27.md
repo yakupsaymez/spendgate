@@ -40,7 +40,7 @@ Plan r2 onayının koşulları:
 
 - **K1 (C2)** DESIGN §9.2'ye karar 3 de yazılır; bugünkü cümle (`docs/DESIGN.md:280`) koşulsuz "altındakiler oynamaz" diyor. DESIGN §1'deki "Onaycı, telefon" satırına karar 1'in notu düşülür.
 - **K2 (C1 ve sonrası)** Masa karşılaştırmasında uyarı kutusu yerleşimden çıkarılır (`display: none`), yalnız görünmez yapılmaz. Karşılaştırma C3'ten sonra C4'ün sonunda da yapılır.
-- **K3 (C3)** Süre teyit açıkken dolarsa teyit kapanır, Onayla ve Reddet kapalı görünür (BHY hâl 11). Karar isteği sürüyorsa sayfa yanıtı bekler; sonuç makbuz ya da "Link geçersiz"dir. İkisi de `e2e/approver-decision.spec.ts`'te test edilir.
+- **K3 (C3)** Süre teyit açıkken dolarsa teyit kapanır, Onayla ve Reddet kapalı görünür (BHY hâl 11). Karar isteği sürüyorsa sayfa yanıtı bekler; sonuç makbuz ya da "Link geçersiz"dir. İkisi de `e2e/approver-window.spec.ts`'te test edilir. İstek yanıtsız kaldıysa C-10 geçerlidir: teyit açık kalır.
 - **K4 (C3)** BHY hâl 2 yalnız 500'de değil, açılışta bağlantı yokken de denenir: "Fatura alınamadı." ve "Yeniden dene".
 
 C3'ün kararları (ürün sahibi, 2026-12-27):
@@ -49,6 +49,15 @@ C3'ün kararları (ürün sahibi, 2026-12-27):
 - **C-7** Teyit açılınca altındaki satırlar aşağı inebilir. Teyit açıkken hata gelince düğmeler oynamaz; yer yalnız o cümle için ayrılır.
 - **C-8** Satır iskontosu varsa kalemin alt satırında "iskonto 100,00" yazar, yoksa çizilmez.
 - **C-9** C3 ikiye bölünür: C3a ve C3b. Her birinin sonunda durak vardır.
+- **C-10** Karar isteğine yanıt gelmediyse (`NETWORK` ya da `UNEXPECTED`) süre dolsa da teyit ve cümlesi açık kalır, düğmesi yeniden dener. Vazgeç'e basılınca ya da başka bir hata gelince süre kuralı işler. Bu istisnada fatura bölmesi de açık kalır (ADR-0028 §14).
+
+C3a durağında kabul edilenler (ürün sahibi, 2026-12-27):
+
+- Düzeltmeyi operatör dışında biri yaptıysa "finans" / "finance", "sistem" / "system" yazar.
+- Düğmeleri cihazın saati kapatır, `useNow` 30 saniyede bir yenilenir: bilinen sınırdır, kararı sunucu verir.
+- Telefonda düzeltme tablosunun sütunları levhadan sıkıdır; telefon levhasına 28'de uyar.
+- `approver.css` 350 satırı aşar ve bölünmez; sınır stil dosyalarını kapsamaz.
+- Rol satırının iki satırlık yeri (ADR-0028 §12).
 
 **Levhadan sapma listesi:**
 
@@ -57,6 +66,7 @@ C3'ün kararları (ürün sahibi, 2026-12-27):
 - Karar düğmelerinin altındaki satırın yeri baştan iki satırdır; levhada tek satırdır (AC27.9: süre cümlesi iki satırdır).
 - Kalemde "iskonto 100,00" (C-8); levhalarda satır iskontolu kalem yoktur.
 - PDF ve görselde tedarikçi adı okunmaz (Dilim 43): `OnayciDuzeltmeGenis` ve `OnayciTevkifat`'ın başlığında ad yerine fatura no durur.
+- Telefonda düzeltme tablosunun sütunları levhadan sıkıdır (28'e kadar).
 - Yalnız C3a'da: fatura bölmesi Masa'nınkidir. "Faturayı göster", "Kapat" ve süre dolunca faturanın kapanması C3b'dedir.
 
 ## Bugünkü durum (`dosya:satır`)
@@ -97,7 +107,9 @@ Sonra `adversarial-reviewer` ve `/slice-finish`. PR'a ana JS boyutunun önceki v
 - **AC27.1** `tests/client-time.test.ts`; ek yardımcısı `tests/count-suffix.test.ts`.
 - **Eski ekranlar** `tests/old-screens.test.ts` (`formatMoment`'ı yalnız Savak'a geçenler içe aktarır: onaycı, Giriş, `ui/savak*`) ve `e2e/old-screens.spec.ts` (tarihler yıllı, Masa'nın bölmesi bugünkü gibi, sabit ticari e-Fatura'nın görüntüsü TR ve EN).
 - **AC27.2–AC27.6**, BHY 15: `e2e/approver-invoice.spec.ts`.
-- **AC27.7–AC27.10, AC27.12**, K3, K4, BHY 1, 2, 14: `e2e/approver-decision.spec.ts`.
+- **AC27.7, AC27.8, AC27.10, AC27.12**, K4, BHY 1–10: `e2e/approver-decision.spec.ts`.
+- **AC27.9**, K3, C-10, BHY 11: `e2e/approver-window.spec.ts`.
+- Makbuzlar, C-6, BHY 14: `e2e/approver-receipt.spec.ts`.
 - **AC27.11** monitor testleri ve `tests/outbox-worker.test.ts`; canlı kanıt livecheck'te.
 - **AC27.13, AC27.14**, karar 3 ve 6: `e2e/approver-layout.spec.ts`; AC27.14'ün asıl kanıtı gerçek iPhone'dur.
 - BHY 13 (TEST KÖKÜ): `e2e/einvoice-signature.spec.ts`.
@@ -107,6 +119,7 @@ Sonra `adversarial-reviewer` ve `/slice-finish`. PR'a ana JS boyutunun önceki v
 - `npm run smoke -- --livecheck up --tls --ops --samples --port 3210 --mail-port 8135`; bitince `--livecheck down`.
 - **Görsel:** C4'ün örneği. **Arşivli departman:** onayda bekleyen örneğin departmanı Yönetim'den arşivlenir, link yeniden açılır.
 - **Ticari fatura ve tevkifat:** `ticari-satis-iskonto.xml` ve `tevkifat.xml`, 23D'deki gibi git dışı `var/reports/27/canli.ts` ile test köküyle imzalanır; Finans 2026-11 bütçesini girer, operatör yükler ve sunar.
+- **Cihaz saati (bilinen sınır):** düğmeler cihazın saatine göre ve en çok 30 saniye gecikmeyle kapanır; saati ileri cihazda erken kapanır. Kararın zamanında olup olmadığını sunucu söyler.
 - **Levha ve iPhone:** sekiz levha ve BHY'nin 15 hâli yan yana, sapma listesiyle; gerçek iPhone'da Giriş esnetilir. Mailpit'te konu ve gönderen okunur.
 - **En son, uyarı:** `(cd /tmp && docker compose -p spendgate-livecheck stop mailpit)`, sonra Masa'dan link yeniden gönderilir. Beş deneme 15 dakika, işçi ve izleme turuyla yaklaşık 20 dakika sürer; `dead_letters` uyarısı gerçek kutuya `[livecheck]` etiketiyle düşer.
 - **v4.0.0'a not:** üretimin `.env`'inde `SMTP_FROM` eski adı taşıyorsa ürün sahibi yükseltirken değiştirir.
@@ -154,3 +167,10 @@ C3 ve C4 sonunda ilk iki özet aynı kalmalıdır; son ikisi yeni metinle deği�
 - Ana JS 525.762 → 537.839 B.
 - ADR-0028 (Accepted) bu commit'te düzeltildi: §6'ya C-7'nin cümlesi, yeni §12 (C-6) ve §13 (C-8), sonuçlarda iki commit. ADR bu dalda doğdu ve henüz birleşmedi.
 - Değişen kod dosyası: C3a'da 13 (`tokens.css`, `savak.tsx`, `approval.ts` TR ve EN, `queries/budget.ts`, `main.tsx`, `frame.tsx`, `signature.tsx`, `approver/` altında beş dosya); `savak.css` C2'de sayılmıştı. Toplam **25 / 28**.
+
+### C3a düzeltmesi — üç bulgu (ürün sahibi ve eleştirmen, 2026-12-27)
+
+- **D1, yarışan test:** `openStub` yalnız `page.goto`'yu bekliyordu; testin hemen ardından koyduğu rota sayfanın ilk isteğini yakalayabiliyordu. Eleştirmenin Linux makinesinde 5 koşunun 5'i düştü, bu Mac'te hiç görülmedi. `openStub` artık belgenin başlığını bekler; onu kullanan dört spec de düzelir. `--repeat-each=10`: 10/10.
+- **D2 (C-10) ve D3 (odak), önce kırmızı:** `approver-window` ve `approver-decision`: 18 testten **6 düştü** (biri odak, beşi C-10), 12 geçti (`c3a-duzeltme-kirmizi-e2e.log`). Koddan sonra dört onaycı spec'i: 39/39 (`c3a-duzeltme-yesil-e2e.log`).
+- Süreyle kapanan her şey `ApprovalSheet`'teki tek `expired` değerini okur. Açık soru (`asking`) da oradadır: Vazgeç'te soru ile süre cümlesi aynı çizimde yer değiştirir, odak boşta kalmaz.
+- Süre testleri `approver-decision`'dan `approver-window`'a taşındı (350 satır sınırı). Yeni kod dosyası yok: **25 / 28**.

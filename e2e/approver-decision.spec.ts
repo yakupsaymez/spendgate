@@ -1,18 +1,22 @@
-// Slice 27 (AC27.7–AC27.10, AC27.12, K3, K4; BHY 1–11): opening the link and the decision asked in
-// place; the receipts are in approver-receipt.spec.ts. The words are spelled out here on purpose,
-// not read from the dictionary, so a changed sentence fails this spec.
+// Slice 27 (AC27.7, AC27.8, AC27.10, AC27.12, K4; BHY 1–10): opening the link and the decision asked
+// in place; the window's end is in approver-window.spec.ts, the receipts in approver-receipt.spec.ts.
+// The words are spelled out on purpose, not read from the dictionary, so a changed sentence fails.
 import { E2E_OPERATOR } from "../playwright.config";
 import {
   button,
+  confirm,
   DECISION_REQUEST,
+  gate,
   heading,
   KIT,
   LINK,
-  NOW,
+  NO_ANSWER,
   openStub,
   recorded,
   refused,
   region,
+  says,
+  TOO_MANY,
   VIEW_REQUEST,
 } from "./support/approval-view";
 import { expirePendingApproval, openEnvelope, resetDocuments } from "./support/db";
@@ -27,31 +31,15 @@ import {
   upload,
 } from "./support/ui";
 
-const NO_ANSWER = "Sunucudan yanıt gelmedi; karar kaydedilmiş olabilir. Yeniden deneyin.";
-const TOO_MANY = "Kısa sürede çok fazla deneme yapıldı. Birkaç dakika bekleyip yeniden deneyin.";
-const EXPIRED = "Onay süresi doldu; operatörden belgeyi yeniden onaya sunmasını isteyin.";
 const GONE = [
   "Link yenilenmiş, faturaya karar verilmiş ya da onay süresi dolmuş.",
   "Son gelen e-postadaki linki deneyin; o da açılmazsa operatöre sorun.",
 ];
 
-const confirm = (page: Page) => page.getByRole("alertdialog");
-const says = (page: Page, text: string) =>
-  region(page).getByRole("alert").filter({ hasText: text });
-
 async function expectGone(page: Page) {
   await expect(heading(page, "Link geçersiz")).toBeVisible();
   await expect(region(page).locator("p")).toHaveText(GONE);
   await expect(region(page).getByRole("button")).toHaveCount(0);
-}
-
-/** A request held until the test lets it go. */
-function gate() {
-  let open = () => {};
-  const opened = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  return { opened, open };
 }
 
 test("BHY 1: the page says the invoice is loading, then shows it", async ({ page }) => {
@@ -259,46 +247,6 @@ test("the second try after a recorded decision lands on the dead link's page, 40
     await expect(confirm(page)).toHaveCount(0);
   }
 });
-
-test("AC27.9, K3 (BHY 11): the window ends while the question is open", async ({ page }) => {
-  await page.clock.install({ time: NOW });
-  await openStub(page, KIT, "own");
-  await expect(region(page)).toContainText(/5 sa 1[12] dk kaldı/);
-  await button(page, "Onayla").click();
-  await expect(confirm(page)).toBeVisible();
-
-  await page.clock.fastForward("05:13:00");
-  await expect(confirm(page)).toHaveCount(0);
-  await expect(says(page, EXPIRED)).toBeVisible();
-  for (const name of ["Onayla", "Reddet"]) await expect(button(page, name)).toBeDisabled();
-  await expect(region(page).getByText("Rolünüz: asıl onaycı.")).toHaveCount(0);
-  await expect(region(page).getByText(/dk kaldı$/)).toBeHidden();
-});
-
-for (const [answer, title] of [
-  [recorded("POSTED"), "Karar kaydedildi"],
-  [refused(410, "TOKEN_GONE"), "Link geçersiz"],
-] as const) {
-  test(`K3: the window ends while the decision is on its way; the answer decides: ${title}`, async ({
-    page,
-  }) => {
-    await page.clock.install({ time: NOW });
-    await openStub(page, KIT, "own");
-    const held = gate();
-    await page.route(DECISION_REQUEST, async (route) => {
-      await held.opened;
-      await answer(route);
-    });
-    await button(page, "Onayla").click();
-    await button(page, "Onayla").click();
-    await expect(confirm(page).getByRole("status")).toHaveText("Karar gönderiliyor…");
-    await page.clock.fastForward("05:13:00");
-    await expect(confirm(page)).toBeVisible();
-    await expect(says(page, EXPIRED)).toHaveCount(0);
-    held.open();
-    await expect(heading(page, title)).toBeVisible();
-  });
-}
 
 test("coming back to the window or the network asks the server nothing: the page stays", async ({
   page,

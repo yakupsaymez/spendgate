@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { ApprovalView } from "../../api";
 import { errorCodeOf } from "../../api-error";
 import { departmentLabel } from "../../format/department";
@@ -13,13 +13,13 @@ import { formatCalendarDate, formatMoment, formatPeriod, remainingUntil } from "
 import type { Dictionary } from "../../i18n/dictionary";
 import type { Lang } from "../../i18n/lang";
 import { useI18n } from "../../i18n/provider";
-import { useApproval, useDecide } from "../../queries/budget";
+import { type Decision, useApproval, useDecide } from "../../queries/budget";
 import { fileHref } from "../../queries/documents";
 import { SvButton, SvMark, SvMoney, SvPage, SvStandingNote } from "../../ui/savak";
 import { FileSplit, fileSummary } from "../preview/file-preview";
 import { useNow } from "../use-now";
 import { Checks, CorrectionHistory } from "./correction-history";
-import { DecisionArea } from "./decision";
+import { DecisionArea, isUnanswered } from "./decision";
 import { Receipt } from "./receipt";
 
 /**
@@ -113,6 +113,7 @@ const URGENT_HOURS = 12;
 function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
   const { t, lang } = useI18n();
   const decide = useDecide(token);
+  const [asking, setAsking] = useState<Decision | null>(null);
   const now = useNow();
   const a = t.approval;
 
@@ -121,8 +122,9 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
   if (refused === "NOT_FOUND" || refused === "TOKEN_GONE") return <DeadLink code={refused} focus />;
 
   const left = remainingUntil(doc.expiresAt, now);
-  // K3: a decision on its way is waited for; the server alone says whether it was in time (A3).
-  const expired = left === null && !decide.isPending;
+  // K3, C-10: a decision on its way is waited for, one without an answer may have been recorded; the
+  // server alone says whether it was in time (A3). Everything the window's end closes reads this.
+  const expired = left === null && !decide.isPending && !isUnanswered(refused);
   const department = departmentLabel(t, doc.departmentName, doc.departmentArchived);
   const money = (minor: number | null) => formatMinor(minor, lang);
   const urgent = left === null || left.hours < URGENT_HOURS ? " sv-ap-left--urgent" : "";
@@ -168,6 +170,8 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
           </div>
           <DecisionArea
             decide={decide}
+            asking={asking}
+            setAsking={setAsking}
             amount={money(doc.netMinor)}
             role={doc.approverRole}
             expired={expired}

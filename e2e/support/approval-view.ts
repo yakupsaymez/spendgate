@@ -4,6 +4,11 @@
 import type { ApprovalView } from "../../src/client/api";
 import type { Page, Route } from "./test";
 
+export const NO_ANSWER = "Sunucudan yanıt gelmedi; karar kaydedilmiş olabilir. Yeniden deneyin.";
+export const TOO_MANY =
+  "Kısa sürede çok fazla deneme yapıldı. Birkaç dakika bekleyip yeniden deneyin.";
+export const EXPIRED = "Onay süresi doldu; operatörden belgeyi yeniden onaya sunmasını isteyin.";
+
 export const LINK = `/approve/${"x".repeat(43)}`;
 /** The opening request itself, for a test that answers it by hand. */
 export const VIEW_REQUEST = "**/approvals/*";
@@ -187,6 +192,19 @@ export const button = (page: Page, name: string) =>
   region(page).getByRole("button", { name, exact: true });
 export const heading = (page: Page, name: string) =>
   region(page).getByRole("heading", { level: 1, name });
+/** The question asked in place of the buttons. */
+export const confirm = (page: Page) => page.getByRole("alertdialog");
+export const says = (page: Page, text: string) =>
+  region(page).getByRole("alert").filter({ hasText: text });
+
+/** A request held until the test lets it go. */
+export function gate() {
+  let open = () => {};
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { opened, open };
+}
 
 /** A decision the server recorded at 16:47 in Istanbul; the browser's clock says 16:41 (NOW). */
 export const recorded = (status: "POSTED" | "REJECTED") => (route: Route) =>
@@ -197,10 +215,13 @@ export const refused = (status: number, error: string) => (route: Route) =>
 /**
  * Answers the page's opening request with `view` at `NOW`; a later call replaces the answer. A test
  * that lets the time pass installs the clock itself and says so: a fixed time would not move.
+ * Returns once the document is on the page: `goto` alone ends before the opening request is sent,
+ * and a route the test adds next would answer it.
  */
 export async function openStub(page: Page, view: ApprovalView, clock: "fixed" | "own" = "fixed") {
   if (clock === "fixed") await page.clock.setFixedTime(NOW);
   await page.unroute(VIEW_REQUEST);
   await page.route(VIEW_REQUEST, (route) => route.fulfill({ json: view }));
   await page.goto(LINK);
+  await page.locator(".sv-ap-top h1").waitFor();
 }
