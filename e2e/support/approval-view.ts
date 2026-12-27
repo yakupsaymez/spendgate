@@ -12,6 +12,8 @@ export const EXPIRED = "Onay süresi doldu; operatörden belgeyi yeniden onaya s
 export const LINK = `/approve/${"x".repeat(43)}`;
 /** The opening request itself, for a test that answers it by hand. */
 export const VIEW_REQUEST = "**/approvals/*";
+/** The stored invoice, asked for with the link's own token. */
+export const FILE_REQUEST = /\/documents\/[^/]+\/file\?approval=/;
 /** Both decisions: `POST /approvals/:token/approve` and `…/reject`. */
 export const DECISION_REQUEST = /\/approvals\/[^/]+\/(?:approve|reject)$/;
 
@@ -185,6 +187,42 @@ export const SRB: ApprovalView = {
   expiresAt: "2026-12-19T07:12:00.000Z",
   lines: [line("Yazılım danışmanlığı", 5, 680_000)],
 };
+
+/** BHY 12: a document from before file storage; it has a name and items, but no file. */
+export const GAD: ApprovalView = {
+  ...SRB,
+  file: null,
+  fileName: "GAD2026000017935.pdf",
+  departmentName: "Operasyon",
+  supplierName: "Güneydoğu Akaryakıt Dağıtım ve Pazarlama Anonim Şirketi",
+  supplierTaxId: "4210695873",
+  invoiceNo: "GAD2026000017935",
+  invoiceDate: "2026-12-14",
+  netMinor: 18_694_000,
+  vatMinor: 3_738_800,
+  grossMinor: 22_432_800,
+  payableMinor: 22_432_800,
+  submittedAt: "2026-12-15T13:08:00.000Z",
+  gatePassedAt: "2026-12-15T13:02:00.000Z",
+  expiresAt: "2026-12-18T13:08:00.000Z",
+  lines: [line("Motorin", 4000, 4_250), line("Dağıtım ve nakliye", 1, 1_694_000)],
+};
+
+/** The same invoice as TGS, but photographed. */
+export const PNG: ApprovalView = {
+  ...TGS,
+  file: { mime: "image/png", sizeBytes: 1_572_864, sha256: "4".repeat(64), purged: false },
+  fileName: "TGS2026000000618.png",
+};
+/** An upright page of 1240 × 1754, as the answer of the file request. */
+export const picture = (route: Route) =>
+  route.fulfill({
+    contentType: "image/svg+xml",
+    body: `<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1754"><rect width="1240" height="1754" fill="#fff"/><text x="90" y="160" font-size="44">FATURA TGS2026000000618</text><path d="M90 200h1060M90 1600h1060" stroke="#222" stroke-width="3"/></svg>`,
+  });
+
+export const pane = (page: Page) => page.locator(".sv-ap-pane");
+export const showLink = (page: Page) => button(page, "Faturayı göster");
 
 export const region = (page: Page, lang: "tr" | "en" = "tr") =>
   page.getByRole("region", { name: lang === "tr" ? "Fatura onayı" : "Invoice approval" });

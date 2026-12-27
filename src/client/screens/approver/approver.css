@@ -164,18 +164,105 @@
     line-height: var(--sv-status-h);
   }
 
-  /* body */
-  .sv-ap-body {
-    /* The Desk's split asks how wide its container is; it leaves with the invoice's own pane. */
-    container-type: inline-size;
-    padding: var(--sp-14) var(--sp-16) var(--sp-40);
+  /* the invoice (§8.7): under the decision, from 1200 px on beside the whole page */
+  .sv-ap-pane {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-10);
+    min-width: 0;
+    padding: var(--sp-16) var(--sp-16) var(--sp-20);
+    border-bottom: var(--stroke) solid var(--sv-line-strong);
   }
 
-  .sv-ap-flow {
+  /* A place, not a control. */
+  .sv-ap .sv-ap-pane:focus-visible {
+    outline: none;
+  }
+
+  .sv-ap-pane-gone {
+    display: none;
+  }
+
+  .sv-ap-pane-title {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-12);
+  }
+
+  .sv-ap-pane-title .sv-btn {
+    margin-left: auto;
+    padding: 0 var(--sp-14);
+  }
+
+  .sv-ap-pane .sv-link {
+    align-self: flex-start;
+  }
+
+  .sv-ap-frame {
+    height: var(--sv-ap-frame-h);
+    padding: var(--sp-14);
+    border: var(--sv-stroke) solid var(--sv-iron);
+    background: var(--sv-surface-2);
+    overflow: auto;
+  }
+
+  .sv-ap-frame img {
+    display: block;
+    width: 100%;
+    max-width: var(--sv-ap-paper-w);
+    height: auto;
+    margin: 0 auto;
+  }
+
+  .sv-ap-frame--pdf {
+    padding: 0;
+    background: var(--sv-surface);
+    overflow: hidden;
+  }
+
+  .sv-ap-frame object {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .sv-ap-instead {
+    padding: var(--sp-14);
+  }
+
+  .sv-ap-fields {
+    border: var(--sv-stroke) solid var(--sv-iron);
+    background: var(--sv-surface);
+  }
+
+  .sv-ap-fields div {
+    display: grid;
+    grid-template-columns: var(--sv-ap-pane-label-w) minmax(0, 1fr);
+    gap: var(--sp-4) var(--sp-16);
+    align-items: baseline;
+    padding: var(--sp-7) var(--sp-12);
+  }
+
+  .sv-ap-fields div + div {
+    border-top: var(--stroke) solid var(--sv-line);
+  }
+
+  .sv-ap-fields dt {
+    color: var(--sv-ink-2);
+    font-size: var(--fs-small);
+  }
+
+  .sv-ap-fields dd {
+    overflow-wrap: anywhere;
+  }
+
+  /* body */
+  .sv-ap-body {
     display: flex;
     flex-direction: column;
     gap: var(--sp-18);
     min-width: 0;
+    padding: var(--sp-14) var(--sp-16) var(--sp-40);
   }
 
   .sv-ap-checks {
@@ -300,7 +387,15 @@
   .sv-ap-items-title {
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-16);
     min-height: var(--sv-touch);
+  }
+
+  .sv-ap-no-file {
+    color: var(--sv-ink-2);
+    font-size: var(--fs-ui);
+    text-align: right;
   }
 
   .sv-ap-table--items tfoot td {
@@ -475,6 +570,10 @@
       text-align: right;
     }
 
+    .sv-ap-pane {
+      padding: var(--sp-16) var(--sp-24) var(--sp-20);
+    }
+
     .sv-ap-body {
       padding: var(--sp-14) var(--sp-24) var(--sp-40);
     }
@@ -546,10 +645,56 @@
       width: var(--sv-ap-decision-w);
     }
 
+    .sv-ap-sheet--open {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      grid-template-columns:
+        minmax(0, 1fr)
+        clamp(var(--sv-ap-pane-w-min), 38%, var(--sv-ap-pane-w-max));
+      min-height: calc(100dvh - var(--sv-strip-h));
+    }
+
+    .sv-ap-sheet--open .sv-ap-top {
+      grid-template-columns: minmax(0, 1fr) var(--sv-ap-act-w-open);
+      gap: var(--sp-28);
+    }
+
+    .sv-ap-sheet--open .sv-ap-decision {
+      width: 100%;
+    }
+
+    .sv-ap-pane,
+    .sv-ap-pane-gone {
+      display: flex;
+      grid-row: 1 / span 2;
+      grid-column: 2;
+      padding: var(--sp-20) var(--sp-24) var(--sp-28);
+      border-bottom: 0;
+      border-left: var(--stroke) solid var(--sv-line-strong);
+    }
+
+    .sv-ap-pane-title .sv-btn {
+      padding: 0 var(--sp-9);
+    }
+
+    /* As long as the invoice is; a PDF scrolls inside its own viewer. */
+    .sv-ap-frame {
+      height: auto;
+      padding: 0;
+      background: var(--sv-surface);
+      overflow: visible;
+    }
+
+    .sv-ap-frame object {
+      height: auto;
+      aspect-ratio: 210 / 297;
+    }
+
     .sv-ap-history-title button {
       min-height: var(--sv-ap-row-h);
     }
 
+    .sv-ap-items-title,
     .sv-ap-table,
     .sv-ap-facts {
       max-width: var(--sv-ap-text-w);

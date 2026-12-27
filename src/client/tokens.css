@@ -238,4 +238,10 @@
   --sv-ap-label-w: 150px;
   --sv-ap-text-w: 900px;
   --sv-ap-stamps-w: 640px;
+  --sv-ap-act-w-open: 330px;
+  --sv-ap-pane-w-min: 420px;
+  --sv-ap-pane-w-max: 560px;
+  --sv-ap-pane-label-w: 130px;
+  --sv-ap-frame-h: 560px;
+  --sv-ap-paper-w: 640px;
 }

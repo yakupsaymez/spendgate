@@ -53,6 +53,13 @@ export const approval: typeof tr = {
     documentDiscount: "Document discount",
     netTotal: "Net total",
   },
+  invoice: {
+    show: "Show invoice",
+    title: "Invoice",
+    gross: "Total incl. VAT",
+    neverStored: "No file was stored for this document.",
+    removed: "The file was removed because its retention period ended.",
+  },
   facts: {
     invoiceNo: "Invoice no",
     vkn: "Tax ID (VKN)",

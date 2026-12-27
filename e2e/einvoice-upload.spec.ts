@@ -94,7 +94,22 @@ test("XML → EXTRACTED with the e-Fatura badge, no rendering, raw file as an at
   const approver = await ctx.newPage();
   await approver.goto(link);
   const approval = approver.getByRole("region", { name: tr.approval.title });
-  await expectParsedPreview(approval, temel);
+  // An e-Fatura's pane is closed until it is asked for (ADR-0028 §5).
+  const invoice = approval.locator(".sv-ap-pane");
+  await expect(invoice).toHaveCount(0);
+  await approval.getByRole("button", { name: "Faturayı göster" }).click();
+  await expect(invoice.locator("dl > div")).toHaveText([
+    /^Tedarikçi.+ · \d{10}$/,
+    `Fatura no${temel.invoiceNo}`,
+    /^Fatura tarihi\d\d\.\d\d\.\d{4}$/,
+    `ETTN${temel.ettn}`,
+    /^Net \(bütçe esası\)[\d.]+,\d\d$/,
+    /^KDV[\d.]+,\d\d$/,
+    /^KDV dahil toplam[\d.]+,\d\d$/,
+  ]);
+  const download = approver.waitForEvent("download");
+  await invoice.getByRole("link", { name: "Ham XML'i indir" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.xml$/);
   await expect(approver.locator("iframe, object, img")).toHaveCount(0);
   // AC16.5: the approver sees the source and the invoice type; no warning for TEMELFATURA.
   await expect(approval).toContainText("e-Fatura · temel · satış");
@@ -122,14 +137,16 @@ test("AC16.4: a TICARIFATURA shows the fixed warning on the desk and the approve
   await approver.goto(link);
   const enApproval = approver.getByRole("region", { name: en.approval.title });
   // Beside the decision and in the invoice's pane: the same words twice (AC27.3).
-  const beside = (scope: Locator) => scope.locator(".sv-standing");
-  const inPane = (scope: Locator) => scope.locator(".fp-view");
-  await expect(beside(enApproval).locator("p")).toHaveText(TICARI.en);
+  const beside = (scope: Locator) => scope.locator(".sv-ap-top");
+  const inPane = (scope: Locator) => scope.locator(".sv-ap-pane");
+  await expectTicari(beside(enApproval), "en");
+  await expect(inPane(enApproval)).toHaveCount(0);
+  await enApproval.getByRole("button", { name: "Show invoice" }).click();
   await expectTicari(inPane(enApproval), "en");
   await expect(enApproval).toContainText("e-Invoice · commercial · sale");
   await approver.getByRole("button", { name: en.common.lang.tr }).click();
   const trApproval = approver.getByRole("region", { name: tr.approval.title });
-  await expect(beside(trApproval).locator("p")).toHaveText(TICARI.tr);
+  await expectTicari(beside(trApproval));
   await expectTicari(inPane(trApproval));
 });
 

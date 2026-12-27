@@ -26,7 +26,8 @@ ADR-0001..0027 burada açıkça değiştirilenler dışında geçerlidir. Deği�
    Dilim 27'de telefonda sade tek sütundur: kararlar çalışır, sayfa yatay kaymaz. Telefon levhasına Dilim 28'de uyar.
 3. **Süre dolunca 768–1199 px'te açık fatura kapanır ve altındaki satırlar yukarı çıkar.** Bu genişlikte fatura
    kararın altındadır; yerini boş tutmak yarım sayfalık bir boşluk bırakır. "Yerinden oynamaz" kuralı fatura
-   kapalıyken her genişlikte, 1200 px ve üstünde açıkken de geçerlidir.
+   kapalıyken her genişlikte, 1200 px ve üstünde açıkken de geçerlidir. 1200 px ve üstünde bunun için kapanan
+   faturanın sütunu, solundaki çizgiyle birlikte boş kalır; "Kapat"a elle basılınca sütun levhadaki gibi kalkar.
 4. **Onaycı sayfasında levhanın sözü geçer:** "e-Fatura · ticari · satış", "KDV dahil toplam". Eski ekranların sözü
    kendi dilimlerine kadar değişmez.
 5. **Görsel, PDF gibi açılır:** 1200 px ve üstünde açık, altında kapalı. e-Fatura her genişlikte kapalı gelir.

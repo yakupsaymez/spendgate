@@ -60,6 +60,14 @@ export const approval = {
     documentDiscount: "Belge iskontosu",
     netTotal: "Net toplam",
   },
+  /** The invoice's own pane; what is not here it shares with documents.preview and .einvoice. */
+  invoice: {
+    show: "Faturayı göster",
+    title: "Fatura",
+    gross: "KDV dahil toplam",
+    neverStored: "Bu belgenin dosyası saklanmadı.",
+    removed: "Saklama süresi dolduğu için dosya kaldırıldı.",
+  },
   facts: {
     invoiceNo: "Fatura no",
     vkn: "VKN",

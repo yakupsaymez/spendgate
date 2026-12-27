@@ -1,5 +1,5 @@
 // Slice 27 (AC27.3, AC27.5, AC27.6, C-8; BHY 15): what the approver reads about the document, on real
-// e-Fatura files that went through the gate. The invoice's own pane joins in the next commit. The
+// e-Fatura files that went through the gate. The invoice's own pane is in approver-pane.spec.ts. The
 // words are spelled out here on purpose, not read from the dictionary.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

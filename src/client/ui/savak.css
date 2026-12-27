@@ -178,6 +178,24 @@
     font-size: var(--fs-brand);
   }
 
+  /* what only opens another place is a link in looks, whatever its tag (§7, rule 17) */
+  .sv-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--sv-touch);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--sv-ink);
+    font-size: var(--fs-body);
+    font-weight: var(--w-medium);
+    text-decoration: underline;
+    text-decoration-thickness: var(--stroke);
+    text-underline-offset: var(--sp-3);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
   /* field (§8.3) */
   .sv-field {
     display: flex;
@@ -359,6 +377,10 @@
 
     .sv-btn--small {
       height: var(--sv-btn-h-tablet);
+    }
+
+    .sv-link {
+      min-height: var(--sv-btn-h-tablet);
     }
 
     .sv-btn--decision {

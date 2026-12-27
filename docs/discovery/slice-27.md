@@ -67,7 +67,9 @@ C3a durağında kabul edilenler (ürün sahibi, 2026-12-27):
 - Kalemde "iskonto 100,00" (C-8); levhalarda satır iskontolu kalem yoktur.
 - PDF ve görselde tedarikçi adı okunmaz (Dilim 43): `OnayciDuzeltmeGenis` ve `OnayciTevkifat`'ın başlığında ad yerine fatura no durur.
 - Telefonda düzeltme tablosunun sütunları levhadan sıkıdır (28'e kadar).
-- Yalnız C3a'da: fatura bölmesi Masa'nınkidir. "Faturayı göster", "Kapat" ve süre dolunca faturanın kapanması C3b'dedir.
+- 1200 px ve üstünde süre dolunca açık fatura kalkar, sütunu ve solundaki çizgi boş kalır (ADR-0028 §3). Levhada bu hâl çizili değildir.
+- PDF'in çerçevesi içinde tarayıcının kendi araç çubuğu görünür; levha yalnız kâğıdı çizer.
+- "Fatura alınamadı." ve "Tarayıcı bu PDF'i burada gösteremiyor." hâllerinin levhası yoktur; sözleri DESIGN §8.7'dedir.
 
 ## Bugünkü durum (`dosya:satır`)
 
@@ -106,7 +108,8 @@ Sonra `adversarial-reviewer` ve `/slice-finish`. PR'a ana JS boyutunun önceki v
 
 - **AC27.1** `tests/client-time.test.ts`; ek yardımcısı `tests/count-suffix.test.ts`.
 - **Eski ekranlar** `tests/old-screens.test.ts` (`formatMoment`'ı yalnız Savak'a geçenler içe aktarır: onaycı, Giriş, `ui/savak*`) ve `e2e/old-screens.spec.ts` (tarihler yıllı, Masa'nın bölmesi bugünkü gibi, sabit ticari e-Fatura'nın görüntüsü TR ve EN).
-- **AC27.2–AC27.6**, BHY 15: `e2e/approver-invoice.spec.ts`.
+- **AC27.3, AC27.5, AC27.6**, BHY 15: `e2e/approver-invoice.spec.ts`; e-Fatura bölmesinin gerçek dosyası `e2e/einvoice-upload.spec.ts`.
+- **AC27.2, AC27.4**, karar 5, BHY 12: `e2e/approver-pane.spec.ts`.
 - **AC27.7, AC27.8, AC27.10, AC27.12**, K4, BHY 1–10: `e2e/approver-decision.spec.ts`.
 - **AC27.9**, K3, C-10, BHY 11: `e2e/approver-window.spec.ts`.
 - Makbuzlar, C-6, BHY 14: `e2e/approver-receipt.spec.ts`.
@@ -174,3 +177,15 @@ C3 ve C4 sonunda ilk iki özet aynı kalmalıdır; son ikisi yeni metinle deği�
 - **D2 (C-10) ve D3 (odak), önce kırmızı:** `approver-window` ve `approver-decision`: 18 testten **6 düştü** (biri odak, beşi C-10), 12 geçti (`c3a-duzeltme-kirmizi-e2e.log`). Koddan sonra dört onaycı spec'i: 39/39 (`c3a-duzeltme-yesil-e2e.log`).
 - Süreyle kapanan her şey `ApprovalSheet`'teki tek `expired` değerini okur. Açık soru (`asking`) da oradadır: Vazgeç'te soru ile süre cümlesi aynı çizimde yer değiştirir, odak boşta kalmaz.
 - Süre testleri `approver-decision`'dan `approver-window`'a taşındı (350 satır sınırı). Yeni kod dosyası yok: **25 / 28**.
+
+### C3b — fatura bölmesi
+
+- **Önce kırmızı:** `src/` değişmeden `approver-pane` ve `approver-layout`: 40 testten **34 düştü**. `einvoice-upload` ve `upload-preview`'dan seçilen 6 testten **3 düştü**; biri AC16.1'dir ve dolaylıdır (C2'deki neden). `einvoice-upload`'ın ilk testi (e-Fatura onaycıda kapalı gelir) bu seçime girmedi, kırmızısı görülmedi. Günlükler: `var/reports/27/c3b-kirmizi-e2e-{1,2}.log` (git dışı).
+- **Koddan sonra:** sunucusuz dört onaycı spec'i 53/53; öteki 13 dosya 66 geçti, 1 atlandı (`design-audit`'in elle açılan testi). D1 testi `--repeat-each=10`: 10/10.
+- **PDF'in yedeği (denendi):** görüntüleyicisi olan tam Chromium'da 410, 429, 500 ve kopan bağlantı `<object>`'in içindeki yedeği gösterir; nesne yeniden kurulunca (`key`) yeni istek gider ve dosya açılır. Playwright'ın kabuk tarayıcısında görüntüleyici yoktur, orada yedek hep görünür; "Fatura alınamadı." dalı testte `pdfViewerEnabled` değiştirilerek ölçülür. Safari ve Firefox denenmedi.
+- **K2:** `masa-tr.png` ve `masa-en.png` C1'in özetleriyle, iki uyarı C2'ninkilerle aynı (`var/reports/27/c3b-k2/`).
+- **Ekran görüntüleri:** `var/reports/27/c3b-ekran/`, 36 dosya, tam Chromium ile; PDF gerçek görüntüleyicide çizildi. Koşuda bulunan iki sapma düzeltildi: "Faturayı göster" 1200 px ve üstünde tablonun hizasında, "Kapat" altında levhadaki ende.
+- e-Fatura bölmesinin dosya bilgisi levhadaki gibi "e-Fatura"dır; "PDF · 240 KB" biçimi PDF ve görseldedir.
+- `FileSplit`'in onaycıda kalan izleri (`container-type`, `.sv-ap-flow`) çıktı; `file-preview.tsx`'ten yalnız `fileSummary` alınır.
+- Ana JS 537.839 → 542.079 B (önce 525.762).
+- Yeni kod dosyası 1 (`invoice-pane.tsx`). Toplam **26 / 28**.
