@@ -236,7 +236,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 ### 8.4 Teyit
 - Teyit yerindedir: soru ve sonuç üstte, düğmeler altta tek satırda. İlk odak Vazgeç'tedir, Esc vazgeçer; iş sürerken Esc kapalıdır.
 - Pencere yalnız şuralardadır: telefonda onaycının kararı (alttan açılır); Bütçe ve Yönetim'de ayrılma sorusu, palette kaydedilmemiş değer sorusu (ortada).
-- Teyit, soru ve sonuç geldiğinde hiçbir şey yer değiştirmez; en uzun cümlenin yeri baştan ayrılır.
+- Teyit açılınca altındaki satırlar aşağı inebilir. Teyit açıkken sonuç ya da hata cümlesi gelince düğmeler yer değiştirmez; yer yalnız o cümle için baştan ayrılır (ADR-0028 §6).
 
 ### 8.5 Grup listesi
 - Masaüstünde grupta 5 satır görünür; gerisi kutunun içinde satır satır kayar. Altında "9 belgenin 5'i görünüyor; kaydırın." yazar. En acil satır üsttedir.
@@ -277,7 +277,8 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 ### 9.2 Onaycı (Dilim 27)
 - Onaycı bütçe grafiği ve "Kalan" görmez; "Bütçeye sığıyor." okur. Klavye kısayolu ve palet yoktur.
 - Teyit karar alanında yerindedir. Onayda "İlk karar kesindir.", rette "Geri alınamaz." ve "Reddederseniz tutar bütçeye geri döner." yazar.
-- Teyitte hata cümlesi gelince düğmeler oynamaz: en uzun cümlenin yeri baştan ayrılır (§8.4). Levhada yer ayrılmamıştır (ADR-0028 §6).
+- Teyit açılınca altındaki satırlar aşağı inebilir. Hata cümlesi gelince düğmeler oynamaz: en uzun cümlenin yeri baştan ayrılır (§8.4). Levhada yer ayrılmamıştır (ADR-0028 §6).
+- Karar düğmelerinin altındaki satırın yeri baştan iki satırdır: süre dolunca rolün yerine geçen cümle iki satırdır ve gövdeyi oynatmaz. Levhada yer ayrılmamıştır (ADR-0028 §12).
 - Yanıt gelmezse: "Sunucudan yanıt gelmedi; karar kaydedilmiş olabilir. Yeniden deneyin."; teyit ve Vazgeç açık kalır.
 - Çok istekte: "Kısa sürede çok fazla deneme yapıldı. Birkaç dakika bekleyip yeniden deneyin."
 - Süre sayfa açıkken dolarsa Onayla ve Reddet kapanır: "Onay süresi doldu; operatörden belgeyi yeniden onaya sunmasını isteyin." "Faturayı göster" kalkar, açık fatura kapanır. Fatura kapalıyken her genişlikte, 1200 ve üstünde açıkken de öteki satırlar oynamaz; 768–1199'da açık fatura kapanınca altındakiler yukarı çıkar (ADR-0028 §3).
@@ -286,9 +287,9 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - "(İstanbul)" bir kez yazar: kararda "Son karar 17.12 21:53 (İstanbul)", makbuzda karar damgasında.
 - 768–1199'da fatura kararın altında tam genişlikte, 1200 ve üstünde yandadır. PDF ve görsel 1200 ve üstünde açık, altında kapalı gelir; e-Fatura hep kapalı gelir (ADR-0028 §5).
 - Görselde −, +, "Sığdır", Ctrl ya da Cmd ile tekerlek ve sürükleme vardır. Yakınlaştırma yedi sabit basamaktır: %100, 125, 150, 200, 250, 300, 400. Levhada her basamak 1,25 katıdır (ADR-0028 §5).
-- Onaycı adı yoktur; e-posta, damgada rol yazar. Makbuzda "Rolünüz: asıl onaycı." ya da "Rolünüz: yedek onaycı." durur.
+- Onaycı adı yoktur; e-posta, damgada rol yazar. Karar sayfasında, düğmelerin altında "Rolünüz: asıl onaycı." ya da "Rolünüz: yedek onaycı." durur; makbuzda bu cümle yoktur, rolü damga söyler (ADR-0028 §12). İngilizcesi "primary approver" ve "backup approver".
 - Kaynak satırı "e-Fatura · ticari · satış" biçimindedir (temel ya da ticari; satış ya da tevkifat). İngilizcesi "e-Invoice · commercial · sale" (basic, commercial; sale, withholding). KDV'li tutarın adı "KDV dahil toplam"dır (ADR-0028 §4).
-- Tevkifatlı kalemde "tevkifat 9/10" yazar. Kimliğin adı "VKN" ya da "TCKN", imzalayanınki "İmzalayan VKN" ya da "İmzalayan TCKN"dir (§11.2).
+- Satır iskontosu olan kalemin alt satırında "iskonto 100,00" yazar, yoksa hiçbir şey çizilmez (ADR-0028 §13). Tevkifatlı kalemde "tevkifat 9/10" yazar. Kimliğin adı "VKN" ya da "TCKN", imzalayanınki "İmzalayan VKN" ya da "İmzalayan TCKN"dir (§11.2).
 - Düzeltme geçmişinin başlığı sayıyı yazar: "Elle düzeltildi: 3 alan". e-Fatura'da yalnız departman değişebilir: "Departman değiştirildi".
 - Tedarikçinin adı okunamadıysa başlıkta fatura no durur, aşağıda yinelenmez.
 - Makbuzda iki damga (SUNULDU; ONAYLANDI ya da REDDEDİLDİ) ve üç adımlı şerit vardır. Onayda tutar "… deftere işlendi.", rette "… bütçeye geri döndü." cümlesindedir.

@@ -1,49 +1,123 @@
+import { useId, useState } from "react";
+import { arithmeticChecks } from "../../../domain/document";
 import type { ApprovalView } from "../../api";
 import { departmentLabel } from "../../format/department";
 import { fieldLabel, fieldValue } from "../../format/fields";
-import { formatInstant } from "../../format/time";
+import { formatMoment } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
+import { SvMark } from "../../ui/savak";
 
-/** Q1/Q2: every corrected field with old and new value, the actor's role and Istanbul time. */
-export function CorrectionHistory({ corrections }: { corrections: ApprovalView["corrections"] }) {
-  const { t, lang } = useI18n();
-  const c = t.approval.historyColumns;
-  // AC23D.1: the server resolves a corrected department to its name; an unknown one is a dash.
-  const shown = (row: ApprovalView["corrections"][number], side: "before" | "after") => {
-    if (!row.department) return fieldValue(row.field, row[side], lang, () => undefined);
-    const department = row.department[side];
-    return department ? departmentLabel(t, department.name, department.archived) : "—";
-  };
+/** What the gate found before the document was sent here. It passed, so every check of it holds. */
+export function Checks({ doc }: { doc: ApprovalView }) {
+  const { t } = useI18n();
+  const a = t.approval;
+  const s = t.documents.einvoice.signature;
+  const checks = arithmeticChecks(
+    {
+      ...doc,
+      currency: "TRY",
+      netMinor: doc.netMinor ?? 0,
+      vatMinor: doc.vatMinor ?? 0,
+      grossMinor: doc.grossMinor ?? 0,
+      documentDiscountMinor: doc.documentDiscountMinor ?? 0,
+      withheldVatMinor: doc.withheldVatMinor ?? 0,
+      payableMinor: doc.payableMinor ?? 0,
+    },
+    doc.lines,
+  ).length;
+  const sealed = doc.signature?.status === "VALID" ? doc.signature.trust : null;
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-reachable.
-    <section className="table-scroll" aria-label={t.approval.history} tabIndex={0}>
-      <table className="tbl">
-        <caption>{t.approval.history}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{c.field}</th>
-            <th scope="col" className="num">
-              {c.before}
-            </th>
-            <th scope="col" className="num">
-              {c.after}
-            </th>
-            <th scope="col">{c.actor}</th>
-            <th scope="col">{c.at}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {corrections.map((row) => (
-            <tr key={row.id}>
-              <td>{fieldLabel(row.field, t)}</td>
-              <td className="num">{shown(row, "before")}</td>
-              <td className="num">{shown(row, "after")}</td>
-              <td>{row.actorRole ? t.labels.actors[row.actorRole] : t.labels.actors.SYSTEM}</td>
-              <td className="n">{formatInstant(row.at, lang)}</td>
+    <ul className="sv-ap-checks">
+      <li>
+        <SvMark kind="pass" />
+        {a.gatePassed(checks)}
+      </li>
+      {sealed === "PRODUCTION" && (
+        <li>
+          <SvMark kind="pass" />
+          {s.validMark}
+        </li>
+      )}
+      {sealed === "TEST" && <li className="sv-ap-test-root">{s.testRoot}</li>}
+      <li className="sv-pass">{a.fits}</li>
+    </ul>
+  );
+}
+
+type Row = ApprovalView["corrections"][number];
+
+/**
+ * Q1/Q2: what was changed by hand, and by which role. The title says it and opens the table, which
+ * comes open. An e-Fatura's own fields never change, only its department: that is no correction.
+ */
+export function CorrectionHistory({ doc, now }: { doc: ApprovalView; now: Date }) {
+  const { t, lang } = useI18n();
+  const a = t.approval;
+  const c = a.historyColumns;
+  const id = useId();
+  const [open, setOpen] = useState(true);
+  const { corrections } = doc;
+  if (corrections.length === 0)
+    return doc.manuallyCorrected && <h2 className="sv-ap-by-hand">{a.corrected.plain}</h2>;
+
+  const label = (row: Row) => {
+    const line = /^lines\.(\d+)\.vatMinor$/.exec(row.field);
+    if (line) return t.documents.correction.checks.lineVat(Number(line[1]) + 1);
+    return fieldLabel(row.field, t);
+  };
+  // AC23D.1: the server resolves a corrected department to its name; an unknown one is a dash.
+  const shown = (row: Row, side: "before" | "after") => {
+    if (row.department) {
+      const department = row.department[side];
+      return department ? departmentLabel(t, department.name, department.archived) : "—";
+    }
+    const text = fieldValue(row.field, row[side], lang, () => undefined);
+    // An amount stands without its unit here, as in the line table.
+    return typeof row[side] === "number" ? text.replace(/\s?₺/, "") : text;
+  };
+  const before = (row: Row) => {
+    const text = shown(row, "before");
+    return text === "—" ? text : <del>{text}</del>;
+  };
+  const eInvoice = doc.source === "EINVOICE_XML";
+  const fields = new Set(corrections.map((row) => row.field)).size;
+  return (
+    <div>
+      <h2 className={`sv-ap-history-title${eInvoice ? " sv-ap-history-title--plain" : ""}`}>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? id : undefined}
+          onClick={() => setOpen(!open)}
+        >
+          {eInvoice ? a.corrected.department : a.corrected.fields(fields)}
+          <span className="sv-ap-arrow" aria-hidden="true" />
+        </button>
+      </h2>
+      {open && (
+        <table id={id} className="sv-ap-table sv-ap-table--history" aria-label={a.history}>
+          <thead>
+            <tr>
+              <th scope="col">{c.field}</th>
+              <th scope="col">{c.before}</th>
+              <th scope="col">{c.after}</th>
+              <th scope="col">{c.actor}</th>
+              <th scope="col">{c.at}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+          </thead>
+          <tbody>
+            {corrections.map((row) => (
+              <tr key={row.id}>
+                <td>{label(row)}</td>
+                <td>{before(row)}</td>
+                <td>{shown(row, "after")}</td>
+                <td>{a.actors[row.actorRole ?? "SYSTEM"]}</td>
+                <td>{formatMoment(row.at, lang, now)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
   );
 }

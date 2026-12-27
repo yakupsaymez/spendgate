@@ -37,7 +37,7 @@ test("rows 10, 13: no envelope blocks submitting in red; a rejection releases th
   const approver = await ctx.newPage();
   await approver.goto(link);
   const approval = await decide(approver, "reject");
-  await expect(approval).toContainText(tr.approval.rejected);
+  await expect(approval).toContainText("3.500,00 ₺ bütçeye geri döndü.");
   await ctx.close();
 
   await openDocument(page, id);
@@ -60,7 +60,7 @@ test("rows 14, 15, 16: an expired link returns the block; the document is resubm
     const ctx = await browser.newContext();
     const approver = await ctx.newPage();
     await approver.goto(link);
-    await expect(approver.getByRole("alert")).toContainText(tr.labels.errors.TOKEN_GONE.what);
+    await expect(approver.getByRole("heading", { name: "Link geçersiz" })).toBeVisible();
     await ctx.close();
     await openDocument(page, id);
     await expectStatus(detail, "EXPIRED");

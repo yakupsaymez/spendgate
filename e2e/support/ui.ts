@@ -125,12 +125,12 @@ export async function discardOpen(page: Page) {
   await expectStatus(sheet(page), "DISCARDED");
 }
 
-/** The approver decides through the confirmation; returns the page's region. */
+/** The approver decides through the question asked in place; returns the page's region. */
 export async function decide(approver: Page, decision: "approve" | "reject") {
   const region = approver.getByRole("region", { name: tr.approval.title });
   const label = tr.common.actions[decision].label;
   await region.getByRole("button", { name: label }).click();
-  const dialog = approver.getByRole("dialog");
+  const dialog = region.getByRole("alertdialog");
   await expect(dialog.getByRole("button", { name: tr.common.actions.cancel.label })).toBeFocused();
   await dialog.getByRole("button", { name: label, exact: true }).click();
   await expect(region.getByRole("heading", { name: tr.approval.receipt.title })).toBeVisible();

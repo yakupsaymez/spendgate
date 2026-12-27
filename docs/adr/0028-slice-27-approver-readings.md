@@ -32,8 +32,8 @@ ADR-0001..0027 burada açıkça değiştirilenler dışında geçerlidir. Deği�
 5. **Görsel, PDF gibi açılır:** 1200 px ve üstünde açık, altında kapalı. e-Fatura her genişlikte kapalı gelir.
    Görselin yakınlaştırması yedi sabit basamaktır (%100, 125, 150, 200, 250, 300, 400); satır içi stil yazmadan sabit
    sınıflarla verilir (ADR-0022 §8). Levhada her basamak bir öncekinin 1,25 katıdır.
-6. **Teyitte hata cümlesinin yeri baştan ayrılır.** En uzun cümle sığar, düğmeler oynamaz (`docs/DESIGN.md` §8.4).
-   Levhada yer ayrılmamıştır.
+6. **Teyitte hata cümlesinin yeri baştan ayrılır.** Teyit açılınca altındaki satırlar aşağı inebilir. En uzun cümle
+   sığar, düğmeler oynamaz (`docs/DESIGN.md` §8.4). Levhada yer ayrılmamıştır.
 7. **Teyit adımındaki "Vazgeç" 768 px ve üstünde 44 px'tir.** "Link bulunamadı" (eksik ya da bozuk adres) "Link
    geçersiz"den ayrı bir sayfadır.
 8. **İngilizcede yıl her zaman yazılır** (`2026-12-17 21:53`); Türkçede bu yılın anı kısadır (`17.12 21:53`), başka
@@ -48,6 +48,10 @@ ADR-0001..0027 burada açıkça değiştirilenler dışında geçerlidir. Deği�
     (`docs/ELESTIRMEN.md` §7).
 11. **`gate-runner` yalnız `var/` altına çıktı dosyası yazabilir.** Kapıyı boruya bağlamadan koşar, PASS'ı yalnız
     çıkış kodu 0 ise yazar ve kodu yanıtta gösterir (#188). Bunun dışında dosya oluşturmaz, değiştirmez, silmez.
+12. **"Rolünüz: asıl onaycı." karar sayfasındadır, düğmelerin altında.** Makbuzda yazmaz; rolü damga söyler. Satırın
+    yeri baştan iki satırdır: süre dolunca yerine geçen cümle iki satırdır ve gövde oynamaz (AC27.9).
+13. **Satır iskontosu kalemin alt satırında yazar** ("iskonto 100,00"), yoksa hiçbir şey çizilmez. Levhalarda satır
+    iskontolu kalem yoktur; miktar × birim fiyat, iskonto yazmazsa satırın netini tutmaz.
 
 ## Reddedilen alternatifler
 
@@ -62,9 +66,9 @@ ADR-0001..0027 burada açıkça değiştirilenler dışında geçerlidir. Deği�
 
 ## Sonuçlar
 
-- Levhadan bilinen sapmalar §1 (24 ve 26 px'in 22'ye yazılması), §2, §3, §5 (basamaklar) ve §6'dır; canlı kontrolün
-  sapma listesinde yer alırlar.
-- `docs/PRODUCT.md` EF8 (AC16.4'ün yeni metni) ve X16 bu dilimde değişir; Q2 ile F3 sayfanın commit'inde, levhanın
-  sözüyle yazılır (§4).
+- Levhadan bilinen sapmalar §1 (24 ve 26 px'in 22'ye yazılması), §2, §3, §5 (basamaklar), §6, §12 (iki satırlık yer) ve
+  §13'tür; canlı kontrolün sapma listesinde yer alırlar.
+- `docs/PRODUCT.md` EF8 (AC16.4'ün yeni metni) ve X16 bu dilimde değişir; Q2 ile F3 sayfanın iki commit'inde, levhanın
+  sözüyle yazılır (§4): kaynağın sözü kararın commit'inde, bölme kısmı bölmenin commit'inde.
 - `gate-runner` yaması `/slice-finish`'ten önce uygulanır. Ajan tanımı yeni oturumda yüklendiği için `/slice-finish`
   yeni oturumda koşar.

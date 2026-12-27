@@ -98,10 +98,17 @@ export function useReverse(id: string) {
   });
 }
 
-/** Q2 view; 410/404 arrive as ApiError codes so the page can explain them. */
+/**
+ * Q2 view; 410/404 arrive as ApiError codes so the page can explain them. It is asked once: after
+ * the decision the link is dead, and asking again on a window or network return would put that
+ * answer in place of the receipt. Without a network it fails at once instead of waiting (K4).
+ */
 export function useApproval(token: string) {
   return useQuery({
     queryKey: ["approval", token],
+    networkMode: "always",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryFn: async () => {
       const res = await call(() => api.approvals[":token"].$get({ param: { token } }));
       if (res.status === 200) return (await res.json()) as ApprovalView;
@@ -111,12 +118,17 @@ export function useApproval(token: string) {
   });
 }
 
+export type Decision = "approve" | "reject";
+
+/** The decision with the server's own time; a cut network is an error, never a queued decision. */
 export function useDecide(token: string) {
   return useMutation({
-    mutationFn: async (decision: "approve" | "reject") => {
+    networkMode: "always",
+    mutationFn: async (decision: Decision) => {
       const res = await call(() => api.approvals[":token"][decision].$post({ param: { token } }));
       if (res.status !== 200) throw await failure(res);
-      return decision;
+      const { decidedAt } = await res.json();
+      return { decision, decidedAt };
     },
   });
 }

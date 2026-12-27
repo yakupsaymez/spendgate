@@ -57,8 +57,22 @@
     font-weight: var(--w-heading);
   }
 
+  .sv-strip-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-right: auto;
+    margin-left: var(--sp-14);
+    overflow: hidden;
+    color: var(--sv-surface-2);
+    font-size: var(--fs-ui);
+    font-weight: var(--w-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .sv-lang {
     display: flex;
+    flex: none;
     align-items: center;
     align-self: stretch;
     margin-right: calc(-1 * var(--sp-8));
@@ -128,6 +142,16 @@
     background: var(--sv-surface-2);
     color: var(--sv-ink-2);
     cursor: default;
+  }
+
+  .sv-btn--light {
+    background: transparent;
+    color: var(--sv-ink);
+  }
+
+  .sv-btn--light:disabled {
+    border-color: var(--sv-line-strong);
+    background: transparent;
   }
 
   .sv-btn--normal {
@@ -227,6 +251,97 @@
 
   .sv-soft {
     color: var(--sv-ink-2);
+  }
+
+  /* the same brick and dot for a few words inside a sentence */
+  .sv-warn {
+    color: var(--sv-stop);
+    font-weight: var(--w-medium);
+    white-space: nowrap;
+  }
+
+  .sv-warn::before {
+    content: "";
+    display: inline-block;
+    width: var(--sp-7);
+    height: var(--sp-7);
+    margin-right: var(--sp-7);
+    border-radius: 50%;
+    background: currentColor;
+    vertical-align: 0.1em;
+  }
+
+  /* Both lines start after the dot, which hangs before the first. */
+  .sv-standing {
+    padding-left: var(--sp-14);
+    font-size: var(--fs-note);
+    line-height: 1.4;
+  }
+
+  .sv-standing p:first-child {
+    text-indent: calc(-1 * var(--sp-14));
+  }
+
+  /* figures, codes, marks */
+  .sv-money {
+    white-space: nowrap;
+  }
+
+  .sv-money small {
+    color: var(--sv-ink-2);
+    font-size: 0.8em;
+  }
+
+  .sv-code {
+    font-family: var(--sv-font-code);
+    font-size: 0.84em;
+    letter-spacing: -0.01em;
+  }
+
+  .sv-mark {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--sp-16);
+    color: var(--sv-pass);
+  }
+
+  .sv-mark svg {
+    width: var(--glyph);
+    height: var(--glyph);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+  }
+
+  .sv-mark--pending {
+    color: var(--sv-hand);
+  }
+
+  .sv-mark--rejected {
+    color: var(--sv-stop);
+  }
+
+  .sv-mark--framed {
+    width: var(--sv-mark);
+    height: var(--sv-mark);
+    border: var(--sv-stroke) solid currentColor;
+    border-radius: var(--sv-radius);
+  }
+
+  .sv-mark--small {
+    width: var(--glyph);
+  }
+
+  .sv-mark--small.sv-mark--framed {
+    width: var(--sv-mark-small);
+    height: var(--sv-mark-small);
+  }
+
+  .sv-mark--small svg {
+    width: var(--sp-12);
+    height: var(--sp-12);
   }
 
   @media (min-width: 768px) {

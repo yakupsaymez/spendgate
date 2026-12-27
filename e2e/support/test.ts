@@ -7,7 +7,7 @@ import {
   type TestInfo,
 } from "@playwright/test";
 
-export type { Locator, Page } from "@playwright/test";
+export type { Locator, Page, Route } from "@playwright/test";
 // AC23D.6: every spec takes `test` from here (biome.json forbids @playwright/test elsewhere in
 // e2e/), so a DOM nesting warning in any browser context fails the test that caused it.
 export { expect };

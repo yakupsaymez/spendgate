@@ -97,8 +97,7 @@ test("XML → EXTRACTED with the e-Fatura badge, no rendering, raw file as an at
   await expectParsedPreview(approval, temel);
   await expect(approver.locator("iframe, object, img")).toHaveCount(0);
   // AC16.5: the approver sees the source and the invoice type; no warning for TEMELFATURA.
-  await expect(approval.getByText(e.badge, { exact: true })).toBeVisible();
-  await expect(approval).toContainText(e.scenario("TEMELFATURA", "SATIS"));
+  await expect(approval).toContainText("e-Fatura · temel · satış");
   await expect(ticari(approval)).toHaveCount(0);
   await ctx.close();
 });
@@ -122,12 +121,16 @@ test("AC16.4: a TICARIFATURA shows the fixed warning on the desk and the approve
   const approver = await context.newPage(); // same context: opens in EN
   await approver.goto(link);
   const enApproval = approver.getByRole("region", { name: en.approval.title });
-  await expectTicari(enApproval, "en");
-  await expect(enApproval).toContainText(en.documents.einvoice.scenario("TICARIFATURA", "SATIS"));
+  // Beside the decision and in the invoice's pane: the same words twice (AC27.3).
+  const beside = (scope: Locator) => scope.locator(".sv-standing");
+  const inPane = (scope: Locator) => scope.locator(".fp-view");
+  await expect(beside(enApproval).locator("p")).toHaveText(TICARI.en);
+  await expectTicari(inPane(enApproval), "en");
+  await expect(enApproval).toContainText("e-Invoice · commercial · sale");
   await approver.getByRole("button", { name: en.common.lang.tr }).click();
   const trApproval = approver.getByRole("region", { name: tr.approval.title });
-  await expectTicari(trApproval);
-  await expect(trApproval.getByText(e.badge, { exact: true })).toBeVisible();
+  await expect(beside(trApproval).locator("p")).toHaveText(TICARI.tr);
+  await expectTicari(inPane(trApproval));
 });
 
 test("AC16.4: the warning shows on a TICARIFATURA whose fields were not written (UNSUPPORTED_CONTENT)", async ({

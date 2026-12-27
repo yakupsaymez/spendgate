@@ -1,5 +1,5 @@
 import { E2E_OPERATOR } from "../playwright.config";
-import { formatInstant } from "../src/client/format/time";
+import { formatMoment } from "../src/client/format/time";
 import { openEnvelope, pendingApprovalExpiresAt, resetDocuments } from "./support/db";
 import { expect, test } from "./support/test";
 import {
@@ -36,32 +36,33 @@ test("Q2: the approver sees lines, the corrected badge and the history by role, 
   const approver = await ctx.newPage();
   await approver.goto(link);
   const approval = approver.getByRole("region", { name: tr.approval.title });
-  await expect(approval).toContainText(tr.approval.awaiting("Operations"));
-  await expect(approval).toContainText(formatInstant(expiresAt, "tr"));
-  await expect(approval).toContainText(tr.approval.istanbul);
-  await expect(approval.getByText(tr.approval.correctedBadge(1))).toBeVisible();
-  // Q2: the corrected cell shows its struck first reading.
-  await expect(approval.locator("del", { hasText: "50,02 ₺" })).toBeVisible();
+  await expect(approval).toContainText("Onay bekliyor");
+  await expect(approval).toContainText("Operations · Kasım 2026 bütçesi");
+  await expect(approval).toContainText(
+    `Son karar ${formatMoment(expiresAt, "tr", new Date())} (İstanbul)`,
+  );
+  await expect(approval.getByRole("button", { name: "Elle düzeltildi: 1 alan" })).toBeVisible();
+  // Q2: the history strikes the first reading.
+  await expect(approval.locator("del", { hasText: /^50,02$/ })).toBeVisible();
 
-  const lines = approval.getByRole("table", { name: tr.documents.sheet.lines });
-  await expect(lines.getByRole("row")).toHaveCount(3);
-  const history = approval.getByRole("table", { name: tr.approval.history });
+  // The head, two lines and the net total.
+  const lines = approval.getByRole("table", { name: "Kalemler" });
+  await expect(lines.getByRole("row")).toHaveCount(4);
+  const history = approval.getByRole("table", { name: "Düzeltme geçmişi" });
   await expect(
-    history.getByRole("row", {
-      name: new RegExp(`${line2Vat}.*50,02 ₺.*50,00 ₺.*${tr.labels.actors.OPERATOR}`),
-    }),
+    history.getByRole("row", { name: /Satır 2 KDV'si.*50,02.*50,00.*operatör/ }),
   ).toBeVisible();
   await expect(approval).not.toContainText("@");
 
-  // §7.4: no decision shortcut; the confirmation opens with Cancel focused, Esc closes it.
+  // No decision shortcut; the question opens on Vazgeç (`decide` checks it).
   await approver.keyboard.press("Enter");
-  await expect(approver.getByRole("dialog")).toHaveCount(0);
+  await expect(approver.getByRole("alertdialog")).toHaveCount(0);
   const region = await decide(approver, "approve");
-  await expect(region).toContainText(tr.approval.approved("3.500,00 ₺"));
-  await expect(region).toContainText(tr.approval.receipt.gone);
+  await expect(region).toContainText("3.500,00 ₺ deftere işlendi.");
+  await expect(region).toContainText("Bu link artık geçersiz; sayfayı kapatabilirsiniz.");
   await approver.reload();
-  await expect(approver.getByRole("heading", { name: tr.approval.gone.title })).toBeVisible();
+  await expect(approver.getByRole("heading", { name: "Link geçersiz" })).toBeVisible();
   await approver.goto("/approve/not-a-real-token");
-  await expect(approver.getByRole("heading", { name: tr.approval.notFound.title })).toBeVisible();
+  await expect(approver.getByRole("heading", { name: "Link bulunamadı" })).toBeVisible();
   await ctx.close();
 });

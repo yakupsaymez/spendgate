@@ -30,7 +30,7 @@ async function openForm(page: Page) {
 
 test.beforeAll(resetDocuments);
 
-test("AC25.1: without the savak layer the old screens are the same to the byte, Giriş is not", async ({
+test("AC25.1: without the savak layer the old screens are the same to the byte, Savak's are not", async ({
   page,
   context,
 }) => {
@@ -65,7 +65,7 @@ test("AC25.1: without the savak layer the old screens are the same to the byte, 
       }
       return count;
     });
-    expect(dropped).toBe(2);
+    expect(dropped).toBe(3);
     return before.equals(await shot());
   };
 
@@ -79,7 +79,7 @@ test("AC25.1: without the savak layer the old screens are the same to the byte, 
   const approver = await context.newPage();
   await approver.goto(link);
   await expect(approver.getByRole("region", { name: tr.approval.title })).toBeVisible();
-  expect(await unchanged(approver), "Onaycı").toBe(true);
+  expect(await unchanged(approver), "Onaycı").toBe(false);
   await approver.close();
   await logout(page);
 

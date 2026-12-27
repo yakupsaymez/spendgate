@@ -1,9 +1,13 @@
 import { type ComponentProps, Fragment, type ReactNode, useId } from "react";
+import { formatMinor, formatMinorPlain } from "../format/money";
 import { LANGS } from "../i18n/lang";
 import { useI18n } from "../i18n/provider";
 
-/** Savak's page root: the strip over a ground that fills the screen (docs/DESIGN.md §8.1). */
-export function SvPage({ children }: { children: ReactNode }) {
+/**
+ * Savak's page root: the strip over a ground that fills the screen (docs/DESIGN.md §8.1). `title`
+ * names a page that has no navigation of its own; it is cut short before the language is.
+ */
+export function SvPage({ title, children }: { title?: string; children: ReactNode }) {
   const { t } = useI18n();
   return (
     <div className="sv-page">
@@ -12,6 +16,7 @@ export function SvPage({ children }: { children: ReactNode }) {
       </a>
       <header className="sv-strip">
         <span className="sv-logo">{t.common.appName}</span>
+        {title && <span className="sv-strip-title">{title}</span>}
         <SvLangSwitch />
       </header>
       <main id="main" tabIndex={-1} className="sv-main">
@@ -41,10 +46,18 @@ function SvLangSwitch() {
 type SvButtonProps = ComponentProps<"button"> & {
   /** Every height lives in savak.css (docs/DESIGN.md §6.3); "decision" is Giriş and the approver. */
   size?: "normal" | "small" | "tool" | "decision";
+  /** Of two buttons side by side the main one is ink, the other light (§7, rule 13). */
+  tone?: "ink" | "light";
 };
 
-export function SvButton({ size = "normal", type = "button", ...rest }: SvButtonProps) {
-  return <button {...rest} type={type} className={`sv-btn sv-btn--${size}`} />;
+export function SvButton({
+  size = "normal",
+  tone = "ink",
+  type = "button",
+  ...rest
+}: SvButtonProps) {
+  const light = tone === "light" ? " sv-btn--light" : "";
+  return <button {...rest} type={type} className={`sv-btn sv-btn--${size}${light}`} />;
 }
 
 type SvFieldProps = Omit<ComponentProps<"input">, "id" | "className"> & {
@@ -78,6 +91,65 @@ export function SvField({ label, error, ...input }: SvFieldProps) {
         </span>
       )}
     </div>
+  );
+}
+
+/** An amount whose kuruş are set smaller; the text itself stays whole. `unit` writes the ₺. */
+export function SvMoney({ minor, unit = false }: { minor: number | null; unit?: boolean }) {
+  const { lang } = useI18n();
+  if (minor === null) return "—";
+  const text = unit ? formatMinor(minor, lang) : formatMinorPlain(minor, lang);
+  const cents = Math.max(text.lastIndexOf(","), text.lastIndexOf("."));
+  return (
+    <span className="sv-money">
+      {text.slice(0, cents)}
+      <small>{text.slice(cents)}</small>
+    </span>
+  );
+}
+
+/** A warning that stays on the page, two lines; brick up to the first colon (§7 rule 4, §11.3). */
+export function SvStandingNote({ lines: [first, second] }: { lines: readonly [string, string] }) {
+  const lead = first.indexOf(":") + 1;
+  return (
+    <div className="sv-standing" role="note">
+      <p>
+        <span className="sv-warn">{first.slice(0, lead)}</span>
+        {first.slice(lead)}
+      </p>
+      <p>{second}</p>
+    </div>
+  );
+}
+
+const MARKS = {
+  pending: "M7.5 5v10M12.5 5v10",
+  pass: "M4.5 10.5L8.3 14.2 15.5 6",
+  posted: "M5 6h10M4 12.5h12M4 15.5h12",
+  rejected: "M3.5 10a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M5.4 14.6L14.6 5.4",
+} as const;
+
+/** A document's step as a drawing in the step's own colour, always beside its words. */
+export function SvMark({
+  kind,
+  framed = false,
+  small = false,
+}: {
+  kind: keyof typeof MARKS;
+  framed?: boolean;
+  small?: boolean;
+}) {
+  const classes = [
+    `sv-mark sv-mark--${kind}`,
+    small && "sv-mark--small",
+    framed && "sv-mark--framed",
+  ];
+  return (
+    <span className={classes.filter(Boolean).join(" ")}>
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d={MARKS[kind]} />
+      </svg>
+    </span>
   );
 }
 

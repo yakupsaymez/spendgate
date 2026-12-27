@@ -4,6 +4,7 @@ import "./ui/ui.css";
 import "./screens/screens.css";
 import "./ui/savak.css";
 import "./screens/login/login.css";
+import "./screens/approver/approver.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -13,7 +14,7 @@ import { Admin } from "./screens/admin/admin";
 import { ApprovalScreen } from "./screens/approver/approval-page";
 import { Budget } from "./screens/budget/budget";
 import { Desk } from "./screens/desk/desk";
-import { currentScreen, PlainFrame } from "./screens/frame";
+import { currentScreen } from "./screens/frame";
 import { LoginScreen, OpeningScreen } from "./screens/login/login";
 import { createQueryClient, useMe } from "./session";
 
@@ -44,13 +45,7 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={createQueryClient()}>
       <LangProvider>
-        {approvalToken ? (
-          <PlainFrame>
-            <ApprovalScreen token={approvalToken} />
-          </PlainFrame>
-        ) : (
-          <App />
-        )}
+        {approvalToken ? <ApprovalScreen token={approvalToken} /> : <App />}
       </LangProvider>
     </QueryClientProvider>
   </StrictMode>,

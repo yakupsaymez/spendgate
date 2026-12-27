@@ -43,7 +43,21 @@ Plan r2 onayının koşulları:
 - **K3 (C3)** Süre teyit açıkken dolarsa teyit kapanır, Onayla ve Reddet kapalı görünür (BHY hâl 11). Karar isteği sürüyorsa sayfa yanıtı bekler; sonuç makbuz ya da "Link geçersiz"dir. İkisi de `e2e/approver-decision.spec.ts`'te test edilir.
 - **K4 (C3)** BHY hâl 2 yalnız 500'de değil, açılışta bağlantı yokken de denenir: "Fatura alınamadı." ve "Yeniden dene".
 
-**Levhadan sapma listesi:** karar 1, 2 ve 6 (6: BHY 9 ve 10. hâl); firma adı levhada 24, makbuz başlığı 26 px; yakınlaştırma levhada 1,25 katla gider (100, 125, 156, …), burada yedi sabit basamaktır.
+C3'ün kararları (ürün sahibi, 2026-12-27):
+
+- **C-6** "Rolünüz: asıl onaycı." karar sayfasında, düğmelerin altındadır; makbuzda yazmaz, damga rolü söyler.
+- **C-7** Teyit açılınca altındaki satırlar aşağı inebilir. Teyit açıkken hata gelince düğmeler oynamaz; yer yalnız o cümle için ayrılır.
+- **C-8** Satır iskontosu varsa kalemin alt satırında "iskonto 100,00" yazar, yoksa çizilmez.
+- **C-9** C3 ikiye bölünür: C3a ve C3b. Her birinin sonunda durak vardır.
+
+**Levhadan sapma listesi:**
+
+- Karar 1, 2 ve 6 (6: BHY 9 ve 10. hâl); firma adı levhada 24, makbuz başlığı 26 px.
+- Yakınlaştırma levhada 1,25 katla gider (100, 125, 156, …), burada yedi sabit basamaktır.
+- Karar düğmelerinin altındaki satırın yeri baştan iki satırdır; levhada tek satırdır (AC27.9: süre cümlesi iki satırdır).
+- Kalemde "iskonto 100,00" (C-8); levhalarda satır iskontolu kalem yoktur.
+- PDF ve görselde tedarikçi adı okunmaz (Dilim 43): `OnayciDuzeltmeGenis` ve `OnayciTevkifat`'ın başlığında ad yerine fatura no durur.
+- Yalnız C3a'da: fatura bölmesi Masa'nınkidir. "Faturayı göster", "Kapat" ve süre dolunca faturanın kapanması C3b'dedir.
 
 ## Bugünkü durum (`dosya:satır`)
 
@@ -61,7 +75,9 @@ Plan r2 onayının koşulları:
 1. **C0** Bu dosya.
 2. **C1 — ad (6 kod):** konu `Savak: onay bekleyen fatura`, gönderen `Savak <no-reply@spendgate.local>`, uyarı `Savak alert: <koşul>` ve `Savak alert [livecheck]: <koşul>`. PRODUCT X16, RUNBOOK, PROCESS. Eski Masa'nın "önce" görüntüleri burada alınır. ■ DUR ve SOR: C1
 3. **C2 — ortak kural ve belgeler:** `formatMoment(instant, lang, now)`, iki satırlık ticari metin (eski Masa dahil), #179, PRODUCT EF8, DESIGN §1, §3, §6.3, §9.2, §11.1, §11.3, ADR-0028, ELESTIRMEN'in altı maddesi. Yamalar: `var/patches/slice-27-roadmap-r2.patch` ("Kapsam dışı", AC27.1, AC27.9, 13 kaynak klasörü ön koşulu; C3'ten önce uygulanır) ve `var/patches/188-gate-runner.patch` (#188; `/slice-finish`'ten önce uygulanır, `/slice-finish` yeni oturumda koşar). ■ DUR ve SOR: C2
-4. **C3 — sayfa:** karar, yerinde teyit, makbuz, link sayfaları, fatura bölmesi (görsel sığdırılmış açılır). PRODUCT Q2, F3. ■ DUR ve SOR: C3
+4. **C3 — sayfa**, iki commit (C-9, 2026-12-27):
+   - **C3a:** karar, yerinde teyit, makbuz, link sayfaları; bölme geçici olarak bugünkü `FileSplit`'tir. PRODUCT Q2'nin kaynak sözü. ■ DUR ve SOR: C3a
+   - **C3b:** fatura bölmesi (görsel sığdırılmış açılır), süre dolunca kapanması, K2 karşılaştırması. PRODUCT Q2 ve F3'ün bölme kısmı. ■ DUR ve SOR: C3b
 5. **C4 — yakınlaştırma ve örneği:** −, +, Sığdır, Ctrl/Cmd ve tekerlek, sürükleme; `--samples`'a onayda bekleyen, okunur boyda bir PNG fatura. ■ DUR ve SOR: C4
 
 Sonra `adversarial-reviewer` ve `/slice-finish`. PR'a ana JS boyutunun önceki ve sonraki değeri yazılır.
@@ -79,7 +95,7 @@ Sonra `adversarial-reviewer` ve `/slice-finish`. PR'a ana JS boyutunun önceki v
 ## Testler
 
 - **AC27.1** `tests/client-time.test.ts`; ek yardımcısı `tests/count-suffix.test.ts`.
-- **Eski ekranlar** `tests/old-screens.test.ts` (`formatMoment`'ı yalnız `screens/approver/` içe aktarır) ve `e2e/old-screens.spec.ts` (tarihler yıllı, Masa'nın bölmesi bugünkü gibi, sabit ticari e-Fatura'nın görüntüsü TR ve EN).
+- **Eski ekranlar** `tests/old-screens.test.ts` (`formatMoment`'ı yalnız Savak'a geçenler içe aktarır: onaycı, Giriş, `ui/savak*`) ve `e2e/old-screens.spec.ts` (tarihler yıllı, Masa'nın bölmesi bugünkü gibi, sabit ticari e-Fatura'nın görüntüsü TR ve EN).
 - **AC27.2–AC27.6**, BHY 15: `e2e/approver-invoice.spec.ts`.
 - **AC27.7–AC27.10, AC27.12**, K3, K4, BHY 1, 2, 14: `e2e/approver-decision.spec.ts`.
 - **AC27.11** monitor testleri ve `tests/outbox-worker.test.ts`; canlı kanıt livecheck'te.
@@ -116,7 +132,7 @@ C3 ve C4 sonunda ilk iki özet aynı kalmalıdır; son ikisi yeni metinle deği�
 - **Önce kırmızı:** kod ve belge değişmeden `vitest run` üç dosyada (`client-time`, `old-screens`, `savak-layer`): 19 testten **7 düştü**, 12 geçti. Playwright `approver-layout` ve `einvoice-upload`: 11 testten **4 düştü**. Biri zemindir (`rgb(216, 214, 205)` yerine saydam ve beyaz), ikisi iki satırlık metindir. Dördüncüsü (AC16.1, ETTN ikizi) dolaylıdır: düşen testten sonra Playwright işçiyi yeniden başlatır, `beforeAll(resetDocuments)` belgeleri siler ve ikizin canlı eşi kalmaz. Kodla birlikte o da yeşildir. `tests/old-screens.test.ts` baştan yeşildir: `formatMoment`'ın eski ekrana girmesini engelleyen bekçidir. Günlükler: `var/reports/27/c2-kirmizi-{vitest,e2e}.log` (git dışı).
 - **Koddan sonra:** Playwright `approver-layout`, `einvoice-upload`, `old-screens` ve `savak`: 22/22. `savak.spec.ts` "savak katmanı olmadan eski ekranlar bayt bayt aynı" testi #179 kuralıyla da yeşildir.
 - **Eski Masa (ara karşılaştırma, `var/reports/27/c2`):** `masa-tr.png` ve `masa-en.png` yukarıdaki özetlerle aynı. Uyarının yeni özetleri: TR `02eb1e1f77ade9c4044c7dd5961b33309333a16df6429a6b0c9d63db30b9b5f2`, EN `80c242d21670ddbf64f6ebbf89fbd10ab0af7d9fe6d6a95761b6f4f144efd11a`.
-- **Yamalar** (git dışı; `5da58c6` üstüne hazırlandı, C2 iki dosyaya da dokunmaz; `git apply --check` temiz, uygulanmadı):
+- **Yamalar** (git dışı; `5da58c6` üstüne hazırlandı, C2 iki dosyaya da dokunmaz; `git apply --check` temizdi). Roadmap yaması r2'yi ürün sahibi `2a510f2`'de uyguladı; `188-gate-runner.patch` uygulanmadı:
 
 | Yama | sha256 |
 |---|---|
@@ -127,3 +143,14 @@ C3 ve C4 sonunda ilk iki özet aynı kalmalıdır; son ikisi yeni metinle deği�
 
 - **Plana ek:** ADR-0028 §11, ADR-0027 §5'i değiştirir; #188'in yaması `gate-runner`'a `var/` altına çıktı yazdırır, §5 ise "dosya değiştirmez" diyordu.
 - Değişen kod dosyası: C1'de 6, C2'de 6 (`time.ts`, `savak.css`, `notice.tsx`, `einvoice-preview.tsx`, `documents.ts` TR ve EN); toplam **12 / 28**.
+
+### C3a — karar, yerinde teyit, makbuz, link sayfaları
+
+- **Önce kırmızı:** `src/` değişmeden `vitest run` iki dosyada (`count-suffix`, `savak-layer`): 33 testten **22 düştü**. Playwright 13 dosyada: 87 testten **47 düştü**, 40 geçti. Nedeni yeni sözlerin, `alertdialog`'un, yeni şeridin ve üçüncü `savak` katmanının yokluğudur. `einvoice-upload`'daki AC16.1 yine dolaylı düştü (C2'deki neden). Günlükler: `var/reports/27/c3a-kirmizi-{vitest,e2e}.log` (git dışı).
+- **Koddan sonra:** aynı 13 dosya, `old-screens` ve `design-audit`: 90 geçti, 1 atlandı (`design-audit`'in elle açılan görüntü testi), düşen yok (`c3a-yesil-e2e.log`). `npm run check`: 2629 geçti, 1 atlandı; replay 34/34.
+- **Koşuda bulunan:** şeritteki dil seçicinin yeri ilk yazımda Giriş'in ölçüsünü değiştirdi (AC25.4 yakaladı); itme başlığa taşındı, Giriş aynıdır.
+- `Checks` (kapı satırı) `correction-history.tsx`'tedir: `approval-page.tsx` 350 satırı aşıyordu, yeni dosya açılmadı.
+- **Ekran görüntüleri:** `var/reports/27/c3a-ekran/` (git dışı), 37 dosya; levhaların belgeleriyle, saat 17.12.2026 16:41'e sabit.
+- Ana JS 525.762 → 537.839 B.
+- ADR-0028 (Accepted) bu commit'te düzeltildi: §6'ya C-7'nin cümlesi, yeni §12 (C-6) ve §13 (C-8), sonuçlarda iki commit. ADR bu dalda doğdu ve henüz birleşmedi.
+- Değişen kod dosyası: C3a'da 13 (`tokens.css`, `savak.tsx`, `approval.ts` TR ve EN, `queries/budget.ts`, `main.tsx`, `frame.tsx`, `signature.tsx`, `approver/` altında beş dosya); `savak.css` C2'de sayılmıştı. Toplam **25 / 28**.

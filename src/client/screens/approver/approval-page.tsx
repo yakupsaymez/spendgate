@@ -1,189 +1,314 @@
-import { useState } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import type { ApprovalView } from "../../api";
-import { type ErrorCode, errorCodeOf } from "../../api-error";
+import { errorCodeOf } from "../../api-error";
 import { departmentLabel } from "../../format/department";
-import { fieldValue, originalReading } from "../../format/fields";
-import { formatMinor } from "../../format/money";
-import { formatCalendarDate, formatInstant, remainingUntil } from "../../format/time";
+import {
+  formatMinor,
+  formatMinorPlain,
+  formatQuantityMilli,
+  formatVatRate,
+  formatWithholding,
+} from "../../format/money";
+import { formatCalendarDate, formatMoment, formatPeriod, remainingUntil } from "../../format/time";
+import type { Dictionary } from "../../i18n/dictionary";
+import type { Lang } from "../../i18n/lang";
 import { useI18n } from "../../i18n/provider";
 import { useApproval, useDecide } from "../../queries/budget";
 import { fileHref } from "../../queries/documents";
-import { Button } from "../../ui/controls";
-import { ConfirmDialog } from "../../ui/dialog";
-import { CheckGlyph } from "../../ui/glyphs";
-import { Amount, Code, HandMark } from "../../ui/marks";
-import { ErrorNotice, Loading, ProblemNotice } from "../../ui/notice";
-import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
-import { EinvoiceHead } from "../preview/einvoice-preview";
-import { FileSplit } from "../preview/file-preview";
-import { SignatureFacts, SignatureMark } from "../preview/signature";
+import { SvButton, SvMark, SvMoney, SvPage, SvStandingNote } from "../../ui/savak";
+import { FileSplit, fileSummary } from "../preview/file-preview";
 import { useNow } from "../use-now";
-import { CorrectionHistory } from "./correction-history";
+import { Checks, CorrectionHistory } from "./correction-history";
+import { DecisionArea } from "./decision";
+import { Receipt } from "./receipt";
 
-/** 404 (unknown link) and 410 (decided or expired) explain themselves; roles only, never names. */
-function Closed({ code }: { code: ErrorCode }) {
+/**
+ * APPROVER: no account, no session; the single-use token in the URL is the only credential (A1).
+ * Every state is drawn in the same region, so the page keeps its name from loading to receipt.
+ */
+export function ApprovalScreen({ token }: { token: string }) {
+  const { t } = useI18n();
+  const view = useApproval(token);
+  const code = view.isError ? errorCodeOf(view.error) : null;
+  return (
+    <SvPage title={t.approval.title}>
+      <section className="sv-ap" aria-label={t.approval.title}>
+        {view.data ? (
+          <ApprovalSheet token={token} doc={view.data} />
+        ) : code === "NOT_FOUND" || code === "TOKEN_GONE" ? (
+          <DeadLink code={code} />
+        ) : (
+          <Opening view={view} />
+        )}
+      </section>
+    </SvPage>
+  );
+}
+
+/** Loading, or not loaded with one more try (K4). */
+function Opening({ view }: { view: ReturnType<typeof useApproval> }) {
   const { t } = useI18n();
   const a = t.approval;
-  const title =
-    code === "NOT_FOUND" ? a.notFound.title : code === "TOKEN_GONE" ? a.gone.title : a.title;
+  const button = useRef<HTMLButtonElement>(null);
+  const pressed = useRef(false);
+
+  // The button leaves the page while the server is asked and loses the focus: give it back.
+  useEffect(() => {
+    if (!view.isError || !pressed.current) return;
+    pressed.current = false;
+    if (document.activeElement === document.body) button.current?.focus({ preventScroll: true });
+  }, [view.isError]);
+
+  const onRetry = () => {
+    pressed.current = true;
+    view.refetch();
+  };
+
   return (
-    <section className="approval" aria-label={a.title}>
-      <h1 id="ap-h">{title}</h1>
-      {code === "NOT_FOUND" ? <ProblemNotice problem={a.notFound} /> : <ErrorNotice code={code} />}
-    </section>
+    <div className="sv-ap-short">
+      <div className="sv-ap-short-row">
+        {view.isError ? (
+          <>
+            <p className="sv-stop" role="alert">
+              {errorCodeOf(view.error) === "RATE_LIMITED" ? a.tooMany : a.notLoaded}
+            </p>
+            <SvButton ref={button} onClick={onRetry}>
+              {t.common.actions.retry.label}
+            </SvButton>
+          </>
+        ) : (
+          <p className="sv-soft" role="status">
+            {a.loading}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 
 /**
- * APPROVER: no account, no session; the single-use token in the URL is the only credential (A1).
- * No keyboard shortcuts here: a decision is never one key away (DESIGN §7.4).
+ * 410 (renewed, decided or expired: one text, AC27.10) and 404 (no such link). `focus` when it takes
+ * the place of a question the approver was answering.
  */
-export function ApprovalScreen({ token }: { token: string }) {
-  const view = useApproval(token);
-  if (view.isPending) return <Loading />;
-  if (view.isError) return <Closed code={errorCodeOf(view.error)} />;
-  return <ApprovalSheet token={token} doc={view.data} />;
+function DeadLink({ code, focus = false }: { code: "NOT_FOUND" | "TOKEN_GONE"; focus?: boolean }) {
+  const { t } = useI18n();
+  const title = useRef<HTMLHeadingElement>(null);
+  const words = code === "NOT_FOUND" ? t.approval.notFound : t.approval.gone;
+  useEffect(() => {
+    if (focus) title.current?.focus();
+  }, [focus]);
+  return (
+    <div className="sv-ap-short">
+      <h1 ref={title} tabIndex={-1}>
+        {words.title}
+      </h1>
+      <p>{words.what}</p>
+      <p>{words.fix}</p>
+    </div>
+  );
 }
 
-type Decision = "approve" | "reject";
+const URGENT_HOURS = 12;
 
 function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
   const { t, lang } = useI18n();
   const decide = useDecide(token);
   const now = useNow();
-  const [asking, setAsking] = useState<Decision | null>(null);
-  const [decidedAt, setDecidedAt] = useState<Date | null>(null);
   const a = t.approval;
-  const s = t.documents.sheet;
-  const sg = t.documents.einvoice.signature;
-  const amount = formatMinor(doc.netMinor, lang);
-  const left = remainingUntil(doc.expiresAt, now);
-  const original = originalReading(doc.corrections);
-  const marks: CellMarks = {
-    original: (path, current) =>
-      original(path, current, (p, v) => fieldValue(p, v, lang, () => undefined)),
-    failing: new Set(),
-  };
 
-  if (decide.isError && errorCodeOf(decide.error) === "TOKEN_GONE")
-    return <Closed code="TOKEN_GONE" />;
-  if (decide.isSuccess && decidedAt) {
-    return (
-      <section className="approval" aria-label={a.title}>
-        <h1 id="ap-h" tabIndex={-1}>
-          {a.receipt.title}
-        </h1>
-        <p className="lead" role="status">
-          <CheckGlyph /> {decide.data === "approve" ? a.approved(amount) : a.rejected}
-        </p>
-        <dl className="meta">
-          <dt>{s.invoiceNo}</dt>
-          <dd>
-            <Code>{doc.invoiceNo}</Code>
-          </dd>
-          <dt>{a.receipt.at}</dt>
-          <dd>
-            {formatInstant(decidedAt, lang)} ({a.istanbul})
-          </dd>
-        </dl>
-        <p className="mute">{a.receipt.gone}</p>
-      </section>
+  if (decide.isSuccess) return <Receipt doc={doc} decided={decide.data} now={now} />;
+  const refused = decide.isError ? errorCodeOf(decide.error) : null;
+  if (refused === "NOT_FOUND" || refused === "TOKEN_GONE") return <DeadLink code={refused} focus />;
+
+  const left = remainingUntil(doc.expiresAt, now);
+  // K3: a decision on its way is waited for; the server alone says whether it was in time (A3).
+  const expired = left === null && !decide.isPending;
+  const department = departmentLabel(t, doc.departmentName, doc.departmentArchived);
+  const money = (minor: number | null) => formatMinor(minor, lang);
+  const urgent = left === null || left.hours < URGENT_HOURS ? " sv-ap-left--urgent" : "";
+  return (
+    <>
+      <div className="sv-ap-top">
+        <div className="sv-ap-who">
+          <p className="sv-ap-state">
+            <SvMark kind="pending" framed />
+            {a.awaiting}
+            <span className="sv-soft">
+              {a.budgetOf(department, formatPeriod(doc.period, lang))}
+            </span>
+          </p>
+          <h1>{doc.supplierName ?? doc.invoiceNo}</h1>
+          <p className="sv-ap-until">
+            <span>
+              {a.deadline}{" "}
+              <time dateTime={doc.expiresAt}>{formatMoment(doc.expiresAt, lang, now)}</time> (
+              {a.istanbul})
+            </span>
+            {/* Hidden once the window has ended, not removed: nothing may move (AC27.9). */}
+            <span className={`sv-ap-left${urgent}${left ? "" : " sv-ap-left--gone"}`}>
+              {a.remaining(left?.hours ?? 0, left?.minutes ?? 0)}
+            </span>
+          </p>
+          {doc.einvoiceProfile === "TICARIFATURA" && (
+            <SvStandingNote
+              lines={[t.documents.einvoice.ticari.answer, t.documents.einvoice.ticari.untracked]}
+            />
+          )}
+        </div>
+        <div className="sv-ap-act">
+          <div className="sv-ap-amount">
+            <p>{a.amount}</p>
+            <p>
+              <SvMoney minor={doc.netMinor} unit />
+            </p>
+            <p>{a.withVat(money(doc.grossMinor), money(doc.vatMinor))}</p>
+            {(doc.withheldVatMinor ?? 0) !== 0 && (
+              <p>{a.withheld(money(doc.withheldVatMinor), money(doc.payableMinor))}</p>
+            )}
+          </div>
+          <DecisionArea
+            decide={decide}
+            amount={money(doc.netMinor)}
+            role={doc.approverRole}
+            expired={expired}
+          />
+        </div>
+      </div>
+      <div className="sv-ap-body">
+        <FileSplit
+          einvoice={doc.source === "EINVOICE_XML" ? doc : null}
+          file={doc.file}
+          href={doc.file ? fileHref(doc.documentId, token) : null}
+          fileName={doc.fileName}
+          heading="h2"
+        >
+          <div className="sv-ap-flow">
+            <Checks doc={doc} />
+            <CorrectionHistory doc={doc} now={now} />
+            <Items doc={doc} />
+            <Facts doc={doc} />
+          </div>
+        </FileSplit>
+      </div>
+    </>
+  );
+}
+
+function Items({ doc }: { doc: ApprovalView }) {
+  const { t, lang } = useI18n();
+  const i = t.approval.items;
+  const plain = (minor: number) => formatMinorPlain(minor, lang);
+  const under = (line: ApprovalView["lines"][number]) =>
+    [
+      `${formatQuantityMilli(line.quantityMilli, lang)} × ${plain(line.unitPriceMinor)}`,
+      line.discountMinor !== 0 && i.discount(plain(line.discountMinor)),
+      i.vat(formatVatRate(line.vatRate, lang)),
+      line.withholdingTenths !== 0 && i.withholding(formatWithholding(line.withholdingTenths)),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  const discount = doc.documentDiscountMinor ?? 0;
+  const totals = [{ label: i.netTotal, sign: "", minor: doc.netMinor }];
+  if (discount !== 0) {
+    const lineTotal = doc.lines.reduce((sum, line) => sum + line.netMinor, 0);
+    totals.unshift(
+      { label: i.lineTotal, sign: "", minor: lineTotal },
+      { label: i.documentDiscount, sign: "− ", minor: discount },
     );
   }
-
-  const dialog = asking === "approve" ? a.approveDialog : a.rejectDialog;
   return (
-    <section className={doc.file ? "approval ap-wide" : "approval"} aria-label={a.title}>
-      <FileSplit
-        einvoice={doc.source === "EINVOICE_XML" ? doc : null}
-        file={doc.file}
-        href={doc.file ? fileHref(doc.documentId, token) : null}
-        fileName={doc.fileName}
-        heading="h2"
-      >
-        <header className="ap-head">
-          <p className="mute">
-            {a.awaiting(departmentLabel(t, doc.departmentName, doc.departmentArchived))}
-          </p>
-          <h1 id="ap-h">
-            <Code>{doc.invoiceNo}</Code>
-          </h1>
-          <EinvoiceHead head={doc} />
-          <p className="pn-amt">
-            <Amount minor={doc.netMinor} /> <span className="mute">{a.net}</span>
-          </p>
-          <p>
-            {a.deadline}:{" "}
-            <time dateTime={String(doc.expiresAt)}>{formatInstant(doc.expiresAt, lang)}</time> (
-            {a.istanbul}) · {left ? a.remaining(left.hours, left.minutes) : a.deadlinePassed}
-          </p>
-          <p className="ap-marks">
-            <span className="st">
-              <CheckGlyph />
-              {a.passed}
-            </span>
-            <SignatureMark signature={doc.signature} />
-            {doc.manuallyCorrected && (
-              <HandMark>
-                {doc.corrections.length > 0
-                  ? a.correctedBadge(doc.corrections.length)
-                  : a.correctedNoHistory}
-              </HandMark>
-            )}
-          </p>
-          <p>{a.blocked(amount)}</p>
-          <fieldset className="ap-acts">
-            <legend className="visually-hidden">{a.decision}</legend>
-            <Button onClick={() => setAsking("reject")}>{t.common.actions.reject.label}…</Button>
-            <Button variant="primary" onClick={() => setAsking("approve")}>
-              {t.common.actions.approve.label}…
-            </Button>
-          </fieldset>
-        </header>
-        {doc.corrections.length > 0 && <CorrectionHistory corrections={doc.corrections} />}
-        <section aria-labelledby="ap-ln">
-          <h2 id="ap-ln">{s.lines}</h2>
-          <LinesTable lines={doc.lines} caption={s.lines} marks={marks} />
-          <HeaderSum values={doc} marks={marks} />
-        </section>
-        <section aria-labelledby="ap-dc">
-          <h2 id="ap-dc">{a.info}</h2>
-          <dl className="meta">
-            <dt>{s.supplierTaxId}</dt>
-            <dd>
-              <Code>{doc.supplierTaxId}</Code>
-            </dd>
-            <dt>{s.invoiceDate}</dt>
-            <dd>{doc.invoiceDate ? formatCalendarDate(doc.invoiceDate, lang) : "—"}</dd>
-            <dt>{t.documents.pane.file}</dt>
-            <dd>{doc.fileName}</dd>
-            <SignatureFacts signature={doc.signature} desk={false} />
-          </dl>
-          {doc.signature && <p className="mute">{`${sg.notSupplierShort} ${sg.noRevocation}`}</p>}
-        </section>
-      </FileSplit>
-      {asking && (
-        <ConfirmDialog
-          title={dialog.title}
-          ok={asking === "approve" ? t.common.actions.approve.label : t.common.actions.reject.label}
-          pending={decide.isPending}
-          error={decide.isError ? errorCodeOf(decide.error) : null}
-          onClose={() => setAsking(null)}
-          onConfirm={() =>
-            decide.mutate(asking, {
-              onSuccess: () => {
-                setDecidedAt(new Date());
-                setAsking(null);
-              },
-            })
-          }
-        >
-          <p>
-            <Code>{doc.invoiceNo}</Code> · {amount}
-          </p>
-          <p>{asking === "approve" ? a.approveDialog.note(amount) : a.rejectDialog.note}</p>
-        </ConfirmDialog>
-      )}
-    </section>
+    <div>
+      <div className="sv-ap-items-title">
+        <h2>{i.title}</h2>
+      </div>
+      <table className="sv-ap-table sv-ap-table--items" aria-label={i.title}>
+        <thead>
+          <tr>
+            <th scope="col">{i.item}</th>
+            <th scope="col">{i.net}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {doc.lines.map((line, n) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a stored document's lines never change.
+            <tr key={n}>
+              <td>
+                {line.description} <span className="sv-ap-under">{under(line)}</span>
+              </td>
+              <td>
+                <SvMoney minor={line.netMinor} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          {totals.map(({ label, sign, minor }) => (
+            <tr key={label}>
+              <td>{label}</td>
+              <td>
+                {sign}
+                <SvMoney minor={minor} />
+              </td>
+            </tr>
+          ))}
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
+/** Where the values came from: an e-Fatura's scenario and type, or the file that was read. */
+function sourceOf(doc: ApprovalView, t: Dictionary, lang: Lang): string {
+  const f = t.approval.facts;
+  if (doc.source === "EINVOICE_XML") {
+    const profile = f.profiles[doc.einvoiceProfile as keyof typeof f.profiles];
+    const type = f.types[doc.einvoiceType as keyof typeof f.types];
+    return [f.einvoice, profile, type].filter(Boolean).join(" · ");
+  }
+  if (!doc.file) return (doc.fileName.split(".").at(-1) ?? "").toUpperCase();
+  const summary = fileSummary(doc.file, lang);
+  return doc.file.purged ? (summary.split(" · ")[0] ?? summary) : summary;
+}
+
+/** A person's number has 11 digits, a company's 10; a masked one keeps its length. */
+const isPerson = (id: string | null) => id?.length === 11;
+
+function Facts({ doc }: { doc: ApprovalView }) {
+  const { t, lang } = useI18n();
+  const f = t.approval.facts;
+  const s = t.documents.einvoice.signature;
+  const { signature } = doc;
+  const signer = signature?.signerId ?? null;
+  const facts = [
+    // Without a supplier name the number is the page's heading.
+    { label: f.invoiceNo, value: doc.supplierName && doc.invoiceNo, code: true },
+    {
+      label: isPerson(doc.supplierTaxId) ? f.tckn : f.vkn,
+      value: doc.supplierTaxId ?? "—",
+      code: true,
+    },
+    {
+      label: f.invoiceDate,
+      value: doc.invoiceDate ? formatCalendarDate(doc.invoiceDate, lang) : "—",
+    },
+    { label: f.source, value: sourceOf(doc, t, lang) },
+    { label: f.signer, value: signature?.signerName },
+    { label: isPerson(signer) ? f.signerTckn : f.signerVkn, value: signer, code: true },
+  ];
+  return (
+    <>
+      <dl className="sv-ap-facts">
+        {facts.map(
+          ({ label, value, code }) =>
+            value && (
+              <Fragment key={label}>
+                <dt>{label}</dt>
+                <dd className={code ? "sv-code" : undefined}>{value}</dd>
+              </Fragment>
+            ),
+        )}
+      </dl>
+      {signature && <p className="sv-ap-fine">{`${s.notSupplierShort} ${s.noRevocation}`}</p>}
+    </>
   );
 }

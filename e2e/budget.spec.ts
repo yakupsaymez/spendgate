@@ -59,9 +59,9 @@ test("rows 9, 12, 17: FINANCE sets the envelope, OPERATOR submits, APPROVER post
   const approval = approver.getByRole("region", { name: tr.approval.title });
   await expect(approval).toContainText("3.500,00 ₺");
   await decide(approver, "approve");
-  await expect(approval).toContainText(tr.approval.approved("3.500,00 ₺"));
+  await expect(approval).toContainText("3.500,00 ₺ deftere işlendi.");
   await approver.reload();
-  await expect(approver.getByRole("alert")).toContainText(tr.labels.errors.TOKEN_GONE.what);
+  await expect(approval.getByRole("heading", { name: "Link geçersiz" })).toBeVisible();
   await approverContext.close();
 
   await openDocument(page, id);
