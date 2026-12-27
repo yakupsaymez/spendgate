@@ -11,10 +11,13 @@ import {
   NO_ANSWER,
   NOW,
   openStub,
+  PKT,
+  pane,
   recorded,
   refused,
   region,
   says,
+  showLink,
 } from "./support/approval-view";
 import { expect, type Page, test } from "./support/test";
 
@@ -59,6 +62,102 @@ test("without an open question the end of the window takes no focus", async ({ p
   await endWindow(page);
   await expectClosed(page);
   await expect(page.locator("body")).toBeFocused();
+});
+
+/** A PDF beside the page from 1200 px on, behind its link below; its window ends with KIT's. */
+const openPdf = async (page: Page, width: number) => {
+  await page.setViewportSize({ width, height: 900 });
+  await openStub(page, { ...PKT, expiresAt: KIT.expiresAt }, "own");
+};
+
+/** The invoice's pane, opened by its link where the page did not open it. */
+const openedPane = async (page: Page) => {
+  if ((await pane(page).count()) === 0) await showLink(page).click();
+  return pane(page);
+};
+
+for (const [width, name, part] of [
+  [1440, "Onayla", async (page: Page) => button(page, "Onayla")],
+  [1440, "Reddet", async (page: Page) => button(page, "Reddet")],
+  [1024, "Faturayı göster", async (page: Page) => showLink(page)],
+  [1024, "the invoice", openedPane],
+  [1440, "the invoice", openedPane],
+  [1024, "Kapat", async (page: Page) => (await openedPane(page)).getByRole("button")],
+  [1440, "Kapat", async (page: Page) => (await openedPane(page)).getByRole("button")],
+] as const) {
+  test(`ADR-0028 §14: at ${width} px the window's end takes the focus from ${name} to the sentence`, async ({
+    page,
+  }) => {
+    await openPdf(page, width);
+    const focused = await part(page);
+    await focused.focus();
+    await expect(focused).toBeFocused();
+    await endWindow(page);
+    await expectClosed(page);
+    await expect(says(page, EXPIRED)).toBeFocused();
+  });
+}
+
+for (const width of [1024, 1440]) {
+  test(`ADR-0028 §14: at ${width} px the invoice and the question close together, the focus in the invoice`, async ({
+    page,
+  }) => {
+    await openPdf(page, width);
+    const invoice = await openedPane(page);
+    await button(page, "Reddet").click();
+    await invoice.focus();
+    await endWindow(page);
+    await expectClosed(page);
+    await expect(invoice).toHaveCount(0);
+    await expect(says(page, EXPIRED)).toBeFocused();
+  });
+}
+
+for (const place of ["Türkçe", "the page itself"]) {
+  test(`ADR-0028 §14: the invoice and the question close, the focus on ${place} is left alone`, async ({
+    page,
+  }) => {
+    await openPdf(page, 1440);
+    await button(page, "Reddet").click();
+    await expect(button(page, "Vazgeç")).toBeFocused();
+    const language = page.getByRole("button", { name: "Türkçe" });
+    if (place === "Türkçe") await language.focus();
+    else await button(page, "Vazgeç").blur();
+    await endWindow(page);
+    await expectClosed(page);
+    await expect(place === "Türkçe" ? language : page.locator("body")).toBeFocused();
+  });
+}
+
+test("ADR-0028 §14: the sentence takes the focus and the page does not scroll", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 400 });
+  await button(page, "Onayla").focus();
+  await page.evaluate(() => window.scrollTo(0, 400));
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(300);
+  await endWindow(page);
+  await expect(says(page, EXPIRED)).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+});
+
+test("C-10: no answer leaves the focus in the invoice; it goes to the sentence once the question is left", async ({
+  page,
+}) => {
+  await openPdf(page, 1024);
+  const invoice = await openedPane(page);
+  await page.route(DECISION_REQUEST, (route) => route.abort());
+  await button(page, "Reddet").click();
+  await button(page, "Reddet").click();
+  await expect(says(page, NO_ANSWER)).toBeVisible();
+  await invoice.focus();
+  await endWindow(page);
+  await expect(region(page).getByText(/dk kaldı$/)).toBeHidden();
+  await expect(invoice).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expectClosed(page);
+  await expect(says(page, EXPIRED)).toBeFocused();
 });
 
 for (const [answer, title] of [

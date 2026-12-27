@@ -7,6 +7,7 @@ import {
   confirm,
   DECISION_REQUEST,
   FILE_REQUEST,
+  fontsReady,
   GAD,
   heading,
   KIT,
@@ -103,6 +104,7 @@ test("the invoice opens under the decision below 1200 px, and the focus goes wit
   await showLink(page).click();
   await expect(pane(page)).toBeFocused();
   await expect(showLink(page)).toHaveCount(0);
+  await fontsReady(page);
   const [top, view, body] = await Promise.all(
     [".sv-ap-top", ".sv-ap-pane", ".sv-ap-body"].map((s) => page.locator(s).boundingBox()),
   );
@@ -122,6 +124,7 @@ test("from 1200 px on it stands beside everything; Kapat gives its column back",
   await page.route(FILE_REQUEST, picture);
   await openStub(page, PNG);
   const boxOf = async (selector: string) => {
+    await fontsReady(page);
     const box = await page.locator(selector).boundingBox();
     if (!box) throw new Error(`${selector} is not laid out`);
     return box;

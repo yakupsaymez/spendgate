@@ -235,6 +235,15 @@ export const confirm = (page: Page) => page.getByRole("alertdialog");
 export const says = (page: Page, text: string) =>
   region(page).getByRole("alert").filter({ hasText: text });
 
+/**
+ * Before every measurement: a font that comes later (`font-display: swap`) gives the same words
+ * another width.
+ */
+export const fontsReady = (page: Page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+
 /** A request held until the test lets it go. */
 export function gate() {
   let open = () => {};

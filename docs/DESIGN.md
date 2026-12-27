@@ -282,7 +282,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - Yanıt gelmezse: "Sunucudan yanıt gelmedi; karar kaydedilmiş olabilir. Yeniden deneyin."; teyit ve Vazgeç açık kalır.
 - Çok istekte: "Kısa sürede çok fazla deneme yapıldı. Birkaç dakika bekleyip yeniden deneyin."
 - Süre sayfa açıkken dolarsa Onayla ve Reddet kapanır: "Onay süresi doldu; operatörden belgeyi yeniden onaya sunmasını isteyin." "Faturayı göster" kalkar, açık fatura kapanır. Fatura kapalıyken her genişlikte, 1200 ve üstünde açıkken de öteki satırlar oynamaz; 768–1199'da açık fatura kapanınca altındakiler yukarı çıkar (ADR-0028 §3). 1200 ve üstünde kapanan faturanın sütunu ve solundaki çizgi boş kalır; "Kapat"a basılınca sütun kalkar.
-- Karar isteğine yanıt gelmediyse süre dolsa da teyit ve cümlesi açık kalır, düğmesi yeniden dener. Vazgeç'e basılınca ya da başka bir hata gelince süre kuralı işler. Teyit süre yüzünden kapanırken odak içindeyse süre cümlesine gider (ADR-0028 §14).
+- Karar isteğine yanıt gelmediyse süre dolsa da teyit ve cümlesi açık kalır, düğmesi yeniden dener. Vazgeç'e basılınca ya da başka bir hata gelince süre kuralı işler. Süre dolunca kalkan ya da kapanan şey (teyit, Onayla, Reddet, "Faturayı göster", açık fatura ve içindeki düğmeler) odağı taşıyorsa odak süre cümlesine gider, sayfa kaymaz; odak başka yerdeyse yerinde kalır (ADR-0028 §14).
 - Makbuzda, geçersiz link sayfasında ve süre dolduktan sonra fatura bağı yoktur: eski link faturayı da açmaz.
 - Makbuzların adım şeridinde de "Yüklendi" yoktur (§9.6).
 - "(İstanbul)" bir kez yazar: kararda "Son karar 17.12 21:53 (İstanbul)", makbuzda karar damgasında.

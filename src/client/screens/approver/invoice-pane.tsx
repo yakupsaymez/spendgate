@@ -5,6 +5,7 @@ import { formatCalendarDate } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
 import { SvButton, SvMoney, SvStandingNote } from "../../ui/savak";
 import { fileSummary } from "../preview/file-preview";
+import { type LostFocus, useLostFocus } from "./decision";
 
 /** ADR-0028 §5: with room beside the page a PDF or a picture is there at once, an e-Fatura never. */
 export const opensWithPage = ({ file }: ApprovalView): boolean =>
@@ -17,21 +18,26 @@ export const opensWithPage = ({ file }: ApprovalView): boolean =>
 export function InvoiceLink({
   file,
   closed,
-  onShow,
-  ref,
-}: {
-  file: ApprovalView["file"];
-  closed: boolean;
-  onShow: () => void;
-  ref: RefObject<HTMLButtonElement | null>;
-}) {
+  ...link
+}: ShowProps & { file: ApprovalView["file"]; closed: boolean }) {
   const i = useI18n().t.approval.invoice;
   if (!file || file.purged)
     return <p className="sv-ap-no-file">{file ? i.removed : i.neverStored}</p>;
-  if (!closed) return null;
+  return closed ? <ShowButton {...link} /> : null;
+}
+
+type ShowProps = {
+  onShow: () => void;
+  lost: LostFocus;
+  ref: RefObject<HTMLButtonElement | null>;
+};
+
+/** A component of its own, so that it leaves with the button and can say where the focus was. */
+function ShowButton({ onShow, lost, ref }: ShowProps) {
+  useLostFocus(ref, lost);
   return (
     <button ref={ref} type="button" className="sv-link" onClick={onShow}>
-      {i.show}
+      {useI18n().t.approval.invoice.show}
     </button>
   );
 }
@@ -45,14 +51,17 @@ export function InvoicePane({
   file,
   href,
   onClose,
+  lost,
   ref,
 }: {
   doc: ApprovalView;
   file: NonNullable<ApprovalView["file"]>;
   href: string;
   onClose: () => void;
+  lost: LostFocus;
   ref: RefObject<HTMLElement | null>;
 }) {
+  useLostFocus(ref, lost);
   const { t, lang } = useI18n();
   const a = t.approval;
   const xml = file.mime === "application/xml";

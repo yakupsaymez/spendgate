@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useId, useLayoutEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import type { ApprovalView } from "../../api";
 import { type ErrorCode, errorCodeOf } from "../../api-error";
@@ -21,6 +21,31 @@ function refusal(code: ErrorCode, t: Dictionary): string {
   return `${what} ${fix}`;
 }
 
+/** The part of the page that just left with the focus in it, until `DecisionArea` has read it. */
+export type LostFocus = RefObject<HTMLElement | null>;
+
+/**
+ * For each part the window's end takes away (ADR-0028 §14): it writes itself into `lost` when it
+ * leaves with the focus in it. The cleanup runs while the part is still on the page. A part takes
+ * back only its own mark: another may leave in the same commit, and StrictMode runs the cleanup once
+ * right after the part came. `sending`: the request has disabled the focused button, so the focus is
+ * on the body although it was here.
+ */
+export function useLostFocus(
+  part: RefObject<HTMLElement | null>,
+  lost: LostFocus,
+  sending = false,
+) {
+  useLayoutEffect(() => {
+    const here = part.current;
+    if (lost.current === here) lost.current = null;
+    return () => {
+      const at = document.activeElement;
+      if (here?.contains(at) || (sending && at === document.body)) lost.current = here;
+    };
+  }, [part, lost, sending]);
+}
+
 /**
  * Reddet and Onayla with the approver's role under them; a press asks in the same place
  * (docs/DESIGN.md §8.4, §9.2). `expired` closes both and drops an open question (K3). There is no
@@ -33,6 +58,7 @@ export function DecisionArea({
   amount,
   role,
   expired,
+  lost,
 }: {
   decide: Decide;
   asking: Decision | null;
@@ -40,19 +66,19 @@ export function DecisionArea({
   amount: string;
   role: ApprovalView["approverRole"];
   expired: boolean;
+  lost: LostFocus;
 }) {
   const { t } = useI18n();
   const a = t.approval;
   const reject = useRef<HTMLButtonElement>(null);
   const approve = useRef<HTMLButtonElement>(null);
   const ended = useRef<HTMLParagraphElement>(null);
-  const hadFocus = useRef(false);
 
-  // Runs after every commit: the question that just left has said whether the focus was in it, and
-  // only then does the sentence of an ended window take it.
+  // Runs after every commit, when what just left has said so: only a focus the window's end took
+  // away goes to its sentence.
   useLayoutEffect(() => {
-    if (expired && hadFocus.current) ended.current?.focus({ preventScroll: true });
-    hadFocus.current = false;
+    if (expired && lost.current) ended.current?.focus({ preventScroll: true });
+    lost.current = null;
   });
 
   const onLeave = () => {
@@ -67,17 +93,12 @@ export function DecisionArea({
 
   if (asking !== null && !expired)
     return (
-      <Question
-        decision={asking}
-        decide={decide}
-        amount={amount}
-        onLeave={onLeave}
-        hadFocus={hadFocus}
-      />
+      <Question decision={asking} decide={decide} amount={amount} onLeave={onLeave} lost={lost} />
     );
   return (
     <div className="sv-ap-decision">
-      <div className="sv-ap-buttons">
+      {/* The closed buttons are new ones: the old leave before a `disabled` drops their focus. */}
+      <Buttons key={String(expired)} lost={lost}>
         <SvButton
           ref={reject}
           size="decision"
@@ -95,7 +116,7 @@ export function DecisionArea({
         >
           {t.common.actions.approve.label}
         </SvButton>
-      </div>
+      </Buttons>
       {/* Two lines from the start: the sentence of an ended window needs them (AC27.9). */}
       <div className="sv-ap-said">
         {expired ? (
@@ -110,19 +131,29 @@ export function DecisionArea({
   );
 }
 
+function Buttons({ lost, children }: { lost: LostFocus; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLostFocus(box, lost);
+  return (
+    <div ref={box} className="sv-ap-buttons">
+      {children}
+    </div>
+  );
+}
+
 /** The question in place of the buttons: focus starts on Vazgeç, Esc leaves (AC27.12). */
 function Question({
   decision,
   decide,
   amount,
   onLeave,
-  hadFocus,
+  lost,
 }: {
   decision: Decision;
   decide: Decide;
   amount: string;
   onLeave: () => void;
-  hadFocus: RefObject<boolean>;
+  lost: LostFocus;
 }) {
   const { t } = useI18n();
   const q = t.approval.ask;
@@ -131,15 +162,7 @@ function Question({
   const main = useRef<HTMLButtonElement>(null);
   const { isPending } = decide;
 
-  // The cleanup runs while the question is still on the page. A request on its way has disabled the
-  // focused button, so the focus is on the body although it was here.
-  useLayoutEffect(() => {
-    const question = box.current;
-    return () => {
-      const at = document.activeElement;
-      hadFocus.current = question?.contains(at) || (isPending && at === document.body);
-    };
-  }, [isPending, hadFocus]);
+  useLostFocus(box, lost, isPending);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

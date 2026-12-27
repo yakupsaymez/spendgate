@@ -4,8 +4,10 @@ import type { ApprovalView } from "../src/client/api";
 import {
   button,
   DECISION_REQUEST,
+  fontsReady,
   heading,
   KIT,
+  LINK,
   NOW,
   openStub,
   PKT,
@@ -15,6 +17,7 @@ import {
   region,
   showLink,
   TGS,
+  VIEW_REQUEST,
 } from "./support/approval-view";
 import { expect, type Page, test } from "./support/test";
 import { login, logout, tr } from "./support/ui";
@@ -46,13 +49,15 @@ test("AC27.14: Giriş paints the ground behind the page; an old screen keeps its
 type Box = { name: string; x: number; y: number; width: number; height: number };
 
 /** Every control of the page with its box. */
-const controls = (page: Page): Promise<Box[]> =>
-  page.evaluate(() =>
+const controls = async (page: Page): Promise<Box[]> => {
+  await fontsReady(page);
+  return page.evaluate(() =>
     [...document.querySelectorAll(".sv-page button, .sv-page a:not(.sv-skip)")].map((n) => {
       const { x, y, width, height } = n.getBoundingClientRect();
       return { name: n.textContent ?? "", x, y, width, height };
     }),
   );
+};
 
 const overlap = (a: Box, b: Box) =>
   a.x < b.x + b.width - 0.5 &&
@@ -72,8 +77,10 @@ async function expectTouchable(page: Page, floor: number) {
   expect(pairs.filter(([a, b]) => overlap(a, b)).map(([a, b]) => [a.name, b.name])).toEqual([]);
 }
 
-const heightOf = async (page: Page, name: string) =>
-  (await button(page, name).boundingBox())?.height;
+const heightOf = async (page: Page, name: string) => {
+  await fontsReady(page);
+  return (await button(page, name).boundingBox())?.height;
+};
 
 for (const width of [375, 768, 1024, 1440]) {
   test(`AC27.13, L234: the approver's controls at ${width} px`, async ({ page }) => {
@@ -113,8 +120,9 @@ for (const width of [375, 768, 1024, 1440]) {
  * Where each named place of the page begins and how wide it is, to compare before and after. The
  * invoice's pane and the link to it are left out: they are what leaves.
  */
-const places = (page: Page) =>
-  page.evaluate(() =>
+const places = async (page: Page) => {
+  await fontsReady(page);
+  return page.evaluate(() =>
     [
       ...document.querySelectorAll(
         ".sv-ap button, .sv-ap h1, .sv-ap h2, .sv-ap table, .sv-ap tr, .sv-ap dl, .sv-ap-checks",
@@ -126,6 +134,27 @@ const places = (page: Page) =>
         return `${n.tagName} ${[left, top + scrollY, width].map((v) => Math.round(v * 10) / 10)}`;
       }),
   );
+};
+
+test("the places are measured in the page's own fonts, however late they come", async ({
+  page,
+}) => {
+  await page.route("**/*.woff2", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.continue();
+  });
+  // The document comes after the load event, which would wait for the fonts it asks for.
+  await page.clock.setFixedTime(NOW);
+  await page.route(VIEW_REQUEST, async (route) => {
+    await page.waitForLoadState("load");
+    await route.fulfill({ json: PKT });
+  });
+  await page.goto(LINK);
+  await page.locator(".sv-ap-top h1").waitFor();
+  const first = await places(page);
+  await fontsReady(page);
+  expect(await places(page)).toEqual(first);
+});
 
 for (const width of [320, 375, 768, 1024, 1440]) {
   test(`decision 6: the longest error moves nothing at ${width} px, TR and EN`, async ({

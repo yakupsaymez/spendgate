@@ -121,6 +121,7 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
   const [open, setOpen] = useState(() => left !== null && opensWithPage(doc));
   const pane = useRef<HTMLElement>(null);
   const show = useRef<HTMLButtonElement>(null);
+  const lost = useRef<HTMLElement>(null);
   const a = t.approval;
 
   // The focus follows the invoice in, and goes back to its link.
@@ -190,6 +191,7 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
             amount={money(doc.netMinor)}
             role={doc.approverRole}
             expired={expired}
+            lost={lost}
           />
         </div>
       </div>
@@ -205,13 +207,20 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
             file={doc.file}
             href={fileHref(doc.documentId, token)}
             onClose={onClose}
+            lost={lost}
           />
         ))}
       <div className="sv-ap-body">
         <Checks doc={doc} />
         <CorrectionHistory doc={doc} now={now} />
         <Items doc={doc}>
-          <InvoiceLink ref={show} file={doc.file} closed={!open && !expired} onShow={onShow} />
+          <InvoiceLink
+            ref={show}
+            file={doc.file}
+            closed={!open && !expired}
+            onShow={onShow}
+            lost={lost}
+          />
         </Items>
         <Facts doc={doc} />
       </div>

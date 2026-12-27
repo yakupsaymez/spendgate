@@ -102,7 +102,7 @@ Sonra `adversarial-reviewer` ve `/slice-finish`. PR'a ana JS boyutunun önceki v
 
 - C1: `src/server/{outbox-store,monitor,env}.ts`, `docker-compose.yml`, `.env.example`, `scripts/smoke-chain.mjs`.
 - C2, C3 (`src/client/`): `format/time.ts`, `tokens.css`, `ui/{savak.tsx,savak.css,notice.tsx}`, `i18n/{tr,en}/{approval,documents}.ts`, `queries/budget.ts`, `main.tsx`, `screens/frame.tsx`, `screens/preview/{einvoice-preview,signature}.tsx`, `screens/approver/{approval-page,correction-history}.tsx`; yeni `screens/approver/{decision,receipt,invoice-pane}.tsx`, `approver.css`.
-- C4: `src/db/{demo-files,livecheck-samples}.ts`; `invoice-pane.tsx` ve `approver.css` yeniden.
+- C4 (ürün sahibi genişletti, 2026-12-27): yeni sayılan `src/db/demo-files.ts`, `src/db/livecheck-samples.ts`; yeniden dokunulan `screens/approver/{invoice-pane,approval-page,decision}.tsx`, `approver.css`, `i18n/{tr,en}/approval.ts`, `ui/savak.css`, gerekirse `ui/savak.tsx`. Toplam **28 / 28**.
 
 ## Testler
 
@@ -189,3 +189,16 @@ C3 ve C4 sonunda ilk iki özet aynı kalmalıdır; son ikisi yeni metinle deği�
 - `FileSplit`'in onaycıda kalan izleri (`container-type`, `.sv-ap-flow`) çıktı; `file-preview.tsx`'ten yalnız `fileSummary` alınır.
 - Ana JS 537.839 → 542.079 B (önce 525.762).
 - Yeni kod dosyası 1 (`invoice-pane.tsx`). Toplam **26 / 28**.
+
+### C4a — iki bulgu, yakınlaştırmadan önce (eleştirmen, 2026-12-27)
+
+C4 iki commit'tir: C4a bu iki düzeltme, C4b yakınlaştırma ve örneği. "■ DUR ve SOR" ikisinde de vardır.
+
+- **B1, yarışan test:** `approver-layout`'taki `places()` yazı tipi gelmeden ölçebiliyordu (`font-display: swap`). Eleştirmenin Linux makinesinde 12 koşunun 7'si düştü, bu Mac'te hiç görülmedi. Yarış, belge `load` olayından sonra gelince çıkar; yeni test bunu kurar ve yazı tiplerini 1 saniye geciktirir. Düzeltmesiz "Kalemler" önce 58,9 px, sonra 59,9 px ölçüldü. Ölçümler artık `fontsReady`'yi bekler: `places`, `controls`, `heightOf` ve `approver-pane`'in konum ölçen iki testi. `controls` ve `heightOf` gecikmede de aynı ölçüyü verdi, yani onlarda bekleme önlemdir. Linux koşusu push'tan önce ayrıca yapılır.
+- **B2, kaybolan odak:** süre dolduğunda odak "Onayla", "Reddet", "Faturayı göster", fatura bölmesi ya da bölmenin "Kapat"ındaysa sayfanın gövdesine düşüyordu. Kural ADR-0028 §14'tedir. Kalkan her parça, sayfadan ayrılmadan önce odağı taşıyıp taşımadığını `lost`'a yazar (`useLostFocus`, `decision.tsx`), tek etki onu okur ve siler.
+- **İki seçim:** (1) Düğmeler süre dolunca yeniden kurulur (`key`): `disabled` odağı düşürmeden önce eskiler ayrılır ve odağı söyler. (2) Bir parça yalnız kendi izini geri alır; StrictMode temizliği parça gelir gelmez bir kez koşturur, `true` yazan bir ref orada bayat kalırdı.
+- **Önce kırmızı:** `src/` değişmeden `approver-window` ve `approver-layout`'ta **12 test düştü**: 11'i odak, biri `places`. "Odak başka yerdeyse yerinde kalır" ve "gövdedeyse alınmaz" testleri baştan yeşildi, koruma içindir. Günlük: `var/reports/27/c4a-kirmizi-e2e.log` (git dışı).
+- **Koddan sonra:** sunucusuz dört onaycı spec'i 67/67; öteki 23 spec 99 geçti, 1 atlandı (`c4a-yesil-e2e-{1,2}.log`). Dört spec üretim paketinde de koştu, StrictMode orada yoktur: 66/66 (giriş isteyen AC27.14 dışında). Yeni testler ve ADR-0028 §3 aynı pakette 10'ar kez: 170/170.
+- **K2:** dört özet C3b'dekiyle aynı (`var/reports/27/c4a-k2/`). Ana JS 542.079 → 542.409 B.
+- **Görülen tuhaflık, bu dilimde düzeltilmez:** `e2e/approval-resend.spec.ts:33-38` (`copyAllAndClose`) düğmeleri "Linki kopyala" adıyla `.all()` ile alır; kopyalanan düğmenin adı "Kopyalandı" olunca sıradaki bulunamaz. Eleştirmenin Linux makinesinde 5 koşunun 2'sinde düştü. Issue açılması ürün sahibinin sözünü bekler, sonra PR'ın `oddities` listesine girer.
+- Yeni kod dosyası yok: **26 / 28**. `approval-page.tsx` 349 satırdır; C4b ona satır eklerse sınır (350) aşılır.

@@ -56,8 +56,9 @@ ADR-0001..0027 burada açıkça değiştirilenler dışında geçerlidir. Deği�
 14. **Karar isteğine yanıt gelmediyse süre dolsa da teyit açık kalır** (AC27.7'nin cümlesiyle), çünkü karar
     kaydedilmiş olabilir. Aynı düğme yeniden dener, sonucu sunucu söyler. Hangisinin önce geldiği fark etmez. Vazgeç'e
     basılınca ya da başka bir hata gelince süre kuralı işler. Süre dolunca kapanan her şey (düğmeler, "Faturayı
-    göster", açık fatura) aynı değere bağlıdır; bu istisnada fatura da açık kalır. Teyit süre yüzünden kapanırken odak
-    içindeyse süre cümlesine gider, değilse yerinde kalır.
+    göster", açık fatura) aynı değere bağlıdır; bu istisnada fatura da açık kalır. Süre dolunca kalkan ya da kapanan
+    şey (teyit, Onayla, Reddet, "Faturayı göster", açık fatura ve içindeki düğmeler) odağı taşıyorsa odak süre
+    cümlesine gider ve sayfa kaymaz. Odak başka yerdeyse yerinde kalır; hiçbir yerde değilse cümle onu almaz.
 
 ## Reddedilen alternatifler
 
