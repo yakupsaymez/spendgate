@@ -14,7 +14,7 @@ import { describeError, SafeMessageError } from "../server/log-safe";
 import { expireDueReservations, reverseDocument } from "../server/sla-store";
 import { inspectUpload } from "../server/upload-intake";
 import { createDb, type Db } from "./client";
-import { demoPdf } from "./demo-files";
+import { demoPdf, invoicePng } from "./demo-files";
 import { departments, documents, users } from "./schema";
 import { DEPARTMENTS, type Dept, HOUR, invoice, invoiceDate, TAX_IDS } from "./seed-demo-rows";
 
@@ -44,6 +44,8 @@ type Sample = {
   dept: Dept;
   kind: Kind;
   fix?: true;
+  /** A PNG that prints the invoice, not a PDF that prints its own name. */
+  picture?: true;
   next: Next;
   tl: [number, number];
 };
@@ -56,7 +58,15 @@ const SAMPLES: readonly Sample[] = [
   { name: "vat-mismatch", dept: "Operations", kind: "vat", next: "leave", tl: [9_600, 1_450] },
   { name: "usd", dept: "Facilities", kind: "usd", next: "leave", tl: [2_000, 180] },
   { name: "unread", dept: "Operations", kind: "timeout", next: "leave", tl: [0, 0] },
-  { name: "waiting", dept: "Operations", kind: "ok", next: "submit", tl: [18_900, 1_700] },
+  // The approver's zoom works on a picture only (AC27.4).
+  {
+    name: "waiting",
+    dept: "Operations",
+    kind: "ok",
+    picture: true,
+    next: "submit",
+    tl: [18_900, 1_700],
+  },
   // Facilities has a backup approver: two links.
   { name: "fixed", dept: "Facilities", kind: "vat", fix: true, next: "submit", tl: [6_650, 340] },
   { name: "expired", dept: "Operations", kind: "ok", next: "expire", tl: [5_550, 270] },
@@ -127,20 +137,21 @@ async function writeSamples(db: Db, blobs: BlobStore, financeId: string, passwor
   for (const [i, sample] of SAMPLES.entries()) {
     const { name, dept, kind, tl } = sample;
     const departmentId = ids.get(dept) as string;
-    const fileName = `sample-${String(i + 1).padStart(2, "0")}-${name}.pdf`;
-    // K3: the bytes go to the store the way an upload's do, so the file opens in the browser.
-    const upload = done(name, await inspectUpload(new File([demoPdf(fileName)], fileName)));
-    const base = {
-      ...{ departmentId, uploadedBy: operator, fileName, source: "LLM" as const },
-      file: upload.file,
-      storeFile: () => blobs.put(upload.file.sha256, upload.bytes),
-    };
     const copied = kind === "duplicate";
     const n = copied ? approvedAt : i;
     const no = `${copied ? "smp-" : "SMP"}${period.replace("-", "")}${String(n + 1).padStart(4, "0")}`;
     const taxId = TAX_IDS[n % TAX_IDS.length] as string;
     const reading = kind === "duplicate" || kind === "timeout" ? "ok" : kind;
     const raw = invoice(no, taxId, invoiceDate(today, 0, n), tl[0], tl[1], reading);
+    const fileName = `sample-${String(i + 1).padStart(2, "0")}-${name}.${sample.picture ? "png" : "pdf"}`;
+    const bytes = sample.picture ? invoicePng(raw) : demoPdf(fileName);
+    // K3: the bytes go to the store the way an upload's do, so the file opens in the browser.
+    const upload = done(name, await inspectUpload(new File([bytes], fileName)));
+    const base = {
+      ...{ departmentId, uploadedBy: operator, fileName, source: "LLM" as const },
+      file: upload.file,
+      storeFile: () => blobs.put(upload.file.sha256, upload.bytes),
+    };
     const result: ExtractionResult =
       kind === "timeout" ? { ok: false, reason: "TIMEOUT" } : { ok: true, raw };
     const { id } = done(name, await persistExtraction(db, base, result));

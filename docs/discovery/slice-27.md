@@ -59,6 +59,13 @@ C3a durağında kabul edilenler (ürün sahibi, 2026-12-27):
 - `approver.css` 350 satırı aşar ve bölünmez; sınır stil dosyalarını kapsamaz.
 - Rol satırının iki satırlık yeri (ADR-0028 §12).
 
+C4b'nin kararları (ürün sahibi, 2026-12-28):
+
+- C4a kabul edildi.
+- C4b iki oturumda yazılır ve sırası değişir: önce örnek PNG, sonra yakınlaştırma. Her birinin sonunda durak vardır.
+- %100, pencerenin iç eni ile 640 px'in küçüğüdür.
+- 1200 px ve üstünde kısa ya da yatay görsel üstte durur; altındaki boşluk levhadaki gibi hafif koyu zemindir.
+
 **Levhadan sapma listesi:**
 
 - Karar 1, 2 ve 6 (6: BHY 9 ve 10. hâl); firma adı levhada 24, makbuz başlığı 26 px.
@@ -90,7 +97,7 @@ C3a durağında kabul edilenler (ürün sahibi, 2026-12-27):
 4. **C3 — sayfa**, iki commit (C-9, 2026-12-27):
    - **C3a:** karar, yerinde teyit, makbuz, link sayfaları; bölme geçici olarak bugünkü `FileSplit`'tir. PRODUCT Q2'nin kaynak sözü. ■ DUR ve SOR: C3a
    - **C3b:** fatura bölmesi (görsel sığdırılmış açılır), süre dolunca kapanması, K2 karşılaştırması. PRODUCT Q2 ve F3'ün bölme kısmı. ■ DUR ve SOR: C3b
-5. **C4 — yakınlaştırma ve örneği:** −, +, Sığdır, Ctrl/Cmd ve tekerlek, sürükleme; `--samples`'a onayda bekleyen, okunur boyda bir PNG fatura. ■ DUR ve SOR: C4
+5. **C4 — yakınlaştırma ve örneği:** −, +, Sığdır, Ctrl/Cmd ve tekerlek, sürükleme; `--samples`'a onayda bekleyen, okunur boyda bir PNG fatura. C4a, C4b'nin örneği ve C4b'nin yakınlaştırması ayrı commit'lerdir. ■ DUR ve SOR: üçünde de
 
 Sonra `adversarial-reviewer` ve `/slice-finish`. PR'a ana JS boyutunun önceki ve sonraki değeri yazılır.
 
@@ -120,7 +127,8 @@ Sonra `adversarial-reviewer` ve `/slice-finish`. PR'a ana JS boyutunun önceki v
 ## Canlı kontrol listesine girecekler
 
 - `npm run smoke -- --livecheck up --tls --ops --samples --port 3210 --mail-port 8135`; bitince `--livecheck down`.
-- **Görsel:** C4'ün örneği. **Arşivli departman:** onayda bekleyen örneğin departmanı Yönetim'den arşivlenir, link yeniden açılır.
+- **Tarihler:** kontrol 1 Ocak 2027'den sonraya kalırsa Türkçede Aralık anları da yılıyla yazılır (K27.4); beklenen davranıştır, kusur değildir.
+- **Görsel:** C4'ün örneği, `sample-07-waiting.png`; tek onaycılıdır. **Arşivli departman:** onayda bekleyen örneğin departmanı Yönetim'den arşivlenir, link yeniden açılır.
 - **Ticari fatura ve tevkifat:** `ticari-satis-iskonto.xml` ve `tevkifat.xml`, 23D'deki gibi git dışı `var/reports/27/canli.ts` ile test köküyle imzalanır; Finans 2026-11 bütçesini girer, operatör yükler ve sunar.
 - **Cihaz saati (bilinen sınır):** düğmeler cihazın saatine göre ve en çok 30 saniye gecikmeyle kapanır; saati ileri cihazda erken kapanır. Kararın zamanında olup olmadığını sunucu söyler.
 - **Levha ve iPhone:** sekiz levha ve BHY'nin 15 hâli yan yana, sapma listesiyle; gerçek iPhone'da Giriş esnetilir. Mailpit'te konu ve gönderen okunur.
@@ -200,5 +208,15 @@ C4 iki commit'tir: C4a bu iki düzeltme, C4b yakınlaştırma ve örneği. "■ 
 - **Önce kırmızı:** `src/` değişmeden `approver-window` ve `approver-layout`'ta **12 test düştü**: 11'i odak, biri `places`. "Odak başka yerdeyse yerinde kalır" ve "gövdedeyse alınmaz" testleri baştan yeşildi, koruma içindir. Günlük: `var/reports/27/c4a-kirmizi-e2e.log` (git dışı).
 - **Koddan sonra:** sunucusuz dört onaycı spec'i 67/67; öteki 23 spec 99 geçti, 1 atlandı (`c4a-yesil-e2e-{1,2}.log`). Dört spec üretim paketinde de koştu, StrictMode orada yoktur: 66/66 (giriş isteyen AC27.14 dışında). Yeni testler ve ADR-0028 §3 aynı pakette 10'ar kez: 170/170.
 - **K2:** dört özet C3b'dekiyle aynı (`var/reports/27/c4a-k2/`). Ana JS 542.079 → 542.409 B.
-- **Görülen tuhaflık, bu dilimde düzeltilmez:** `e2e/approval-resend.spec.ts:33-38` (`copyAllAndClose`) düğmeleri "Linki kopyala" adıyla `.all()` ile alır; kopyalanan düğmenin adı "Kopyalandı" olunca sıradaki bulunamaz. Eleştirmenin Linux makinesinde 5 koşunun 2'sinde düştü. Issue açılması ürün sahibinin sözünü bekler, sonra PR'ın `oddities` listesine girer.
+- **Görülen tuhaflık, bu dilimde düzeltilmez:** `e2e/approval-resend.spec.ts:33-38` (`copyAllAndClose`) düğmeleri "Linki kopyala" adıyla `.all()` ile alır; kopyalanan düğmenin adı "Kopyalandı" olunca sıradaki bulunamaz. Eleştirmenin Linux makinesinde 5 koşunun 2'sinde düştü. Issue #190'dır; PR'ın `oddities` listesine girer.
 - Yeni kod dosyası yok: **26 / 28**. `approval-page.tsx` 349 satırdır; C4b ona satır eklerse sınır (350) aşılır.
+
+### C4b — örnek PNG (yakınlaştırmadan önce)
+
+- `invoicePng` (`src/db/demo-files.ts`) 1240 × 1754'lük gri bir sayfaya fatura no, tarih, net, KDV ve toplamı yazar; satıcı adı ve VKN yoktur. Harfler 35 px'tir. Harf tablosu `src/eval/synthetic-doc.ts`'ten kopyadır: uygulama `src/eval`'i içe aktaramaz (AC17.8), ortak yere taşımak 29. kod dosyası olurdu.
+- `waiting` örneği `sample-07-waiting.png` oldu ve kaydın kendi değerlerini yazar. Öteki on iki örnek aynıdır.
+- **Önce kırmızı:** `src/` değişmeden `demo-files`, `livecheck-samples` ve `server-bundle-entries`: 29 testten **9 düştü**. Sekizi `invoicePng` henüz olmadığı içindir (zayıf kırmızı), biri `.png` örnek olmadığı için. İmajın girişlerinden `demo-files.ts`'e ulaşılmadığını söyleyen satır baştan yeşildi, koruma içindir. Günlük: `var/reports/27/c4b-png-kirmizi-vitest.log` (git dışı).
+- **Koddan sonra:** aynı üç dosya ve `domain-file-signature`: 31/31.
+- Yazı, tarayıcının küçülttüğü 640 px'te (1024) ve 495 px'te (1440) gözle okundu: `var/reports/27/c4b-png/`.
+- `src/client/` değişmedi; onaycı spec'leri ve K2 yakınlaştırmanın durağında koşar.
+- Yeni kod dosyası 2. Toplam **28 / 28**.
