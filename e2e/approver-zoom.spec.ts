@@ -14,6 +14,7 @@ import {
   pane,
   picture,
   showLink,
+  swipe,
   windowOf,
 } from "./support/approval-view";
 import { expect, type Page, test } from "./support/test";
@@ -292,19 +293,26 @@ test("the left button of the mouse drags an enlarged picture, also outside its w
   await expect(image).not.toHaveCSS("cursor", "grab");
 });
 
-test("a finger scrolls by itself: its pointer drags nothing", async ({ page }) => {
-  await openPicture(page, 1440);
-  for (let i = 0; i < 3; i++) await button(page, "Yakınlaştır").click();
-  const before = await measure(page);
-  await pane(page)
-    .locator("img")
-    .evaluate((n) => {
-      const event = (type: string, clientX: number) =>
-        new PointerEvent(type, { pointerType: "touch", pointerId: 7, clientX, bubbles: true });
-      n.dispatchEvent(event("pointerdown", 1200));
-      n.dispatchEvent(event("pointermove", 1100));
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+  for (const clicks of [0, 3])
+    test(`a finger scrolls by itself at %${STEPS[clicks]}: no jump, no further than it went`, async ({
+      page,
+    }) => {
+      await openPicture(page, 1024);
+      for (let i = 0; i < clicks; i++) await button(page, "Yakınlaştır").click();
+      await windowOf(page).evaluate((n) => n.scrollBy(0, 100));
+      const { from, seen } = await swipe(page, 40);
+      for (const { left, top } of seen) {
+        expect(top - from.top).toBeGreaterThanOrEqual(0);
+        expect(top - from.top).toBeLessThanOrEqual(40);
+        expect(left - from.left).toBeGreaterThanOrEqual(0);
+        expect(left - from.left).toBeLessThanOrEqual(40);
+      }
+      // The first 5 px are too few for the browser, so whatever moved then was moved by the page.
+      expect([seen[0]?.left, seen[0]?.top]).toEqual([from.left, from.top]);
+      expect(seen.at(-1)?.top).toBeGreaterThan(from.top);
     });
-  expect((await measure(page)).left).toBe(before.left);
 });
 
 test("without the file there are no tools; the next try starts at 100 %", async ({ page }) => {

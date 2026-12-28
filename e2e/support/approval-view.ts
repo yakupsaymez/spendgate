@@ -301,6 +301,23 @@ export const measure = async (page: Page) => {
   });
 };
 
+/** A real finger, up and to the left by `far`; what the window showed before and after each move. */
+export async function swipe(page: Page, far: number) {
+  const from = await measure(page);
+  const point = (d: number) => ({ x: from.window.x + 300 - d, y: from.window.y + 300 - d });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", ...at: number[]) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at.map(point) });
+  await touch("touchStart", 0);
+  const seen = [];
+  for (let d = 5; d <= far; d += 5) {
+    await touch("touchMove", d);
+    seen.push(await measure(page));
+  }
+  await touch("touchEnd");
+  return { from, seen };
+}
+
 /** A request held until the test lets it go. */
 export function gate() {
   let open = () => {};

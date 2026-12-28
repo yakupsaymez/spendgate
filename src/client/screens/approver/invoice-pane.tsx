@@ -171,7 +171,8 @@ function Zoomed({
   const tools = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLElement>(null);
   const image = useRef<HTMLImageElement>(null);
-  const held = useRef({ x: 0, y: 0 });
+  // The mouse that drags and where it was last. Never a finger: the browser scrolls for that.
+  const held = useRef<{ id: number; x: number; y: number } | null>(null);
 
   const show = useCallback((next: number) => {
     now.current = next;
@@ -226,13 +227,14 @@ function Zoomed({
     if (step === 0 || event.button !== 0 || event.pointerType !== "mouse") return;
     // Until the button is let go, also outside the window.
     event.currentTarget.setPointerCapture(event.pointerId);
-    held.current = { x: event.clientX, y: event.clientY };
+    held.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
   };
   const onDrag = (event: PointerEvent<HTMLImageElement>) => {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    const { x, y } = held.current;
-    frame.current?.scrollBy(x - event.clientX, y - event.clientY);
-    held.current = { x: event.clientX, y: event.clientY };
+    const last = held.current;
+    // The browser captures a finger by itself, so the capture alone does not say that `onHold` began.
+    if (last?.id !== event.pointerId || !event.currentTarget.hasPointerCapture(last.id)) return;
+    frame.current?.scrollBy(last.x - event.clientX, last.y - event.clientY);
+    held.current = { id: last.id, x: event.clientX, y: event.clientY };
   };
 
   const least = step === 0;
