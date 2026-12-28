@@ -32,7 +32,10 @@ ADR-0001..0027 burada açıkça değiştirilenler dışında geçerlidir. Deği�
    kendi dilimlerine kadar değişmez.
 5. **Görsel, PDF gibi açılır:** 1200 px ve üstünde açık, altında kapalı. e-Fatura her genişlikte kapalı gelir.
    Görselin yakınlaştırması yedi sabit basamaktır (%100, 125, 150, 200, 250, 300, 400); satır içi stil yazmadan sabit
-   sınıflarla verilir (ADR-0022 §8). Levhada her basamak bir öncekinin 1,25 katıdır.
+   sınıflarla verilir (ADR-0022 §8). Levhada her basamak bir öncekinin 1,25 katıdır. %100, görselin penceresinin iç
+   eni ile 640 px'in küçüğüdür; levhada sayfanın tamamıdır. 1200 px ve üstünde pencere 210 / 297 oranındadır ve her
+   basamakta aynı boydadır; kısa görsel üstte durur, altı `--sv-surface-2` zemindir. Pencere kendi içinde kayar,
+   sayfa yana kaymaz.
 6. **Teyitte hata cümlesinin yeri baştan ayrılır.** Teyit açılınca altındaki satırlar aşağı inebilir. En uzun cümle
    sığar, düğmeler oynamaz (`docs/DESIGN.md` §8.4). Levhada yer ayrılmamıştır.
 7. **Teyit adımındaki "Vazgeç" 768 px ve üstünde 44 px'tir.** "Link bulunamadı" (eksik ya da bozuk adres) "Link

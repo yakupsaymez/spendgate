@@ -67,6 +67,14 @@ export const approval = {
     gross: "KDV dahil toplam",
     neverStored: "Bu belgenin dosyası saklanmadı.",
     removed: "Saklama süresi dolduğu için dosya kaldırıldı.",
+    zoom: {
+      out: "Uzaklaştır",
+      in: "Yakınlaştır",
+      fit: "Sığdır",
+      level: (percent: number) => `%${percent}`,
+      window:
+        "Faturanın görüntüsü. Yakınlaştırmak için Ctrl ya da Cmd ile tekerleği çevirin; büyükken sürükleyin.",
+    },
   },
   facts: {
     invoiceNo: "Fatura no",

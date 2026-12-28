@@ -4,11 +4,14 @@ import type { ApprovalView } from "../src/client/api";
 import {
   button,
   DECISION_REQUEST,
+  drawn,
   fontsReady,
   heading,
   KIT,
   LINK,
+  measure,
   NOW,
+  openPicture,
   openStub,
   PKT,
   pane,
@@ -113,8 +116,34 @@ for (const width of [375, 768, 1024, 1440]) {
       expect(await heightOf(page, "Kapat")).toBe(width < 1200 ? link : 26);
       await expectTouchable(page, width < 768 ? 44 : width < 1200 ? 40 : 32);
     }
+    // A picture has no link; its tools are as high as every tool.
+    await openPicture(page, width);
+    const tool = width < 768 ? 44 : width < 1200 ? 40 : 34;
+    for (const name of ["Uzaklaştır", "Yakınlaştır", "Sığdır"])
+      expect(await heightOf(page, name)).toBe(tool);
+    await expectTouchable(page, width < 768 ? 44 : width < 1200 ? 40 : 32);
   });
 }
+
+test("ADR-0028 §5: from 1200 px on a picture's window is an upright page: a short one stands at its top, a long one scrolls inside", async ({
+  page,
+}) => {
+  for (const [w, h] of [
+    [1240, 1754],
+    [1600, 900],
+    [1240, 4000],
+  ] as const) {
+    await openPicture(page, 1440, drawn(w, h));
+    const m = await measure(page);
+    expect(m.window.height / m.window.width).toBeCloseTo(297 / 210, 2);
+    expect(m.picture.width).toBeCloseTo(m.inner, 0);
+    expect(m.picture.y - m.window.y).toBeLessThanOrEqual(2);
+    expect(m.ground).toBe("rgb(201, 199, 189)"); // --sv-surface-2
+    expect(m.sideways).toBe(0);
+    if (h === 4000) expect(m.down).toBeGreaterThan(500);
+    else expect(m.down).toBe(0);
+  }
+});
 
 /**
  * Where each named place of the page begins and how wide it is, to compare before and after. The

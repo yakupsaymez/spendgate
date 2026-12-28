@@ -70,6 +70,8 @@ C4b'nin kararları (ürün sahibi, 2026-12-28):
 
 - Karar 1, 2 ve 6 (6: BHY 9 ve 10. hâl); firma adı levhada 24, makbuz başlığı 26 px.
 - Yakınlaştırma levhada 1,25 katla gider (100, 125, 156, …), burada yedi sabit basamaktır.
+- %100 levhada sayfanın tamamıdır, burada pencerenin iç eni ile 640 px'in küçüğüdür: 768–1199'da sayfanın altı 560 px'lik pencerenin içinde kaydırılarak görülür.
+- Levha görseli dokunma dışındaki her işaretçiyle sürükler, burada yalnız farenin sol tuşuyla.
 - Karar düğmelerinin altındaki satırın yeri baştan iki satırdır; levhada tek satırdır (AC27.9: süre cümlesi iki satırdır).
 - Kalemde "iskonto 100,00" (C-8); levhalarda satır iskontolu kalem yoktur.
 - PDF ve görselde tedarikçi adı okunmaz (Dilim 43): `OnayciDuzeltmeGenis` ve `OnayciTevkifat`'ın başlığında ad yerine fatura no durur.
@@ -220,3 +222,13 @@ C4 iki commit'tir: C4a bu iki düzeltme, C4b yakınlaştırma ve örneği. "■ 
 - Yazı, tarayıcının küçülttüğü 640 px'te (1024) ve 495 px'te (1440) gözle okundu: `var/reports/27/c4b-png/`.
 - `src/client/` değişmedi; onaycı spec'leri ve K2 yakınlaştırmanın durağında koşar.
 - Yeni kod dosyası 2. Toplam **28 / 28**.
+
+### C4b — yakınlaştırma
+
+- `invoice-pane.tsx`: `Picture` yüklenemeyen dosyayı, `Zoomed` araç satırını, pencereyi ve basamağı tutar. `approval-page.tsx` değişmedi. Yeni kod dosyası yok, toplam **28 / 28**.
+- Basamak `flushSync` ile hemen çizilir, kaydırma aynı işleyicide yazılır: çizimden önce gelen ikinci tekerlek olayı yeni basamaktan başlar.
+- Tekerleğin eşiği 30 birimdir, olay başına en çok bir basamak; yön değişince birikim sıfırlanır.
+- Testler: yeni `e2e/approver-zoom.spec.ts`; `approver-layout` (boylar, 1200+ penceresi) ve `approver-window` (odak) genişledi, ortak yardımcılar `support/approval-view.ts`'te.
+- **Önce kırmızı:** kod yokken 69 testten **22 düştü**, 22'si de yeni ya da genişletilmiş testlerdir (`var/reports/27/c4b-zoom-kirmizi-e2e.log`, git dışı). Çoğu araç satırı ve pencere henüz olmadığı içindir (zayıf kırmızı).
+- **Bilinen sınırlar:** (1) Pencerenin kayamadığı yönde, yani görsel dar ya da kenardayken, imlecin altındaki yer kayar. (2) Yer kaplayan kaydırma çubuğu (Windows) çıkınca iç en daralır, ilk basamak 1,25'ten az büyütür; ölçülmedi. (3) Safari'de iki parmakla açma tekerlek olayı değildir, sayfanın kendisini büyütür; denenmedi.
+- `resetDocuments` çağıran `approver-decision` ve `approver-invoice` aynı anda koşunca birbirinin belgesini siler; `--fully-parallel` yalnız sunucusuz onaycı spec'leri içindir. Tam koşu tek işçiyledir ve etkilenmez.

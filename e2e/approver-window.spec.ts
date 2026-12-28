@@ -5,6 +5,7 @@ import {
   confirm,
   DECISION_REQUEST,
   EXPIRED,
+  FILE_REQUEST,
   gate,
   heading,
   KIT,
@@ -12,12 +13,15 @@ import {
   NOW,
   openStub,
   PKT,
+  PNG,
   pane,
+  picture,
   recorded,
   refused,
   region,
   says,
   showLink,
+  windowOf,
 } from "./support/approval-view";
 import { expect, type Page, test } from "./support/test";
 
@@ -92,6 +96,24 @@ for (const [width, name, part] of [
     const focused = await part(page);
     await focused.focus();
     await expect(focused).toBeFocused();
+    await endWindow(page);
+    await expectClosed(page);
+    await expect(says(page, EXPIRED)).toBeFocused();
+  });
+}
+
+for (const [name, part] of [
+  ["Yakınlaştır", (page: Page) => button(page, "Yakınlaştır")],
+  ["the picture's window", windowOf],
+] as const) {
+  test(`ADR-0028 §14: the window's end takes the focus from ${name} to the sentence`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route(FILE_REQUEST, picture);
+    await openStub(page, { ...PNG, expiresAt: KIT.expiresAt }, "own");
+    await part(page).focus();
+    await expect(part(page)).toBeFocused();
     await endWindow(page);
     await expectClosed(page);
     await expect(says(page, EXPIRED)).toBeFocused();

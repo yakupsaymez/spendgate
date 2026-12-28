@@ -59,6 +59,14 @@ export const approval: typeof tr = {
     gross: "Total incl. VAT",
     neverStored: "No file was stored for this document.",
     removed: "The file was removed because its retention period ended.",
+    zoom: {
+      out: "Zoom out",
+      in: "Zoom in",
+      fit: "Fit",
+      level: (percent: number) => `${percent}%`,
+      window:
+        "Picture of the invoice. Hold Ctrl or Cmd and turn the wheel to zoom; drag when enlarged.",
+    },
   },
   facts: {
     invoiceNo: "Invoice no",

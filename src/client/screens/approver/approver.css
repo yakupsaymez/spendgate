@@ -208,10 +208,71 @@
 
   .sv-ap-frame img {
     display: block;
-    width: 100%;
-    max-width: var(--sv-ap-paper-w);
     height: auto;
     margin: 0 auto;
+  }
+
+  /* The seven steps (ADR-0028 §5): the width and its limit grow by the same factor. */
+  .sv-ap-frame .sv-ap-at-100 {
+    width: 100%;
+    max-width: var(--sv-ap-paper-w);
+  }
+
+  .sv-ap-frame .sv-ap-at-125 {
+    width: 125%;
+    max-width: calc(var(--sv-ap-paper-w) * 1.25);
+  }
+
+  .sv-ap-frame .sv-ap-at-150 {
+    width: 150%;
+    max-width: calc(var(--sv-ap-paper-w) * 1.5);
+  }
+
+  .sv-ap-frame .sv-ap-at-200 {
+    width: 200%;
+    max-width: calc(var(--sv-ap-paper-w) * 2);
+  }
+
+  .sv-ap-frame .sv-ap-at-250 {
+    width: 250%;
+    max-width: calc(var(--sv-ap-paper-w) * 2.5);
+  }
+
+  .sv-ap-frame .sv-ap-at-300 {
+    width: 300%;
+    max-width: calc(var(--sv-ap-paper-w) * 3);
+  }
+
+  .sv-ap-frame .sv-ap-at-400 {
+    width: 400%;
+    max-width: calc(var(--sv-ap-paper-w) * 4);
+  }
+
+  .sv-ap-frame img:not(.sv-ap-at-100) {
+    cursor: grab;
+    user-select: none;
+  }
+
+  .sv-ap-frame img:not(.sv-ap-at-100):active {
+    cursor: grabbing;
+  }
+
+  .sv-ap-zoom {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-8);
+  }
+
+  .sv-ap-zoom span {
+    min-width: var(--sv-touch);
+    text-align: center;
+  }
+
+  /* − and + are as wide as they are high. */
+  .sv-ap-zoom .sv-btn[aria-label] {
+    flex: none;
+    aspect-ratio: 1;
+    padding: 0;
   }
 
   .sv-ap-frame--pdf {
@@ -677,12 +738,14 @@
       padding: 0 var(--sp-9);
     }
 
-    /* As long as the invoice is; a PDF scrolls inside its own viewer. */
+    /* An upright page; a picture scrolls inside it, a PDF inside its own viewer. */
     .sv-ap-frame {
       height: auto;
       padding: 0;
-      background: var(--sv-surface);
-      overflow: visible;
+    }
+
+    .sv-ap-frame--picture {
+      aspect-ratio: 210 / 297;
     }
 
     .sv-ap-frame object {

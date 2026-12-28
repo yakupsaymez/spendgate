@@ -2,7 +2,7 @@
 // of GET /approvals/:token. For the states a real document reaches slowly or never (a cut network,
 // 71 hours, a KamuSM seal); the real path is in approval, approver-invoice and einvoice-* specs.
 import type { ApprovalView } from "../../src/client/api";
-import type { Page, Route } from "./test";
+import { expect, type Page, type Route } from "./test";
 
 export const NO_ANSWER = "Sunucudan yanıt gelmedi; karar kaydedilmiş olabilir. Yeniden deneyin.";
 export const TOO_MANY =
@@ -221,8 +221,40 @@ export const picture = (route: Route) =>
     body: `<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1754"><rect width="1240" height="1754" fill="#fff"/><text x="90" y="160" font-size="44">FATURA TGS2026000000618</text><path d="M90 200h1060M90 1600h1060" stroke="#222" stroke-width="3"/></svg>`,
   });
 
+/** An empty sheet of any other shape. */
+export const drawn = (width: number, height: number) => (route: Route) =>
+  route.fulfill({
+    contentType: "image/svg+xml",
+    body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#fff"/></svg>`,
+  });
+
 export const pane = (page: Page) => page.locator(".sv-ap-pane");
 export const showLink = (page: Page) => button(page, "Faturayı göster");
+
+/** The picture's own window, by the name a screen reader gives it. */
+export const windowOf = (page: Page) =>
+  pane(page).getByRole("region", {
+    name: "Faturanın görüntüsü. Yakınlaştırmak için Ctrl ya da Cmd ile tekerleği çevirin; büyükken sürükleyin.",
+    exact: true,
+  });
+export const loaded = (page: Page) =>
+  expect
+    .poll(() =>
+      pane(page)
+        .locator("img")
+        .evaluate((n: HTMLImageElement) => n.complete && n.naturalWidth > 0),
+    )
+    .toBe(true);
+
+/** The photographed invoice, open and drawn. */
+export async function openPicture(page: Page, width: number, answer = picture) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.unroute(FILE_REQUEST);
+  await page.route(FILE_REQUEST, answer);
+  await openStub(page, PNG);
+  if (width < 1200) await showLink(page).click();
+  await loaded(page);
+}
 
 export const region = (page: Page, lang: "tr" | "en" = "tr") =>
   page.getByRole("region", { name: lang === "tr" ? "Fatura onayı" : "Invoice approval" });
@@ -243,6 +275,31 @@ export const fontsReady = (page: Page) =>
   page.evaluate(async () => {
     await document.fonts.ready;
   });
+
+/** The picture and its window, and how far the page itself could be moved sideways. */
+export const measure = async (page: Page) => {
+  await fontsReady(page);
+  return windowOf(page).evaluate((box) => {
+    const img = box.querySelector("img") as HTMLImageElement;
+    const [b, i] = [box.getBoundingClientRect(), img.getBoundingClientRect()];
+    const style = getComputedStyle(box);
+    const root = document.documentElement;
+    return {
+      picture: { x: i.x, y: i.y, width: i.width, height: i.height },
+      window: { x: b.x, y: b.y, width: b.width, height: b.height },
+      inner:
+        box.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight),
+      sideways: box.scrollWidth - box.clientWidth,
+      down: box.scrollHeight - box.clientHeight,
+      left: box.scrollLeft,
+      top: box.scrollTop,
+      ground: style.backgroundColor,
+      page: root.scrollWidth - root.clientWidth,
+    };
+  });
+};
 
 /** A request held until the test lets it go. */
 export function gate() {
