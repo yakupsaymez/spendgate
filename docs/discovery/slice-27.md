@@ -131,6 +131,12 @@ Sonra `adversarial-reviewer` ve `/slice-finish`. PR'a ana JS boyutunun önceki v
 - `npm run smoke -- --livecheck up --tls --ops --samples --port 3210 --mail-port 8135`; bitince `--livecheck down`.
 - **Tarihler:** kontrol 1 Ocak 2027'den sonraya kalırsa Türkçede Aralık anları da yılıyla yazılır (K27.4); beklenen davranıştır, kusur değildir.
 - **Görsel:** C4'ün örneği, `sample-07-waiting.png`; tek onaycılıdır. **Arşivli departman:** onayda bekleyen örneğin departmanı Yönetim'den arşivlenir, link yeniden açılır.
+- **Yakınlaştırma, gerçek iPhone (Z1, AC27.4):** görsel faturada "Faturayı göster", sonra parmakla kaydırma; hiçbir adımda sıçramaz.
+  - Dikey, %100: görsel pencereye sığar (375 px'te yaklaşık 343 × 485, pencere 343 × 560), pencere kaymaz, sayfa kayar.
+  - Dikey, %200: pencere kendi içinde kayar. Z1'in asıl adımıdır.
+  - Yatay, %100: görsel 560 px'ten uzundur, pencere kendi içinde kayar.
+  - Üç beklenti de hesaptır, telefonda ölçülmedi.
+- **Yakınlaştırma, masaüstü (AC27.4):** −, +, "Sığdır", Ctrl ya da Cmd ile tekerlek, farenin sol tuşuyla sürükleme.
 - **Ticari fatura ve tevkifat:** `ticari-satis-iskonto.xml` ve `tevkifat.xml`, 23D'deki gibi git dışı `var/reports/27/canli.ts` ile test köküyle imzalanır; Finans 2026-11 bütçesini girer, operatör yükler ve sunar.
 - **Cihaz saati (bilinen sınır):** düğmeler cihazın saatine göre ve en çok 30 saniye gecikmeyle kapanır; saati ileri cihazda erken kapanır. Kararın zamanında olup olmadığını sunucu söyler.
 - **Levha ve iPhone:** sekiz levha ve BHY'nin 15 hâli yan yana, sapma listesiyle; gerçek iPhone'da Giriş esnetilir. Mailpit'te konu ve gönderen okunur.
@@ -158,7 +164,7 @@ C3 ve C4 sonunda ilk iki özet aynı kalmalıdır; son ikisi yeni metinle deği�
 - **Önce kırmızı:** kod ve belge değişmeden `vitest run` üç dosyada (`client-time`, `old-screens`, `savak-layer`): 19 testten **7 düştü**, 12 geçti. Playwright `approver-layout` ve `einvoice-upload`: 11 testten **4 düştü**. Biri zemindir (`rgb(216, 214, 205)` yerine saydam ve beyaz), ikisi iki satırlık metindir. Dördüncüsü (AC16.1, ETTN ikizi) dolaylıdır: düşen testten sonra Playwright işçiyi yeniden başlatır, `beforeAll(resetDocuments)` belgeleri siler ve ikizin canlı eşi kalmaz. Kodla birlikte o da yeşildir. `tests/old-screens.test.ts` baştan yeşildir: `formatMoment`'ın eski ekrana girmesini engelleyen bekçidir. Günlükler: `var/reports/27/c2-kirmizi-{vitest,e2e}.log` (git dışı).
 - **Koddan sonra:** Playwright `approver-layout`, `einvoice-upload`, `old-screens` ve `savak`: 22/22. `savak.spec.ts` "savak katmanı olmadan eski ekranlar bayt bayt aynı" testi #179 kuralıyla da yeşildir.
 - **Eski Masa (ara karşılaştırma, `var/reports/27/c2`):** `masa-tr.png` ve `masa-en.png` yukarıdaki özetlerle aynı. Uyarının yeni özetleri: TR `02eb1e1f77ade9c4044c7dd5961b33309333a16df6429a6b0c9d63db30b9b5f2`, EN `80c242d21670ddbf64f6ebbf89fbd10ab0af7d9fe6d6a95761b6f4f144efd11a`.
-- **Yamalar** (git dışı; `5da58c6` üstüne hazırlandı, C2 iki dosyaya da dokunmaz; `git apply --check` temizdi). Roadmap yaması r2'yi ürün sahibi `2a510f2`'de uyguladı; `188-gate-runner.patch` uygulanmadı:
+- **Yamalar** (git dışı; `5da58c6` üstüne hazırlandı, C2 iki dosyaya da dokunmaz; `git apply --check` temizdi). Roadmap yaması r2'yi ürün sahibi `2a510f2`'de uyguladı. `188-gate-runner.patch`'i de ürün sahibi `6f5aae7`'den sonra uyguladı; `/slice-finish`'in commit'ine girer:
 
 | Yama | sha256 |
 |---|---|
@@ -232,4 +238,13 @@ C4 iki commit'tir: C4a bu iki düzeltme, C4b yakınlaştırma ve örneği. "■ 
 - **Önce kırmızı:** kod yokken 69 testten **22 düştü**, 22'si de yeni ya da genişletilmiş testlerdir (`var/reports/27/c4b-zoom-kirmizi-e2e.log`, git dışı). Çoğu araç satırı ve pencere henüz olmadığı içindir (zayıf kırmızı).
 - **Bilinen sınırlar:** (1) Pencerenin kayamadığı yönde, yani görsel dar ya da kenardayken, imlecin altındaki yer kayar. (2) Yer kaplayan kaydırma çubuğu (Windows) çıkınca iç en daralır, ilk basamak 1,25'ten az büyütür; ölçülmedi. (3) Safari'de iki parmakla açma tekerlek olayı değildir, sayfanın kendisini büyütür; denenmedi.
 - **Z1 (eleştirmen):** tarayıcı dokunan parmağı kendiliğinden yakaladığı için ilk dokunuşta pencere sıçrıyordu; sürükleme artık yalnız farenin başlattığı harekettir. Testi gerçek dokunuşladır (CDP), %100 ve %200'de önce kırmızı görüldü.
+- **Koddan sonra, `1df9f48`:** sunucusuz dört onaycı spec'i iki tekrarla 164/164; `approver-decision`, `-invoice` ve `-receipt` tek işçiyle 16/16 (`c4b-zoom-e2e-{yerel,gercek}.log`). `npm run check`: 2637 geçti, 1 atlandı; replay 34/34 (`c4b-zoom-commit.log`). Koddan sonraki ilk koşuda 2 test kendi hesabından düştü; testler düzeltildi, ürün kodu değişmedi.
+- **Koddan sonra, `6f5aae7` (Z1):** aynı dört spec 166/166, aynı üç spec 16/16 (`c4b-z1-yesil-{yerel,gercek}.log`). `npm run check`: 2637 geçti, 1 atlandı; replay 34/34 (`c4b-z1-commit.log`).
+- **K2:** `1df9f48`'de çekildi; dört özet C4a'dakiyle aynı (`var/reports/27/c4b-k2/`), yani `masa-tr.png` ve `masa-en.png` C1'in özetleriyle de aynıdır. `6f5aae7`'de yinelenmedi: iki commit arasında `src/` altında yalnız `invoice-pane.tsx` değişti, onu yalnız `approval-page.tsx` içe aktarır, eski Masa çizmez.
+- Ana JS 542.409 → 545.015 B (`1df9f48`) → 545.036 B (`6f5aae7`).
+- **Linux koşusu (2026-12-30, `6f5aae7`):** ürün sahibinin bulutta yaptırdığı koşu; 2 işlemci, Node 26.15.1, PostgreSQL 18.7, Playwright 1.65.2. Düşen yok.
+  - B1 ile dokunma testini içeren 10 test 20'şer kez: 200/200.
+  - `approver-zoom` ve `approver-layout` 5'er kez: 225/225.
+  - `npm run test:e2e`: 188 geçti, 1 atlandı (`design-audit`). #190 bu tek koşuda düşmedi.
+  - Rapor `SON: linux-27-sonuc-6f5aae7-r1`; arşivin sha256'sı `ad4d26e0c6cf3f730259ac15f0440be3bb88c690daab2cf89cf777afca0cd4cf`. Günlük depoda yoktur.
 - `resetDocuments` çağıran `approver-decision` ve `approver-invoice` aynı anda koşunca birbirinin belgesini siler; `--fully-parallel` yalnız sunucusuz onaycı spec'leri içindir. Tam koşu tek işçiyledir ve etkilenmez.
