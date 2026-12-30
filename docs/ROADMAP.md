@@ -12,7 +12,7 @@ v3.0 planı 16 dilimdi (13A, 13B, 14–23, 23B, 23C, 23D ve 24) ve `v3.0.0` ile 
 - Birim dilimdir; "Gün" kullanılmaz.
 - `v2.0.1` (#30) ve #37 bu yol haritasının dışındadır. #37 v3'ü bloklamaz; gerçek anahtar gelince ayrı yapılır. Dilim 16'dan sonra #37'ye yalnız LLM yolu kalır (AC16.7).
 - Süreç kurallarının her biri Dilim 13B'de bir mekanizmaya bağlanır; bağlanamayanlar orada "yalnız metin" diye işaretlidir.
-- **Ajan kendi yetki ayarını gevşetmez.** `.claude/settings.json`, `docs/ROADMAP.md`, `docs/MILESTONES.md` ve `docs/archive/` ajan için düzenleme yasağındadır. Bu dosyalarda değişiklik gereken her yerde ajan bir patch hazırlar, `git apply`'ı ürün sahibi çalıştırır.
+- **Ajan kendi yetki ayarını gevşetmez.** `.claude/settings.json`, `docs/ROADMAP.md`, `docs/MILESTONES.md` ve `docs/archive/` ajan için düzenleme yasağındadır. Bu dosyalarda değişiklik gereken her yerde ajan bir patch hazırlar ve uygulamaz; onaydan sonra ürün sahibi ya da onun aracı uygular (ADR-0029 §2, §6).
 
 ## Ön koşul türleri
 

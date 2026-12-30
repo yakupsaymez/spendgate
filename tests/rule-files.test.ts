@@ -112,4 +112,22 @@ describe("approval records (ADR-0029)", () => {
       .find((l) => l.startsWith("- **Branch & Live Gate:**"));
     expect(gate).toContain("Every `git push`, PR and merge needs a valid approval of the HEAD");
   });
+
+  it("carries the same rules in the slice commands", () => {
+    const skill = (name: string) => read(`.claude/skills/${name}/SKILL.md`);
+    const finish = skill("slice-finish");
+    expect(finish).toContain("`git rev-parse HEAD` is the approved commit");
+    expect(finish).not.toContain("Canlı kontrol onaylandı mı?");
+    expect(finish).not.toContain("explicit approval");
+    expect(finish).not.toContain("Leave final merge to the user");
+    const merge = skill("slice-merge");
+    expect(merge).toContain("`headRefOid` must equal the approved commit");
+    expect(merge).toContain("--match-head-commit <approved commit>");
+    expect(merge).not.toContain("IS the live-verification approval");
+    const stop = skill("slice-start")
+      .split("\n")
+      .find((l) => l.startsWith("7a."));
+    expect(stop).toContain("wait for the critic's result");
+    expect(stop).toContain("80%");
+  });
 });
