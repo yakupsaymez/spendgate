@@ -76,6 +76,25 @@ for (const width of [320, 375, 430, 767]) {
   });
 }
 
+test("the question's title is 22 px in the sheet and 19 px in its place on the page", async ({
+  page,
+}) => {
+  await openStub(page, KIT);
+  for (const name of ["Onayla", "Reddet"]) {
+    await button(page, name).click();
+    const title = confirm(page).getByRole("heading", { level: 2 });
+    for (const [width, size] of [
+      [375, "22px"],
+      [767, "22px"],
+      [768, "19px"],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(title, `${name} at ${width} px`).toHaveCSS("font-size", size);
+    }
+    await button(page, "Vazgeç").click();
+  }
+});
+
 test("the sheet repeats what is decided: supplier, budget and amount, TR and EN", async ({
   page,
 }) => {

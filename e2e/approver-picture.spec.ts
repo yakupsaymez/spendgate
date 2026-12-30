@@ -139,7 +139,9 @@ for (const width of [375, 1440])
     answer.open();
 
     const said = pane(page).getByRole("alert");
-    await expect(said.getByRole("heading", { level: 3 })).toHaveText("Link geçersiz");
+    const title = said.getByRole("heading", { level: 3 });
+    await expect(title).toHaveText("Link geçersiz");
+    await expect(title).toHaveCSS("font-size", width < 768 ? "22px" : "19px");
     await expect(said.locator("p")).toHaveText(GONE);
     await expect(pane(page).getByRole("button")).toHaveText(["Kapat"]);
     await expect(pane(page).locator("img")).toHaveCount(0);

@@ -238,7 +238,7 @@
   }
 
   .sv-ap-question h2 {
-    font-size: var(--fs-title-narrow);
+    font-size: var(--fs-title);
     line-height: 1.25;
   }
 
@@ -354,7 +354,7 @@
   }
 
   .sv-ap-gone h3 {
-    font-size: var(--fs-title-narrow);
+    font-size: var(--fs-title);
     font-weight: var(--w-heading);
     line-height: 1.25;
   }
@@ -995,6 +995,11 @@
 
     .sv-ap-gone {
       padding: 0;
+    }
+
+    .sv-ap-question h2,
+    .sv-ap-gone h3 {
+      font-size: var(--fs-title-narrow);
     }
 
     .sv-ap-frame--pdf {
