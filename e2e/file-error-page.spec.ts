@@ -1,6 +1,7 @@
-// Slice 28 (AC28.1, AC28.8): the invoice opened in a tab of its own when it cannot be served, seen in
-// a real browser: the page under its own security policy, and what the app sends as referrer. The
-// words are spelled out here on purpose, not read from the server or the dictionary.
+// Slice 28 (AC28.1, AC28.2, AC28.8): the invoice opened in a tab of its own when it cannot be
+// served, seen in a real browser: the page under its own security policy, its language, and what the
+// app sends as referrer. The words are spelled out here on purpose, not read from the server or the
+// dictionary.
 import { E2E_OPERATOR } from "../playwright.config";
 import { markFilePurged, openEnvelope, resetDocuments } from "./support/db";
 import { expect, type Page, test } from "./support/test";
@@ -15,7 +16,8 @@ import {
 
 const UNKNOWN = "00000000-0000-4000-8000-000000000000";
 
-test.beforeAll(async () => {
+// Before each test: two of them submit the same invoice, and the second would be a duplicate.
+test.beforeEach(async () => {
   await resetDocuments();
   await openEnvelope("Operations", "2026-11", 1_000_000);
 });
@@ -79,6 +81,35 @@ test("AC28.1: a removed file says why (410)", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Saklama süresi dolduğu için dosya kaldırıldı.",
   );
+});
+
+test("AC28.2: the approver's tab speaks the language of the decision page", async ({ page }) => {
+  const refused = watchCsp(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page, E2E_OPERATOR);
+  await upload(page, "fatura-onay.pdf", "Operations");
+  await page.goto(await submitForApproval(page));
+  // The test browser has no PDF viewer, so the pane offers the new tab.
+  const link = page.locator(".sv-ap-pane a[target=_blank]");
+  await expect(link).toHaveAttribute("href", /&lang=tr$/);
+  const turkish = (await link.getAttribute("href")) as string;
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(link).toHaveAttribute("href", /&lang=en$/);
+  const english = (await link.getAttribute("href")) as string;
+  await page.getByRole("button", { name: "Türkçe" }).click();
+  await decide(page, "approve");
+
+  // The decision used the link up, so the same two addresses are refused now.
+  for (const [href, title] of [
+    [english, "Link no longer valid"],
+    [turkish, "Link geçersiz"],
+  ] as const) {
+    const res = await page.goto(href);
+    expect(res?.status()).toBe(410);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(page.getByRole("link")).toHaveCount(0);
+  }
+  expect(refused).toEqual([]);
 });
 
 test("AC28.8: login and the decision carry an Origin and no Referer", async ({ page }) => {
