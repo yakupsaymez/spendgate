@@ -160,8 +160,10 @@ test("AC27.4: a picture fits the pane's width; a failed one offers one more try"
     if (width < 1200) await showLink(page).click();
     await expect(pane(page).getByRole("alert")).toHaveText("Fatura alınamadı.");
     await expect(pane(page).locator("img")).toHaveCount(0);
-    // The rest of the page goes on working.
+    // The rest of the page goes on working; on the phone it is behind the viewer.
+    if (width < 768) await button(page, "Kapat").click();
     await expect(button(page, "Onayla")).toBeEnabled();
+    if (width < 768) await showLink(page).click();
 
     await page.unroute(FILE_REQUEST);
     await page.route(FILE_REQUEST, picture);

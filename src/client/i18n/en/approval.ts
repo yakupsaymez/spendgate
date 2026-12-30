@@ -55,6 +55,7 @@ export const approval: typeof tr = {
   },
   invoice: {
     show: "Show invoice",
+    inNewTab: "opens in a new tab",
     title: "Invoice",
     gross: "Total incl. VAT",
     neverStored: "No file was stored for this document.",

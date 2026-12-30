@@ -1,12 +1,13 @@
 import { Fragment, type ReactNode } from "react";
 import type { ApprovalView } from "../../api";
+import { departmentLabel } from "../../format/department";
 import {
   formatMinorPlain,
   formatQuantityMilli,
   formatVatRate,
   formatWithholding,
 } from "../../format/money";
-import { formatCalendarDate } from "../../format/time";
+import { formatCalendarDate, formatPeriod } from "../../format/time";
 import type { Dictionary } from "../../i18n/dictionary";
 import type { Lang } from "../../i18n/lang";
 import { useI18n } from "../../i18n/provider";
@@ -74,6 +75,31 @@ export function Items({ doc, children }: { doc: ApprovalView; children: ReactNod
         </tfoot>
       </table>
     </div>
+  );
+}
+
+/** What the phone's sheet repeats of the page it covers: whose invoice, which budget, how much. */
+export function Summary({ doc }: { doc: ApprovalView }) {
+  const { t, lang } = useI18n();
+  const a = t.approval;
+  const department = departmentLabel(t, doc.departmentName, doc.departmentArchived);
+  return (
+    <dl className="sv-ap-summary">
+      <div>
+        <dt>{doc.supplierName ? a.receipt.supplier : a.facts.invoiceNo}</dt>
+        <dd>{doc.supplierName ?? doc.invoiceNo}</dd>
+      </div>
+      <div>
+        <dt>{a.receipt.budget}</dt>
+        <dd>{`${department} · ${formatPeriod(doc.period, lang)}`}</dd>
+      </div>
+      <div>
+        <dt>{a.amount}</dt>
+        <dd>
+          <SvMoney minor={doc.netMinor} unit />
+        </dd>
+      </div>
+    </dl>
   );
 }
 

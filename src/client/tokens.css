@@ -197,6 +197,8 @@
   --sv-pending: #8fa3b3;
   --sv-brace: #536f86;
   --sv-strip: #171b1d;
+  /* over the page behind the phone's sheet (§10.2) */
+  --sv-veil: color-mix(in srgb, var(--sv-ink) 58%, transparent);
 
   /* type (§3) */
   --sv-font: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
@@ -244,4 +246,15 @@
   --sv-ap-pane-label-w: 130px;
   --sv-ap-frame-h: 560px;
   --sv-ap-paper-w: 640px;
+
+  /* the same page on the phone (§10.2) */
+  /* The bar at the foot, the room under the page and the browser's scroll-padding are one measure. */
+  --sv-ap-bar-h: 128px;
+  /* The content is 600 px at most and stands in the middle; per cent of the block it pads. */
+  --sv-ap-side: max(16px, calc((100% - 600px) / 2));
+  --sv-ap-frame-h-min: 260px;
+  --sv-ap-sum-label-w: 7.4em;
+  --sv-ap-card-label-w: 4.2em;
+  /* Under 375 px the strip has no room for the page's name: 1 px there, no limit from 375 px on. */
+  --sv-ap-title-w: clamp(1px, calc((100vw - 374px) * 999), 100%);
 }

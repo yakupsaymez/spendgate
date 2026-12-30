@@ -90,6 +90,7 @@ Token'lar `src/client/tokens.css`'tedir ve `--sv-` ile başlar; Eşik token'lar�
 | Odak | `--odak` | `--sv-focus` | `#1F4D3F` |
 | Henüz olmamış (arduvaz) | adı yok | `--sv-pending` | `#8FA3B3` |
 | Ayraç, "bu belge" | adı yok | `--sv-brace` | `#536F86` |
+| Örtü: telefonda pencerenin arkası (§10.2) | adı yok | `--sv-veil` | `--sv-ink`'in %58'i |
 
 - Notlarda ve bu dosyada geçen **"kırmızı nokta"** stilde kiremittir (`--d-duran`). Ayrı bir kırmızı yoktur.
 - **Arduvaz** yalnız "henüz olmamış" demektir: onay bekleyen ya da denenen tutar. Onay bekleyen için pirinç kullanılmaz.
@@ -289,7 +290,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - 768–1199'da fatura kararın altında tam genişlikte, 1200 ve üstünde yandadır. PDF ve görsel 1200 ve üstünde açık, altında kapalı gelir; e-Fatura hep kapalı gelir (ADR-0028 §5).
 - Görselde −, +, "Sığdır", Ctrl ya da Cmd ile tekerlek ve sürükleme vardır. Yakınlaştırma yedi sabit basamaktır: %100, 125, 150, 200, 250, 300, 400. Levhada her basamak 1,25 katıdır (ADR-0028 §5).
 - Görselin düğmeleri başlığın altında kendi satırındadır: −, yüzde ("%150", İngilizcede "150%"), +, "Sığdır". Boyları 34 / 40 / 44 px'tir (§6.3, araç), − ve + karedir. Satır görsel yüklenirken de durur; dosya alınamazsa kalkar. %100'de − ile "Sığdır", %400'de + soluktur ama odağı tutar (`aria-disabled`).
-- %100, pencerenin iç eni ile 640 px'in küçüğüdür. 1200 ve üstünde pencere 210 / 297 oranındadır: kısa ya da yatay görsel üstte durur, altı `--sv-surface-2`'dir; uzun görsel içinde kayar. 768–1199'da ve telefonda pencere 560 px'tir.
+- %100, pencerenin iç eni ile 640 px'in küçüğüdür. 1200 ve üstünde pencere 210 / 297 oranındadır: kısa ya da yatay görsel üstte durur, altı `--sv-surface-2`'dir; uzun görsel içinde kayar. 768–1199'da pencere 560 px'tir; telefonda görüntüleyicinin başlığından ve düğmelerinden kalan yeri doldurur (§10.6).
 - Farenin bir çentiği bir basamaktır; izleme yüzeyinin küçük olayları birikir. İmlecin altındaki yer, düğmelerde pencerenin ortası, pencere kaydıkça yerinde kalır. Sürükleme yalnız %100'ün üstünde ve farenin sol tuşuyladır.
 - Onaycı adı yoktur; e-posta, damgada rol yazar. Karar sayfasında, düğmelerin altında "Rolünüz: asıl onaycı." ya da "Rolünüz: yedek onaycı." durur; makbuzda bu cümle yoktur, rolü damga söyler (ADR-0028 §12). İngilizcesi "primary approver" ve "backup approver".
 - Kaynak satırı "e-Fatura · ticari · satış" biçimindedir (temel ya da ticari; satış ya da tevkifat). İngilizcesi "e-Invoice · commercial · sale" (basic, commercial; sale, withholding). KDV'li tutarın adı "KDV dahil toplam"dır (ADR-0028 §4).
@@ -390,11 +391,19 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 ### 10.1 Ortak
 - Savak'ın kendi açtığı belge ya da form, başlığıyla ekranın üst kısmına gelir. Kullanıcının dokunduğu satır yerinden oynamaz. Bağlar sayfayı başa atmaz.
 - Düğmeler alt altadır; 560 px ve üstünde yan yana. Vazgeç ana düğmeyle aynı boydadır; ayrımı renk yapar.
+- **İstisna (onaycı, Dilim 28):** karar çubuğunda Reddet ve Onayla her telefon genişliğinde yan yanadır; teyit penceresinde düğmeler 767 px'e kadar alt altadır, ana düğme üsttedir.
 - Değer telefonda yazılmaz: yalnız "Hesaplananı yaz" ve arşivli departmanın yerine seçim vardır. "Başka bir değer masaüstünde yazılır."; mükerrerde "Fatura no masaüstünde yazılır."
 - Telefonda olmayanlar: yan yana karşılaştırma, dönem süzgeci, kısayollar, grup tutarı, Yönetim.
 
 ### 10.2 Onaycı (Dilim 28)
 - Karar teyidi alttan açılan penceredir. İçerik en çok 600 px'tir, ortadadır.
+- Pencere tedarikçiyi (adı yoksa fatura no), bütçeyi ve tutarı yineler: arkasındaki sayfa örtülüdür. Odak Vazgeç'te açılır, Sekme içinde döner, Esc vazgeçer; örtüye basmak kapatmaz. Arka sayfa kaymaz; ekrandan uzun pencere kendi içinde kayar. Hata cümlesinin yeri baştan ayrılıdır (§9.2).
+- Ekran 768 px ve üstüne çevrilince örtü ve odak döngüsü kalkar; soru ve hata yerinde durur.
+- Reddet, Onayla ve altındaki cümle ekranın altındaki çubuktadır. Çubuğun boyu, sayfanın alt payı ve tarayıcının kaydırma payı tek token'dır (`--sv-ap-bar-h`): son satır ve odağı alan bağ çubuğun üstünde kalır. Sayfa olağan kayar (levhada içi kayan `100vh` kutu).
+- Tutar son karar tarihinin üstündedir. Büyük tutar telefonda da 34 px'tir (§3; levhada 38).
+- Düzeltme geçmişi tablo değil, alan alan karttır: alan adı, Eski, Yeni, "operatör · tarih".
+- 375 px'in altında şeritteki sayfa adı görünmez, ekran okuyucuda kalır.
+- Süre dolunca PDF bağının ve yanındaki sözün yeri boş kalır; satırlar oynamaz.
 - PDF yeni sekmede açılır; bağın yanında "yeni sekmede açılır" / "opens in a new tab" yazar. Görsel ve e-Fatura Savak'ta açılır, onlarda bu söz yoktur.
 - Görsel açıkken link geçersiz olduysa görüntüleyicide geçersiz link metni çıkar; "Yeniden dene" yoktur.
 
@@ -413,7 +422,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - Telefonun geri hareketi "← Masa" ile aynıdır: son bakılan belgenin satırı, grubu açık olarak ekrandadır. Kaydedilmemiş değer varsa sorar; açık fatura varsa yalnız onu kapatır.
 
 ### 10.6 Fatura (Dilim 28 ve 40)
-- Görsel ve e-Fatura Savak'ta tam ekrandır; PDF tarayıcının görüntüleyicisinde, yeni sekmededir. Sorun cümlesi başlığın altındadır; onaycıda sorun cümlesi olmaz.
+- Görsel ve e-Fatura Savak'ta tam ekrandır; arkadaki sayfa görünmez, odak almaz, "Kapat" kaydırılan yeri ve odağı geri verir. PDF tarayıcının görüntüleyicisinde, yeni sekmededir. Sorun cümlesi başlığın altındadır; onaycıda sorun cümlesi olmaz.
 - Görsel sığdırılmış açılır; iki parmak, çift dokunuş, "−", "+", "Sığdır"; en çok 4 kat. Sayfanın kendisi büyümez, parmakların altındaki nokta yerinde kalır.
 - Yeni sekmede açılamayan fatura için sade sayfa çıkar: "Fatura alınamadı." ve "Yeniden dene"; "Oturumunuz kapandı."; "Saklama süresi dolduğu için dosya kaldırıldı." Onaycıda oturum cümlesi yoktur, link geçersizse §11.3'teki metin çıkar; sayfanın dili karar sayfasınınkiyle aynıdır.
 

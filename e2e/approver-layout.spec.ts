@@ -3,8 +3,10 @@ import { E2E_OPERATOR } from "../playwright.config";
 import type { ApprovalView } from "../src/client/api";
 import {
   button,
+  controls,
   DECISION_REQUEST,
   drawn,
+  expectTouchable,
   fontsReady,
   heading,
   KIT,
@@ -15,10 +17,12 @@ import {
   openStub,
   PKT,
   pane,
+  places,
   recorded,
   refused,
   region,
   showLink,
+  sideways,
   TGS,
   VIEW_REQUEST,
 } from "./support/approval-view";
@@ -49,37 +53,6 @@ test("AC27.14: Giriş paints the ground behind the page; an old screen keeps its
   expect(await grounds(page)).toEqual([GROUND, GROUND]);
 });
 
-type Box = { name: string; x: number; y: number; width: number; height: number };
-
-/** Every control of the page with its box. */
-const controls = async (page: Page): Promise<Box[]> => {
-  await fontsReady(page);
-  return page.evaluate(() =>
-    [...document.querySelectorAll(".sv-page button, .sv-page a:not(.sv-skip)")].map((n) => {
-      const { x, y, width, height } = n.getBoundingClientRect();
-      return { name: n.textContent ?? "", x, y, width, height };
-    }),
-  );
-};
-
-const overlap = (a: Box, b: Box) =>
-  a.x < b.x + b.width - 0.5 &&
-  b.x < a.x + a.width - 0.5 &&
-  a.y < b.y + b.height - 0.5 &&
-  b.y < a.y + a.height - 0.5;
-
-async function expectTouchable(page: Page, floor: number) {
-  const boxes = await controls(page);
-  expect(boxes.length).toBeGreaterThan(3);
-  // The pane's Kapat is the small button (§6.3): under the floor on the desktop only, measured below.
-  const small = floor < 40 ? "Kapat" : null;
-  expect(boxes.filter((b) => b.name !== small && (b.height < floor || b.width < floor))).toEqual(
-    [],
-  );
-  const pairs = boxes.flatMap((a, i) => boxes.slice(i + 1).map((b) => [a, b] as const));
-  expect(pairs.filter(([a, b]) => overlap(a, b)).map(([a, b]) => [a.name, b.name])).toEqual([]);
-}
-
 const heightOf = async (page: Page, name: string) => {
   await fontsReady(page);
   return (await button(page, name).boundingBox())?.height;
@@ -95,7 +68,9 @@ for (const width of [375, 768, 1024, 1440]) {
     await expectTouchable(page, floor);
     await button(page, "Reddet").click();
     for (const name of ["Reddet", "Vazgeç"]) expect(await heightOf(page, name)).toBe(decision);
-    await expectTouchable(page, floor);
+    // On the phone the question is a sheet over the page: only its two buttons can be touched.
+    await expectTouchable(page, floor, width < 768 ? 2 : 4);
+    if (width < 768) expect(await controls(page)).toHaveLength(2);
   });
 
   test(`AC27.13: the invoice's own controls at ${width} px`, async ({ page }) => {
@@ -106,15 +81,26 @@ for (const width of [375, 768, 1024, 1440]) {
       [TGS, "Yeni sekmede aç"],
     ] as const) {
       await openStub(page, view);
+      if (width < 768 && view === TGS) {
+        // AC28.5: a PDF has no pane on the phone, its link opens the tab.
+        const tab = await region(page).getByRole("link", { name: "Faturayı göster" }).boundingBox();
+        expect(tab?.height).toBeGreaterThanOrEqual(44);
+        await expectTouchable(page, 44);
+        continue;
+      }
       if ((await pane(page).count()) === 0) {
         expect(await heightOf(page, "Faturayı göster")).toBe(link);
-        await expectTouchable(page, Math.min(link, 40));
+        await expectTouchable(page, width < 768 ? 44 : 40);
         await showLink(page).click();
       }
       const box = await pane(page).getByRole("link", { name }).boundingBox();
       expect(box?.height).toBe(link);
       expect(await heightOf(page, "Kapat")).toBe(width < 1200 ? link : 26);
-      await expectTouchable(page, width < 768 ? 44 : width < 1200 ? 40 : 32);
+      if (width < 768) {
+        // The viewer covers the page: these two are all that can be touched.
+        await expectTouchable(page, 44, 2);
+        expect((await controls(page)).map((b) => b.name)).toEqual(["Kapat", name]);
+      } else await expectTouchable(page, width < 1200 ? 40 : 32);
     }
     // A picture has no link; its tools are as high as every tool.
     await openPicture(page, width);
@@ -144,26 +130,6 @@ test("ADR-0028 §5: from 1200 px on a picture's window is an upright page: a sho
     else expect(m.down).toBe(0);
   }
 });
-
-/**
- * Where each named place of the page begins and how wide it is, to compare before and after. The
- * invoice's pane and the link to it are left out: they are what leaves.
- */
-const places = async (page: Page) => {
-  await fontsReady(page);
-  return page.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        ".sv-ap button, .sv-ap h1, .sv-ap h2, .sv-ap table, .sv-ap tr, .sv-ap dl, .sv-ap-checks",
-      ),
-    ]
-      .filter((n) => !n.matches(".sv-ap-pane *, .sv-link"))
-      .map((n) => {
-        const { left, top, width } = n.getBoundingClientRect();
-        return `${n.tagName} ${[left, top + scrollY, width].map((v) => Math.round(v * 10) / 10)}`;
-      }),
-  );
-};
 
 test("the places are measured in the page's own fonts, however late they come", async ({
   page,
@@ -197,10 +163,12 @@ for (const width of [320, 375, 768, 1024, 1440]) {
       ["Türkçe", "Onayla"],
       ["English", "Approve"],
     ] as const) {
-      await page.getByRole("button", { name: language }).click();
       const asked = page.getByRole("alertdialog");
+      // The phone's sheet covers the language, so there the question is left first.
+      if (width < 768) await asked.getByRole("button").nth(1).click();
+      await page.getByRole("button", { name: language }).click();
       // Asked again: the error of the round before is gone.
-      await asked.getByRole("button").nth(1).click();
+      if (width >= 768) await asked.getByRole("button").nth(1).click();
       await page.getByRole("button", { name: ok, exact: true }).click();
       await expect(asked.getByRole("alert")).toHaveCount(0);
       const before = await places(page);
@@ -277,13 +245,6 @@ for (const width of [768, 1024, 1199]) {
   });
 }
 
-/** How far the page can be scrolled sideways. */
-const sideways = (page: Page) =>
-  page.evaluate(() => {
-    const { scrollWidth, clientWidth } = document.documentElement;
-    return scrollWidth - clientWidth;
-  });
-
 for (const width of [320, 375, 768]) {
   test(`decision 1: nothing scrolls sideways at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -292,8 +253,11 @@ for (const width of [320, 375, 768]) {
       await openStub(page, view);
       await expect(button(page, "Onayla")).toBeVisible();
       expect(await sideways(page)).toBe(0);
-      await showLink(page).click();
+      // On the phone the viewer covers the decision, and a PDF opens a tab instead (AC28.5).
+      const covers = width < 768 && view === KIT;
+      if (width >= 768 || covers) await showLink(page).click();
       expect(await sideways(page)).toBe(0);
+      if (covers) await button(page, "Kapat").click();
       await button(page, "Reddet").click();
       expect(await sideways(page)).toBe(0);
       await button(page, "Reddet").click();

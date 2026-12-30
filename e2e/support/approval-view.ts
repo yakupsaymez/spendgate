@@ -85,6 +85,95 @@ export const fontsReady = (page: Page) =>
     await document.fonts.ready;
   });
 
+/** How far the page can be scrolled sideways. */
+export const sideways = (page: Page) =>
+  page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return scrollWidth - clientWidth;
+  });
+
+/**
+ * Where each named place of the page begins and how wide it is, to compare before and after. The
+ * invoice's pane and the link to it are left out: they are what leaves.
+ */
+export const places = async (page: Page) => {
+  await fontsReady(page);
+  return page.evaluate(() =>
+    [
+      ...document.querySelectorAll(
+        ".sv-ap button, .sv-ap h1, .sv-ap h2, .sv-ap table, .sv-ap tr, .sv-ap dl, .sv-ap-checks",
+      ),
+    ]
+      .filter((n) => !n.matches(".sv-ap-pane *, .sv-link"))
+      .map((n) => {
+        const { left, top, width } = n.getBoundingClientRect();
+        return `${n.tagName} ${[left, top + scrollY, width].map((v) => Math.round(v * 10) / 10)}`;
+      }),
+  );
+};
+
+type Box = { name: string; bar: boolean; x: number; y: number; width: number; height: number };
+
+/**
+ * Every control that can be touched now, with its box: not what the open viewer hides, nor what is
+ * behind the phone's sheet. `bar`: it stands in the bar that stays at the foot of a phone.
+ */
+export const controls = async (page: Page): Promise<Box[]> => {
+  await fontsReady(page);
+  return page.evaluate(() => {
+    const within = document.querySelector("[aria-modal=true]") ?? document;
+    const foot = document.querySelector(".sv-ap-decision");
+    const fixed = foot !== null && getComputedStyle(foot).position === "fixed";
+    return [...within.querySelectorAll(".sv-page button, .sv-page a:not(.sv-skip)")]
+      .filter((n) => n.checkVisibility({ visibilityProperty: true }))
+      .map((n) => {
+        const { x, y, width, height } = n.getBoundingClientRect();
+        return { name: n.textContent ?? "", bar: fixed && foot.contains(n), x, y, width, height };
+      });
+  });
+};
+
+const overlap = (a: Box, b: Box) =>
+  a.x < b.x + b.width - 0.5 &&
+  b.x < a.x + a.width - 0.5 &&
+  a.y < b.y + b.height - 0.5 &&
+  b.y < a.y + a.height - 0.5;
+
+/**
+ * Large enough and apart. The page scrolls under the phone's bar, so the two are compared each with
+ * its own; every control of the page must come clear of the bar instead.
+ */
+export async function expectTouchable(page: Page, floor: number, least = 4) {
+  const boxes = await controls(page);
+  expect(boxes.length).toBeGreaterThanOrEqual(least);
+  // The pane's Kapat is the small button (§6.3): under the floor on the desktop only.
+  const small = floor < 40 ? "Kapat" : null;
+  expect(boxes.filter((b) => b.name !== small && (b.height < floor || b.width < floor))).toEqual(
+    [],
+  );
+  const pairs = boxes.flatMap((a, i) => boxes.slice(i + 1).map((b) => [a, b] as const));
+  expect(
+    pairs.filter(([a, b]) => a.bar === b.bar && overlap(a, b)).map(([a, b]) => [a.name, b.name]),
+  ).toEqual([]);
+  if (boxes.some((b) => b.bar)) expect(await underTheBar(page)).toEqual([]);
+}
+
+/** What stays behind the bar when the browser brings it into view, as it does for the focus. */
+const underTheBar = (page: Page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector(".sv-ap-decision") as Element;
+    const at = scrollY;
+    const covered = [...document.querySelectorAll(".sv-ap-body button, .sv-ap-body a")].filter(
+      (n) => {
+        n.scrollIntoView({ block: "nearest" });
+        // Half a pixel, as in `overlap`: the page scrolls by whole ones.
+        return n.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 0.5;
+      },
+    );
+    scrollTo(0, at);
+    return covered.map((n) => n.textContent);
+  });
+
 /** The picture and its window, and how far the page itself could be moved sideways. */
 export const measure = async (page: Page) => {
   await fontsReady(page);

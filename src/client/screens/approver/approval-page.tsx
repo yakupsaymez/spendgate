@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import type { ApprovalView } from "../../api";
 import { errorCodeOf } from "../../api-error";
@@ -12,8 +12,8 @@ import { SvButton, SvMark, SvMoney, SvPage, SvStandingNote } from "../../ui/sava
 import { useNow } from "../use-now";
 import { Checks, CorrectionHistory } from "./correction-history";
 import { DecisionArea, isUnanswered } from "./decision";
-import { Facts, Items } from "./document-details";
-import { InvoiceLink, InvoicePane, opensWithPage } from "./invoice-pane";
+import { Facts, Items, Summary } from "./document-details";
+import { InvoiceLink, InvoicePane, opensTab, opensWithPage } from "./invoice-pane";
 import { Receipt } from "./receipt";
 
 /**
@@ -104,8 +104,18 @@ function DeadLink({ code, focus = false }: { code: "NOT_FOUND" | "TOKEN_GONE"; f
 
 const URGENT_HOURS = 12;
 
+/** The width from which approver.css lays the page out for more than a phone. */
+const wide = () => window.matchMedia("(min-width: 768px)");
+const onTurn = (changed: () => void) => {
+  const query = wide();
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+const usePhone = () => !useSyncExternalStore(onTurn, () => wide().matches);
+
 function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
   const { t, lang } = useI18n();
+  const phone = usePhone();
   const decide = useDecide(token);
   const [asking, setAsking] = useState<Decision | null>(null);
   const now = useNow();
@@ -116,14 +126,15 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
   const lost = useRef<HTMLElement>(null);
   const a = t.approval;
 
-  // The focus follows the invoice in, and goes back to its link.
+  // The focus follows the invoice in, and goes back to its link. On the phone the page behind was
+  // not scrolled and is not now; a question the invoice covered takes the focus itself.
   const onShow = () => {
     flushSync(() => setOpen(true));
     pane.current?.focus();
   };
   const onClose = () => {
     flushSync(() => setOpen(false));
-    show.current?.focus();
+    if (!phone || asking === null) show.current?.focus({ preventScroll: phone });
   };
 
   if (decide.isSuccess) return <Receipt doc={doc} decided={decide.data} now={now} />;
@@ -136,8 +147,13 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
   const department = departmentLabel(t, doc.departmentName, doc.departmentArchived);
   const money = (minor: number | null) => formatMinor(minor, lang);
   const urgent = left === null || left.hours < URGENT_HOURS ? " sv-ap-left--urgent" : "";
+  const href = fileHref(doc.documentId, token);
+  const tab = opensTab(doc, phone);
+  // A screen turned to a phone's width keeps `open`: turned back, the PDF is in its pane again.
+  const shown = open && !tab;
+  const covered = shown && !expired;
   return (
-    <div className={`sv-ap-sheet${open ? " sv-ap-sheet--open" : ""}`}>
+    <div className={`sv-ap-sheet${shown ? " sv-ap-sheet--open" : ""}`}>
       <div className="sv-ap-top">
         <div className="sv-ap-who">
           <p className="sv-ap-state">
@@ -184,10 +200,12 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
             role={doc.approverRole}
             expired={expired}
             lost={lost}
+            place={!phone ? "page" : covered ? "covered" : "sheet"}
+            summary={<Summary doc={doc} />}
           />
         </div>
       </div>
-      {open &&
+      {shown &&
         doc.file &&
         (expired ? (
           // Its column stays, or the lines beside it would break elsewhere (ADR-0028 §3).
@@ -197,19 +215,21 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
             ref={pane}
             doc={doc}
             file={doc.file}
-            href={fileHref(doc.documentId, token)}
+            href={href}
             onClose={onClose}
             lost={lost}
+            phone={phone}
           />
         ))}
       <div className="sv-ap-body">
         <Checks doc={doc} />
-        <CorrectionHistory doc={doc} now={now} />
+        <CorrectionHistory doc={doc} now={now} phone={phone} />
         <Items doc={doc}>
           <InvoiceLink
             ref={show}
             file={doc.file}
-            closed={!open && !expired}
+            closed={!shown && !expired}
+            tab={tab ? href : null}
             onShow={onShow}
             lost={lost}
           />

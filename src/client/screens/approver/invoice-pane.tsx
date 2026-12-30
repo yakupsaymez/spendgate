@@ -1,11 +1,11 @@
-import { type RefObject, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { ApprovalView } from "../../api";
 import { formatCalendarDate } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
 import { SvButton, SvMoney, SvStandingNote } from "../../ui/savak";
 import { fileSummary, tabHref } from "../preview/file-preview";
-import { type LostFocus, useLostFocus } from "./decision";
+import { type LostFocus, useLostFocus, useRootClass } from "./decision";
 import { Zoomed } from "./zoomed-picture";
 
 /** ADR-0028 §5: with room beside the page a PDF or a picture is there at once, an e-Fatura never. */
@@ -15,16 +15,62 @@ export const opensWithPage = ({ file }: ApprovalView): boolean =>
   file.mime !== "application/xml" &&
   window.matchMedia("(min-width: 1200px)").matches;
 
-/** Beside the items' title: what opens the invoice, or one sentence on why nothing does (AC27.2). */
+/** AC28.5: on the phone a PDF has no pane; the browser shows it in a tab of its own. */
+export const opensTab = ({ file }: ApprovalView, phone: boolean): boolean =>
+  phone && file?.mime === "application/pdf";
+
+/**
+ * Beside the items' title: what opens the invoice, or one sentence on why nothing does (AC27.2).
+ * `tab`: the address it opens in a tab of its own.
+ */
 export function InvoiceLink({
   file,
   closed,
+  tab,
   ...link
-}: ShowProps & { file: ApprovalView["file"]; closed: boolean }) {
+}: ShowProps & { file: ApprovalView["file"]; closed: boolean; tab: string | null }) {
   const i = useI18n().t.approval.invoice;
   if (!file || file.purged)
     return <p className="sv-ap-no-file">{file ? i.removed : i.neverStored}</p>;
+  if (tab !== null) return <TabLink href={closed ? tab : null} lost={link.lost} />;
   return closed ? <ShowButton {...link} /> : null;
+}
+
+/** Without `href` the window has ended: the link leaves, the place of its words stays (AC27.9). */
+function TabLink({ href, lost }: { href: string | null; lost: LostFocus }) {
+  const i = useI18n().t.approval.invoice;
+  const id = useId();
+  return (
+    <span className={`sv-ap-tab${href === null ? " sv-ap-tab--gone" : ""}`}>
+      {href === null ? (
+        <span className="sv-link">{i.show}</span>
+      ) : (
+        <OpenTab href={href} lost={lost} describedBy={id} />
+      )}
+      <span id={id} className="sv-soft">
+        {i.inNewTab}
+      </span>
+    </span>
+  );
+}
+
+/** A component of its own for the same reason as `ShowButton`. */
+function OpenTab(props: { href: string; lost: LostFocus; describedBy: string }) {
+  const { t, lang } = useI18n();
+  const link = useRef<HTMLAnchorElement>(null);
+  useLostFocus(link, props.lost);
+  return (
+    <a
+      ref={link}
+      className="sv-link"
+      href={tabHref(props.href, lang)}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-describedby={props.describedBy}
+    >
+      {t.approval.invoice.show}
+    </a>
+  );
 }
 
 type ShowProps = {
@@ -45,7 +91,8 @@ function ShowButton({ onShow, lost, ref }: ShowProps) {
 
 /**
  * The invoice itself (docs/DESIGN.md §8.7): the browser shows a PDF, a picture opens fitted to the
- * pane, and an e-Fatura is its stored fields; its XML is never rendered (ADR-0010 §13).
+ * pane, and an e-Fatura is its stored fields; its XML is never rendered (ADR-0010 §13). On the phone
+ * it covers the screen (§10.6): the page behind is hidden and keeps the place it was scrolled to.
  */
 export function InvoicePane({
   doc,
@@ -53,6 +100,7 @@ export function InvoicePane({
   href,
   onClose,
   lost,
+  phone,
   ref,
 }: {
   doc: ApprovalView;
@@ -60,9 +108,11 @@ export function InvoicePane({
   href: string;
   onClose: () => void;
   lost: LostFocus;
+  phone: boolean;
   ref: RefObject<HTMLElement | null>;
 }) {
   useLostFocus(ref, lost);
+  useRootClass("sv-ap-shows", phone);
   const { t, lang } = useI18n();
   const a = t.approval;
   const xml = file.mime === "application/xml";
