@@ -261,6 +261,8 @@ test("turned to a phone with both open, the invoice covers the question and give
   await page.setViewportSize({ width: 440, height: 900 });
   await expect(pane(page)).toBeVisible();
   await expect(confirm(page)).toBeHidden();
+  // The styles turn before the page's own state does; the class says that the state has turned too.
+  await expect(page.locator("html.sv-ap-shows")).toHaveCount(1);
   // The covered question does not hear the keys.
   await page.keyboard.press("Escape");
   await button(page, "Kapat").click();

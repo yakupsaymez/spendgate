@@ -235,8 +235,11 @@ test("AC28.6: the e-Fatura covers the screen; the page behind it is neither seen
   await page.mouse.wheel(0, 300);
   await page.waitForTimeout(200);
   expect(await scrolled(page)).toBe(at);
+  // Chromium keeps the page still without the lock too, so the lock itself is read: a phone needs it.
+  await expect(page.locator("html")).toHaveCSS("overflow", "hidden");
   await button(page, "Kapat").click();
   await expect(showLink(page)).toBeFocused();
+  await expect(page.locator("html")).not.toHaveCSS("overflow", "hidden");
   expect(await scrolled(page)).toBe(at);
 });
 
