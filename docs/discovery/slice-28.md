@@ -19,8 +19,8 @@ token'larla yazılır (ADR-0022 §9).
 - **G28.1** KARŞILANDI: iPhone 16 Pro Max, ürün sahibinde. Android şartını ürün sahibi bu dilim için kaldırdı (SON: savak-28-android-ve-birlestirme-beklesin-20261230-1). Android'de denenmedi. Not (2026-12-31): birleştirme için iOS Simulator (Safari) denemesi yeter, gerçek iPhone denemesi sonra yapılır, Android şimdilik aranmaz (ADR-0030 §9).
 - **G28.2** KARŞILANDI: kaynak klasöründe `SHA256SUMS` 38/38 tutuyor; tuval sürümü `1798131838-10bd`, `docs/DESIGN.md:9` ile aynı.
 - **K28.1** KARŞILANDI: migration yok. Sayfa var olan alanlardan (`src/server/document-file.ts:78-88`) ve istekten üretilir.
-- **K28.2** KARŞILANDI: üç yol karşılaştırıldı (aşağıda "Token"), A seçildi | KALAN: Filtre 2 adımı C1
-- **K28.3** KARŞILANDI: gezinme ve veri isteği ayrımı ile CSP aşağıda | KALAN: Filtre 2 adımı C1
+- **K28.2** KARŞILANDI: üç yol karşılaştırıldı (aşağıda "Token"), A seçildi. C1'de (`c8d539c`, `c08424c`) uygulandı, kanıtı `tests/document-file-page.test.ts` (her yanıtta `no-referrer`, gövdede token yok, `index.html`) ve `e2e/file-error-page.spec.ts` (giriş ve karar POST'unda `Origin` var, `Referer` yok).
+- **K28.3** KARŞILANDI: gezinme ve veri isteği ayrımı ile CSP aşağıda. C1'de uygulandı, kanıtı `tests/document-file-page.test.ts` (iki gezinme ve beş veri isteği biçimi, CSP özetleri), `tests/file-error-page-colours.test.ts` ve `e2e/file-error-page.spec.ts` (tarayıcı CSP reddi yok).
 
 ## Keşif (`file:line`)
 
