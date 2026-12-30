@@ -16,7 +16,7 @@ token'larla yazılır (ADR-0022 §9).
 
 ## Ön koşullar
 
-- **G28.1** KARŞILANDI: iPhone 16 Pro Max, ürün sahibinde. Android şartını ürün sahibi bu dilim için kaldırdı (SON: savak-28-android-ve-birlestirme-beklesin-20261230-1). Android'de denenmedi.
+- **G28.1** KARŞILANDI: iPhone 16 Pro Max, ürün sahibinde. Android şartını ürün sahibi bu dilim için kaldırdı (SON: savak-28-android-ve-birlestirme-beklesin-20261230-1). Android'de denenmedi. Not (2026-12-31): birleştirme için iOS Simulator (Safari) denemesi yeter, gerçek iPhone denemesi sonra yapılır, Android şimdilik aranmaz (ADR-0030 §9).
 - **G28.2** KARŞILANDI: kaynak klasöründe `SHA256SUMS` 38/38 tutuyor; tuval sürümü `1798131838-10bd`, `docs/DESIGN.md:9` ile aynı.
 - **K28.1** KARŞILANDI: migration yok. Sayfa var olan alanlardan (`src/server/document-file.ts:78-88`) ve istekten üretilir.
 - **K28.2** KARŞILANDI: üç yol karşılaştırıldı (aşağıda "Token"), A seçildi | KALAN: Filtre 2 adımı C1
@@ -39,6 +39,7 @@ token'larla yazılır (ADR-0022 §9).
 ## Ürün sahibinin kararları
 
 - Android denemesi ve kurulumu bu dilimde yok; ROADMAP değişmez, "Android'de denenmedi" ADR-0030'a ve PR'a yazılır.
+  Not (2026-12-31): bu karar değişti; ROADMAP ve MILESTONES'ın Dilim 28 satırları yamayla değişir (ADR-0030 §9).
 - Düğmelerde levhaya uyulur: karar çubuğunda Reddet ve Onayla yan yana; teyit penceresinde 767 px'e kadar alt alta,
   ana düğme üstte. `docs/DESIGN.md` §10.1'e istisna yazılır (SON: savak-28b-dugme-karari-20261230-1).
 

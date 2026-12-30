@@ -35,6 +35,10 @@ ADR-0001..0029 geçerlidir; yalnız ADR-0028 §5'teki %100'ün tanımı telefond
 8. **Görsel alınamazsa link bir kez sorulur.** Tarayıcı görselin neden gelmediğini söylemez; onay görünümü her
    başarısız görsel için bir kez yeniden istenir. 410 ve 404'te görüntüleyicide linkin kendi metni çıkar, "Yeniden
    dene" yoktur ve yeniden açınca sunucuya sorulmaz. Başka her cevapta "Fatura alınamadı." ve "Yeniden dene" kalır.
+9. **Birleştirme için iOS Simulator denemesi yeter** (ürün sahibinin kararı, 2026-12-31; yalnız Dilim 28).
+   AC28.4 ve AC28.5 birleştirmeden önce e2e'de ve iOS Simulator'da (Safari), sonra gerçek iPhone'da denenir;
+   Android şimdilik aranmaz. Simülatör gerçek telefonun yerini tutmaz: gerçek iPhone denemesi yapılana kadar açık iştir.
+   Dilim 39, 40 ve 41'in gerçek iPhone ve Android şartı değişmez.
 
 ## Reddedilen alternatifler
 
@@ -45,4 +49,5 @@ ADR-0001..0029 geçerlidir; yalnız ADR-0028 §5'teki %100'ün tanımı telefond
 ## Sonuçlar
 
 - Token adres çubuğunda ve tarayıcı geçmişinde görünmeye devam eder; kapanan yol log ve yönlendirme başlığıdır.
-- Android'de denenmedi: bu dilimin gerçek telefon denemesi yalnız iPhone'dadır.
+- Android'de denenmedi ve şimdilik aranmaz. Dilim, gerçek iPhone'da denenmeden birleştirilebilir; o deneme issue'suyla
+  açık kalır (§9).
