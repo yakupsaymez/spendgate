@@ -33,11 +33,14 @@ export function DoneNotice({ children }: { children: string }) {
 }
 
 /** A fixed note about a deadline Savak does not track; not live, read with the page. */
-export function DeadlineNotice({ children }: { children: string }) {
+export function DeadlineNotice({ lines }: { lines: readonly [string, string] }) {
   return (
     <div className="notice" role="note">
       <ClockGlyph />
-      <p>{children}</p>
+      <div>
+        <p>{lines[0]}</p>
+        <p>{lines[1]}</p>
+      </div>
     </div>
   );
 }

@@ -125,8 +125,11 @@ export const documents: typeof tr = {
           "This XML is unsigned. An e-Fatura that passed through GİB is signed with a financial seal or an e-signature; ask the supplier for the original.",
       },
     },
-    ticari:
-      "Approving or rejecting in Savak is not sent to GİB. A commercial invoice must be accepted or rejected separately, through the integrator or the GİB portal, within 8 days of its delivery to the buyer. Savak does not track this deadline.",
+    ticari: {
+      answer:
+        "Commercial invoice: Your decision in Savak does not reach GİB. Respond there separately within 8 days.",
+      untracked: "Savak does not track this deadline.",
+    },
     preview: {
       label: "e-Invoice fields",
       supplier: "Supplier",

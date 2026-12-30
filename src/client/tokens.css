@@ -224,4 +224,24 @@
   --sv-touch: 44px;
   --sv-status-h: 20px;
   --sv-form-w: 380px;
+  --sv-mark: 24px;
+  --sv-mark-small: 20px;
+  --sv-stamp-stroke: 3px;
+
+  /* the approver's page (§9.2) */
+  --fs-amount: 34px;
+  --sv-ap-act-w: 420px;
+  --sv-ap-act-w-tablet: 340px;
+  --sv-ap-decision-w: 310px;
+  --sv-ap-row-h: 32px;
+  --sv-ap-row-h-tablet: 40px;
+  --sv-ap-label-w: 150px;
+  --sv-ap-text-w: 900px;
+  --sv-ap-stamps-w: 640px;
+  --sv-ap-act-w-open: 330px;
+  --sv-ap-pane-w-min: 420px;
+  --sv-ap-pane-w-max: 560px;
+  --sv-ap-pane-label-w: 130px;
+  --sv-ap-frame-h: 560px;
+  --sv-ap-paper-w: 640px;
 }

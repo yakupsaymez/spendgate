@@ -17,10 +17,10 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { type DeskRow, deskRowSchema } from "../src/contracts/desk";
 import { createDb, databaseUrl } from "../src/db/client";
-import { demoPdf } from "../src/db/demo-files";
+import { demoPdf, invoicePng, type PrintedInvoice } from "../src/db/demo-files";
 import { livecheckSamples } from "../src/db/livecheck-samples";
 import { runMigrations } from "../src/db/migrate";
-import { outboxMessages, users } from "../src/db/schema";
+import { documents, outboxMessages, users } from "../src/db/schema";
 import { seedFirstFinance } from "../src/db/seed-production";
 import { createDepartment } from "../src/server/admin-departments-store";
 import { createUser } from "../src/server/admin-users-store";
@@ -110,10 +110,27 @@ describe("the sample documents of the live check (AC26.7)", () => {
     expect(waiting.map((r) => r.resendTargets.length).sort()).toEqual([1, 2]);
     expect(waiting.some((r) => r.manuallyCorrected)).toBe(true);
 
+    // One of the waiting ones is a picture, so the approver's zoom has a file to work on; what it
+    // prints is what the document holds.
+    const pictures = rows.filter((r) => r.fileName.endsWith(".png"));
+    expect(pictures.map((r) => [r.fileName, r.status])).toEqual([
+      ["sample-07-waiting.png", "RESERVED"],
+    ]);
+    const { invoiceNo, invoiceDate, netMinor, vatMinor, grossMinor } = documents;
+    const [printed] = await db
+      .select({ invoiceNo, invoiceDate, netMinor, vatMinor, grossMinor })
+      .from(documents)
+      .where(eq(documents.id, pictures[0]?.id as string));
     for (const r of rows) {
       const file = await get(`/documents/${r.id}/file`);
       expect(file.status, r.fileName).toBe(200);
-      expect(new Uint8Array(await file.arrayBuffer()), r.fileName).toEqual(demoPdf(r.fileName));
+      const picture = r.fileName.endsWith(".png");
+      expect(file.headers.get("content-type"), r.fileName).toBe(
+        picture ? "image/png" : "application/pdf",
+      );
+      expect(new Uint8Array(await file.arrayBuffer()), r.fileName).toEqual(
+        picture ? invoicePng(printed as PrintedInvoice) : demoPdf(r.fileName),
+      );
     }
     // The approver's page opens the same file with the link alone.
     const [mail] = await db

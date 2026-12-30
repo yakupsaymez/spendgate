@@ -27,19 +27,6 @@ export function TestRootMark({ signature }: { signature: SignatureView | null })
   return <span className="sg-test">{t.documents.einvoice.signature.testRoot}</span>;
 }
 
-/** The approver's mark next to "Kapıdan geçti": KamuSM, or the TEST KÖKÜ box. */
-export function SignatureMark({ signature }: { signature: SignatureView | null }) {
-  const { t } = useI18n();
-  if (signature?.status !== "VALID") return null;
-  if (signature.trust === "TEST") return <TestRootMark signature={signature} />;
-  return (
-    <span className="st">
-      <CheckGlyph />
-      {t.documents.einvoice.signature.validMark}
-    </span>
-  );
-}
-
 /** Desk gate section: one note for the signature, then the raw detail codes (`XmlCauses` form). */
 export function SignatureNote({ signature }: { signature: SignatureView | null }) {
   const { t } = useI18n();

@@ -143,7 +143,7 @@ Burada kanıtlanan parça: L221 (Onaycı).
 Şema etkisi: yok.
 Bağımlılık: 25, 26.
 `docs/PRODUCT.md` değişir: EF8 (AC16.4'ün yeni metni), X16 (uyarı konusu).
-Kapsam dışı: 767 px ve altı (AC27.14 dışında); yeni sekmedeki hata sayfası (28).
+Kapsam dışı: 767 px ve altının levhası (ADR-0028 §2); yeni sekmedeki hata sayfası (28).
 
 Girdi ön koşulu:
 - **G27.1** Ürün sahibi, uyarı e-postasının konusuna bağlı bir posta kuralı olup olmadığını söylemiştir.
@@ -155,7 +155,7 @@ Keşif ön koşulu:
 - **K27.3** Görsel yakınlaştırmanın satır içi stil olmadan nasıl yapılacağı (ADR-0022 §8).
 - **K27.4** ■ DUR ve SOR: İngilizcede bu yılın kısa tarih biçimi nedir (L9)? Kaynak yalnız yıllı örnek verir (`2026-12-13 09:40`). Cevap `docs/DESIGN.md` §11.1'e işlenir.
 
-- **AC27.1** (L9) Given bu yıla ve başka yıla ait tarihler, When gösterilir, Then bu yılınki kısa ("17.12 11:02"), başka yılınki yılıyla yazar; kural tek yardımcıdadır ve yıl sınırı birim testlidir.
+- **AC27.1** (L9, K27.4) Given bu yıla ve başka yıla ait anlar ile fatura tarihi, When Savak'a geçmiş bir ekranda gösterilir, Then Türkçede bu yılın anı kısa ("17.12 11:02"), başka yılınki yılıyla yazar; İngilizcede an her zaman yılıyladır ("2026-12-17 11:02"). Fatura tarihi iki dilde de yılıyladır ("14.12.2026", "2026-12-14"). Kural tek yardımcıdadır ve yıl sınırı birim testlidir. Geçmemiş ekranların tarihi değişmez.
 - **AC27.2** (L10, L21) Given dosyalı, dosyası hiç saklanmamış ve saklama süresi dolmuş belgeler, When bölme açılır, Then dosya bilgisi "PDF · 240 KB" biçimindedir (sayfa sayısı ve miktar birimi yoktur); ötekilerde tek cümle yazar: "Bu belgenin dosyası saklanmadı." ya da "Saklama süresi dolduğu için dosya kaldırıldı."
 - **AC27.3** (L18) Given `TICARIFATURA` senaryolu belge, When karar sayfası, makbuzlar ve e-Fatura görüntüleyicisi açılır, Then AC16.4'ün 27'den itibaren geçerli iki satırlık metni TR ve EN birebir, kapanmadan görünür. Eski Masa'daki uyarı da aynı metne geçer.
   - AC16.4'ün yerine geçen metin (eski hâli `docs/archive/ROADMAP-v3.md`'dedir; alttaki maddede "yukarıdaki metin" odur):
@@ -165,7 +165,7 @@ Keşif ön koşulu:
 - **AC27.6** (L44) Given arşivli departman ve tevkifatlı fatura, When karar sayfası açılır, Then departmanın yanında "(arşivli)", tutarlarda "Ödenecek" görünür.
 - **AC27.7** (L69) Given karar isteği yanıtsız koptu, When sayfa bunu fark eder, Then "Sunucudan yanıt gelmedi; karar kaydedilmiş olabilir. Yeniden deneyin." yazar; teyit ve Vazgeç açık kalır.
 - **AC27.8** (L70) Given 429 yanıtı, When sayfa açılırken ya da karar gönderilirken gelir, Then "Kısa sürede çok fazla deneme yapıldı. Birkaç dakika bekleyip yeniden deneyin." yazar.
-- **AC27.9** (L71) Given açık karar sayfası, When onay süresi dolar, Then Onayla ve Reddet kapanır, "Faturayı göster" kalkar, açık fatura kapanır, altındakiler yerinden oynamaz ve "Onay süresi doldu; operatörden belgeyi yeniden onaya sunmasını isteyin." yazar.
+- **AC27.9** (L71) Given açık karar sayfası, When onay süresi dolar, Then Onayla ve Reddet kapanır, "Faturayı göster" kalkar, açık fatura kapanır ve "Onay süresi doldu; operatörden belgeyi yeniden onaya sunmasını isteyin." yazar. Fatura kapalıyken her genişlikte, 1200 px ve üstünde açıkken de öteki satırlar yerinden oynamaz; 768–1199 px'te açık fatura kapanınca altındakiler yukarı çıkar (ADR-0028 §3).
 - **AC27.10** (L150) Given yenilenmiş, karar verilmiş ya da süresi dolmuş link, When açılır, Then üçünde de aynı metin görünür. TR: "Link geçersiz" / "Link yenilenmiş, faturaya karar verilmiş ya da onay süresi dolmuş." / "Son gelen e-postadaki linki deneyin; o da açılmazsa operatöre sorun." EN: "Link no longer valid" / "The link was replaced, the invoice was decided, or its approval window ended." / "Try the link in the latest email; if that fails, ask the operator."
 - **AC27.11** (L152) Given `--livecheck up --tls --ops` yığını, When onay e-postası ve bir işletim uyarısı gider, Then e-postanın konusu ve göndereni ile uyarının konusu Savak yazar; `[livecheck]` etiketi yerindedir.
 - **AC27.12** (L161) Given yerinde teyit, When açılır, Then odak Vazgeç'tedir ve Esc vazgeçer; istek sürerken ana düğme, Vazgeç ve Esc kapalıdır.
@@ -184,6 +184,7 @@ Kapsam dışı: Masa ve Belge'nin telefon düzeni (39, 40).
 
 Girdi ön koşulu:
 - **G28.1** Denemede kullanılacak bir iPhone (Safari) ve bir Android (Chrome) bellidir.
+- **G28.2** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-28-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
 
 Keşif ön koşulu:
 - **K28.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
@@ -214,6 +215,7 @@ Not: L210 (arduvaz rengin karşıtlığı) ve L211 (karantina sözleri) bu dilim
 
 Girdi ön koşulu:
 - **G29.1** Bu aydan önce reddedilen ya da elden çıkarılan belgenin nerede bulunacağı sorusuna tasarımcının cevabı gelmiştir. Böyle bir belge Masa'da ve aramada yoktur; defterde yalnız onay ve ters kayıt vardır ve onu yalnız FINANCE açar. Cevap gelmeden plan yoktur.
+- **G29.2** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-29-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
 
 Keşif ön koşulu:
 - **K29.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
@@ -250,6 +252,9 @@ Burada kanıtlanan parça: L111 (Masa), L221 (Masa işleri), L223 (Masa).
 Bağımlılık: 29.
 Kapsam dışı: bütün alanları düzeltme (33).
 
+Girdi ön koşulu:
+- **G30.1** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-30-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
+
 Keşif ön koşulu:
 - **K30.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
 - **K30.2** Ayrılma sorusunun 33, 36 ve 37'nin de kullanacağı tek bir yerde nasıl kurulacağı.
@@ -277,6 +282,9 @@ Burada kanıtlanan parça: L221 (yükleme formu).
 Bağımlılık: 29.
 Kapsam dışı: telefonda yükleme (39); toplu yükleme.
 
+Girdi ön koşulu:
+- **G31.1** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-31-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
+
 Keşif ön koşulu:
 - **K31.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
 - **K31.2** Süren yüklemenin sayfadan bağımsız yaşaması ve "Çıkış yap"tan sonra yüklemenin ve oturumunun ne olduğu, kanıtıyla.
@@ -301,6 +309,9 @@ Burada kanıtlanan parça: L221 (Belge), L224 (Belge).
 Şema etkisi: yok.
 Bağımlılık: 30.
 Kapsam dışı: bütün alanları düzeltme (33).
+
+Girdi ön koşulu:
+- **G32.1** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-32-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
 
 Keşif ön koşulu:
 - **K32.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
@@ -330,6 +341,9 @@ Bağımlılık: 32.
 `docs/PRODUCT.md` değişir: Q1, Q2, Q6 (ADR-0024 §1; AC15.11, AC23D.2 ve AC23D.7'nin yeni metni).
 Kapsam dışı: kalem ekleme ve silme; kalem açıklamasını değiştirme.
 Not: Bütün alanlar tablosunda sütun enleri orantılıdır; 1200 ve üstünde değer, not ya da düğme değişince sütun kaymaz. Çok uzun tutarda sütun büyür, tutar kesilmez; bu bilinçlidir. 768'deki levhada kalan 3,5 px'lik kayma kodda taklit edilmez.
+
+Girdi ön koşulu:
+- **G33.1** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-33-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
 
 Keşif ön koşulu:
 - **K33.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
@@ -382,6 +396,9 @@ Burada kanıtlanan parça: L221 (Bütçe).
 Bağımlılık: 32, 34.
 Kapsam dışı: bütçe değiştirme, dönem kapatma ve ters kayıt (36); bunlar eski pencereleriyle çalışmayı sürdürür.
 
+Girdi ön koşulu:
+- **G35.1** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-35-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
+
 Keşif ön koşulu:
 - **K35.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
 - **K35.2** Masa ile Bütçe'nin aynı sayıyı tek kaynaktan aldığı, `dosya:satır` ile.
@@ -400,6 +417,9 @@ Burada kanıtlanan parça: L111 (Bütçe), L221 (Bütçe işleri).
 Şema etkisi: yok.
 Bağımlılık: 35.
 Kapsam dışı: kapalı dönemi yeniden açma (#29).
+
+Girdi ön koşulu:
+- **G36.1** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-36-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
 
 Keşif ön koşulu:
 - **K36.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
@@ -420,6 +440,9 @@ Burada kanıtlanan parça: L221 (Yönetim).
 Şema etkisi: yok.
 Bağımlılık: 25.
 `docs/PRODUCT.md` değişir: departman güncellemesi (ADR-0024 §3) ve yeni hata kodu.
+
+Girdi ön koşulu:
+- **G37.1** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-37-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
 
 Keşif ön koşulu:
 - **K37.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
@@ -444,6 +467,9 @@ Satırlar (23): L52, L53, L92, L93, L94, L95, L96, L97, L99, L100, L101, L102, L
 Şema etkisi: yok.
 Bağımlılık: 33, 36, 37.
 Kapsam dışı: üretime geçiş (38'de üretime geçilmez; üretim Savak'a 42B'nin v4.0.0 mührüyle geçer, ADR-0023 §7); telefonda arama ve hesap menüsü (41).
+
+Girdi ön koşulu:
+- **G38.1** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-38-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
 
 Keşif ön koşulu:
 - **K38.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
@@ -475,6 +501,7 @@ Kapsam dışı: arama ve hesap menüsü 41'dedir (L170, L171), levhada şeritte 
 
 Girdi ön koşulu:
 - **G39.1** Gerçek iPhone ve Android deneme için hazırdır.
+- **G39.2** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-39-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
 
 Keşif ön koşulu:
 - **K39.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
@@ -500,6 +527,7 @@ Kapsam dışı: arama ve hesap menüsü 41'dedir (L170, L171), levhada şeritte 
 
 Girdi ön koşulu:
 - **G40.1** Gerçek iPhone ve Android deneme için hazırdır.
+- **G40.2** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-40-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
 
 Keşif ön koşulu:
 - **K40.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
@@ -524,6 +552,7 @@ Kapsam dışı: telefonda bütçe değiştirme, dönem kapatma, ters kayıt, den
 
 Girdi ön koşulu:
 - **G41.1** Gerçek iPhone ve Android deneme için hazırdır.
+- **G41.2** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-41-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
 
 Keşif ön koşulu:
 - **K41.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.

@@ -53,7 +53,8 @@ export function EinvoiceHead({ head, children }: { head: Head; children?: ReactN
 function TicariNotice({ profile }: { profile: string | null }) {
   const { t } = useI18n();
   if (profile !== "TICARIFATURA") return null;
-  return <DeadlineNotice>{t.documents.einvoice.ticari}</DeadlineNotice>;
+  const { answer, untracked } = t.documents.einvoice.ticari;
+  return <DeadlineNotice lines={[answer, untracked]} />;
 }
 
 /** The e-Fatura's parsed fields as text, in place of a rendering (ADR-0010 §13). */

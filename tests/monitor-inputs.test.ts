@@ -81,7 +81,7 @@ describe("monitor inputs read one by one (review 1) and a single probe (review 9
       expect(report).toMatchObject({ failed: true, active: ["worker_failing"], beat: false });
       clock = new Date(clock.getTime() + 5 * MIN);
     }
-    expect(subjects()).toEqual(["Subject: SpendGate alert: worker_failing"]);
+    expect(subjects()).toEqual(["Subject: Savak alert: worker_failing"]);
     expect(beats.count()).toBe(0);
     expect(health()).toMatchObject({ beat: false });
     const failed = logs.filter((l) => l.msg === "monitor tour failed");
@@ -93,7 +93,7 @@ describe("monitor inputs read one by one (review 1) and a single probe (review 9
     let dead: () => Promise<number> = async () => 2;
     const m = monitor({ deadLetters: () => dead() });
     await m.tour();
-    expect(subjects()).toEqual(["Subject: SpendGate alert: dead_letters"]);
+    expect(subjects()).toEqual(["Subject: Savak alert: dead_letters"]);
     dead = () => Promise.reject(new Error("db down"));
     expect(await m.tour()).toMatchObject({ failed: true, active: [] });
     dead = async () => 2;
@@ -105,7 +105,7 @@ describe("monitor inputs read one by one (review 1) and a single probe (review 9
     writeFileSync(join(opsDir(), "cert.json"), "{not json");
     const report = await monitor({ deadLetters: async () => 1 }).tour();
     expect(report).toMatchObject({ failed: true, active: ["dead_letters"], beat: false });
-    expect(subjects()).toEqual(["Subject: SpendGate alert: dead_letters"]);
+    expect(subjects()).toEqual(["Subject: Savak alert: dead_letters"]);
     expect(logs.find((l) => l.msg === "monitor tour failed")?.fields).toEqual({
       input: "cert",
       err: "SyntaxError",
@@ -114,10 +114,10 @@ describe("monitor inputs read one by one (review 1) and a single probe (review 9
 
   it("tags the subject of a live check's alert; production's subject has no tag (#124)", async () => {
     await monitor({ deadLetters: async () => 1, subjectTag: "livecheck" }).tour();
-    expect(subjects()).toEqual(["Subject: SpendGate alert [livecheck]: dead_letters"]);
+    expect(subjects()).toEqual(["Subject: Savak alert [livecheck]: dead_letters"]);
     rmSync(monitorDir(), { recursive: true, force: true });
     await monitor({ deadLetters: async () => 1 }).tour();
-    expect(subjects().at(-1)).toBe("Subject: SpendGate alert: dead_letters");
+    expect(subjects().at(-1)).toBe("Subject: Savak alert: dead_letters");
   });
 
   it("never runs two probes at once: a slow verify is not joined by the 30 s timer", async () => {

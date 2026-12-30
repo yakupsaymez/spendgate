@@ -84,9 +84,11 @@ test("VALID to the test root: TEST KÖKÜ on the desk and the approver screen; n
   const approver = await ctx.newPage();
   await approver.goto(link);
   const approval = approver.getByRole("region", { name: tr.approval.title });
-  await expect(approval.locator(".ap-marks").getByText("TEST KÖKÜ", { exact: true })).toBeVisible();
+  // BHY 13: the box, not the KamuSM sentence.
+  await expect(approval.getByText("TEST KÖKÜ", { exact: true })).toBeVisible();
+  await expect(approval).not.toContainText("İmza geçerli");
   await expect(term(approval, "İmzalayan")).toHaveText("SpendGate Test Tedarikçi A.Ş.");
-  await expect(term(approval, "İmzalayan no")).toHaveText("9000000001");
+  await expect(term(approval, "İmzalayan VKN")).toHaveText("9000000001");
   await expect(approval).toContainText(`İmzalayan tedarikçi olmayabilir. ${NO_REVOCATION}`);
   await expect(approval).not.toContainText("2FBF13756EB36099");
   await expect(dt(approval, "Sertifika no")).toHaveCount(0);
@@ -123,7 +125,7 @@ test("an 11-digit signer id is masked on the desk and the approver screen (owner
   const approver = await ctx.newPage();
   await approver.goto(link);
   const approval = approver.getByRole("region", { name: tr.approval.title });
-  await expect(term(approval, "İmzalayan no")).toHaveText("100******46");
+  await expect(term(approval, "İmzalayan TCKN")).toHaveText("100******46");
   await expect(approval).not.toContainText("10000000146");
   await ctx.close();
 });

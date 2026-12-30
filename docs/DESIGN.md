@@ -34,6 +34,8 @@ Bir ekran kendi dilimi birleşince bu dosyaya uyar. O ana kadar o ekranda arşiv
 | Telefon: Belge ve fatura | 40 | §10.5, §10.6 |
 | Telefon: Bütçe, arama, hesap menüsü | 41 | §10.7, §10.8 |
 
+"Onaycı, telefon" satırına not: onaycının yeni sayfası 767 px ve altında da 27'de açılır; sade tek sütundur, kararlar çalışır, yatay kaymaz. Telefon levhasına (§10.2) 28'de uyar (ADR-0028 §2).
+
 Yeni üst şerit yalnız Savak'a geçmiş sayfalarda görünür. Geçmemiş sayfa eski üst çubuğunu korur; ürün adı onda da 25'te değişir (ADR-0023 §2).
 
 ---
@@ -66,7 +68,7 @@ Yeni üst şerit yalnız Savak'a geçmiş sayfalarda görünür. Geçmemiş sayf
 - Yazı dosyaları depodadır; CDN'e istek gitmez. Türkçe harfler, `₺ − ≤ ≠` ve tablo rakamları alt küme dosyasında ölçülür (`tests/client-fonts.test.ts`).
 - **Oklar (`←`, `→`) yazı değil çizimdir:** gövde ve kod yazı tipinin kaynağında yoktur. SVG çizilir, sistem yazı tipine düşülmez (ADR-0025 §1).
 
-**Ölçek:** 12 · 12,5 · 13 · 13,5 · 14 · 14,5 · 15 · 16 · 17 · 19 · 22 px. Levhayla farkı: 15,5 px 15'e, 20 px 19'a, 21 ve 26 px 22'ye yazılır. 14,5 px'in token'ı `--fs-note`'tur. Levhada geçen başka bir boy ölçeğe eklenmez, en yakınına yazılır.
+**Ölçek:** 12 · 12,5 · 13 · 13,5 · 14 · 14,5 · 15 · 16 · 17 · 19 · 22 px. Levhayla farkı: 15,5 px 15'e, 20 px 19'a, 21 ve 26 px 22'ye yazılır. 14,5 px'in token'ı `--fs-note`'tur. Levhada geçen başka bir boy ölçeğe eklenmez, en yakınına yazılır; 24 px de 22'ye. Tek istisna onaycının büyük tutarıdır: **34 px**, `--fs-amount`; başka yerde kullanılmaz (ADR-0028 §1).
 
 ---
 
@@ -160,7 +162,7 @@ Kendi zemininde: geçen 6,37, duran 5,12, elle düzeltilen 5,05; mürekkep üst�
 
 - **Küçük düğme** yalnız şunlardır: "Hesaplananı yaz", yükleme formundaki "Dosya seç" ve "Değiştir", başlıktaki "Kapat". Öteki bütün düğmeler normaldir; Bütçe'deki "Değiştir…" ve paletteki "Yeniden dene" de.
 - **"Yeniden dene"** her yerde koyudur; telefonda yazısı 16 px'tir.
-- **İstisna:** Giriş'in ve onaycının karar düğmeleri 768 px ve üstünde **44 px**, telefonda **52 px**'tir. Onaycının teyit adımındaki "Vazgeç" de telefonda 52 px'tir. Tuvaldeki kural 8 bu istisna için "1200 ve üstünde 44 px" der; Ek Not 5 esastır.
+- **İstisna:** Giriş'in ve onaycının karar düğmeleri 768 px ve üstünde **44 px**, telefonda **52 px**'tir. Onaycının teyit adımındaki "Vazgeç" de 768 px ve üstünde 44 px, telefonda 52 px'tir (ADR-0028 §7). Tuvaldeki kural 8 bu istisna için "1200 ve üstünde 44 px" der; Ek Not 5 esastır.
 - 34 ve 26 eylem düğmeleri içindir. Şerit, menü satırı, sekme gibi seçiciler ve açılır başlıklar 1200 px ve üstünde levhadaki ölçüsünde kalır.
 - Boylar ortak bileşende tek yerden gelir (Dilim 25).
 
@@ -234,7 +236,7 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 ### 8.4 Teyit
 - Teyit yerindedir: soru ve sonuç üstte, düğmeler altta tek satırda. İlk odak Vazgeç'tedir, Esc vazgeçer; iş sürerken Esc kapalıdır.
 - Pencere yalnız şuralardadır: telefonda onaycının kararı (alttan açılır); Bütçe ve Yönetim'de ayrılma sorusu, palette kaydedilmemiş değer sorusu (ortada).
-- Teyit, soru ve sonuç geldiğinde hiçbir şey yer değiştirmez; en uzun cümlenin yeri baştan ayrılır.
+- Teyit açılınca altındaki satırlar aşağı inebilir. Teyit açıkken sonuç ya da hata cümlesi gelince düğmeler yer değiştirmez; yer yalnız o cümle için baştan ayrılır (ADR-0028 §6).
 
 ### 8.5 Grup listesi
 - Masaüstünde grupta 5 satır görünür; gerisi kutunun içinde satır satır kayar. Altında "9 belgenin 5'i görünüyor; kaydırın." yazar. En acil satır üsttedir.
@@ -274,16 +276,29 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 
 ### 9.2 Onaycı (Dilim 27)
 - Onaycı bütçe grafiği ve "Kalan" görmez; "Bütçeye sığıyor." okur. Klavye kısayolu ve palet yoktur.
-- Teyit karar alanında yerindedir. Onayda "İlk karar kesindir.", rette "Geri alınamaz." yazar.
+- Teyit karar alanında yerindedir. Onayda "İlk karar kesindir.", rette "Geri alınamaz." ve "Reddederseniz tutar bütçeye geri döner." yazar.
+- Teyit açılınca altındaki satırlar aşağı inebilir. Hata cümlesi gelince düğmeler oynamaz: en uzun cümlenin yeri baştan ayrılır (§8.4). Levhada yer ayrılmamıştır (ADR-0028 §6).
+- Karar düğmelerinin altındaki satırın yeri baştan iki satırdır: süre dolunca rolün yerine geçen cümle iki satırdır ve gövdeyi oynatmaz. Levhada yer ayrılmamıştır (ADR-0028 §12).
 - Yanıt gelmezse: "Sunucudan yanıt gelmedi; karar kaydedilmiş olabilir. Yeniden deneyin."; teyit ve Vazgeç açık kalır.
 - Çok istekte: "Kısa sürede çok fazla deneme yapıldı. Birkaç dakika bekleyip yeniden deneyin."
-- Süre sayfa açıkken dolarsa Onayla ve Reddet kapanır: "Onay süresi doldu; operatörden belgeyi yeniden onaya sunmasını isteyin." "Faturayı göster" kalkar, açık fatura kapanır, altındakiler oynamaz.
+- Süre sayfa açıkken dolarsa Onayla ve Reddet kapanır: "Onay süresi doldu; operatörden belgeyi yeniden onaya sunmasını isteyin." "Faturayı göster" kalkar, açık fatura kapanır. Fatura kapalıyken her genişlikte, 1200 ve üstünde açıkken de öteki satırlar oynamaz; 768–1199'da açık fatura kapanınca altındakiler yukarı çıkar (ADR-0028 §3). 1200 ve üstünde kapanan faturanın sütunu ve solundaki çizgi boş kalır; "Kapat"a basılınca sütun kalkar.
+- Karar isteğine yanıt gelmediyse süre dolsa da teyit ve cümlesi açık kalır, düğmesi yeniden dener. Vazgeç'e basılınca ya da başka bir hata gelince süre kuralı işler. Süre dolunca kalkan ya da kapanan şey (teyit, Onayla, Reddet, "Faturayı göster", açık fatura ve içindeki düğmeler) odağı taşıyorsa odak süre cümlesine gider, sayfa kaymaz; odak başka yerdeyse yerinde kalır (ADR-0028 §14).
 - Makbuzda, geçersiz link sayfasında ve süre dolduktan sonra fatura bağı yoktur: eski link faturayı da açmaz.
 - Makbuzların adım şeridinde de "Yüklendi" yoktur (§9.6).
 - "(İstanbul)" bir kez yazar: kararda "Son karar 17.12 21:53 (İstanbul)", makbuzda karar damgasında.
-- 768–1199'da fatura kararın altında tam genişlikte, 1200 ve üstünde yandadır. PDF 1200 ve üstünde açık, altında kapalı gelir; e-Fatura hep kapalı gelir.
-- Onaycı adı yoktur; e-posta, damgada rol yazar.
-- Geçersiz link metni: §11.3.
+- 768–1199'da fatura kararın altında tam genişlikte, 1200 ve üstünde yandadır. PDF ve görsel 1200 ve üstünde açık, altında kapalı gelir; e-Fatura hep kapalı gelir (ADR-0028 §5).
+- Görselde −, +, "Sığdır", Ctrl ya da Cmd ile tekerlek ve sürükleme vardır. Yakınlaştırma yedi sabit basamaktır: %100, 125, 150, 200, 250, 300, 400. Levhada her basamak 1,25 katıdır (ADR-0028 §5).
+- Görselin düğmeleri başlığın altında kendi satırındadır: −, yüzde ("%150", İngilizcede "150%"), +, "Sığdır". Boyları 34 / 40 / 44 px'tir (§6.3, araç), − ve + karedir. Satır görsel yüklenirken de durur; dosya alınamazsa kalkar. %100'de − ile "Sığdır", %400'de + soluktur ama odağı tutar (`aria-disabled`).
+- %100, pencerenin iç eni ile 640 px'in küçüğüdür. 1200 ve üstünde pencere 210 / 297 oranındadır: kısa ya da yatay görsel üstte durur, altı `--sv-surface-2`'dir; uzun görsel içinde kayar. 768–1199'da ve telefonda pencere 560 px'tir.
+- Farenin bir çentiği bir basamaktır; izleme yüzeyinin küçük olayları birikir. İmlecin altındaki yer, düğmelerde pencerenin ortası, pencere kaydıkça yerinde kalır. Sürükleme yalnız %100'ün üstünde ve farenin sol tuşuyladır.
+- Onaycı adı yoktur; e-posta, damgada rol yazar. Karar sayfasında, düğmelerin altında "Rolünüz: asıl onaycı." ya da "Rolünüz: yedek onaycı." durur; makbuzda bu cümle yoktur, rolü damga söyler (ADR-0028 §12). İngilizcesi "primary approver" ve "backup approver".
+- Kaynak satırı "e-Fatura · ticari · satış" biçimindedir (temel ya da ticari; satış ya da tevkifat). İngilizcesi "e-Invoice · commercial · sale" (basic, commercial; sale, withholding). KDV'li tutarın adı "KDV dahil toplam"dır (ADR-0028 §4).
+- Satır iskontosu olan kalemin alt satırında "iskonto 100,00" yazar, yoksa hiçbir şey çizilmez (ADR-0028 §13). Tevkifatlı kalemde "tevkifat 9/10" yazar. Kimliğin adı "VKN" ya da "TCKN", imzalayanınki "İmzalayan VKN" ya da "İmzalayan TCKN"dir (§11.2).
+- Düzeltme geçmişinin başlığı sayıyı yazar: "Elle düzeltildi: 3 alan". e-Fatura'da yalnız departman değişebilir: "Departman değiştirildi".
+- Tedarikçinin adı okunamadıysa başlıkta fatura no durur, aşağıda yinelenmez.
+- Makbuzda iki damga (SUNULDU; ONAYLANDI ya da REDDEDİLDİ) ve üç adımlı şerit vardır. Onayda tutar "… deftere işlendi.", rette "… bütçeye geri döndü." cümlesindedir.
+- Ticari fatura uyarısı kararda, makbuzlarda ve e-Fatura bölmesinde görünür (§11.3).
+- Geçersiz link ile bulunamayan link iki ayrı sayfadır; metinleri: §11.3.
 
 ### 9.3 Masa: liste (Dilim 29)
 - Üç bölüm vardır: Sizde, Başkasında, Kapandı. 768–1199'da alt alta, 1200'de iki sütun. Belge sayacı yalnız Sizde'yi sayar.
@@ -432,10 +447,13 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 | Tutar | `497.431,90 ₺` | `₺497,431.90` |
 | Dövizli tutar | `1.250,00 USD` | `1,250.00 USD` |
 | Yüzde | `%81` | `81%` |
-| Tarih | `17.12 11:02` | `2026-12-13 09:40` |
+| An, bu yıl | `17.12 11:02` | `2026-12-17 11:02` |
+| An, başka yıl | `17.12.2025 11:02` | `2025-12-17 11:02` |
+| Fatura tarihi | `14.12.2026` | `2026-12-14` |
 
 - Dövizli belgenin tutarı kendi para birimiyle yazılır; ₺ hiç çıkmaz.
-- Bu yılın tarihi kısa, başka yılınki yılıyla yazılır. İngilizcede bu yılın kısa biçimi kaynakta yok. Saat Europe/Istanbul'dur.
+- An (tarih ve saat) Türkçede bu yılınsa kısa, başka yılınsa yılıyla yazılır; İngilizcede yıl her zaman yazılır. Fatura tarihi iki dilde de yılıyladır, düzeltme geçmişindeki eski ve yeni tarih de (ürün sahibi, 2026-12-26; ADR-0028 §8).
+- Saat ve "bu yıl" Europe/Istanbul'a göredir. Kural tek yardımcıdadır: `formatMoment` (`src/client/format/time.ts`). Savak'a geçmemiş ekran yılı yazmayı sürdürür.
 - Kısa tutarda kalan aşağı, eksik yukarı yuvarlanır. Kısa yüzde aşağı yuvarlanır; sıfırdan büyük ama birin altındaysa "<%1".
 - İngilizcede sayı 1 ise söz tekildir: "1 document", "1 of 5 checks holds".
 - Defter CSV'si her dilde Türkçedir (ADR-0024 §2).
@@ -457,6 +475,10 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 **Link geçersiz** (geçersiz link sayfası, yeni sekme ve görsel görüntüleyici; telefonda ve masaüstünde). Sunucu nedeni ayırmaz.
 - TR: "Link geçersiz" / "Link yenilenmiş, faturaya karar verilmiş ya da onay süresi dolmuş." / "Son gelen e-postadaki linki deneyin; o da açılmazsa operatöre sorun."
 - EN: "Link no longer valid" / "The link was replaced, the invoice was decided, or its approval window ended." / "Try the link in the latest email; if that fails, ask the operator."
+
+**Link bulunamadı** (adresteki link eksik ya da bozuk; ayrı sayfadır, ADR-0028 §7).
+- TR: "Link bulunamadı" / "Link eksik ya da bozuk." / "E-postadaki linki eksiksiz açın."
+- EN: "Link not found" / "The link is incomplete or broken." / "Open the link exactly as it arrived in the email."
 
 **Düzeltme doğru ama belge sunulamıyor.** Ay adı örnektir; belgenin ayı yazılır.
 - TR "Kaydedilir ama sunulamaz: Aralık bütçesi girilmedi." / EN "It can be saved but not submitted: no budget entered for December."

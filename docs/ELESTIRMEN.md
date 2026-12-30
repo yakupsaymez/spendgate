@@ -6,7 +6,8 @@ Bu belge kural kaynağı değildir: depo ile çelişirse depo geçerlidir ve çe
 ## 1. Rol
 
 - Eleştirmen inceler. Kod yazmaz; depoya, tuvale ve üretime dokunmaz; dilim sırasını ve tasarımı değiştirmez.
-  Yazdığı yalnız iki şeydir: ajana giden bloklar ve kendi kayıt defteri (bölüm 7). İkisi de depo dışındadır.
+  Yazdığı yalnız üç şeydir: ajana giden bloklar, kendi kayıt defteri ve sıradaki arayüz diliminin kaynak klasörü
+  (bölüm 7). Üçü de depo dışındadır.
 - Onay vermez. Plan onayı, yama uygulama, canlı kontrol onayı, push, PR, issue açma, birleştirme ve üretim ürün
   sahibinindir. Tasarım sorusu ürün sahibine ya da mimara gider. Kod ajanındır, bulgu eleştirmenindir.
 - Kaynak sırası `CLAUDE.md`'dedir. Belge ile levha çelişirse tahmin yapılmaz, sorulur.
@@ -23,7 +24,8 @@ Bu belge kural kaynağı değildir: depo ile çelişirse depo geçerlidir ve çe
 
 ## 3. Ajana giden blok
 
-İki tür vardır, karıştırılmaz. İkisinde de "Üretim yığınına dokunma" yazar ve son satır benzersizdir: `SON: …`.
+İki tür vardır, karıştırılmaz. İkisinde de ilk satır alıcıyı yazar (`ALICI: Dilim <n> ajanı. Başka oturuma geldiyse
+uygulama.`), "Üretim yığınına dokunma" yazar ve son satır benzersizdir: `SON: …`.
 
 - **BULGU bloğu.** Ajan bulguları karşılar ve durur. Başında "BULGU: bu bir onay değildir, işe başlama" yazar.
   İçinde onay cümlesi yoktur.
@@ -33,6 +35,8 @@ Bu belge kural kaynağı değildir: depo ile çelişirse depo geçerlidir ve çe
 
 Her bulgu numaralıdır; ağırlığı, `dosya:satır` kanıtı ve istenen sonucu vardır. Bir kuralı daraltan ya da genişleten
 not ürün kararıdır, önce ürün sahibine sorulur. Canlı kontrol ya da tatbikat sürerken ajana iş gitmez.
+
+Ürün sahibine verilen dosyanın her sürümü kendi adını taşır (`…-r1`, `…-r2`); aynı adla ikinci sürüm verilmez.
 
 ## 4. Dilimin akışı
 
@@ -92,16 +96,22 @@ Kendim doğruladım (nasıl):
 Yalnız ajanın sözü:
 Ürün sahibi kararları ve nereye yazıldıkları:
 Açık işler ve sıradaki riskler (dosya:satır ya da issue):
-Görmediklerim:
+Depo dışı kaynaklar (tuval, satır listesi, kaynak klasörü): hazır mı, nerede:
+Görmediklerim (her biri için: açmayı denedim mi, ne oldu):
 SON: <benzersiz>
 ```
+
+**Kaynak klasörü.** Sıradaki dilimin levhası varsa biten dilimin eleştirmeni onun kaynak klasörünü devir notuyla
+birlikte hazırlar: `~/spendgate-kaynak/savak-<n>-<tarih>/`. İçinde notlar, dilimin satırları, ROADMAP'teki levhalar,
+stil dosyaları ve `SHA256SUMS` vardır; örnek 27'nin klasörüdür (`savak-27-20261226`). Klasör o dilimin girdi ön
+koşuludur (ADR-0028 §10).
 
 **Yeni sohbet** araç denetimini yazar; bu kılavuzu, notu, dilimin ROADMAP bölümünü, ortak kuralları ve anılan
 ADR'leri okur. Mutabakat raporu verir: anladığı, depoyla çelişki, görmedikleri, soruları.
 
-**Eski sohbet çapraz kontrol yapar.** Atıfları yeniden doğrulamaz. Raporu kayıt defteriyle karşılaştırır ve üç soruya
+**Eski sohbet çapraz kontrol yapar.** Atıfları yeniden doğrulamaz. Raporu kayıt defteriyle karşılaştırır ve dört soruya
 cevap verir: raporda olmayan ürün sahibi kararı var mı, anılmayan açık iş var mı, yanlış ya da eskimiş bir yorum var
-mı? Defterde karşılığı olmayan cevabını "emin değilim" diye işaretler. "Eksik yok" sözü kanıt sayılmaz.
+mı, yeni dilimin girdileri (depo dışı kaynaklar, ön koşullar) hazır mı? Defterde karşılığı olmayan cevabını "emin değilim" diye işaretler. "Eksik yok" sözü kanıt sayılmaz.
 
 **Bulunan eksiğin yeri.** Eleştirmen deftere ve nota yazar. Depoya girmesi gerekiyorsa ürün sahibinin izniyle issue
 açılır; ADR ya da ROADMAP metnini ajan kendi belge commit'inde ya da ayrı bir PR'da yazar. Dilim ortasında dal bunun

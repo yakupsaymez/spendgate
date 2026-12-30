@@ -53,7 +53,7 @@ services:
       SMTP_PORT: "1025"
       SMTP_USER: ""
       SMTP_PASS: ""
-      SMTP_FROM: ${SMTP_FROM:-SpendGate <no-reply@spendgate.local>}
+      SMTP_FROM: ${SMTP_FROM:-Savak <no-reply@spendgate.local>}
       # PRODUCT S16: Mailpit has no TLS and no credentials; plain text is allowed only so.
       SMTP_ALLOW_PLAINTEXT: "true"
       # ADR-0015 §5 (E3): the operations alert sender; the API refuses to start without

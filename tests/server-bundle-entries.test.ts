@@ -53,7 +53,10 @@ describe("vite.samples.config.ts (AC26.7)", () => {
   const SAMPLES = "src/db/livecheck-samples.ts";
 
   it("no module of the image's bundle reaches the sample step, and var/ stays out of the image", () => {
-    expect([...reachable(entries())]).not.toContain(SAMPLES);
+    const image = [...reachable(entries())];
+    expect(image).not.toContain(SAMPLES);
+    // Nor what draws its files.
+    expect(image).not.toContain("src/db/demo-files.ts");
     expect(readFileSync(".dockerignore", "utf8").split("\n")).toContain("var/");
   });
 

@@ -46,6 +46,12 @@ export const openDepartment = (name: string, approverEmail: string) =>
       .onConflictDoUpdate({ target: departments.name, set: { archivedAt: null } });
   });
 
+/** AC27.6: a department archived while one of its documents waits for approval. */
+export const archiveDepartment = (name: string) =>
+  withTestDb((db) =>
+    db.update(departments).set({ archivedAt: new Date() }).where(eq(departments.name, name)),
+  );
+
 export const openEnvelope = (departmentName: string, period: string, limitMinor: number) =>
   withTestDb(async (db) => {
     const [dept] = await db

@@ -89,7 +89,7 @@ async function mailedToken(invoiceNo, recipient) {
  * first tour mails `signature_test_root` to the smoke operator mailbox.
  */
 export async function signatureAlertMailed() {
-  const subject = "SpendGate alert: signature_test_root";
+  const subject = "Savak alert: signature_test_root";
   const started = Date.now();
   for (;;) {
     const list = await call(`${CHAIN.mailpit}/api/v1/messages`);

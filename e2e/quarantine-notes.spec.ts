@@ -141,7 +141,7 @@ test("AC23D.1: the approver reads Operations → Facilities", async ({ page, bro
   const link = await submitForApproval(page);
   const approver = await (await browser.newContext()).newPage();
   await approver.goto(link);
-  const rows = approver.getByRole("region", { name: tr.approval.history }).getByRole("row");
+  const rows = approver.getByRole("table", { name: "Düzeltme geçmişi" }).getByRole("row");
   const moved = rows.filter({ hasText: tr.labels.fields.departmentId });
   await expect(moved.getByRole("cell").nth(1)).toHaveText("Operations");
   await expect(moved.getByRole("cell").nth(2)).toHaveText("Facilities");

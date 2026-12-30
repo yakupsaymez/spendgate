@@ -15,7 +15,7 @@ export type DeliveryReport = { sent: number; failed: number; closed: number };
 
 type Lease = { id: string; recipient: string; body: string; attemptCount: number };
 
-const SUBJECT = "SpendGate: onay bekleyen fatura";
+const SUBJECT = "Savak: onay bekleyen fatura";
 const BATCH = 20;
 
 /**

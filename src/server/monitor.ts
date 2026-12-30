@@ -44,7 +44,7 @@ export type MonitorDeps = {
   probeEveryMs: number;
   workerFailedTours: () => number;
   deadLetters: () => Promise<number>;
-  /** #124: `[tag]` after "SpendGate alert" in the subject; production has none. */
+  /** #124: `[tag]` after "Savak alert" in the subject; production has none. */
   subjectTag?: string;
   /** ADR-0016 §9: SIGNATURE_TEST_ROOT_FILE is set; alerts unless `subjectTag` is. */
   signatureTestRoot?: boolean;
@@ -85,7 +85,7 @@ export function createMonitor(deps: MonitorDeps) {
       await transport.sendMail({
         from: channel.smtp.from,
         to: channel.to,
-        subject: `SpendGate alert${tag}: ${c.id}`,
+        subject: `Savak alert${tag}: ${c.id}`,
         text: alertText(c, now),
       });
       smtpOk(now); // B7: a sent alert counts as a successful probe.

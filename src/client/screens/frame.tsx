@@ -85,23 +85,3 @@ export function Frame({
     </>
   );
 }
-
-/** Signed-out pages and the APPROVER: brand and language only. */
-export function PlainFrame({ children }: { children: ReactNode }) {
-  const { t } = useI18n();
-  return (
-    <>
-      <a className="skip" href="#main">
-        {t.common.skipToContent}
-      </a>
-      <header id="top">
-        <Brand />
-        <span className="top-gap" />
-        <LangSwitch />
-      </header>
-      <main id="main" tabIndex={-1} className="plain">
-        {children}
-      </main>
-    </>
-  );
-}

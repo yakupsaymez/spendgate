@@ -148,7 +148,7 @@ test("AC9.5: the approver sees the invoice beside the decision; after it the fil
   const approval = approver.getByRole("region", { name: tr.approval.title });
   const href = `/documents/${id}/file?approval=${token}`;
   await expect(approval.locator(`object[data="${href}"]`)).toBeAttached();
-  expect(await layout(approver, ".approval .fp-view", ".approval .fp-content")).toBe("side");
+  expect(await layout(approver, ".sv-ap-top", ".sv-ap-pane")).toBe("side");
   expect((await approver.request.get(href)).status()).toBe(200);
 
   await decide(approver, "approve");

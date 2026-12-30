@@ -49,7 +49,23 @@ async function expectParsedPreview(scope: Locator, fields: { invoiceNo: string; 
   }
 }
 
-const ticari = (scope: Locator | Page, text = e.ticari) => scope.getByText(text, { exact: true });
+/** AC27.3: the commercial invoice warning, word for word; two lines, in one fixed note. */
+const TICARI = {
+  tr: [
+    "Ticari fatura: Savak'taki karar GİB'e gitmez. Yanıtı 8 gün içinde ayrıca verin.",
+    "Savak bu süreyi izlemez.",
+  ],
+  en: [
+    "Commercial invoice: Your decision in Savak does not reach GİB. Respond there separately within 8 days.",
+    "Savak does not track this deadline.",
+  ],
+};
+const ticari = (scope: Locator | Page, lang: "tr" | "en" = "tr") =>
+  scope.getByRole("note").filter({ hasText: TICARI[lang][0] });
+async function expectTicari(scope: Locator, lang: "tr" | "en" = "tr") {
+  await expect(ticari(scope, lang)).toBeVisible();
+  await expect(ticari(scope, lang).locator("p")).toHaveText(TICARI[lang]);
+}
 
 test("XML → EXTRACTED with the e-Fatura badge, no rendering, raw file as an attachment; same on the approver screen", async ({
   page,
@@ -78,11 +94,25 @@ test("XML → EXTRACTED with the e-Fatura badge, no rendering, raw file as an at
   const approver = await ctx.newPage();
   await approver.goto(link);
   const approval = approver.getByRole("region", { name: tr.approval.title });
-  await expectParsedPreview(approval, temel);
+  // An e-Fatura's pane is closed until it is asked for (ADR-0028 §5).
+  const invoice = approval.locator(".sv-ap-pane");
+  await expect(invoice).toHaveCount(0);
+  await approval.getByRole("button", { name: "Faturayı göster" }).click();
+  await expect(invoice.locator("dl > div")).toHaveText([
+    /^Tedarikçi.+ · \d{10}$/,
+    `Fatura no${temel.invoiceNo}`,
+    /^Fatura tarihi\d\d\.\d\d\.\d{4}$/,
+    `ETTN${temel.ettn}`,
+    /^Net \(bütçe esası\)[\d.]+,\d\d$/,
+    /^KDV[\d.]+,\d\d$/,
+    /^KDV dahil toplam[\d.]+,\d\d$/,
+  ]);
+  const download = approver.waitForEvent("download");
+  await invoice.getByRole("link", { name: "Ham XML'i indir" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.xml$/);
   await expect(approver.locator("iframe, object, img")).toHaveCount(0);
   // AC16.5: the approver sees the source and the invoice type; no warning for TEMELFATURA.
-  await expect(approval.getByText(e.badge, { exact: true })).toBeVisible();
-  await expect(approval).toContainText(e.scenario("TEMELFATURA", "SATIS"));
+  await expect(approval).toContainText("e-Fatura · temel · satış");
   await expect(ticari(approval)).toHaveCount(0);
   await ctx.close();
 });
@@ -96,22 +126,28 @@ test("AC16.4: a TICARIFATURA shows the fixed warning on the desk and the approve
   await upload(page, file.name, "Operations", file);
   const pane = sheet(page);
   await expectStatus(pane, "EXTRACTED");
-  await expect(ticari(pane)).toBeVisible();
+  await expectTicari(pane);
   const link = await submitForApproval(page);
 
   await page.getByRole("button", { name: tr.common.lang.en }).click();
   const enPane = page.getByRole("region", { name: en.desk.paneLabel });
-  await expect(ticari(enPane, en.documents.einvoice.ticari)).toBeVisible();
+  await expectTicari(enPane, "en");
 
   const approver = await context.newPage(); // same context: opens in EN
   await approver.goto(link);
   const enApproval = approver.getByRole("region", { name: en.approval.title });
-  await expect(ticari(enApproval, en.documents.einvoice.ticari)).toBeVisible();
-  await expect(enApproval).toContainText(en.documents.einvoice.scenario("TICARIFATURA", "SATIS"));
+  // Beside the decision and in the invoice's pane: the same words twice (AC27.3).
+  const beside = (scope: Locator) => scope.locator(".sv-ap-top");
+  const inPane = (scope: Locator) => scope.locator(".sv-ap-pane");
+  await expectTicari(beside(enApproval), "en");
+  await expect(inPane(enApproval)).toHaveCount(0);
+  await enApproval.getByRole("button", { name: "Show invoice" }).click();
+  await expectTicari(inPane(enApproval), "en");
+  await expect(enApproval).toContainText("e-Invoice · commercial · sale");
   await approver.getByRole("button", { name: en.common.lang.tr }).click();
   const trApproval = approver.getByRole("region", { name: tr.approval.title });
-  await expect(ticari(trApproval)).toBeVisible();
-  await expect(trApproval.getByText(e.badge, { exact: true })).toBeVisible();
+  await expectTicari(beside(trApproval));
+  await expectTicari(inPane(trApproval));
 });
 
 test("AC16.4: the warning shows on a TICARIFATURA whose fields were not written (UNSUPPORTED_CONTENT)", async ({
@@ -130,7 +166,7 @@ test("AC16.4: the warning shows on a TICARIFATURA whose fields were not written 
   await upload(page, file.name, "Operations", file);
   const pane = sheet(page);
   await expectStatus(pane, "QUARANTINED", "UNSUPPORTED_CONTENT");
-  await expect(ticari(pane)).toBeVisible();
+  await expectTicari(pane);
   await expect(pane.getByText(e.noPreview)).toBeVisible();
 });
 

@@ -17,7 +17,7 @@ async function expectNoRawKeys(page: Page) {
   expect(KEYS.filter((k) => text.includes(k))).toEqual([]);
 }
 
-test("AC25.3, AC25.5: Giriş has the new strip; the Desk and the approver keep the old bar", async ({
+test("AC25.3, AC25.5: Giriş and the approver have the new strip; the Desk keeps the old bar", async ({
   page,
 }) => {
   await page.goto("/");
@@ -42,8 +42,9 @@ test("AC25.3, AC25.5: Giriş has the new strip; the Desk and the approver keep t
   await expect(page.locator(".sv-strip")).toHaveCount(0);
 
   await page.goto(`/approve/${"x".repeat(43)}`);
-  await expect(bar.locator(".brand")).toHaveText("Savak");
-  await expect(page.locator(".sv-strip")).toHaveCount(0);
+  await expect(bar).toHaveClass("sv-strip");
+  await expect(bar).toHaveText("SavakFatura onayıTürkçe·English");
+  await expect(bar.locator(".brand")).toHaveCount(0);
 });
 
 test("TR is the default; EN survives F5, applies to every screen and carries over to the approver", async ({
