@@ -24,6 +24,13 @@ export function fileSummary(file: NonNullable<StoredFileInfo>, lang: string): st
 }
 
 /**
+ * AC28.2: a tab of its own cannot read this page's language, so the link carries it for the page
+ * shown when the file does not come.
+ */
+export const tabHref = (href: string, lang: string) =>
+  `${href}${href.includes("?") ? "&" : "?"}lang=${lang}`;
+
+/**
  * Slice 9: the invoice itself next to what was read from it (DESIGN §6.12). Side by side once its
  * container is 880 px wide, preview above the content below that. A document from before file
  * storage gets a plain note and its usual layout; no request is made for it.
@@ -93,7 +100,7 @@ export function FileSplit({
             <img key={href} src={href} alt={v.imageAlt(fileName)} />
           )}
         </div>
-        <a className="fp-open" href={href} target="_blank" rel="noopener noreferrer">
+        <a className="fp-open" href={tabHref(href, lang)} target="_blank" rel="noopener noreferrer">
           {v.openNewTab} →
         </a>
       </section>

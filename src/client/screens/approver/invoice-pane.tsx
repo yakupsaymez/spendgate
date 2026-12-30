@@ -4,7 +4,7 @@ import type { ApprovalView } from "../../api";
 import { formatCalendarDate } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
 import { SvButton, SvMoney, SvStandingNote } from "../../ui/savak";
-import { fileSummary } from "../preview/file-preview";
+import { fileSummary, tabHref } from "../preview/file-preview";
 import { type LostFocus, useLostFocus } from "./decision";
 import { Zoomed } from "./zoomed-picture";
 
@@ -117,7 +117,8 @@ function NotLoaded({ onRetry }: { onRetry: () => void }) {
  * it has one and the file did not come.
  */
 function Pdf({ href, name, onRetry }: StoredProps) {
-  const v = useI18n().t.documents.preview;
+  const { t, lang } = useI18n();
+  const v = t.documents.preview;
   return (
     <div className="sv-ap-frame sv-ap-frame--pdf">
       <object data={href} type="application/pdf" aria-label={name}>
@@ -127,7 +128,12 @@ function Pdf({ href, name, onRetry }: StoredProps) {
           ) : (
             <>
               <p>{v.cannotRender}</p>
-              <a className="sv-link" href={href} target="_blank" rel="noopener noreferrer">
+              <a
+                className="sv-link"
+                href={tabHref(href, lang)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 {v.openNewTab}
               </a>
             </>

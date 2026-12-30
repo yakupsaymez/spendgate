@@ -190,7 +190,7 @@ test("AC27.4: a browser without a PDF viewer says so and offers a new tab", asyn
   await expect(pane(page).locator("object")).toHaveAttribute("data", HREF);
   await expect(pane(page).getByText("Tarayıcı bu PDF'i burada gösteremiyor.")).toBeVisible();
   const link = pane(page).getByRole("link", { name: "Yeni sekmede aç", exact: true });
-  await expect(link).toHaveAttribute("href", HREF);
+  await expect(link).toHaveAttribute("href", `${HREF}&lang=tr`);
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   await expect(pane(page).getByRole("button")).toHaveText(["Kapat"]);
