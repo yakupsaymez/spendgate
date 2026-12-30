@@ -68,7 +68,7 @@ Kurallar ADR-0022, ADR-0023, ADR-0024 ve `docs/DESIGN.md`'dedir. Bu bölüm 25�
 
 43 uzun süre takılırsa ürün sahibine sorulur: 45 öne alınabilir, o zaman v4.1 numarası 45'in olur. Aynı mühürde 43 ile 45 birlikte bulunmaz.
 
-**Bitti ölçütü (arayüz dilimleri).** İlgili satırların kanıtı; önce `npm run check`, ardından `npm run test:e2e`; sayfanın e2e'leri yeni ekrana göre yazılmış; ekranda ham çeviri anahtarı ve konsolda DOM iç içelik uyarısı yok; TR ve EN; canlı kontrol onayı; her levha için ekran görüntüsüyle yan yana karşılaştırma ve sapma listesi. Masaüstü sayfa dilimi 768 ve 1024 px'te dokunulan öğeleri ölçer (L221). Her sayfa dilimi kendi düğmelerini de ölçer (L234; satır 25'te kapanır, bu ölçüm sayıma girmez). Telefon dilimlerinin (28, 39, 40, 41) canlı kontrolünde gerçek iPhone ve Android denemesi yapılır. Ana JS parçasının boyutu PR'da önce ve sonra yazılır (L185).
+**Bitti ölçütü (arayüz dilimleri).** İlgili satırların kanıtı; önce `npm run check`, ardından `npm run test:e2e`; sayfanın e2e'leri yeni ekrana göre yazılmış; ekranda ham çeviri anahtarı ve konsolda DOM iç içelik uyarısı yok; TR ve EN; canlı kontrol onayı; her levha için ekran görüntüsüyle yan yana karşılaştırma ve sapma listesi. Masaüstü sayfa dilimi 768 ve 1024 px'te dokunulan öğeleri ölçer (L221). Her sayfa dilimi kendi düğmelerini de ölçer (L234; satır 25'te kapanır, bu ölçüm sayıma girmez). Telefon dilimlerinin (28, 39, 40, 41) canlı kontrolünde gerçek iPhone ve Android denemesi yapılır. Dilim 28'de birleştirme için iOS Simulator denemesi yeter; gerçek iPhone denemesi sonra yapılır, Android şimdilik aranmaz (karar 2026-12-31, ADR-0030 §9). Ana JS parçasının boyutu PR'da önce ve sonra yazılır (L185).
 
 **Kapsam dışı (hepsinde).** O dilimin sayfası olmayan her şey; telefon düzeni (28, 39, 40 ve 41 dışında); `screens.css` (42 dışında); üretim yığını.
 
@@ -183,7 +183,7 @@ Bağımlılık: 27.
 Kapsam dışı: Masa ve Belge'nin telefon düzeni (39, 40).
 
 Girdi ön koşulu:
-- **G28.1** Denemede kullanılacak bir iPhone (Safari) ve bir Android (Chrome) bellidir.
+- **G28.1** Denemede kullanılacak iOS Simulator (Safari) ve bir iPhone (Safari) bellidir. Android şimdilik aranmaz (karar 2026-12-31, ADR-0030 §9).
 - **G28.2** Tasarım kaynağı klasörü (`~/spendgate-kaynak/savak-28-<tarih>/`) hazırdır: notlar, dilimin satırları, bu bölümdeki levhalar ve stil dosyaları; `SHA256SUMS` tutar, tuval sürümü `docs/DESIGN.md`'dekiyle aynıdır.
 
 Keşif ön koşulu:
@@ -194,8 +194,8 @@ Keşif ön koşulu:
 - **AC28.1** (L145) Given yeni sekmede açılan fatura isteği, When 401, 404, 410 ya da 500 olur, Then ham JSON ya da boş sayfa yerine sade sayfa çıkar: "Fatura alınamadı." ve "Yeniden dene"; "Oturumunuz kapandı."; "Saklama süresi dolduğu için dosya kaldırıldı." Aynı adrese giden veri isteği bugünkü JSON'u alır.
 - **AC28.2** (L148) Given onaycının yeni sekmesi, When fatura açılamaz, Then iki hâl vardır: "Fatura alınamadı." (altında "Yine olmazsa bu sekmeyi kapatıp karar sayfasına dönün.") ve "Link geçersiz". Oturum cümlesi yoktur; sayfanın dili karar sayfasınınkiyle aynıdır (TR ve EN).
 - **AC28.3** (L217) Given açık görsel görüntüleyici, When link geçersiz olmuştur, Then görüntüleyicide AC27.10'un metni çıkar ve "Yeniden dene" yoktur; kapatınca karar sayfasına dönülür.
-- **AC28.4** (L146) Given telefonda açık görsel, When iki parmakla ya da çift dokunuşla yakınlaştırılır, Then yalnız görsel büyür, parmakların altındaki nokta yerinde kalır; e2e ve gerçek telefonda denenir.
-- **AC28.5** (L149) Given onaycı PDF'i yeni sekmede açtı, When karar sayfasına döner, Then sayfa aynı yerde, açık onay ya da ret penceresi yerindedir (gerçek iPhone ve Android).
+- **AC28.4** (L146) Given telefonda açık görsel, When iki parmakla ya da çift dokunuşla yakınlaştırılır, Then yalnız görsel büyür, parmakların altındaki nokta yerinde kalır; birleştirmeden önce e2e ve iOS Simulator'da, sonra gerçek iPhone'da denenir (karar 2026-12-31, ADR-0030 §9).
+- **AC28.5** (L149) Given onaycı PDF'i yeni sekmede açtı, When karar sayfasına döner, Then sayfa aynı yerde, açık onay ya da ret penceresi yerindedir (birleştirmeden önce iOS Simulator, sonra gerçek iPhone; Android şimdilik aranmaz; karar 2026-12-31, ADR-0030 §9).
 - **AC28.6** (L155) Given telefonda e-Fatura görüntüleyicisi, When "Ham XML'i indir" ölçülür, Then dokunma alanı en az 44 px'tir.
 - **AC28.7** (L173) Given 767 px ve altı, When Onayla ya da Reddet'e basılır, Then teyit alttan açılan penceredir, odak Vazgeç'tedir ve Esc vazgeçer.
 - **AC28.8** (L204) Given onaycının dosya isteği, When loglar ve yönlendirme başlığı okunur, Then token hiçbirinde yoktur; K28.2'de seçilen yol uygulanmıştır (#105).
