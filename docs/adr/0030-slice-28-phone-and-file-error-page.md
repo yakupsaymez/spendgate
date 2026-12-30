@@ -9,7 +9,7 @@ Onaycının dosya adresinde token sorgu dizesindedir ve PDF yeni sekmede açıl�
 Aynı adres başarısız olunca sekmede ham JSON ya da boş sayfa kalır (L145, L148). Keşif ve onaylı plan:
 `docs/discovery/slice-28.md`.
 
-ADR-0001..0029 geçerlidir.
+ADR-0001..0029 geçerlidir; yalnız ADR-0028 §5'teki %100'ün tanımı telefonda değişir (§6).
 
 ## Karar
 
@@ -25,11 +25,22 @@ ADR-0001..0029 geçerlidir.
    (`default-src 'none'`); token, adres ve belge kimliği gövdeye yazılmaz. "Yeniden dene" `href=""` bağıdır. Yazı tipi
    sistemindir; renkler `tokens.css` değerleridir.
 5. **Dil, bağla taşınır.** Yeni sekme bağlarına `lang=tr|en` eklenir; yoksa ya da başka bir değerse sayfa Türkçedir.
+6. **Telefonda %100, görselin tamamıdır.** 767 px ve altında görsel pencerenin enine ve boyuna birlikte sığar, en çok
+   640 px enindedir, oranı korunur ve ortada durur. ADR-0028 §5'in "%100, iç en ile 640 px'in küçüğüdür" tanımı
+   768 px ve üstünde geçerli kalır; yedi basamak her genişlikte aynıdır. Satır içi stil yasak olduğu için basamak,
+   görselin kutusunu büyütür: büyük görselin çevresinde kutunun boş payı da kayar.
+7. **İki parmak ve çift dokunuş yalnız telefonda, yedi basamakla çalışır.** Parmakların açıklığı en yakın basamağa
+   yuvarlanır, aralarındaki nokta yerinde kalır; çift dokunuş %100 ile %200 arasında geçer, başka basamaktan %100'e
+   döner. Tek parmak tarayıcınındır. Sayfanın kendisi bu pencerede büyümez.
+8. **Görsel alınamazsa link bir kez sorulur.** Tarayıcı görselin neden gelmediğini söylemez; onay görünümü her
+   başarısız görsel için bir kez yeniden istenir. 410 ve 404'te görüntüleyicide linkin kendi metni çıkar, "Yeniden
+   dene" yoktur ve yeniden açınca sunucuya sorulmaz. Başka her cevapta "Fatura alınamadı." ve "Yeniden dene" kalır.
 
 ## Reddedilen alternatifler
 
 - **Kısa ömürlü çerez:** yeni bir uç ve ayrı bir güvenlik kararı ister.
 - **Token'ı başlıkla göndermek:** yeni sekmede açılmaz ve istemcide ham `fetch` yasağını bozar.
+- **Parmaklarla sürekli oran (levha):** satır içi stil ister (ADR-0022 §8).
 
 ## Sonuçlar
 

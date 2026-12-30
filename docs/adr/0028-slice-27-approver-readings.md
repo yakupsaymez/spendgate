@@ -1,6 +1,7 @@
 # ADR 0028 — Dilim 27: Onaycı Sayfasının Kararları ve Arayüz Dilimlerinin Kaynak Klasörü
 
 - Durum: Accepted
+- Durum: Kısmen değiştirildi (ADR-0030 §6)
 - Tarih: 2026-12-26
 
 ## Bağlam

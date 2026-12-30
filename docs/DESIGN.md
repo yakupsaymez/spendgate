@@ -289,8 +289,8 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - "(İstanbul)" bir kez yazar: kararda "Son karar 17.12 21:53 (İstanbul)", makbuzda karar damgasında.
 - 768–1199'da fatura kararın altında tam genişlikte, 1200 ve üstünde yandadır. PDF ve görsel 1200 ve üstünde açık, altında kapalı gelir; e-Fatura hep kapalı gelir (ADR-0028 §5).
 - Görselde −, +, "Sığdır", Ctrl ya da Cmd ile tekerlek ve sürükleme vardır. Yakınlaştırma yedi sabit basamaktır: %100, 125, 150, 200, 250, 300, 400. Levhada her basamak 1,25 katıdır (ADR-0028 §5).
-- Görselin düğmeleri başlığın altında kendi satırındadır: −, yüzde ("%150", İngilizcede "150%"), +, "Sığdır". Boyları 34 / 40 / 44 px'tir (§6.3, araç), − ve + karedir. Satır görsel yüklenirken de durur; dosya alınamazsa kalkar. %100'de − ile "Sığdır", %400'de + soluktur ama odağı tutar (`aria-disabled`).
-- %100, pencerenin iç eni ile 640 px'in küçüğüdür. 1200 ve üstünde pencere 210 / 297 oranındadır: kısa ya da yatay görsel üstte durur, altı `--sv-surface-2`'dir; uzun görsel içinde kayar. 768–1199'da pencere 560 px'tir; telefonda görüntüleyicinin başlığından ve düğmelerinden kalan yeri doldurur (§10.6).
+- Görselin düğmeleri başlığın altında kendi satırındadır: −, yüzde ("%150", İngilizcede "150%"), +, "Sığdır". Boyları 34 / 40 / 44 px'tir (§6.3, araç), − ve + karedir. Satır görsel yüklenirken de durur (telefonda görselle birlikte gelir, §10.6); dosya alınamazsa kalkar. %100'de − ile "Sığdır", %400'de + soluktur ama odağı tutar (`aria-disabled`).
+- %100, 768 px ve üstünde pencerenin iç eni ile 640 px'in küçüğüdür; telefonda görselin tamamıdır: pencerenin enine ve boyuna birlikte sığar, en çok 640 px enindedir, ortada durur (ADR-0030 §6). 1200 ve üstünde pencere 210 / 297 oranındadır: kısa ya da yatay görsel üstte durur, altı `--sv-surface-2`'dir; uzun görsel içinde kayar. 768–1199'da pencere 560 px'tir; telefonda görüntüleyicinin başlığından ve düğmelerinden kalan yeri doldurur (§10.6).
 - Farenin bir çentiği bir basamaktır; izleme yüzeyinin küçük olayları birikir. İmlecin altındaki yer, düğmelerde pencerenin ortası, pencere kaydıkça yerinde kalır. Sürükleme yalnız %100'ün üstünde ve farenin sol tuşuyladır.
 - Onaycı adı yoktur; e-posta, damgada rol yazar. Karar sayfasında, düğmelerin altında "Rolünüz: asıl onaycı." ya da "Rolünüz: yedek onaycı." durur; makbuzda bu cümle yoktur, rolü damga söyler (ADR-0028 §12). İngilizcesi "primary approver" ve "backup approver".
 - Kaynak satırı "e-Fatura · ticari · satış" biçimindedir (temel ya da ticari; satış ya da tevkifat). İngilizcesi "e-Invoice · commercial · sale" (basic, commercial; sale, withholding). KDV'li tutarın adı "KDV dahil toplam"dır (ADR-0028 §4).
@@ -423,7 +423,8 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 
 ### 10.6 Fatura (Dilim 28 ve 40)
 - Görsel ve e-Fatura Savak'ta tam ekrandır; arkadaki sayfa görünmez, odak almaz, "Kapat" kaydırılan yeri ve odağı geri verir. PDF tarayıcının görüntüleyicisinde, yeni sekmededir. Sorun cümlesi başlığın altındadır; onaycıda sorun cümlesi olmaz.
-- Görsel sığdırılmış açılır; iki parmak, çift dokunuş, "−", "+", "Sığdır"; en çok 4 kat. Sayfanın kendisi büyümez, parmakların altındaki nokta yerinde kalır.
+- Görsel sığdırılmış açılır; iki parmak, çift dokunuş, "−", "+", "Sığdır"; en çok 4 kat. Sayfanın kendisi büyümez, parmakların altındaki nokta yerinde kalır. Parmakların açıklığı yedi basamağın en yakınına yuvarlanır; çift dokunuş %100 ile %200 arasında geçer, başka basamaktan %100'e döner. Büyük görselin çevresindeki boş pay da kayar (levhada oran sürekli, pay yoktur; ADR-0030 §6, §7).
+- Görsel gelene kadar başlığın altında yalnız "Fatura yükleniyor…" yazar; düğmeler ve pencere görselle birlikte gelir. Link geçersizse aynı yerde §11.3'teki metin çıkar.
 - Yeni sekmede açılamayan fatura için sade sayfa çıkar: "Fatura alınamadı." ve "Yeniden dene"; "Oturumunuz kapandı."; "Saklama süresi dolduğu için dosya kaldırıldı." Onaycıda oturum cümlesi yoktur, link geçersizse §11.3'teki metin çıkar; sayfanın dili karar sayfasınınkiyle aynıdır.
 
 ### 10.7 Bütçe ve Yönetim adresi (Dilim 41)

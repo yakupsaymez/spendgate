@@ -14,6 +14,7 @@ import {
   pane,
   picture,
   showLink,
+  shown,
   windowOf,
 } from "./support/approval-view";
 import { expect, type Page, test } from "./support/test";
@@ -103,6 +104,14 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     const fitted = first.picture.width;
     expect(Math.abs(fitted - Math.min(first.inner, 640))).toBeLessThan(1);
     expect(first.sideways).toBe(0);
+    // AC28.4: on the phone the whole picture is in the window, not only its width.
+    if (width < 768) {
+      const whole = await shown(page);
+      expect(first.down).toBe(0);
+      expect(whole.width / whole.height).toBeCloseTo(whole.ratio, 2);
+      expect(whole.y).toBeGreaterThanOrEqual(first.window.y);
+      expect(whole.y + whole.height).toBeLessThanOrEqual(first.window.y + first.window.height);
+    }
     for (const [i, step] of STEPS.entries()) {
       if (i > 0) await button(page, "Yakınlaştır").click();
       await expect(level(page)).toHaveText(`%${step}`);

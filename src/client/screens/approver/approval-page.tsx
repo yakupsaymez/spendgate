@@ -13,8 +13,17 @@ import { useNow } from "../use-now";
 import { Checks, CorrectionHistory } from "./correction-history";
 import { DecisionArea, isUnanswered } from "./decision";
 import { Facts, Items, Summary } from "./document-details";
-import { InvoiceLink, InvoicePane, opensTab, opensWithPage } from "./invoice-pane";
+import {
+  type DeadCode,
+  deadCode,
+  InvoiceLink,
+  InvoicePane,
+  opensTab,
+  opensWithPage,
+} from "./invoice-pane";
 import { Receipt } from "./receipt";
+
+type View = ReturnType<typeof useApproval>;
 
 /**
  * APPROVER: no account, no session; the single-use token in the URL is the only credential (A1).
@@ -28,7 +37,7 @@ export function ApprovalScreen({ token }: { token: string }) {
     <SvPage title={t.approval.title}>
       <section className="sv-ap" aria-label={t.approval.title}>
         {view.data ? (
-          <ApprovalSheet token={token} doc={view.data} />
+          <ApprovalSheet token={token} doc={view.data} view={view} />
         ) : code === "NOT_FOUND" || code === "TOKEN_GONE" ? (
           <DeadLink code={code} />
         ) : (
@@ -40,7 +49,7 @@ export function ApprovalScreen({ token }: { token: string }) {
 }
 
 /** Loading, or not loaded with one more try (K4). */
-function Opening({ view }: { view: ReturnType<typeof useApproval> }) {
+function Opening({ view }: { view: View }) {
   const { t } = useI18n();
   const a = t.approval;
   const button = useRef<HTMLButtonElement>(null);
@@ -84,7 +93,7 @@ function Opening({ view }: { view: ReturnType<typeof useApproval> }) {
  * 410 (renewed, decided or expired: one text, AC27.10) and 404 (no such link). `focus` when it takes
  * the place of a question the approver was answering.
  */
-function DeadLink({ code, focus = false }: { code: "NOT_FOUND" | "TOKEN_GONE"; focus?: boolean }) {
+function DeadLink({ code, focus = false }: { code: DeadCode; focus?: boolean }) {
   const { t } = useI18n();
   const title = useRef<HTMLHeadingElement>(null);
   const words = code === "NOT_FOUND" ? t.approval.notFound : t.approval.gone;
@@ -113,7 +122,10 @@ const onTurn = (changed: () => void) => {
 };
 const usePhone = () => !useSyncExternalStore(onTurn, () => wide().matches);
 
-function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
+type SheetProps = { token: string; doc: ApprovalView; view: View };
+
+/** `view` stays to be asked again about the link; the page keeps `doc` whatever it answers. */
+function ApprovalSheet({ token, doc, view }: SheetProps) {
   const { t, lang } = useI18n();
   const phone = usePhone();
   const decide = useDecide(token);
@@ -217,6 +229,8 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
             file={doc.file}
             href={href}
             onClose={onClose}
+            dead={deadCode(view.error)}
+            onCheck={async () => deadCode((await view.refetch()).error)}
             lost={lost}
             phone={phone}
           />

@@ -199,6 +199,22 @@ export const measure = async (page: Page) => {
   });
 };
 
+/**
+ * What is drawn of the picture. On the phone the image's box is the whole room (`object-fit`) and the
+ * picture stands in its middle; from 768 px on the two are the same.
+ */
+export const shown = (page: Page) =>
+  pane(page)
+    .locator("img")
+    .evaluate((img: HTMLImageElement) => {
+      const { x, y, width, height } = img.getBoundingClientRect();
+      const ratio = img.naturalWidth / img.naturalHeight;
+      if (getComputedStyle(img).objectFit !== "contain") return { x, y, width, height, ratio };
+      const w = Math.min(width, height * ratio);
+      const h = w / ratio;
+      return { x: x + (width - w) / 2, y: y + (height - h) / 2, width: w, height: h, ratio };
+    });
+
 /** A real finger, up and to the left by `far`; what the window showed before and after each move. */
 export async function swipe(page: Page, far: number) {
   const from = await measure(page);

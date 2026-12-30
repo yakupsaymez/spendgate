@@ -337,6 +337,28 @@
     padding: var(--sp-16);
   }
 
+  /* the picture is on its way; the link has gone (AC28.3) */
+  .sv-ap-coming,
+  .sv-ap-gone {
+    padding: var(--sp-16);
+    font-size: var(--fs-body);
+    line-height: 1.45;
+  }
+
+  .sv-ap-gone {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-8);
+    padding-top: var(--sp-24);
+    font-size: var(--fs-lead);
+  }
+
+  .sv-ap-gone h3 {
+    font-size: var(--fs-title-narrow);
+    font-weight: var(--w-heading);
+    line-height: 1.25;
+  }
+
   .sv-ap-frame {
     flex: 1 1 0;
     min-height: var(--sv-ap-frame-h-min);
@@ -346,46 +368,62 @@
     overflow: auto;
   }
 
-  .sv-ap-frame img {
-    display: block;
-    height: auto;
-    margin: 0 auto;
+  /* Two fingers and a double tap are the picture's (AC28.4); one finger still scrolls it. */
+  .sv-ap-frame--picture {
+    touch-action: pan-x pan-y;
   }
 
-  /* The seven steps (ADR-0028 §5): the width and its limit grow by the same factor. */
+  /*
+   * On the phone the picture fits the window's width and height at once, in the middle of its box
+   * (ADR-0030 §6); from 768 px on the box is the picture.
+   */
+  .sv-ap-frame img {
+    display: block;
+    margin: 0 auto;
+    object-fit: contain;
+  }
+
+  /* The seven steps (ADR-0028 §5): the box and its limit grow by the same factor. */
   .sv-ap-frame .sv-ap-at-100 {
     width: 100%;
     max-width: var(--sv-ap-paper-w);
+    height: 100%;
   }
 
   .sv-ap-frame .sv-ap-at-125 {
     width: 125%;
     max-width: calc(var(--sv-ap-paper-w) * 1.25);
+    height: 125%;
   }
 
   .sv-ap-frame .sv-ap-at-150 {
     width: 150%;
     max-width: calc(var(--sv-ap-paper-w) * 1.5);
+    height: 150%;
   }
 
   .sv-ap-frame .sv-ap-at-200 {
     width: 200%;
     max-width: calc(var(--sv-ap-paper-w) * 2);
+    height: 200%;
   }
 
   .sv-ap-frame .sv-ap-at-250 {
     width: 250%;
     max-width: calc(var(--sv-ap-paper-w) * 2.5);
+    height: 250%;
   }
 
   .sv-ap-frame .sv-ap-at-300 {
     width: 300%;
     max-width: calc(var(--sv-ap-paper-w) * 3);
+    height: 300%;
   }
 
   .sv-ap-frame .sv-ap-at-400 {
     width: 400%;
     max-width: calc(var(--sv-ap-paper-w) * 4);
+    height: 400%;
   }
 
   .sv-ap-frame img:not(.sv-ap-at-100) {
@@ -944,6 +982,19 @@
       min-height: 0;
       padding: var(--sp-14);
       border: var(--sv-stroke) solid var(--sv-iron);
+    }
+
+    .sv-ap-frame--picture {
+      touch-action: auto;
+    }
+
+    .sv-ap-frame img[class] {
+      height: auto;
+      object-fit: fill;
+    }
+
+    .sv-ap-gone {
+      padding: 0;
     }
 
     .sv-ap-frame--pdf {

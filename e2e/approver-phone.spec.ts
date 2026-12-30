@@ -78,6 +78,8 @@ for (const width of WIDTHS)
         await press(cancel);
         if (view.file && view.file.mime !== "application/pdf") {
           await press(show);
+          // A picture's tools come with it.
+          await expect(pane(page).locator(".sv-ap-zoom, .sv-ap-fields")).toBeVisible();
           await check(`${name}, ${language}, invoice`, 2);
           await press(close);
         }

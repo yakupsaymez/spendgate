@@ -1,6 +1,7 @@
 import { type RefObject, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { ApprovalView } from "../../api";
+import { errorCodeOf } from "../../api-error";
 import { formatCalendarDate } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
 import { SvButton, SvMoney, SvStandingNote } from "../../ui/savak";
@@ -89,6 +90,15 @@ function ShowButton({ onShow, lost, ref }: ShowProps) {
   );
 }
 
+/** The link no longer opens the page: renewed, decided or expired, or no such link. */
+export type DeadCode = "TOKEN_GONE" | "NOT_FOUND";
+export const deadCode = (error: unknown): DeadCode | null => {
+  const code = error ? errorCodeOf(error) : null;
+  return code === "TOKEN_GONE" || code === "NOT_FOUND" ? code : null;
+};
+/** `dead`: known already. `onCheck` asks the server once. */
+type LinkProps = { dead: DeadCode | null; onCheck: () => Promise<DeadCode | null> };
+
 /**
  * The invoice itself (docs/DESIGN.md §8.7): the browser shows a PDF, a picture opens fitted to the
  * pane, and an e-Fatura is its stored fields; its XML is never rendered (ADR-0010 §13). On the phone
@@ -102,7 +112,8 @@ export function InvoicePane({
   lost,
   phone,
   ref,
-}: {
+  ...link
+}: LinkProps & {
   doc: ApprovalView;
   file: NonNullable<ApprovalView["file"]>;
   href: string;
@@ -138,8 +149,10 @@ export function InvoicePane({
       ) : (
         <Picture
           key={attempt}
+          {...link}
           href={href}
           name={doc.fileName}
+          phone={phone}
           onRetry={onRetry}
           onLeave={() => ref.current?.focus()}
         />
@@ -194,15 +207,42 @@ function Pdf({ href, name, onRetry }: StoredProps) {
   );
 }
 
-/** `onLeave`: the file did not come, and the focus stood on what goes with it. */
-function Picture({ href, name, onRetry, onLeave }: StoredProps & { onLeave: () => void }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return <NotLoaded onRetry={onRetry} />;
-  const onFail = (focused: boolean) => {
-    flushSync(() => setFailed(true));
-    if (focused) onLeave();
+/**
+ * An image does not say why it failed, so the link is asked about once before the page says it. A
+ * link that has gone has the words of its own page and no other try (AC28.3). `onLeave`: the file did
+ * not come, and the focus stood on what goes with it.
+ */
+function Picture({
+  href,
+  name,
+  phone,
+  dead,
+  onCheck,
+  onRetry,
+  onLeave,
+}: StoredProps & LinkProps & { phone: boolean; onLeave: () => void }) {
+  const [failed, setFailed] = useState<DeadCode | "FILE" | null>(dead);
+  if (failed === "FILE") return <NotLoaded onRetry={onRetry} />;
+  if (failed) return <GoneLink code={failed} />;
+  const onFail = async (focused: () => boolean) => {
+    const code = (await onCheck()) ?? "FILE";
+    const leaves = focused();
+    flushSync(() => setFailed(code));
+    if (leaves) onLeave();
   };
-  return <Zoomed href={href} name={name} onFail={onFail} />;
+  return <Zoomed href={href} name={name} phone={phone} onFail={onFail} />;
+}
+
+function GoneLink({ code }: { code: DeadCode }) {
+  const { t } = useI18n();
+  const words = code === "NOT_FOUND" ? t.approval.notFound : t.approval.gone;
+  return (
+    <div className="sv-ap-gone" role="alert">
+      <h3>{words.title}</h3>
+      <p>{words.what}</p>
+      <p>{words.fix}</p>
+    </div>
+  );
 }
 
 /** AC16.3: the stored fields as text, and the raw file only as a download. */

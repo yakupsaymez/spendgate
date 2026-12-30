@@ -153,6 +153,8 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 - **A12** SUBMIT olayı alıcıların rollerini yazar (`recipients`: `PRIMARY` ya da `PRIMARY` ve `BACKUP`), adres yazmaz. Dilim 26'dan önceki olayda bu anahtar yoktur ve yanıt onu tahmin etmez. Masa, RESERVED belgede onaycı başına yeniden gönderim sayısını (ilk gönderim sayılmaz) ve onaycının linki olup olmadığını verir. [ADR-0026 §4] [AC26.5] [AC26.6]
 - **A13** Telefonda (767 px'e kadar) Reddet ve Onayla ekranın altındaki çubukta durur ve sayfanın son satırını örtmez. Karar sorusu alttan pencereyle açılır: tedarikçiyi, bütçeyi ve tutarı yineler, odak Vazgeç'te açılır, Esc vazgeçer, arka sayfa kaymaz. [AC28.7] [AC28.9]
 - **A14** Telefonda PDF fatura yeni sekmede açılır ve bağ bunu söyler; görsel ve e-Fatura Savak'ta tam ekran açılır, kapatınca kaydırılan yer ve odak geri gelir. 768 px ve üstünde fatura sayfanın içindedir. [AC28.5] [AC28.6]
+- **A15** Telefonda görsel fatura bütünüyle sığmış açılır; iki parmak, çift dokunuş ve düğmelerle %400'e kadar büyür. Yalnız görsel büyür, parmakların altındaki nokta yerinde kalır. [AC28.4] [ADR-0030 §6] [ADR-0030 §7]
+- **A16** Açık görsel alınamazsa sayfa linki sunucuya bir kez sorar. Link geçersizse ya da yoksa görüntüleyicide linkin kendi metni çıkar ve "Yeniden dene" yoktur; değilse "Fatura alınamadı." ve "Yeniden dene" çıkar. "Kapat" karar sayfasına döner. [AC28.3] [ADR-0030 §8]
 
 ### Defter (L)
 - **L1** `ledger_entries`, `audit_events` ve `admin_events` yalnız ekleme alır; UPDATE, DELETE ve TRUNCATE (üst tablodan gelen CASCADE dahil) DB trigger'ıyla reddedilir. [ADR-0002 §5] [AC4.6] [ADR-0012 §1] [AC19.2] [ADR-0019 §6] [AC23C.1]
