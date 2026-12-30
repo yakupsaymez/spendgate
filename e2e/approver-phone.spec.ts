@@ -1,5 +1,6 @@
 // Slice 28 (AC28.5, AC28.6, AC28.9): the approver's page up to 767 px. The words are spelled out
-// here on purpose, not read from the dictionary. A real phone is tried in the live check.
+// here on purpose, not read from the dictionary. Safari is tried in the iOS Simulator before the merge
+// and on a real iPhone after it (ADR-0030 §9).
 import type { ApprovalView } from "../src/client/api";
 import {
   button,
@@ -153,6 +154,8 @@ test("AC28.5: a PDF opens a tab of its own; the page and its open question stay 
   await expect(showLink(page)).toHaveCount(0);
   await link.scrollIntoViewIfNeeded();
   const at = await scrolled(page);
+  // Not at the top already: a page that jumps there would not be seen.
+  expect(at).toBeGreaterThan(0);
   const opened = page.waitForEvent("popup");
   await link.click();
   const tab = await opened;

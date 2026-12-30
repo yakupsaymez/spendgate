@@ -1,7 +1,9 @@
 // Fingers on the picture of an invoice (AC27.4, AC28.4): one scrolls it by the browser itself, two
-// and a double tap enlarge it on the phone. A real phone is tried in the live check.
+// and a double tap enlarge it on the phone. Safari is tried in the iOS Simulator before the merge and
+// on a real iPhone after it (ADR-0030 §9).
 import {
   button,
+  drawn,
   KIT,
   measure,
   openPicture,
@@ -130,6 +132,42 @@ test.describe("on a phone", () => {
       expect(await sideways(page)).toBe(0);
     }
   });
+
+  for (const [w, h] of [
+    [1600, 900],
+    [400, 1600],
+  ] as const)
+    test(`AC28.4: a picture of ${w} × ${h} keeps the place under two fingers and a double tap`, async ({
+      page,
+    }) => {
+      await openPicture(page, 375, drawn(w, h));
+      const fingers = await hand(page);
+      for (const [x, y] of [
+        [0.5, 0.5],
+        [0.42, 0.45],
+      ] as const) {
+        const at = await placeAt(page, x, y);
+        const before = await under(page, at);
+        // On the picture itself, not on the empty room around it.
+        for (const part of [before.x, before.y]) {
+          expect(part).toBeGreaterThan(0);
+          expect(part).toBeLessThan(1);
+        }
+        await pinch(fingers, at, 60, 120);
+        await expect(level(page)).toHaveText("%200");
+        await expectKept(page, at, before);
+        await pinch(fingers, at, 200, 20);
+        await expect(level(page)).toHaveText("%100");
+        await fingers.tap(at);
+        await fingers.tap(at);
+        await expect(level(page)).toHaveText("%200");
+        await expectKept(page, at, before);
+        await button(page, "Sığdır").click();
+        await expect(level(page)).toHaveText("%100");
+      }
+      expect(await scale(page)).toBe(1);
+      expect(await sideways(page)).toBe(0);
+    });
 
   test("the fingers' distance is rounded to the nearest step", async ({ page }) => {
     await openPicture(page, 375);
