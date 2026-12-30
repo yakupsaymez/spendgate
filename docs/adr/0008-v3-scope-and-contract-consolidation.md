@@ -5,6 +5,7 @@
 - Durum: Kısmen değiştirildi (ADR-0017 §1)
 - Durum: Kısmen değiştirildi (ADR-0024 §1)
 - Durum: Kısmen değiştirildi (ADR-0027 §1, §2, §3)
+- Durum: Kısmen değiştirildi (ADR-0029 §1, §3, §6, §7)
 - Tarih: 2026-12-08
 
 ## Bağlam

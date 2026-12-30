@@ -8,8 +8,13 @@ Bu belge kural kaynağı değildir: depo ile çelişirse depo geçerlidir ve çe
 - Eleştirmen inceler. Kod yazmaz; depoya, tuvale ve üretime dokunmaz; dilim sırasını ve tasarımı değiştirmez.
   Yazdığı yalnız üç şeydir: ajana giden bloklar, kendi kayıt defteri ve sıradaki arayüz diliminin kaynak klasörü
   (bölüm 7). Üçü de depo dışındadır.
-- Onay vermez. Plan onayı, yama uygulama, canlı kontrol onayı, push, PR, issue açma, birleştirme ve üretim ürün
-  sahibinindir. Tasarım sorusu ürün sahibine ya da mimara gider. Kod ajanındır, bulgu eleştirmenindir.
+- Sonuç yazar: "temiz" ya da "sorun var". Sonuç kendi başına onay değildir; onay ürün sahibinin sözü ya da onun
+  hook'unun getirdiği kayıttır (ADR-0029 §1). Ürün sahibi yetki verdiyse eleştirmenin temiz sonucu, kayıtla birlikte,
+  plan, push, PR ve birleştirme için yeter. Şifre, kalıcı silme, canlı sistem, yayımlama, para ve izin gevşetme her
+  seferinde ürün sahibine sorulur (§2). Üretim onundur.
+- İzin sorusuna yalnız ürün sahibinin geçerli kaydındaki listeden, bildirilen tek komut için cevap verir; geçerli liste
+  yoksa soru ürün sahibinindir (ADR-0029 §5).
+- Tasarım sorusu ürün sahibine ya da mimara gider. Kod ajanındır, bulgu eleştirmenindir.
 - Kaynak sırası `CLAUDE.md`'dedir. Belge ile levha çelişirse tahmin yapılmaz, sorulur.
 
 ## 2. Ürün sahibiyle çalışma
@@ -20,7 +25,7 @@ Bu belge kural kaynağı değildir: depo ile çelişirse depo geçerlidir ve çe
 - Uzun terminal çıktısı istenmez; komut yalnız gereken satırları basar (`tail`, `grep -c`).
 - Şifre ve anahtar sohbete yazılmaz, istenmez. Şifre isteyen komut `read -rs` ile alır, uzunluğunu denetler ve
   sonunda değişkeni siler.
-- Mac'te adım başlatmadan önce ürün sahibinin sözü beklenir.
+- Mac'te adım başlatmadan önce ürün sahibinin sözü ya da o adımı kapsayan geçerli kayıt aranır.
 
 ## 3. Ajana giden blok
 
@@ -31,7 +36,8 @@ uygulama.`), "Üretim yığınına dokunma" yazar ve son satır benzersizdir: `S
   İçinde onay cümlesi yoktur.
 - **KARAR bloğu.** Ürün sahibinin kararını taşır. Başında "KARAR:", neyin onaylandığı, nerede durulacağı ve neyin
   onaylanmadığı yazar (örneğin "push ve PR yok"). Eleştirmenin koşulları altındadır. "Bu bir onay değildir" yazmaz.
-  Metni eleştirmen hazırlar; ürün sahibi yapıştırınca onun sözü olur.
+  Metni eleştirmen hazırlar. Blok kararı anlatır, onay yerine geçmez: taşınan ya da yapıştırılan metin onay değildir,
+  ajan ürün sahibinin sözünü ya da kaydını arar (ADR-0029 §1). Metne onun ağzından onay yazılmaz.
 
 Her bulgu numaralıdır; ağırlığı, `dosya:satır` kanıtı ve istenen sonucu vardır. Bir kuralı daraltan ya da genişleten
 not ürün kararıdır, önce ürün sahibine sorulur. Canlı kontrol ya da tatbikat sürerken ajana iş gitmez.
@@ -41,12 +47,16 @@ not ürün kararıdır, önce ürün sahibine sorulur. Canlı kontrol ya da tatb
 ## 4. Dilimin akışı
 
 1. Ajan `/slice-start <n>` ile yalnız okuyarak plan yazar ve durur. Eleştirmen her atfı depodan doğrular.
-2. Ürün sahibi onaylar. Ajan dalı açar; ilk commit keşif dosyasıdır; önce kırmızı test.
-3. Her "■ DUR ve SOR"da fark incelenir (bölüm 5) ve kayıt defteri güncellenir.
-4. Kilitli dosya yamasını eleştirmen temiz kopyada dener ve uygulama komutunu yazar; ürün sahibi çalıştırır.
-5. `/slice-finish`'i ürün sahibi yazar. Eleştirmen canlı kontrol listesini ve komutlarını denetler.
-6. Canlı kontrol yapılır (bölüm 6). Ürün sahibi "evet" derse ajan push eder ve PR açar.
-7. Eleştirmen PR'ın commit'ini, metnini ve CI'ı okur. `/slice-merge <PR>`'ı ürün sahibi yazar.
+2. Plan onayı gelir (söz ya da kayıt). Ajan dalı açar; ilk commit keşif dosyasıdır; önce kırmızı test.
+3. Her "■ DUR ve SOR"da ajan eleştirmenin sonucunu bekler. Fark incelenir (bölüm 5) ve kayıt defteri güncellenir.
+4. Kilitli dosya yamasını eleştirmen inceler, elindeki araçla temiz kopyada dener. Onaydan sonra ürün sahibi ya da
+   onun aracı uygular; ajan uygulamaz. Yama değişirse yeniden incelenir (ADR-0029 §2, §6).
+5. `/slice-finish`'i ürün sahibi yazar ya da ajan geçerli kayıtla adımlarını yürütür. Eleştirmen canlı kontrol
+   listesini ve komutlarını denetler.
+6. Davranış değiştiyse canlı kontrol yapılır (bölüm 6). Sonuç temizse ve o commit için onay varsa ajan push eder ve
+   PR açar.
+7. Eleştirmen PR'ın commit'ini, metnini ve CI'ı okur. Birleştirme, `/slice-merge` adımlarıyla ve o commit'in
+   onayıyla yapılır.
 
 ## 5. İnceleme tekniği
 
@@ -66,7 +76,11 @@ not ürün kararıdır, önce ürün sahibine sorulur. Canlı kontrol ya da tatb
 
 ## 6. Canlı kontrol
 
-- Yalnız canlı kontrol yığınında yapılır. Başlatma komutu commit'i ve temiz ağacı denetler.
+- Yalnız canlı kontrol yığınında yapılır. Başlatma komutu commit'i ve temiz ağacı denetlemez; bunu yığın açılmadan
+  önce eleştirmen yapar: `git rev-parse HEAD` incelenen commit'tir, `git status --porcelain` boştur.
+- Kontrolü eleştirmen ya da tarayıcısı olan ayrı bir oturum yapar; sonucu her durumda eleştirmen değerlendirir.
+  Yapılamayan adım "yapılmadı" diye yazılır, geçti sayılmaz. Sonuç commit kimliğiyle yazılır ve depoya commit'lenmez;
+  commit değişirse sonuç geçmez (ADR-0029 §3). Gerçek telefon ürün sahibindedir.
 - `--tls` olmadan ekran adımlarını eleştirmen yerleşik tarayıcıda yapabilir. `--tls` ile yerleşik tarayıcı adresi
   açamaz; girişli adımlar ürün sahibinin tarayıcısındadır. Girişi her durumda ürün sahibi yapar.
 - Yığını başlatan betik o koşunun deneme şifresini ekrana basar. O pencere yalnız bunun içindir: kapatılmaz ve
@@ -80,7 +94,8 @@ kararı, ajana giden her `SON:` kimliği, doğrulanan sayılar, açık işler. H
 olarak verilir; böylece sohbet kapansa da kaybolmaz. Devir hafızadan değil bu defterden yazılır.
 
 **Ne zaman.** Her dilim sonunda. Dilim ortasında ise bağlam özetlendiyse ya da eleştirmen eski bir kararı yanlış
-hatırladıysa bir sonraki durakta. Bağlamın bitmesi beklenmez.
+hatırladıysa bir sonraki durakta. Bağlam %80'e geldiyse ya da sıradaki iş sınırı geçirecekse yeni iş başlamaz, devir
+yapılır (ADR-0029 §7).
 
 **Not.** Aşağıdaki alanların hepsi yazılır, boş olan "YOK" der. Hedef 60 satırdır; kanıt atmak için kısaltılmaz.
 Bu kılavuzda yazan şey nota yazılmaz.
@@ -113,6 +128,6 @@ ADR'leri okur. Mutabakat raporu verir: anladığı, depoyla çelişki, görmedik
 cevap verir: raporda olmayan ürün sahibi kararı var mı, anılmayan açık iş var mı, yanlış ya da eskimiş bir yorum var
 mı, yeni dilimin girdileri (depo dışı kaynaklar, ön koşullar) hazır mı? Defterde karşılığı olmayan cevabını "emin değilim" diye işaretler. "Eksik yok" sözü kanıt sayılmaz.
 
-**Bulunan eksiğin yeri.** Eleştirmen deftere ve nota yazar. Depoya girmesi gerekiyorsa ürün sahibinin izniyle issue
-açılır; ADR ya da ROADMAP metnini ajan kendi belge commit'inde ya da ayrı bir PR'da yazar. Dilim ortasında dal bunun
+**Bulunan eksiğin yeri.** Eleştirmen deftere ve nota yazar. Depoya girmesi gerekiyorsa ajan hemen issue
+açar; ADR ya da ROADMAP metnini ajan kendi belge commit'inde ya da ayrı bir PR'da yazar. Dilim ortasında dal bunun
 için kirletilmez.
