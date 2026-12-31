@@ -96,6 +96,8 @@ const STYLE = [
   "h1{font-size:21px;line-height:1.25;font-weight:600}",
   "a{display:inline-flex;align-items:center;height:48px;padding:0 16px;border-radius:2px;background:#2a2f32;color:#f2f1eb;font-weight:500;text-decoration:none}",
   "a:focus-visible{outline:2px solid #1f4d3f;outline-offset:2px}",
+  // The phone's board (docs/DESIGN.md §3): 22 px titles, and 8 px between two sentences.
+  "@media (max-width:767.98px){header,h1{font-size:22px}p+p{margin-top:-6px}}",
 ].join("");
 
 const hashOf = (content: string) =>

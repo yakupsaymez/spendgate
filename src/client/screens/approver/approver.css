@@ -17,7 +17,7 @@
   /* The first pixel is padding: where only that is left, no part of a letter shows. */
   .sv-page:has(.sv-ap) .sv-strip-title {
     max-width: var(--sv-ap-title-w);
-    margin-left: calc(var(--sp-14) - var(--sp-px));
+    margin-left: calc(var(--sp-18) - var(--sp-px));
     padding-left: var(--sp-px);
   }
 
@@ -46,10 +46,18 @@
     padding: var(--sp-28) var(--sv-ap-side) var(--sp-32);
   }
 
+  .sv-ap-short h1 {
+    margin-bottom: var(--sp-4);
+  }
+
   .sv-ap-short p {
     max-width: 36em;
     font-size: var(--fs-lead);
     line-height: 1.45;
+  }
+
+  .sv-ap-short :where(.sv-ap-short-row) p {
+    font-size: var(--fs-body);
   }
 
   .sv-ap-short-row {
@@ -94,6 +102,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-4) var(--sp-8);
+    margin-bottom: calc(-1 * var(--sp-6));
     font-size: var(--fs-ui);
     font-weight: var(--w-medium);
   }
@@ -312,6 +321,7 @@
     padding: 0 var(--sp-14);
     border-color: var(--sv-surface-2);
     color: var(--sv-on-iron);
+    font-size: var(--fs-ui);
   }
 
   .sv-ap-pane-title .sv-btn:focus-visible {
@@ -444,7 +454,9 @@
   }
 
   .sv-ap-zoom .sv-btn:last-child {
+    min-width: var(--sv-touch);
     margin-left: auto;
+    padding: 0 var(--sp-12);
   }
 
   .sv-ap-zoom span {
@@ -457,6 +469,7 @@
     flex: none;
     aspect-ratio: 1;
     padding: 0;
+    font-size: var(--fs-title-narrow);
   }
 
   .sv-ap-frame--pdf {
@@ -495,6 +508,7 @@
   }
 
   .sv-ap-fields dd {
+    margin-top: var(--sp-2px);
     overflow-wrap: anywhere;
   }
 
@@ -523,11 +537,17 @@
     gap: var(--sp-8);
   }
 
+  /* As high as the mark's own box, which is drawn without its frame here. */
+  .sv-ap-checks li:where(:has(.sv-mark)) {
+    min-height: var(--sv-mark);
+  }
+
   .sv-ap-test-root {
     padding: 0 var(--sp-6);
     border: var(--sv-stroke) solid var(--sv-ink);
     font-size: var(--fs-small);
     font-weight: var(--w-heading);
+    line-height: var(--sv-status-h);
     letter-spacing: 0.04em;
   }
 
@@ -558,6 +578,7 @@
   .sv-ap-arrow {
     width: 0;
     height: 0;
+    margin-left: var(--sp-7);
     border: var(--sp-4) solid transparent;
     border-top: var(--sp-5) solid var(--sv-ink);
     border-bottom: 0;
@@ -669,6 +690,12 @@
     justify-content: space-between;
     gap: var(--sp-16);
     min-height: var(--sv-touch);
+    margin-bottom: var(--sp-6);
+  }
+
+  /* A sentence and no link: the row needs no room for a finger. */
+  .sv-ap-items-title:where(:has(.sv-ap-no-file)) {
+    min-height: var(--sp-28);
   }
 
   /* A PDF's link on the phone, with the words that say where it opens (AC28.5). */
@@ -690,7 +717,7 @@
 
   .sv-ap-no-file {
     color: var(--sv-ink-2);
-    font-size: var(--fs-ui);
+    font-size: var(--fs-body);
     text-align: right;
   }
 
@@ -768,7 +795,7 @@
   .sv-stamp {
     display: grid;
     border: var(--sv-stamp-stroke) double currentColor;
-    font-size: var(--fs-small);
+    font-size: var(--fs-count);
     font-weight: var(--w-medium);
   }
 
@@ -867,6 +894,10 @@
   }
 
   @media (min-width: 768px) {
+    .sv-page:has(.sv-ap) .sv-strip-title {
+      margin-left: calc(var(--sp-14) - var(--sp-px));
+    }
+
     .sv-ap-sheet {
       padding-bottom: 0;
     }
@@ -874,6 +905,14 @@
     .sv-ap-short {
       padding-right: var(--sp-24);
       padding-left: var(--sp-24);
+    }
+
+    .sv-ap-short h1 {
+      margin-bottom: 0;
+    }
+
+    .sv-ap-short :where(.sv-ap-short-row) p {
+      font-size: var(--fs-lead);
     }
 
     .sv-ap-top {
@@ -894,6 +933,10 @@
 
     .sv-ap-act {
       gap: var(--sp-14);
+    }
+
+    .sv-ap-state {
+      margin-bottom: 0;
     }
 
     .sv-ap-state .sv-soft {
@@ -958,6 +1001,7 @@
     .sv-ap-pane-title .sv-btn {
       border-color: var(--sv-iron);
       color: var(--sv-ink);
+      font-size: var(--fs-chip);
     }
 
     .sv-ap-pane-title .sv-btn:focus-visible {
@@ -1012,7 +1056,13 @@
     }
 
     .sv-ap-zoom .sv-btn:last-child {
+      min-width: 0;
       margin-left: 0;
+      padding: 0 var(--sp-14);
+    }
+
+    .sv-ap-zoom .sv-btn[aria-label] {
+      font-size: var(--fs-body);
     }
 
     .sv-ap-fields {
@@ -1027,6 +1077,10 @@
       padding: var(--sp-7) var(--sp-12);
     }
 
+    .sv-ap-fields dd {
+      margin-top: 0;
+    }
+
     .sv-ap-body {
       gap: var(--sp-18);
       padding: var(--sp-14) var(--sp-24) var(--sp-40);
@@ -1038,9 +1092,29 @@
       gap: var(--sp-4) var(--sp-28);
     }
 
+    .sv-ap-checks li:where(:has(.sv-mark)) {
+      min-height: 0;
+    }
+
+    .sv-ap-test-root {
+      line-height: inherit;
+    }
+
+    .sv-ap-arrow {
+      margin-left: 0;
+    }
+
     .sv-ap-history-title button,
     .sv-ap-items-title {
       min-height: var(--sv-ap-row-h-tablet);
+    }
+
+    .sv-ap-items-title {
+      margin-bottom: 0;
+    }
+
+    .sv-ap-no-file {
+      font-size: var(--fs-ui);
     }
 
     .sv-ap-facts {
