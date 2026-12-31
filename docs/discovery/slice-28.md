@@ -111,3 +111,13 @@ C3 (AC28.3, 28.4) `■ DUR ve SOR`.
 
 Basamaklı iki parmak; büyütülmüş görselde boş kaydırma payı; hata sayfasında sistem yazı tipi; 768 ve üstü bölmede
 ticari uyarı; levhanın `100vh` iç kaydırması yerine olağan sayfa kaydırması.
+
+Levha karşılaştırmasından sonra eklenenler (2026-12-31; 43 hâl, 375 px):
+
+- **Hata sayfası, operatör:** "Yeniden dene" içeriği kadar geniştir, levhasında tam genişliktedir. İki levha birbiriyle
+  çelişir: onaycının sekme levhasında düğme içeriği kadardır. İki taraf tek stil kullanır, onaycınınkine uyulur.
+- **Teyit penceresi, "Karar gönderiliyor…":** levhadan 6 px aşağıdadır. Satırın yeri baştan ayrılıdır; levhanın eksi
+  payı uygulanmadı.
+- **Karar çubuğu** 128 px'tir (levhada 106,5): altındaki cümleye baştan iki satır yer ayrılır (`docs/DESIGN.md` §9.2).
+- **Teyit penceresi** levhadan yüksektir: hata cümlesinin ve "gönderiliyor" satırının yeri baştan ayrılır (ADR-0028 §6).
+- **Büyük tutar** 34 px'tir (levhada 38; `docs/DESIGN.md` §3, §10.2).
