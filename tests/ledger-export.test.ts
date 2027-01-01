@@ -107,6 +107,15 @@ describe("AC10.5 ledger list and CSV export", () => {
     expect(amounts.some((a) => a.startsWith("-"))).toBe(true);
     expect(amounts.reduce((sum, a) => sum + Number(a), 0)).toBe(env?.ledgerMinor);
 
+    // Newest first, in the file as in the list read page by page. Every amount here is distinct.
+    const newestFirst = [
+      -400_000, -300_000, -200_000, -100_000, 500_000, 400_000, 300_000, 200_000, 100_000,
+    ];
+    const p2 = await page({ ...filter, page: "2", pageSize: "4" });
+    const listed = [...p1.rows, ...p2.rows, ...p3.rows].map((r) => r.amountMinor);
+    expect(listed).toEqual(newestFirst);
+    expect(amounts.map(Number)).toEqual(newestFirst);
+
     const reasonCells = rows.map((r) => r[col("reason")]).filter((r) => r !== "");
     expect(reasonCells.sort()).toEqual(
       ["'+1 wrong", "'-2 wrong", '\'=HYPERLINK("http://x")', "'@SUM(A1)"].sort(),
