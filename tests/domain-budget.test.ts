@@ -9,14 +9,45 @@ import {
   checkLimitChange,
   checkReserve,
   decideApproval,
+  istanbulPeriod,
   periodEnded,
   periodOf,
   precheck,
   precheckApplies,
+  submitBlock,
   toSafeMinor,
 } from "../src/domain/budget";
 
 const balance = { limitMinor: 1_000_000, reservedMinor: 300_000, ledgerMinor: 100_000 };
+
+describe("istanbulPeriod", () => {
+  it("is the Europe/Istanbul month, not the UTC one", () => {
+    expect(istanbulPeriod(new Date("2032-06-30T20:30:00Z"))).toBe("2032-06");
+    expect(istanbulPeriod(new Date("2032-06-30T21:30:00Z"))).toBe("2032-07");
+  });
+});
+
+describe("AC34.1 submitBlock: why a submittable document cannot be submitted", () => {
+  const open = { ...balance, closedAt: null };
+  const closed = { ...balance, closedAt: new Date("2032-07-01T00:00:00Z") };
+  const over = 600_001;
+
+  it("answers in SUBMIT's order: archive, envelope, closed period, balance", () => {
+    const why = (departmentArchived: boolean, env: typeof closed | typeof open | null) =>
+      submitBlock({ departmentArchived, envelope: env, amountMinor: over });
+    expect(why(true, null)).toEqual({ reason: "DEPARTMENT_ARCHIVED", shortMinor: null });
+    expect(why(true, closed)).toEqual({ reason: "DEPARTMENT_ARCHIVED", shortMinor: null });
+    expect(why(false, null)).toEqual({ reason: "NO_ENVELOPE", shortMinor: null });
+    expect(why(false, closed)).toEqual({ reason: "PERIOD_CLOSED", shortMinor: null });
+    expect(why(false, open)).toEqual({ reason: "SHORT", shortMinor: 1 });
+  });
+
+  it("is null when nothing blocks it", () => {
+    expect(
+      submitBlock({ departmentArchived: false, envelope: open, amountMinor: 600_000 }),
+    ).toBeNull();
+  });
+});
 
 describe("periodOf", () => {
   it("slices the calendar month without any timezone conversion", () => {
