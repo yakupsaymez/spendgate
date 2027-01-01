@@ -25,7 +25,7 @@ v1/v2: docs/archive/MILESTONES-v1-v2.md
 | 25 | Temel ve Giriş | Giriş Savak görünüşünde; arayüzde eski ad kalmadı; tarayıcı dışarıya yazı tipi isteği göndermez; Giriş dışındaki ekranlar değişmedi. |
 | 26 | Okuma modelleri: Masa, Belge, Onaycı | Ekranlar aynı; yeni alanlar yanıtta; 200'den çok açık iş kesilmeden gelir ve sorgu süresi ölçülmüştür. |
 | 27 | Onaycı masaüstü, e-posta ve uyarı adı | `--livecheck up --tls --ops` ile gerçek onay e-postası ve uyarı konusu Savak yazar; süre dolunca karar ve fatura bağı kapanır. |
-| 28 | Onaycı telefon, fatura hata sayfası | iPhone ve Android'de karar, PDF ve iki parmakla yakınlaştırma denendi; açılamayan fatura sade sayfa gösterir. |
+| 28 | Onaycı telefon, fatura hata sayfası | Karar, PDF ve iki parmakla yakınlaştırma iOS Simulator'da, sonra gerçek iPhone'da denenir; açılamayan fatura sade sayfa gösterir. |
 | 29 | Masa 1: liste | Gruplar ve açılan satır 768, 1024, 1200 ve 1440 px'te; dört sunma engelinin cümlesi; onay linki kopyalanmadan satır kapanmaz. |
 | 30 | Masa 2: satırdaki işler | Araya giren sunma, kopan istek ve kaydedilmemiş değerle ayrılmanın her yolu e2e'de; hiçbir şey yer değiştirmez. |
 | 31 | Yükleme akışı | Yükleme sürerken Masa çalışır; geciken, kopan ve başka sayfadayken biten yükleme kaybolmaz. |

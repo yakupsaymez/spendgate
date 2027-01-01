@@ -63,6 +63,7 @@ export const approval = {
   /** The invoice's own pane; what is not here it shares with documents.preview and .einvoice. */
   invoice: {
     show: "Faturayı göster",
+    inNewTab: "yeni sekmede açılır",
     title: "Fatura",
     gross: "KDV dahil toplam",
     neverStored: "Bu belgenin dosyası saklanmadı.",
@@ -74,6 +75,8 @@ export const approval = {
       level: (percent: number) => `%${percent}`,
       window:
         "Faturanın görüntüsü. Yakınlaştırmak için Ctrl ya da Cmd ile tekerleği çevirin; büyükken sürükleyin.",
+      phoneWindow:
+        "Faturanın görüntüsü. İki parmakla ya da çift dokunuşla yakınlaştırın; büyükken sürükleyin.",
     },
   },
   facts: {

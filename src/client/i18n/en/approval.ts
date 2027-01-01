@@ -55,6 +55,7 @@ export const approval: typeof tr = {
   },
   invoice: {
     show: "Show invoice",
+    inNewTab: "opens in a new tab",
     title: "Invoice",
     gross: "Total incl. VAT",
     neverStored: "No file was stored for this document.",
@@ -66,6 +67,7 @@ export const approval: typeof tr = {
       level: (percent: number) => `${percent}%`,
       window:
         "Picture of the invoice. Hold Ctrl or Cmd and turn the wheel to zoom; drag when enlarged.",
+      phoneWindow: "Picture of the invoice. Pinch or double-tap to zoom; drag when enlarged.",
     },
   },
   facts: {

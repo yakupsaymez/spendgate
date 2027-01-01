@@ -15,6 +15,7 @@ import { readModelRoutes } from "./desk";
 import { documentRoutes } from "./documents";
 import type { TrustStore } from "./einvoice/signature/chain";
 import { buildTrustStore } from "./einvoice/signature/roots";
+import { fileResponsePolicy } from "./file-error-page";
 import type { LLMExtractorPort } from "./llm/extractor";
 import { log, requestLog } from "./log";
 import { describeError } from "./log-safe";
@@ -61,6 +62,7 @@ export function createApp(
     // First, so refusals (403, 429) and errors are logged too (AC21.5).
     .use("*", requestLog)
     .use("*", originGuard(appOrigin))
+    .use("/documents/:id/file", fileResponsePolicy)
     .use("/approvals/*", ipRateLimit(limiter, APPROVAL_RULE, now, trustProxy))
     .use("/documents/:id/resend", ipRateLimit(limiter, RESEND_RULE, now, trustProxy, "resend"))
     .post("/auth/login", zValidator("json", loginInputSchema), async (c) => {

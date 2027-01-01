@@ -22,6 +22,7 @@ import {
   region,
   says,
   showLink,
+  shown,
   TGS,
 } from "./support/approval-view";
 import { expect, type Page, test } from "./support/test";
@@ -160,8 +161,10 @@ test("AC27.4: a picture fits the pane's width; a failed one offers one more try"
     if (width < 1200) await showLink(page).click();
     await expect(pane(page).getByRole("alert")).toHaveText("Fatura alınamadı.");
     await expect(pane(page).locator("img")).toHaveCount(0);
-    // The rest of the page goes on working.
+    // The rest of the page goes on working; on the phone it is behind the viewer.
+    if (width < 768) await button(page, "Kapat").click();
     await expect(button(page, "Onayla")).toBeEnabled();
+    if (width < 768) await showLink(page).click();
 
     await page.unroute(FILE_REQUEST);
     await page.route(FILE_REQUEST, picture);
@@ -170,15 +173,13 @@ test("AC27.4: a picture fits the pane's width; a failed one offers one more try"
     const image = pane(page).getByRole("img", { name: "Fatura görüntüsü: TGS2026000000618.png" });
     await expect(image).toBeVisible();
     await expect(image).toHaveAttribute("src", HREF);
-    const fits = await image.evaluate((node) => {
+    const over = await image.evaluate((node) => {
       const frame = node.parentElement as HTMLElement;
-      return {
-        sideways: frame.scrollWidth - frame.clientWidth,
-        ratio: node.clientHeight / node.clientWidth,
-      };
+      return frame.scrollWidth - frame.clientWidth;
     });
-    expect(fits.sideways).toBe(0);
-    expect(fits.ratio).toBeCloseTo(1754 / 1240, 1);
+    expect(over).toBe(0);
+    const whole = await shown(page);
+    expect(whole.height / whole.width).toBeCloseTo(1754 / 1240, 1);
     await page.unroute(FILE_REQUEST);
     await page.route(FILE_REQUEST, (route) => route.fulfill({ status: 500, body: "" }));
   }
@@ -190,7 +191,7 @@ test("AC27.4: a browser without a PDF viewer says so and offers a new tab", asyn
   await expect(pane(page).locator("object")).toHaveAttribute("data", HREF);
   await expect(pane(page).getByText("Tarayıcı bu PDF'i burada gösteremiyor.")).toBeVisible();
   const link = pane(page).getByRole("link", { name: "Yeni sekmede aç", exact: true });
-  await expect(link).toHaveAttribute("href", HREF);
+  await expect(link).toHaveAttribute("href", `${HREF}&lang=tr`);
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   await expect(pane(page).getByRole("button")).toHaveText(["Kapat"]);

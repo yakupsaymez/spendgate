@@ -1,28 +1,29 @@
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import type { ApprovalView } from "../../api";
 import { errorCodeOf } from "../../api-error";
 import { departmentLabel } from "../../format/department";
-import {
-  formatMinor,
-  formatMinorPlain,
-  formatQuantityMilli,
-  formatVatRate,
-  formatWithholding,
-} from "../../format/money";
-import { formatCalendarDate, formatMoment, formatPeriod, remainingUntil } from "../../format/time";
-import type { Dictionary } from "../../i18n/dictionary";
-import type { Lang } from "../../i18n/lang";
+import { formatMinor } from "../../format/money";
+import { formatMoment, formatPeriod, remainingUntil } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
 import { type Decision, useApproval, useDecide } from "../../queries/budget";
 import { fileHref } from "../../queries/documents";
 import { SvButton, SvMark, SvMoney, SvPage, SvStandingNote } from "../../ui/savak";
-import { fileSummary } from "../preview/file-preview";
 import { useNow } from "../use-now";
 import { Checks, CorrectionHistory } from "./correction-history";
 import { DecisionArea, isUnanswered } from "./decision";
-import { InvoiceLink, InvoicePane, opensWithPage } from "./invoice-pane";
+import { Facts, Items, Summary } from "./document-details";
+import {
+  type DeadCode,
+  deadCode,
+  InvoiceLink,
+  InvoicePane,
+  opensTab,
+  opensWithPage,
+} from "./invoice-pane";
 import { Receipt } from "./receipt";
+
+type View = ReturnType<typeof useApproval>;
 
 /**
  * APPROVER: no account, no session; the single-use token in the URL is the only credential (A1).
@@ -36,7 +37,7 @@ export function ApprovalScreen({ token }: { token: string }) {
     <SvPage title={t.approval.title}>
       <section className="sv-ap" aria-label={t.approval.title}>
         {view.data ? (
-          <ApprovalSheet token={token} doc={view.data} />
+          <ApprovalSheet token={token} doc={view.data} view={view} />
         ) : code === "NOT_FOUND" || code === "TOKEN_GONE" ? (
           <DeadLink code={code} />
         ) : (
@@ -48,7 +49,7 @@ export function ApprovalScreen({ token }: { token: string }) {
 }
 
 /** Loading, or not loaded with one more try (K4). */
-function Opening({ view }: { view: ReturnType<typeof useApproval> }) {
+function Opening({ view }: { view: View }) {
   const { t } = useI18n();
   const a = t.approval;
   const button = useRef<HTMLButtonElement>(null);
@@ -92,7 +93,7 @@ function Opening({ view }: { view: ReturnType<typeof useApproval> }) {
  * 410 (renewed, decided or expired: one text, AC27.10) and 404 (no such link). `focus` when it takes
  * the place of a question the approver was answering.
  */
-function DeadLink({ code, focus = false }: { code: "NOT_FOUND" | "TOKEN_GONE"; focus?: boolean }) {
+function DeadLink({ code, focus = false }: { code: DeadCode; focus?: boolean }) {
   const { t } = useI18n();
   const title = useRef<HTMLHeadingElement>(null);
   const words = code === "NOT_FOUND" ? t.approval.notFound : t.approval.gone;
@@ -112,8 +113,21 @@ function DeadLink({ code, focus = false }: { code: "NOT_FOUND" | "TOKEN_GONE"; f
 
 const URGENT_HOURS = 12;
 
-function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
+/** The width from which approver.css lays the page out for more than a phone. */
+const wide = () => window.matchMedia("(min-width: 768px)");
+const onTurn = (changed: () => void) => {
+  const query = wide();
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+const usePhone = () => !useSyncExternalStore(onTurn, () => wide().matches);
+
+type SheetProps = { token: string; doc: ApprovalView; view: View };
+
+/** `view` stays to be asked again about the link; the page keeps `doc` whatever it answers. */
+function ApprovalSheet({ token, doc, view }: SheetProps) {
   const { t, lang } = useI18n();
+  const phone = usePhone();
   const decide = useDecide(token);
   const [asking, setAsking] = useState<Decision | null>(null);
   const now = useNow();
@@ -124,14 +138,15 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
   const lost = useRef<HTMLElement>(null);
   const a = t.approval;
 
-  // The focus follows the invoice in, and goes back to its link.
+  // The focus follows the invoice in, and goes back to its link. On the phone the page behind was
+  // not scrolled and is not now; a question the invoice covered takes the focus itself.
   const onShow = () => {
     flushSync(() => setOpen(true));
     pane.current?.focus();
   };
   const onClose = () => {
     flushSync(() => setOpen(false));
-    show.current?.focus();
+    if (!phone || asking === null) show.current?.focus({ preventScroll: phone });
   };
 
   if (decide.isSuccess) return <Receipt doc={doc} decided={decide.data} now={now} />;
@@ -144,8 +159,13 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
   const department = departmentLabel(t, doc.departmentName, doc.departmentArchived);
   const money = (minor: number | null) => formatMinor(minor, lang);
   const urgent = left === null || left.hours < URGENT_HOURS ? " sv-ap-left--urgent" : "";
+  const href = fileHref(doc.documentId, token);
+  const tab = opensTab(doc, phone);
+  // A screen turned to a phone's width keeps `open`: turned back, the PDF is in its pane again.
+  const shown = open && !tab;
+  const covered = shown && !expired;
   return (
-    <div className={`sv-ap-sheet${open ? " sv-ap-sheet--open" : ""}`}>
+    <div className={`sv-ap-sheet${shown ? " sv-ap-sheet--open" : ""}`}>
       <div className="sv-ap-top">
         <div className="sv-ap-who">
           <p className="sv-ap-state">
@@ -192,10 +212,12 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
             role={doc.approverRole}
             expired={expired}
             lost={lost}
+            place={!phone ? "page" : covered ? "covered" : "sheet"}
+            summary={<Summary doc={doc} />}
           />
         </div>
       </div>
-      {open &&
+      {shown &&
         doc.file &&
         (expired ? (
           // Its column stays, or the lines beside it would break elsewhere (ADR-0028 §3).
@@ -205,19 +227,23 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
             ref={pane}
             doc={doc}
             file={doc.file}
-            href={fileHref(doc.documentId, token)}
+            href={href}
             onClose={onClose}
+            dead={deadCode(view.error)}
+            onCheck={async () => deadCode((await view.refetch()).error)}
             lost={lost}
+            phone={phone}
           />
         ))}
       <div className="sv-ap-body">
         <Checks doc={doc} />
-        <CorrectionHistory doc={doc} now={now} />
+        <CorrectionHistory doc={doc} now={now} phone={phone} />
         <Items doc={doc}>
           <InvoiceLink
             ref={show}
             file={doc.file}
-            closed={!open && !expired}
+            closed={!shown && !expired}
+            tab={tab ? href : null}
             onShow={onShow}
             lost={lost}
           />
@@ -225,125 +251,5 @@ function ApprovalSheet({ token, doc }: { token: string; doc: ApprovalView }) {
         <Facts doc={doc} />
       </div>
     </div>
-  );
-}
-
-function Items({ doc, children }: { doc: ApprovalView; children: ReactNode }) {
-  const { t, lang } = useI18n();
-  const i = t.approval.items;
-  const plain = (minor: number) => formatMinorPlain(minor, lang);
-  const under = (line: ApprovalView["lines"][number]) =>
-    [
-      `${formatQuantityMilli(line.quantityMilli, lang)} × ${plain(line.unitPriceMinor)}`,
-      line.discountMinor !== 0 && i.discount(plain(line.discountMinor)),
-      i.vat(formatVatRate(line.vatRate, lang)),
-      line.withholdingTenths !== 0 && i.withholding(formatWithholding(line.withholdingTenths)),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  const discount = doc.documentDiscountMinor ?? 0;
-  const totals = [{ label: i.netTotal, sign: "", minor: doc.netMinor }];
-  if (discount !== 0) {
-    const lineTotal = doc.lines.reduce((sum, line) => sum + line.netMinor, 0);
-    totals.unshift(
-      { label: i.lineTotal, sign: "", minor: lineTotal },
-      { label: i.documentDiscount, sign: "− ", minor: discount },
-    );
-  }
-  return (
-    <div>
-      <div className="sv-ap-items-title">
-        <h2>{i.title}</h2>
-        {children}
-      </div>
-      <table className="sv-ap-table sv-ap-table--items" aria-label={i.title}>
-        <thead>
-          <tr>
-            <th scope="col">{i.item}</th>
-            <th scope="col">{i.net}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {doc.lines.map((line, n) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a stored document's lines never change.
-            <tr key={n}>
-              <td>
-                {line.description} <span className="sv-ap-under">{under(line)}</span>
-              </td>
-              <td>
-                <SvMoney minor={line.netMinor} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          {totals.map(({ label, sign, minor }) => (
-            <tr key={label}>
-              <td>{label}</td>
-              <td>
-                {sign}
-                <SvMoney minor={minor} />
-              </td>
-            </tr>
-          ))}
-        </tfoot>
-      </table>
-    </div>
-  );
-}
-
-/** Where the values came from: an e-Fatura's scenario and type, or the file that was read. */
-function sourceOf(doc: ApprovalView, t: Dictionary, lang: Lang): string {
-  const f = t.approval.facts;
-  if (doc.source === "EINVOICE_XML") {
-    const profile = f.profiles[doc.einvoiceProfile as keyof typeof f.profiles];
-    const type = f.types[doc.einvoiceType as keyof typeof f.types];
-    return [f.einvoice, profile, type].filter(Boolean).join(" · ");
-  }
-  if (!doc.file) return (doc.fileName.split(".").at(-1) ?? "").toUpperCase();
-  const summary = fileSummary(doc.file, lang);
-  return doc.file.purged ? (summary.split(" · ")[0] ?? summary) : summary;
-}
-
-/** A person's number has 11 digits, a company's 10; a masked one keeps its length. */
-const isPerson = (id: string | null) => id?.length === 11;
-
-function Facts({ doc }: { doc: ApprovalView }) {
-  const { t, lang } = useI18n();
-  const f = t.approval.facts;
-  const s = t.documents.einvoice.signature;
-  const { signature } = doc;
-  const signer = signature?.signerId ?? null;
-  const facts = [
-    // Without a supplier name the number is the page's heading.
-    { label: f.invoiceNo, value: doc.supplierName && doc.invoiceNo, code: true },
-    {
-      label: isPerson(doc.supplierTaxId) ? f.tckn : f.vkn,
-      value: doc.supplierTaxId ?? "—",
-      code: true,
-    },
-    {
-      label: f.invoiceDate,
-      value: doc.invoiceDate ? formatCalendarDate(doc.invoiceDate, lang) : "—",
-    },
-    { label: f.source, value: sourceOf(doc, t, lang) },
-    { label: f.signer, value: signature?.signerName },
-    { label: isPerson(signer) ? f.signerTckn : f.signerVkn, value: signer, code: true },
-  ];
-  return (
-    <>
-      <dl className="sv-ap-facts">
-        {facts.map(
-          ({ label, value, code }) =>
-            value && (
-              <Fragment key={label}>
-                <dt>{label}</dt>
-                <dd className={code ? "sv-code" : undefined}>{value}</dd>
-              </Fragment>
-            ),
-        )}
-      </dl>
-      {signature && <p className="sv-ap-fine">{`${s.notSupplierShort} ${s.noRevocation}`}</p>}
-    </>
   );
 }

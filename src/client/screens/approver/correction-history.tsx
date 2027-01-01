@@ -48,9 +48,18 @@ type Row = ApprovalView["corrections"][number];
 
 /**
  * Q1/Q2: what was changed by hand, and by which role. The title says it and opens the table, which
- * comes open. An e-Fatura's own fields never change, only its department: that is no correction.
+ * comes open; a phone has no room for its five columns and lists the same field by field. An
+ * e-Fatura's own fields never change, only its department: that is no correction.
  */
-export function CorrectionHistory({ doc, now }: { doc: ApprovalView; now: Date }) {
+export function CorrectionHistory({
+  doc,
+  now,
+  phone,
+}: {
+  doc: ApprovalView;
+  now: Date;
+  phone: boolean;
+}) {
   const { t, lang } = useI18n();
   const a = t.approval;
   const c = a.historyColumns;
@@ -79,6 +88,7 @@ export function CorrectionHistory({ doc, now }: { doc: ApprovalView; now: Date }
     const text = shown(row, "before");
     return text === "—" ? text : <del>{text}</del>;
   };
+  const actor = (row: Row) => a.actors[row.actorRole ?? "SYSTEM"];
   const eInvoice = doc.source === "EINVOICE_XML";
   const fields = new Set(corrections.map((row) => row.field)).size;
   return (
@@ -94,7 +104,23 @@ export function CorrectionHistory({ doc, now }: { doc: ApprovalView; now: Date }
           <span className="sv-ap-arrow" aria-hidden="true" />
         </button>
       </h2>
-      {open && (
+      {open && phone && (
+        <ul id={id} className="sv-ap-cards" aria-label={a.history}>
+          {corrections.map((row) => (
+            <li key={row.id}>
+              <p>{label(row)}</p>
+              <dl>
+                <dt>{c.before}</dt>
+                <dd>{before(row)}</dd>
+                <dt>{c.after}</dt>
+                <dd>{shown(row, "after")}</dd>
+              </dl>
+              <p className="sv-soft">{`${actor(row)} · ${formatMoment(row.at, lang, now)}`}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && !phone && (
         <table id={id} className="sv-ap-table sv-ap-table--history" aria-label={a.history}>
           <thead>
             <tr>
@@ -111,7 +137,7 @@ export function CorrectionHistory({ doc, now }: { doc: ApprovalView; now: Date }
                 <td>{label(row)}</td>
                 <td>{before(row)}</td>
                 <td>{shown(row, "after")}</td>
-                <td>{a.actors[row.actorRole ?? "SYSTEM"]}</td>
+                <td>{actor(row)}</td>
                 <td>{formatMoment(row.at, lang, now)}</td>
               </tr>
             ))}
