@@ -12,7 +12,7 @@ import {
   users,
 } from "../db/schema";
 import { toSafeMinor } from "../domain/budget";
-import { toCsv } from "../domain/ledger-csv";
+import { actorLabel, csvInstant, kindLabel, taxIdLabel, toCsv } from "../domain/ledger-csv";
 import { maskTaxIdOrNull } from "../domain/tax-id";
 import { roleOf } from "./desk-closing";
 
@@ -111,33 +111,35 @@ export async function listLedgerPage(db: Db, q: LedgerFilter & { page: number; p
 }
 
 const HEADER = [
-  "created_at",
-  "period",
-  "department",
-  "kind",
-  "invoice_no",
-  "supplier_tax_id",
-  "amount_minor",
-  "reason",
-  "actor_role",
+  "İşlendi",
+  "Dönem",
+  "Departman",
+  "Tür",
+  "Fatura no",
+  "Tedarikçi",
+  "VKN/TCKN",
+  "Tutar (TL)",
+  "Gerekçe",
+  "Yapan",
 ];
 
-/** AC10.5: every row of the filter (not one page); amounts in integer kuruş. */
+/** AC10.5, AC34.5: every row of the filter (not one page), in Turkish, amounts in lira. */
 export async function ledgerCsv(db: Db, f: LedgerFilter): Promise<string> {
   const rows = await entries(db, f);
   return toCsv(
     HEADER,
     rows.map((r) => [
-      { text: r.createdAt.toISOString() },
+      { text: csvInstant(r.createdAt) },
       { text: r.period },
       { text: r.departmentName },
-      { text: r.kind },
+      { text: kindLabel(r.kind) },
       { text: r.invoiceNo ?? "" },
+      { text: r.supplierName ?? "" },
       // AC20.1 (owner decision): the CSV leaves the system, so it carries the masked TCKN too.
-      { text: maskTaxIdOrNull(r.supplierTaxId) ?? "" },
-      { int: r.amountMinor },
+      { text: taxIdLabel(maskTaxIdOrNull(r.supplierTaxId)) },
+      { lira: r.amountMinor },
       { text: r.reason ?? "" },
-      { text: r.actorRole ?? "" },
+      { text: actorLabel(r.kind, roleOf(r.approval)) },
     ]),
   );
 }
