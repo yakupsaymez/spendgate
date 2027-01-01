@@ -245,6 +245,37 @@ for (const width of [768, 1024, 1199]) {
   });
 }
 
+test("AC28.5: at 768 px a PDF opens inside the page; scrolled back, the strip and the decision are there", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await openStub(page, TGS);
+  await expect(pane(page)).toHaveCount(0);
+  await showLink(page).click();
+  // The focus goes to the invoice, and the page may scroll a little for it.
+  await expect(pane(page)).toBeFocused();
+  await expect(pane(page)).toHaveCSS("position", "static");
+  await fontsReady(page);
+  const [top, invoice] = [
+    await page.locator(".sv-ap-top").boundingBox(),
+    await pane(page).boundingBox(),
+  ];
+  expect([invoice?.x, invoice?.width]).toEqual([0, 768]);
+  expect(invoice?.y).toBe((top?.y ?? 0) + (top?.height ?? 0));
+
+  await page.mouse.move(384, 450);
+  await page.mouse.wheel(0, -2_000);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await expect(page.locator(".sv-strip")).toBeInViewport({ ratio: 1 });
+  for (const name of ["Reddet", "Onayla"]) {
+    await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+    await button(page, name).click();
+    await expect(button(page, "Vazgeç")).toBeFocused();
+    await expect(pane(page)).toBeVisible();
+    await button(page, "Vazgeç").click();
+  }
+});
+
 for (const width of [320, 375, 768]) {
   test(`decision 1: nothing scrolls sideways at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

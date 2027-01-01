@@ -164,27 +164,31 @@ test("Tab goes round inside the sheet, also from outside it and while the decisi
   await expect(button(page, "Reddet")).toBeFocused();
 });
 
-test("AC28.7: after 429 and a cut answer the focus is on the main button and nothing moved", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 900 });
-  await openStub(page, KIT);
-  await button(page, "Onayla").click();
-  const before = [await boxOf(page, "Onayla"), await boxOf(page, "Vazgeç")];
-  const height = (await confirm(page).boundingBox())?.height;
-  for (const [answer, words] of [
-    [refused(429, "RATE_LIMITED"), TOO_MANY],
-    [(route: Parameters<ReturnType<typeof refused>>[0]) => route.abort(), NO_ANSWER],
-  ] as const) {
-    await page.unroute(DECISION_REQUEST);
-    await page.route(DECISION_REQUEST, answer);
-    await button(page, "Onayla").click();
-    await expect(says(page, words)).toBeVisible();
-    await expect(button(page, "Onayla")).toBeFocused();
-    expect([await boxOf(page, "Onayla"), await boxOf(page, "Vazgeç")]).toEqual(before);
-    expect((await confirm(page).boundingBox())?.height).toBe(height);
-  }
-});
+for (const [width, name] of [
+  [320, "Onayla"],
+  [375, "Reddet"],
+] as const)
+  test(`AC28.7: at ${width} px, after 429 and a cut answer the focus is on ${name} and nothing moved`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openStub(page, KIT);
+    await button(page, name).click();
+    const before = [await boxOf(page, name), await boxOf(page, "Vazgeç")];
+    const height = (await confirm(page).boundingBox())?.height;
+    for (const [answer, words] of [
+      [refused(429, "RATE_LIMITED"), TOO_MANY],
+      [(route: Parameters<ReturnType<typeof refused>>[0]) => route.abort(), NO_ANSWER],
+    ] as const) {
+      await page.unroute(DECISION_REQUEST);
+      await page.route(DECISION_REQUEST, answer);
+      await button(page, name).click();
+      await expect(says(page, words)).toBeVisible();
+      await expect(button(page, name)).toBeFocused();
+      expect([await boxOf(page, name), await boxOf(page, "Vazgeç")]).toEqual(before);
+      expect((await confirm(page).boundingBox())?.height).toBe(height);
+    }
+  });
 
 test("the page behind the sheet keeps still, and the veil is no button", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 640 });
