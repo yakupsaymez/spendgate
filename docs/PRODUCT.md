@@ -136,7 +136,7 @@ SpendGate, belgeyi ödemeden önce durduran bir **finansal güvenlik kapısı** 
 ### Dönem (P)
 - **P1** FINANCE bir zarf dönemini kapatabilir; aktif rezervasyon varsa 409 `OPEN_RESERVATIONS_EXIST`. [ADR-0004 §5] [AC10.3]
 - **P2** Kapalı dönemde SUBMIT ve limit değişikliği 409 `PERIOD_CLOSED`'dır; POSTED kayda FINANCE gerekçeli tam REVERSE atabilir. [ADR-0004 §5] [AC10.4]
-- **P3** FINANCE defteri filtreli, sayfalı listeler ve CSV indirir; CSV formül enjeksiyonuna (`= + - @`) karşı güvenlidir ve toplamı dönem `net_ledger_minor` ile kuruşu kuruşuna eşittir. [AC10.5]
+- **P3** FINANCE defteri filtreli, sayfalı listeler ve CSV indirir; CSV formül enjeksiyonuna (`= + - @`) karşı güvenlidir ve toplamı dönem `net_ledger_minor` ile kuruşu kuruşuna eşittir. [AC10.5] Liste ve CSV yeniden eskiye sıralanır. Liste satırı onaylayan rolü (asıl ya da yedek; ters kayıtta ve rolü kaydedilmemiş eski onayda boş), saklanan tedarikçi adını, fatura tarihini, belge kimliğini ve ters kaydının olup olmadığını taşır; e-posta adresi taşımaz. [AC34.2] Birikimli tutar sunucuda seçili dönem ve departmanın en eski kaydından o satıra kadar toplanır; tek tür seçiliyken boştur. [AC34.3]
 
 ### Onay ve SLA (A)
 - **A1** Token 32 bayt rastgeledir [ADR-0005 §9]; tek kullanımlıktır, ikinci tıklama 410 alır [AC4.4]; geçerlilik `submitted_at + 72 saat`'tir. [AC5.1] [AC5.3]

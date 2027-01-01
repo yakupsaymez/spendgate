@@ -214,7 +214,7 @@ export const envelopeLedgerSchema = z.object({
 export type EnvelopeLedger = z.output<typeof envelopeLedgerSchema>;
 
 /**
- * AC20.1: the tax-id part of the responses that had no Zod contract (ledger page row, approver
- * view and each of its supplierTaxId corrections). The server parses them before answering.
+ * AC20.1: the tax-id part of the responses that have no Zod contract of their own (approver view
+ * and each of its supplierTaxId corrections). The server parses them before answering.
  */
 export const listedTaxIdSchema = z.object({ supplierTaxId: listTaxIdSchema });
