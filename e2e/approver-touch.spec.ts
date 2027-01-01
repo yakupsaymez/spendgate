@@ -18,6 +18,33 @@ import { expect, type Page, test } from "./support/test";
 
 const STEPS = [100, 125, 150, 200, 250, 300, 400];
 
+const PHONE_NAMES = [
+  "Faturanın görüntüsü. İki parmakla ya da çift dokunuşla yakınlaştırın; büyükken sürükleyin.",
+  "Picture of the invoice. Pinch or double-tap to zoom; drag when enlarged.",
+] as const;
+const WIDE_NAMES = [
+  "Faturanın görüntüsü. Yakınlaştırmak için Ctrl ya da Cmd ile tekerleği çevirin; büyükken sürükleyin.",
+  "Picture of the invoice. Hold Ctrl or Cmd and turn the wheel to zoom; drag when enlarged.",
+] as const;
+
+for (const [width, [tr, en]] of [
+  [375, PHONE_NAMES],
+  [767, PHONE_NAMES],
+  [768, WIDE_NAMES],
+] as const)
+  test(`AC28.4: at ${width} px the picture's window is named by what can be done there, TR and EN`, async ({
+    page,
+  }) => {
+    await openPicture(page, width);
+    const frame = pane(page).locator(".sv-ap-frame--picture");
+    await expect(frame).toHaveAccessibleName(tr);
+    // The phone's viewer covers the strip: the language is changed on the page behind it.
+    await button(page, "Kapat").click();
+    await page.getByRole("button", { name: "English" }).click();
+    await page.getByRole("button", { name: "Show invoice", exact: true }).click();
+    await expect(frame).toHaveAccessibleName(en);
+  });
+
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true });
   for (const clicks of [0, 3])

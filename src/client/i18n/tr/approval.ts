@@ -75,6 +75,8 @@ export const approval = {
       level: (percent: number) => `%${percent}`,
       window:
         "Faturanın görüntüsü. Yakınlaştırmak için Ctrl ya da Cmd ile tekerleği çevirin; büyükken sürükleyin.",
+      phoneWindow:
+        "Faturanın görüntüsü. İki parmakla ya da çift dokunuşla yakınlaştırın; büyükken sürükleyin.",
     },
   },
   facts: {

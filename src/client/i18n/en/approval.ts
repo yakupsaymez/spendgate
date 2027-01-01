@@ -67,6 +67,7 @@ export const approval: typeof tr = {
       level: (percent: number) => `${percent}%`,
       window:
         "Picture of the invoice. Hold Ctrl or Cmd and turn the wheel to zoom; drag when enlarged.",
+      phoneWindow: "Picture of the invoice. Pinch or double-tap to zoom; drag when enlarged.",
     },
   },
   facts: {

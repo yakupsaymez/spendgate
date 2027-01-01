@@ -40,10 +40,16 @@ export const drawn = (width: number, height: number) => (route: Route) =>
 export const pane = (page: Page) => page.locator(".sv-ap-pane");
 export const showLink = (page: Page) => button(page, "Faturayı göster");
 
-/** The picture's own window, by the name a screen reader gives it. */
+/**
+ * The picture's own window, by the name a screen reader gives it at the width the page has now: the
+ * phone's name tells of fingers, the wider one of the wheel.
+ */
 export const windowOf = (page: Page) =>
   pane(page).getByRole("region", {
-    name: "Faturanın görüntüsü. Yakınlaştırmak için Ctrl ya da Cmd ile tekerleği çevirin; büyükken sürükleyin.",
+    name:
+      (page.viewportSize()?.width ?? 0) < 768
+        ? "Faturanın görüntüsü. İki parmakla ya da çift dokunuşla yakınlaştırın; büyükken sürükleyin."
+        : "Faturanın görüntüsü. Yakınlaştırmak için Ctrl ya da Cmd ile tekerleği çevirin; büyükken sürükleyin.",
     exact: true,
   });
 export const loaded = (page: Page) =>

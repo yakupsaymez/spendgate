@@ -224,7 +224,7 @@ export function Zoomed({
         ref={frame}
         className="sv-ap-frame sv-ap-frame--picture"
         hidden={waiting}
-        aria-label={z.window}
+        aria-label={phone ? z.phoneWindow : z.window}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-reachable.
         tabIndex={0}
       >
