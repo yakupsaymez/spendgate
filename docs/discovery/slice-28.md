@@ -121,3 +121,34 @@ Levha karşılaştırmasından sonra eklenenler (2026-12-31; 43 hâl, 375 px):
 - **Karar çubuğu** 128 px'tir (levhada 106,5): altındaki cümleye baştan iki satır yer ayrılır (`docs/DESIGN.md` §9.2).
 - **Teyit penceresi** levhadan yüksektir: hata cümlesinin ve "gönderiliyor" satırının yeri baştan ayrılır (ADR-0028 §6).
 - **Büyük tutar** 34 px'tir (levhada 38; `docs/DESIGN.md` §3, §10.2).
+
+## Canlı kontrolün tekrarı (2027-01-01)
+
+İlk canlı kontrolde görülemeyen ya da sonucu okunamayan maddeler için hazırlık. Buradaki hiçbir satır "geçti" demek
+değildir.
+
+- **Rapor:** her maddede sonuç ve ölçüler ilk cümlelerdedir, hazırlık farkı sondadır.
+- **Onaycı linki:** "en son e-posta" alınmaz; `expired` örneğinden sonra da Operations örnekleri sunulur
+  (`src/db/livecheck-samples.ts`). Gövdesinde `SMP<yıl><ay>0007` yazan e-postanın linki kullanılır
+  (`src/server/approval-link.ts`).
+- **Sıra:** yığın `--samples` ile yeniden kurulur. `SMP<yıl><ay>0008` (yedek onaycılı Facilities belgesi) hem
+  sekme değiştirme hem ret maddesinde kullanılır; ret linki tükettiği için sekme maddesi önce yapılır.
+- **Masaüstünde PDF (768 ve 1440 px):** tarayıcıda önce `navigator.pdfViewerEnabled` değerinin `true` olduğu görülür.
+  768'de "Faturayı göster", 1440'ta açılış. PDF gösteren tarayıcı yoksa madde "yapılmadı" kalır, ürün sahibinin
+  tarayıcısına bırakılır.
+- **Çıkıştan sonra açık PDF sekmesi:** PDF'i sekmede gösteren bir tarayıcı ya da simülatördeki Safari (aracın hazır
+  operatör girişiyle). PDF sekmede görünür, öteki sekmede çıkış yapılır, PDF sekmesi yenilenir.
+- **İki parmak (AC28.4):** iOS Simulator'da çift dokunuştan ayrı denenir. Araç yapamıyorsa "yapılmadı" yazılır.
+
+## Gerçek iPhone'da denenecekler
+
+Birleştirmeyi durdurmaz (ADR-0030 §9), açık iştir. Hiçbiri yapılmadı.
+
+1. Görsel iki parmakla ve çift dokunuşla büyür: yalnız fatura büyür, parmakların altındaki nokta yerinde kalır (AC28.4).
+2. Sayfa aşağı kaymışken "Onayla" penceresi açıkken PDF sekmesine gidip dönmek: sayfa ve pencere yerindedir (AC28.5;
+   simülatörde yalnız `scrollY` 0'da denendi).
+3. Sayfanın sonuna parmakla kaydırmak: son satır karar çubuğunun üstünde kalır (AC28.9; simülatörde parmakla
+   kaydırılamadı).
+4. Safari'de şifreyle giriş: Masa açılır. Girişi ürün sahibi yapar.
+5. Onayla ve Reddet, Safari'nin alt çubuğunun üstünde tam görünür.
+6. Onay penceresi açıkken arkadaki sayfa kaymaz.
