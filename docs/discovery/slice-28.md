@@ -141,7 +141,7 @@ değildir.
 
 ### İkinci koşudan sonra değişen maddeler
 
-Numaralar canlı kontrol listesinindir. Beklentiler eleştirmenin bulgularından yazıldı; ürün kodu değişmedi.
+Numaralar ikinci listenindir. Beklentiler eleştirmenin bulgularından yazıldı; ürün kodu değişmedi.
 
 **Madde 6, açılan fatura (768 × 900).** 768'de fatura kapalı gelir; açılınca kararın altında, sayfanın içinde tam
 genişlikte durur, örtü yoktur. Odak bölmeye gider, sayfa bunun için biraz kayabilir; yukarı kaydırınca üst şerit ve
@@ -155,13 +155,62 @@ karar yerindedir, Reddet ve Onayla basılabilir. 1440 parçası aynı kalır. e2
   göster"den sonra `SMP<yıl><ay>0008`'in bölmesinde "sample-08-fixed.pdf" yazısı okunur. PDF gösteren tarayıcı yoksa 7b
   "yapılmadı" kalır ve ürün sahibinin tarayıcısına bırakılır; aynı tarayıcıyla yinelenmez.
 
-**Madde 9, token sızıntısı (AC28.8).** Komut satırıyla yapılır. Token çıktıya ve rapora yazılmaz.
+**Madde 3, 8, 11 ve 19, metni kesik gelen sonuçlar.** Tam kayıtta şu parçalar okunur; kayıtta yoksa madde yinelenir:
 
-- **(a)** `FILE_URL`, onay sayfasındaki dosya bağının tam adresidir ve kabuk değişkeninde tutulur:
-  `curl -s -o /dev/null -w '%{http_code} %header{referrer-policy}' "$FILE_URL"` → `200 no-referrer`.
+- **3:** `SMP<yıl><ay>0008`'de bağın yanında "yeni sekmede açılır" ve "Düzeltme geçmişi" kartı.
+- **8:** 4. adımın iki cümlesi, ayrı ayrı ve tam.
+- **11:** "Oturumunuz kapandı." ve altında "Bu sekmeyi kapatın; Savak'ta yeniden giriş yapın."
+- **19:** yenilenen PDF sekmesinde "Link geçersiz" ve altındaki iki cümle: "Link yenilenmiş, faturaya karar verilmiş ya
+  da onay süresi dolmuş." / "Son gelen e-postadaki linki deneyin; o da açılmazsa operatöre sorun."
+
+### Üçüncü koşudan sonra değişen maddeler
+
+Numaralar üçüncü listenindir. Buradaki hazırlık ikinci listenin token ve kopan ret maddelerinin yerine geçer.
+
+**Sıra.** Üçüncü koşuda `SMP<yıl><ay>0001` reddedildi ve `…0007` onaylandı; yığın bu yüzden `--samples` ile yeniden
+kurulur. `…0007`'nin linkini isteyen maddeler (10, 11) o linki tüketen 18. maddeden önce yapılır.
+
+**Madde 10, 768 px ve üstünde görsel (AC28.4).** `…0007`'nin linki. İki parça ayrı sonuç alır.
+
+- **10a:** 768'de fatura kapalı gelir, 1440'ta yanda açık gelir. İkisinde de %125, %150 ve "Sığdır"; "Onayla" teyidi
+  sayfanın içindedir, "Vazgeç" ile kapatılır; "Kapat" ve "Faturayı göster" ile görsel yeniden açılır.
+- **10b, fareyle sürükleme:** büyütülmüş görsel sol düğmeyle sürüklenir. Sürükleyebilen bir tarayıcı yoksa "yapılmadı"
+  yazılır ve ürün sahibinin tarayıcısına bırakılır. Ok tuşuyla kaydırma yerine geçmez. e2e:
+  `e2e/approver-zoom.spec.ts` "the left button of the mouse drags an enlarged picture, also outside its window".
+
+**Madde 11, açılamayan görsel (AC28.3).** 375 px, `…0007`'nin linki, fatura daha önce açılmamış yeni bir sekme.
+
+1. Karar sayfası açılır ve yerleşmesi beklenir.
+2. Tarayıcı çevrimdışı yapılır ya da bütün istekler kesilir. Karar sorgusu çevrimdışıyken de gönderilir
+   (`src/client/queries/budget.ts`, `networkMode: "always"`).
+3. Bozmanın tuttuğu maddeye başlamadan görülür. Konsolda:
+   `fetch("/approvals/" + "x".repeat(43)).then((r) => r.status, () => "ağ hatası")` → `"ağ hatası"`. Bir sayı gelirse
+   tutmuyordur.
+4. "Faturayı göster" → "Fatura alınamadı." ve "Yeniden dene"; düğmenin boyu ölçülür (48 px).
+5. Kesme kaldırılır, "Yeniden dene" → görsel çizilir.
+
+Tarayıcı aracı 2. adımı yapamıyorsa listenin 12. maddesinde sonunda tutan bozma yolu kullanılır; 3. adım yine önce
+yapılır.
+
+**Madde 15, token sızıntısı (AC28.8).** Ağ kaydı olmayan tarayıcı aracıyla değil, komut satırıyla yapılır. Açık link
+gerekir: `…0008`; karar verilmiş belgenin linki kullanılmaz. Token çıktıya ve rapora yazılmaz. Komutlar `/` klasöründen,
+aynı kabukta koşar; `<ID>` e-postanın Mailpit kimliğidir.
+
+- **(a)** dosya 200 ve `no-referrer` döner:
+
+  ```bash
+  LINK=$(docker compose -p spendgate-livecheck exec -T mailpit wget -qO- http://127.0.0.1:8025/view/<ID>.txt |
+    grep -oE 'http://localhost:3300/approve/[A-Za-z0-9_-]{43}' | head -1)
+  TOKEN=${LINK##*/}
+  DOC=$(curl -s "http://localhost:3300/approvals/$TOKEN" |
+    node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).documentId')
+  curl -s -o /dev/null -w '%{http_code} %header{referrer-policy}\n' \
+    "http://localhost:3300/documents/$DOC/file?approval=$TOKEN"                    # 200 no-referrer
+  ```
+
 - **(b)** `curl -si -H 'Accept: */*' http://localhost:3300/documents/00000000-0000-4000-8000-000000000000/file` → 401,
   gövdede `UNAUTHENTICATED`, başlıkta `Referrer-Policy: no-referrer`.
-- **(c)** Onay sayfası ve dosya en az birer kez açıldıktan sonra günlük bir kez okunur, iki sayım aynı metinde yapılır:
+- **(c)** (a)'dan sonra, depo klasöründe, günlük bir kez okunur ve iki sayım aynı metinde yapılır:
 
   ```bash
   LOG=$(npm run -s smoke -- --livecheck logs)
@@ -171,31 +220,33 @@ karar yerindedir, Reddet ve Onayla basılabilir. 1440 parçası aynı kalır. e2
 
   İlk sayım 0 ise günlük boştur ya da yanlış yığındır; ikinci sayımın 0'ı o zaman bir şey kanıtlamaz. `grep -c` 0
   yazınca çıkış kodu 1'dir, hata değildir.
-- `document.referrer` okunamıyorsa "bakılmadı" yazılır.
+- Tarayıcının gönderdiği `Referer` ve `document.referrer` okunamıyorsa "bakılmadı" yazılır.
+  `e2e/file-error-page.spec.ts` yalnız giriş, onay ve ret isteklerini ölçer; bütün isteklerin aynı adrese gittiğini
+  göstermez.
 
-**Madde 10, telefonda kopan ret (AC28.7, AC28.2).** Kesilen adres `POST /approvals/<token>/reject`'tir, desen
-`**/approvals/*/reject`. `/approve/<token>` sayfanın adresidir, karar isteği değildir.
+**Madde 17, telefonda kopan ret (AC28.7, AC28.2).** `…0001` önce onaya sunulur. Kesilen adres
+`POST /approvals/<token>/reject`'tir, desen `**/approvals/*/reject`. `/approve/<token>` sayfanın adresidir, karar isteği
+değildir.
 
 1. 375 px'te onay sayfası açılır, PDF yeni sekmede açılır.
-2. Kesme kurulur ve teyide basmadan denenir. Onay sayfasının konsolunda 43 tane `x` ile, hiçbir belgenin olmayan adrese:
+2. Kesme kurulur ve teyide basmadan denenir. Onay sayfasının konsolunda, hiçbir belgenin olmayan adrese:
    `fetch("/approvals/" + "x".repeat(43) + "/reject", { method: "POST" })`. Ağ hatası verirse desen tutuyordur; 404
    gelirse tutmuyordur ve devam edilmez.
 3. "Reddet"e basılır, pencerede "Reddet" ve "Vazgeç"in kutuları ölçülür, sonra teyit verilir.
-4. "Sunucudan yanıt gelmedi; karar kaydedilmiş olabilir. Yeniden deneyin." okunur; iki kutu aynı yerdedir, odak
-   "Reddet"tedir.
-5. Kesme kaldırılır, yeniden "Reddet" → ret makbuzu.
+4. "Sunucudan yanıt gelmedi; karar kaydedilmiş olabilir. Yeniden deneyin." okunur; iki kutu yeniden ölçülür (aynı
+   yerde), odak "Reddet"tedir.
+5. Kesme kaldırılır, yeniden "Reddet" → ret makbuzu, 13.260,00 tutarı ve damga.
 6. PDF sekmesi yenilenir → "Link geçersiz".
 
-`Origin` ve `Referer` okunamıyorsa "bakılmadı" yazılır; ikisi `e2e/file-error-page.spec.ts` içinde sınanır. Kopan ret
-375 px'te `e2e/approver-sheet.spec.ts` içinde de sınanır.
+Her parça rapora ayrı cümleyle, kesilmeden yazılır. `Origin` ve `Referer` bu maddenin beklentisi değildir:
+`e2e/file-error-page.spec.ts` "AC28.8: login and … carry an Origin and no Referer" testleri giriş, onay ve ret
+isteklerinde sınar. Kopan ret 375 px'te `e2e/approver-sheet.spec.ts` içinde de sınanır.
 
-**Madde 3, 8, 11 ve 19, metni kesik gelen sonuçlar.** Tam kayıtta şu parçalar okunur; kayıtta yoksa madde yinelenir:
+**Madde 2 ve 14, sonu okunmayan sonuçlar.** Tam kayıtta okunur; kayıtta yoksa yalnız bu parçalar yinelenir.
 
-- **3:** `SMP<yıl><ay>0008`'de bağın yanında "yeni sekmede açılır" ve "Düzeltme geçmişi" kartı.
-- **8:** 4. adımın iki cümlesi, ayrı ayrı ve tam.
-- **11:** "Oturumunuz kapandı." ve altında "Bu sekmeyi kapatın; Savak'ta yeniden giriş yapın."
-- **19:** yenilenen PDF sekmesinde "Link geçersiz" ve altındaki iki cümle: "Link yenilenmiş, faturaya karar verilmiş ya
-  da onay süresi dolmuş." / "Son gelen e-postadaki linki deneyin; o da açılmazsa operatöre sorun."
+- **2:** sayfa 46 px kaydırılmışken "Faturayı göster" ve "Kapat" cümlesinin sonu. "Kapat"tan sonra sayfa başka yerdeyse
+  madde yeniden açılır.
+- **14:** dördüncü hâlin sonu ve konsol sonucu. Konsolda stil ya da betik engeli varsa madde yeniden açılır.
 
 ## Gerçek iPhone'da denenecekler
 

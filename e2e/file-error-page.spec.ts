@@ -112,19 +112,21 @@ test("AC28.2: the approver's tab speaks the language of the decision page", asyn
   expect(refused).toEqual([]);
 });
 
-test("AC28.8: login and the decision carry an Origin and no Referer", async ({ page }) => {
-  const postTo = (path: string) =>
-    page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(path));
-  const loggedIn = postTo("/auth/login");
-  await login(page, E2E_OPERATOR);
-  const origin = new URL(page.url()).origin;
-  await upload(page, "fatura-onay.pdf", "Operations");
-  await page.goto(await submitForApproval(page));
-  const decided = postTo("/approve");
-  await decide(page, "approve");
-  for (const request of [await loggedIn, await decided]) {
-    const headers = await request.allHeaders();
-    expect(headers.origin, request.url()).toBe(origin);
-    expect(headers.referer, request.url()).toBeUndefined();
-  }
-});
+for (const decision of ["approve", "reject"] as const) {
+  test(`AC28.8: login and ${decision} carry an Origin and no Referer`, async ({ page }) => {
+    const postTo = (path: string) =>
+      page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(path));
+    const loggedIn = postTo("/auth/login");
+    await login(page, E2E_OPERATOR);
+    const origin = new URL(page.url()).origin;
+    await upload(page, "fatura-onay.pdf", "Operations");
+    await page.goto(await submitForApproval(page));
+    const decided = postTo(`/${decision}`);
+    await decide(page, decision);
+    for (const request of [await loggedIn, await decided]) {
+      const headers = await request.allHeaders();
+      expect(headers.origin, request.url()).toBe(origin);
+      expect(headers.referer, request.url()).toBeUndefined();
+    }
+  });
+}
