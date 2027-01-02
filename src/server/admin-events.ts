@@ -63,16 +63,26 @@ export async function recordAdminEvent(
 
 type EventQuery = z.infer<typeof adminEventPageSchema>;
 
-/** AC19.6: newest first, offset pages; every row passes the contract before it leaves (§9). */
+/**
+ * AC19.6: newest first, offset pages; every row passes the contract before it leaves (§9). The count
+ * and the page are read in one snapshot, so that they cannot disagree (#97).
+ */
 export async function listAdminEvents(db: Db, q: EventQuery) {
+  return db.transaction((tx) => readAdminEvents(tx, q), {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
+}
+
+async function readAdminEvents(tx: Tx, q: EventQuery) {
   const conditions: SQL[] = [];
   if (q.event) conditions.push(eq(adminEvents.event, q.event));
   if (q.subjectKind) conditions.push(eq(adminEvents.subjectKind, q.subjectKind));
   const where = conditions.length > 0 ? and(...conditions) : undefined;
   const actor = alias(users, "actor");
   const subjectUser = alias(users, "subject_user");
-  const [total] = await db.select({ n: count() }).from(adminEvents).where(where);
-  const raw = await db
+  const [total] = await tx.select({ n: count() }).from(adminEvents).where(where);
+  const raw = await tx
     .select({
       id: adminEvents.id,
       createdAt: adminEvents.createdAt,

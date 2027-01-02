@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
-import { eventLine, eventsOf } from "../src/client/screens/admin/event-line";
+import { eventLine, eventsOf, fieldLabel } from "../src/client/screens/admin/event-line";
 import type { AdminEvent, AdminEventRow, DepartmentSnapshot } from "../src/contracts/admin";
 
 const { tr, en } = DICTIONARIES;
@@ -79,6 +79,21 @@ describe("AC37.4: the second line of an event", () => {
     ]) {
       expect(eventLine(silent, tr), silent.event).toBe(FINANCE);
     }
+  });
+});
+
+describe("#98: every snapshot field has a label", () => {
+  it("names each field of both snapshots, in both languages", () => {
+    for (const t of [tr, en]) {
+      for (const key of Object.keys({ ...user, ...dept }) as (keyof typeof user)[]) {
+        expect(fieldLabel(key, t), key).toEqual(expect.any(String));
+      }
+    }
+  });
+
+  it("does not compile for a key without a label", () => {
+    // @ts-expect-error a field the label map does not have
+    expect(fieldLabel("limitMinor", tr)).toBeUndefined();
   });
 });
 

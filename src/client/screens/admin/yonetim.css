@@ -1,6 +1,6 @@
 /*
- * Yönetim's title and sections (docs/DESIGN.md §8): a table whose open row holds the actions, the
- * confirmation or the form.
+ * Yönetim's title and sections (docs/DESIGN.md §9.10): a table whose open row holds the actions,
+ * the confirmation or the form.
  */
 @layer savak {
   .sv-adm-title {
@@ -16,14 +16,17 @@
   }
 
   .sv-adm {
-    margin-bottom: var(--sp-40);
-    padding: var(--sp-18) var(--sp-16);
+    padding: var(--sp-18) var(--sp-16) 0;
     background: var(--sv-ground);
     color: var(--sv-ink);
     font-family: var(--sv-font);
     font-size: var(--fs-body);
     font-variant-numeric: tabular-nums lining-nums;
     line-height: var(--sv-lh);
+  }
+
+  .sv-adm + .sv-adm {
+    padding-top: var(--sp-32);
   }
 
   .sv-adm :focus-visible {
@@ -85,6 +88,11 @@
     color: var(--sv-ink-2);
     font-size: var(--fs-ui);
     font-weight: var(--w-medium);
+  }
+
+  .sv-adm th:first-child,
+  .sv-adm td:first-child {
+    padding-left: var(--sp-16);
   }
 
   .sv-adm .sv-adm-table--departments thead th:first-child {
@@ -170,6 +178,7 @@
   }
 
   .sv-adm-row th button {
+    min-width: var(--sv-touch);
     min-height: var(--sv-touch);
     padding: 0;
     border: 0;
@@ -195,6 +204,7 @@
   }
 
   .sv-adm .sv-adm-row--open > * {
+    padding-bottom: var(--sp-4);
     border-bottom: 0;
   }
 
@@ -203,12 +213,22 @@
     box-shadow: inset var(--bar-left) 0 0 var(--sv-iron);
   }
 
+  .sv-adm .sv-adm-panel > td {
+    padding-top: var(--sp-6);
+    padding-bottom: var(--sp-12);
+  }
+
+  /* a new record's form has no row above it */
+  .sv-adm .sv-adm-panel:first-child > td {
+    padding-top: var(--sp-12);
+  }
+
   .sv-adm-area {
     display: grid;
     gap: var(--sp-8);
     min-width: 0;
     margin: 0;
-    padding: 0 var(--sp-6);
+    padding: 0;
     border: 0;
     font-size: var(--fs-note);
   }
@@ -232,8 +252,8 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: var(--sp-8) var(--sp-16);
-    max-width: calc(var(--sv-form-w) * 3);
+    gap: var(--sp-4) var(--sp-16);
+    max-width: var(--sv-adm-fields-w);
   }
 
   /* A field without a hint keeps the hint's line, so that an error moves nothing. */
@@ -290,10 +310,15 @@
     }
 
     .sv-adm {
-      padding: var(--sp-18) var(--sp-24);
+      padding: var(--sp-18) var(--sp-24) 0;
+    }
+
+    .sv-adm + .sv-adm {
+      padding-top: var(--sp-32);
     }
 
     .sv-adm-row th button {
+      min-width: var(--sv-btn-h-tablet);
       min-height: var(--sv-btn-h-tablet);
     }
 
@@ -311,8 +336,21 @@
   }
 
   @media (min-width: 1200px) {
+    .sv-adm .sv-adm-table--users thead th:first-child {
+      width: 60%;
+    }
+
     .sv-adm-row th button {
       min-height: var(--sv-btn-h-small);
+    }
+
+    /* on a desktop a field is as tall as the button beside it (§6.3); "Göster" follows its input */
+    .sv-adm .sv-input {
+      height: var(--sv-btn-h);
+    }
+
+    .sv-adm-roles label {
+      min-height: var(--sv-btn-h);
     }
 
     .sv-adm-fields {

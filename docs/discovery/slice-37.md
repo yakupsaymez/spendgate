@@ -184,9 +184,14 @@ P2–P4 arasında yeni bölümler eski üst çubuğun altında görünür; yeni 
 
 P2'nin ilk adımı `gh issue view 97` ve `gh issue view 98`'dir; metinler bu belgeye eklenir ve her biri için önce başarısız test yazılır. Okunamazsa P2'nin kalanı yapılır, kusur tahmin edilmez, AC37.4 ve L202 "kapandı" yazılmaz ve PR'dan önce eleştirmene dönülür.
 
-**P2 sonucu: #97 ve #98 OKUNAMADI.** Yazan oturumun araçlarında `gh` yoktu; metinler depoda ve tasarım kaynağında da yok. Bu iki kusur için test ya da kod yazılmadı. **AC37.4 ve L202 kapanmadı; PR'dan önce eleştirmene dönülür.** #101 ve #102 testleriyle giderildi (`e2e/admin-event-log.spec.ts`).
+**P2 sonucu: #97 ve #98 okunamadı** (yazan oturumun araçlarında `gh` yoktu). #101 ve #102 testleriyle giderildi (`e2e/admin-event-log.spec.ts`).
 
-Yazan oturum `shasum -a 256 -c SHA256SUMS` de koşamadı (G37.1); koşulduğuna dair depoda kayıt yok.
+**P6 sonucu: dört kusur da giderildi.** #97 ve #98'in metnini program P6'nın görevinde verdi:
+
+- **#97** Olay sayısı ile sayfa satırları ayrı anlarda okunuyordu. Artık tek `repeatable read, read only` işlemindedir (`src/server/admin-events.ts`; `tests/admin-events-snapshot.test.ts` araya gerçek bir kayıt sokar, düzeltmeden önce "toplam 1, satır 2" ile düştü). Kayıttaki "sıra `created_at` ile verilir, commit sırasından farklı görünebilir" gözlemi değiştirilmedi.
+- **#98** `as keyof` dönüşümü kalktı; etiketi olmayan anlık görüntü alanı artık derlenmez (`event-line.ts` `fieldLabel`; `tests/admin-event-line.test.ts`).
+
+**G37.1 özeti (P6):** `SHA256SUMS`'ın saydığı 18 dosyanın 18'i tutuyor. Depoda kalmayan, dosyaları yalnız okuyan tek seferlik bir testle hesaplandı. Hesap plandaki gibi ilk parçada değil, son parçada yapıldı.
 
 ### Testler
 
@@ -222,6 +227,21 @@ Yazan oturum `shasum -a 256 -c SHA256SUMS` de koşamadı (G37.1); koşulduğuna 
 - Dil değiştirilince sonuç cümlesi ve alan hatası silinmez, yeni dile döner (geçici, eleştirmenin önerisi; ürün sahibi henüz onaylamadı).
 - Tarayıcının geri tuşu yazılanı sormadan siler; ayrı iş olarak kaydedilecek (geçici, eleştirmenin önerisi; ürün sahibi henüz onaylamadı).
 - Açık satırın kendisine yeniden basıp kapatmak da sorar (yazılan onunla da kaybolurdu).
+
+P6'da eklenenler. Karşılaştırma levhaların kodu ve `stil/savak-yonetim.css` ile uygulamanın ekran görüntüleri arasında yapıldı; levhalar çizdirilip yan yana konmadı.
+
+- Bölümler arası 34 px, boşluk ölçeğinde olmadığı için 32 yazıldı (DESIGN §5).
+- Kullanıcı tablosunun %60'lık ilk sütunu ve olay kaydının 170 px'lik zaman sütunu levhada 928 px'ten, uygulamada 1200'den başlar (Savak stilinde yalnız 768 ve 1200 eşikleri vardır, `tests/savak-layer.test.ts`). 928–1199'da %56 ve 142 px görünür.
+- Şifre yenileme ve yeniden açmadaki tek alan 380 px'tir (`--sv-form-w`); levhada 410.
+- Teyit cümlesinin 760 px'lik en çok eni yoktur.
+- "Göster" düğmesinin en az eni yoktur (levhada 78 px); "Gizle"ye dönünce alanın eni birkaç piksel değişir.
+- Satırı klavyede ilk hücredeki düğme açar; levhada satırın kendisi odak alır. Bu düğme kısa adda da 40 px enindedir.
+- Telefon genişliğinde şerit iki satıra sarar (telefon düzeni Dilim 41).
+
+## Ana JS parçasının boyutu (L185)
+
+- **Sonra** (P6, `npm run check` içindeki `vite build`): `index-*.js` **573,59 kB** (gzip 172,94 kB).
+- **Önce** (`bde9da4`): **ölçülmedi.** Yazan oturum eski commit'i derleyemiyor. Bu commit'te temiz `vite build` koşulup değer buraya ve PR'a yazılmalıdır. L185 o zamana kadar eksiktir.
 
 ## Gerçek uygulamada denenecekler (yapılmadı)
 

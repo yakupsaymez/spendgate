@@ -11,7 +11,7 @@ const MOD = typeof navigator !== "undefined" && /Mac/.test(navigator.platform) ?
 export const modKey = (k: string) => `${MOD} ${k}`;
 
 type Screen = { key: "desk" | "budget" | "admin"; href: string };
-/** OPERATOR works the Desk; FINANCE the Budget and the Admin screen (DESIGN §6.1, §8.8). */
+/** OPERATOR works the Desk; FINANCE the Budget and the Admin screen (DESIGN §6.1, §9.10). */
 const SCREENS: Record<Role, Screen[]> = {
   OPERATOR: [{ key: "desk", href: "/" }],
   FINANCE: [

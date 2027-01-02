@@ -1,11 +1,10 @@
 /*
- * Yönetim's event log (docs/DESIGN.md §8). Three columns; the old rows stay while a filter or a
- * page loads. It stands on Savak's ground inside the old frame until the new strip comes.
+ * Yönetim's event log (docs/DESIGN.md §9.10). Three columns; the old rows stay while a filter or a
+ * page loads.
  */
 @layer savak {
   .sv-events {
-    margin-top: var(--sp-40);
-    padding: var(--sp-18) var(--sp-16);
+    padding: var(--sp-32) var(--sp-16) var(--sp-28);
     background: var(--sv-ground);
     color: var(--sv-ink);
     font-family: var(--sv-font);
@@ -95,6 +94,11 @@
     overflow-wrap: anywhere;
   }
 
+  .sv-events th:first-child,
+  .sv-events td:first-child {
+    padding-left: var(--sp-16);
+  }
+
   .sv-events th:first-child {
     width: 1%;
   }
@@ -135,17 +139,34 @@
 
   @media (min-width: 768px) {
     .sv-events {
-      padding: var(--sp-18) var(--sp-24);
+      padding: var(--sp-32) var(--sp-24) var(--sp-28);
     }
 
     .sv-events-filter select {
       height: var(--sv-btn-h-tablet);
+    }
+
+    /* fixed, so that a choice moves nothing beside it */
+    .sv-events-filter:first-child select {
+      width: var(--sv-adm-subject-w);
+    }
+
+    .sv-events-filter:nth-child(2) select {
+      width: var(--sv-adm-event-w);
+    }
+
+    .sv-events th:first-child {
+      width: var(--sv-adm-at-w-tablet);
     }
   }
 
   @media (min-width: 1200px) {
     .sv-events-filter select {
       height: var(--sv-btn-h);
+    }
+
+    .sv-events th:first-child {
+      width: var(--sv-adm-at-w);
     }
   }
 }

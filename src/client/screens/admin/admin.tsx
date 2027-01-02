@@ -14,7 +14,7 @@ import { useAdminOpen } from "./use-admin-open";
 import { UsersSection } from "./users-section";
 
 /**
- * FINANCE `?view=admin`: departments and approvers, accounts, then the event log (DESIGN §8.8,
+ * FINANCE `?view=admin`: departments and approvers, accounts, then the event log (DESIGN §9.10,
  * Slices 8, 19 and 37).
  */
 export function Admin() {
