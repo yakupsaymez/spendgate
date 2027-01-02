@@ -177,7 +177,11 @@ test("while a save runs, nothing can be pressed, closed or opened", async ({ pag
     await expect(control).toBeDisabled();
   }
   await expect(newButton(page)).toBeDisabled();
+  // Every control is off, so the focus is on the page; Escape is heard from there as well.
+  await expect(page.locator("body")).toBeFocused();
   await page.keyboard.press("Escape");
+  await expect(form.status).toHaveText(s.running.edit);
+  await expect(form.approver).toBeVisible();
   await adminRow(page, "Operations").first().click();
   await expect(form.approver).toBeVisible();
 
@@ -214,4 +218,58 @@ test("the keyboard opens a row; Escape closes the form, then the row", async ({ 
   await openDepartmentRow(page, "Operations");
   await newButton(page).click();
   await expect(area).toHaveCount(0);
+});
+
+/** Presses the empty right end of the bar; the page's <main> takes the focus then, no control. */
+async function pressEmptySpot(page: Page, area: ReturnType<typeof departmentArea>) {
+  const box = await area.boundingBox();
+  if (!box) throw new Error("the area is not on screen");
+  await area.click({ position: { x: box.width - 12, y: box.height - 12 } });
+  await expect(page.getByRole("main")).toBeFocused();
+}
+
+test("the mouse opens a row at any cell, and Escape works with no control focused", async ({
+  page,
+}) => {
+  await openAdmin(page);
+  const row = adminRow(page, "Operations").first();
+  const button = row.getByRole("button", { name: "Operations" });
+  const area = departmentArea(page, "Operations");
+
+  for (const cell of [row.getByRole("cell").first(), row.getByRole("cell").last()]) {
+    await cell.click();
+    await expect(area).toBeVisible();
+    await expect(button).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(area).toHaveCount(0);
+    await expect(button).toBeFocused();
+  }
+
+  const edit = area.getByRole("button", { name: a.actions.edit });
+  await row.getByRole("cell").first().click();
+  await edit.click();
+  await expect(area.getByLabel(f.name)).toBeFocused();
+  await pressEmptySpot(page, area);
+  await page.keyboard.press("Escape");
+  await expect(area.getByLabel(f.name)).toHaveCount(0);
+  await expect(edit).toBeFocused();
+
+  // An open window takes Escape for itself.
+  await pressEmptySpot(page, area);
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(area).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(area).toHaveCount(0);
+  await expect(button).toBeFocused();
+
+  await newButton(page).click();
+  const fresh = departmentArea(page, f.newTitle);
+  await fresh.getByLabel(f.name).blur();
+  await expect(page.locator("body")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(fresh).toHaveCount(0);
+  await expect(newButton(page)).toBeFocused();
 });

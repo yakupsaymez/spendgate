@@ -73,6 +73,11 @@ export function Admin() {
       setLayer("help");
       return true;
     }
+    // Heard wherever the focus is, also nowhere; an open window keeps Escape to itself.
+    if (action.kind === "escape" && admin.open) {
+      admin.back();
+      return true;
+    }
     return false;
   });
 

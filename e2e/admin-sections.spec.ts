@@ -20,10 +20,30 @@ test("AC37.7: a failed list says so in its own place and can be asked again", as
   await expect(add).toBeDisabled();
   await expect(page.getByRole("region", { name: a.users.title })).toContainText(E2E_FINANCE.email);
 
+  // Asking again takes the alert and its button away; when that fails too, the new button has the
+  // focus.
+  const retry = section.getByRole("button", { name: tr.common.actions.retry.label });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.unroute(list);
-  await section.getByRole("button", { name: tr.common.actions.retry.label }).click();
+  await page.route(list, async (route) => {
+    await held;
+    await route.abort();
+  });
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect(section.getByRole("status")).toHaveText(a.departments.loading);
+  release();
+  await expect(section.getByRole("alert")).toContainText(a.departments.failed);
+  await expect(retry).toBeFocused();
+
+  await page.unroute(list);
+  await retry.press("Enter");
   await expect(adminRow(page, "Operations")).toBeVisible();
   await expect(add).toBeEnabled();
+  await expect(section.getByRole("heading", { name: a.departments.title })).toBeFocused();
 });
 
 test("a new department shows even when the list cannot be fetched again", async ({ page }) => {

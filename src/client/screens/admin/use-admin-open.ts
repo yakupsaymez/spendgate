@@ -45,10 +45,10 @@ export function useAdminOpen() {
     frozen,
     focus,
     hold,
-    /** A press on a row: opens it, or closes the one that is open. */
+    /** A press anywhere on a row: opens it, or closes the one that is open. Its button is focused. */
     toggle(section: Section, id: string) {
       if (frozen) return;
-      focus(null);
+      focus(`${section}:row:${id}`);
       const same = open?.section === section && open.id === id;
       setOpen(same ? null : { section, id, step: null, done: null });
     },

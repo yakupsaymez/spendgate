@@ -199,11 +199,12 @@ export function DepartmentsSection({ admin }: { admin: AdminOpen }) {
   const adding = admin.open?.section === "departments" && admin.open.id === null;
   const active = rows.filter((d) => d.archivedAt === null).length;
 
-  // The alert leaves with its button once the list arrives, so the focus goes to the heading.
+  // The alert leaves with its button, so the focus goes to the heading once the list arrives, and to
+  // the new alert's button when it does not.
   const retry = async (button: HTMLButtonElement) => {
     const { isSuccess } = await q.refetch();
     const idle = document.activeElement === button || document.activeElement === document.body;
-    if (isSuccess && idle) admin.focus("departments:title");
+    if (idle) admin.focus(isSuccess ? "departments:title" : "departments:retry");
   };
 
   const body = () => {
@@ -220,16 +221,7 @@ export function DepartmentsSection({ admin }: { admin: AdminOpen }) {
   };
 
   return (
-    // Escape comes up from the row's controls.
-    <section
-      className="sv-adm"
-      aria-labelledby="adm-departments"
-      onKeyDown={(e) => {
-        if (e.key !== "Escape" || !admin.open) return;
-        e.preventDefault();
-        admin.back();
-      }}
-    >
+    <section className="sv-adm" aria-labelledby="adm-departments">
       <div className="sv-adm-head">
         <h2 id="adm-departments" tabIndex={-1} data-focus="departments:title">
           {a.departments.title}
@@ -249,7 +241,7 @@ export function DepartmentsSection({ admin }: { admin: AdminOpen }) {
       {q.isError && (
         <p className="sv-adm-state" role="alert">
           <span className="sv-stop">{a.departments.failed}</span>
-          <SvButton onClick={(e) => void retry(e.currentTarget)}>
+          <SvButton data-focus="departments:retry" onClick={(e) => void retry(e.currentTarget)}>
             {t.common.actions.retry.label}
           </SvButton>
         </p>
