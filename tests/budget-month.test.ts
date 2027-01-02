@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { budgetEnvelopes, departments, documents } from "../src/db/schema";
 import { istanbulPeriod } from "../src/domain/budget";
 import { expireDueReservations } from "../src/server/sla-store";
-import { approvers } from "./approvers";
+import { approvers, BACKUP_EMAIL } from "./approvers";
 import { netInvoice } from "./fixtures";
 import { output, setupDocumentsSuite } from "./harness";
 
@@ -62,6 +62,8 @@ beforeAll(async () => {
   s.setNow(null);
   await expireDueReservations(h.conn.db, new Date());
 
+  // With a backup approver each reservation below has two links; the month lists it once.
+  await a.setBackup(BACKUP_EMAIL);
   ids.first = await extracted(100_000, PERIOD);
   await s.submitOk(ids.first);
   ids.second = await extracted(200_000, PERIOD);
@@ -100,6 +102,13 @@ beforeAll(async () => {
 });
 
 describe("AC34.1 the month lists what is waiting and what cannot be submitted", () => {
+  it("counts a document once though both approvers hold a link to it", async () => {
+    expect(await a.tokensOf(ids.first)).toHaveLength(2);
+    const dept = await departmentOf(PERIOD, h.departmentId);
+    expect(dept?.pending.filter((p) => p.documentId === ids.first)).toHaveLength(1);
+    expect(dept?.pending.reduce((sum, p) => sum + p.amountMinor, 0)).toBe(300_000);
+  });
+
   it("has the same waiting total as the desk and the envelope", async () => {
     const dept = await departmentOf(PERIOD, h.departmentId);
     const listed = dept?.pending.reduce((sum, p) => sum + p.amountMinor, 0);
