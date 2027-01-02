@@ -1,6 +1,7 @@
 /* The Desk's strip (Slice 29): ink, with the period, search and account menus. */
 @layer savak {
   .sv-top {
+    position: relative;
     flex: none;
     flex-wrap: wrap;
     justify-content: flex-start;
@@ -29,7 +30,6 @@
   }
 
   .sv-drop {
-    position: relative;
     display: flex;
     align-self: stretch;
   }
@@ -62,14 +62,17 @@
     outline-offset: calc(-1 * var(--sp-4));
   }
 
+  /* Below 768 the strip wraps and a button may stand on either side: the menu takes the
+     strip's width, so it cannot leave the window. */
   .sv-menu-list {
     position: absolute;
     top: 100%;
     right: 0;
+    left: 0;
     z-index: 12;
     display: flex;
     flex-direction: column;
-    min-width: max-content;
+    min-width: 0;
     margin: 0;
     padding: var(--sp-4) 0;
     border: var(--sv-stroke) solid var(--sv-iron);
@@ -88,6 +91,12 @@
     color: inherit;
     text-align: left;
     white-space: nowrap;
+  }
+
+  /* a long e-mail breaks instead of running out */
+  .sv-menu-note {
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .sv-menu-list button {
@@ -147,6 +156,20 @@
   }
 
   @media (min-width: 768px) {
+    /* from here a menu hangs under its own button, aligned to its right edge */
+    .sv-drop {
+      position: relative;
+    }
+
+    .sv-menu-list {
+      left: auto;
+      min-width: max-content;
+    }
+
+    .sv-menu-note {
+      white-space: nowrap;
+    }
+
     .sv-top-btn,
     .sv-top-find,
     .sv-menu-list button,

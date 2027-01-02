@@ -229,6 +229,43 @@ test("below 768 the Desk still works: no sideways scroll, the row, submit and th
   await fits();
 });
 
+/** A menu that leaves the window to the left adds no sideways scroll, so its edges are measured. */
+test("below 768 the period and account menus open inside the window", async ({ page }) => {
+  await seed(page);
+  await backToDesk(page);
+  for (const lang of ["tr", "en"] as const) {
+    // The language is chosen on the wide screen; the menus are measured on the narrow ones.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await switchLanguage(page, lang);
+    for (const width of [375, 402]) {
+      await page.setViewportSize({ width, height: 800 });
+      const buttons = page.locator(".sv-top-btn");
+      await expect(buttons).toHaveCount(2);
+      for (const button of await buttons.all()) {
+        await button.click();
+        const menu = page.locator(".sv-menu-list");
+        await expect(menu).toBeVisible();
+        const edges = await menu.evaluate((list) =>
+          [list, ...list.querySelectorAll("button, .sv-menu-note")].map((n) => {
+            const r = n.getBoundingClientRect();
+            const name = `${n.textContent}`.trim().slice(0, 40);
+            return { name, left: r.left, right: r.right, cut: n.scrollWidth - n.clientWidth };
+          }),
+        );
+        expect(edges.length).toBeGreaterThan(1);
+        for (const edge of edges) {
+          const at = `${lang} ${width}: ${edge.name}`;
+          expect(edge.left, at).toBeGreaterThanOrEqual(0);
+          expect(edge.right, at).toBeLessThanOrEqual(width);
+          expect(edge.cut, at).toBeLessThanOrEqual(0);
+        }
+        await page.keyboard.press("Escape");
+        await expect(menu).toHaveCount(0);
+      }
+    }
+  }
+});
+
 test("AC29.12: English writes its own forms and says one document in the singular", async ({
   page,
 }) => {

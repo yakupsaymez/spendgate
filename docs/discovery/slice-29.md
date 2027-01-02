@@ -446,7 +446,8 @@ P7 (genişlik, İngilizce, belgeler):
 - Satırda "Karşılaştır" yazar; karşılaştırma Dilim 30'a kadar yoktur.
 - Kapalı satırda "Yeniden yükle" yazar; düğmesi Dilim 31'e kadar yoktur.
 - Kapanış anı ya da kararı veren rol bilgisi boş olan eski belgede o parça yazılmaz, tahmin edilmez.
-- 768 px'in altında yalnız yatay kayma, satırın açılması, sunma ve link denendi (375 px). Telefon levhasıyla karşılaştırma yapılmadı; telefon düzeni Dilim 39'dur.
+- 768 px'in altında yalnız yatay kayma, satırın açılması, sunma, link (375 px) ve şerit menülerinin pencere içinde kalması (375 ve 402 px, TR ve EN) denendi. Telefon levhasıyla karşılaştırma yapılmadı; telefon düzeni Dilim 39'dur.
+- 768 px'in altında dönem ve hesap menüleri kendi düğmesinin altında değil, şeridin altında pencere genişliğinde açılır: şerit dar ekranda alt satıra indiği için düğmeye hizalanan menü pencereden taşıyordu.
 - 1200 px ve üstünde satırın, teyidin ve linkin düğmeleri normal boydadır (34 px, DESIGN §6.3); P4–P6'da küçük boydaydı.
 - İngilizcede satır anı bu yıl da yıllıdır (`2027-01-02 13:06`, DESIGN §11.1).
 
