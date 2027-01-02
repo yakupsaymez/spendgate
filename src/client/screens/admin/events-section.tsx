@@ -43,24 +43,40 @@ function useEventLog() {
     else setAsked(next);
   };
   const loading = q.data === undefined && !q.isError;
-  return { asked, ask, retry, shown, loading, failed: q.isError, total: whole.data?.total };
+  const total = whole.data?.total;
+  return { asked, ask, retry, shown, loading, busy: q.isFetching, failed: q.isError, total };
 }
 
-/** A control that was disabled while its answer loaded gets the focus back. */
-function useFocusBack(settled: boolean) {
-  const back = useRef<HTMLSelectElement | HTMLButtonElement | null>(null);
+type Control = HTMLSelectElement | HTMLButtonElement;
+
+/**
+ * A request disables the control that asked for it and unmounts "retry", so the focus drops to the
+ * page. Once the request ends, arrived or not, it goes back to the last control used.
+ */
+function useFocusBack(busy: boolean) {
+  const section = useRef<HTMLElement>(null);
+  const used = useRef<Control | null>(null);
+  const owed = useRef(false);
   useEffect(() => {
-    if (!settled) return;
-    const el = back.current;
-    back.current = null;
-    if (!el?.isConnected || document.activeElement !== document.body) return;
+    if (busy || !owed.current) return;
+    owed.current = false;
+    if (document.activeElement !== document.body) return;
+    const el = used.current;
+    let next: Element | null | undefined = el;
+    // Retrying the first load: no control was used, so the section's first one takes it.
+    if (!el?.isConnected) next = section.current?.querySelector("select:enabled, button:enabled");
     // At either end of the log the pressed button stays disabled; its neighbour takes the focus.
-    const next = el.disabled ? el.parentElement?.querySelector("button:enabled") : el;
+    else if (el.disabled) next = el.parentElement?.querySelector("button:enabled");
     if (next instanceof HTMLElement) next.focus();
   });
-  return (el: HTMLSelectElement | HTMLButtonElement) => {
-    back.current = el;
+  const from = (el: Control) => {
+    used.current = el;
+    owed.current = true;
   };
+  const again = () => {
+    owed.current = true;
+  };
+  return { section, from, again };
 }
 
 function Failed({ text, onRetry }: { text: string; onRetry: () => void }) {
@@ -158,12 +174,16 @@ function Rows({ rows, waiting }: { rows: AdminEventRow[]; waiting: boolean }) {
 export function EventsSection() {
   const { t } = useI18n();
   const e = t.admin.events;
-  const { asked, ask, retry, shown, loading, failed, total } = useEventLog();
-  const focusLater = useFocusBack(!loading && !failed);
+  const { asked, ask, retry, shown, loading, busy, failed, total } = useEventLog();
+  const focus = useFocusBack(busy);
+  const tryAgain = () => {
+    focus.again();
+    retry();
+  };
 
   const body = () => {
     if (!shown) {
-      if (failed) return <Failed text={e.failed} onRetry={retry} />;
+      if (failed) return <Failed text={e.failed} onRetry={tryAgain} />;
       return (
         <p className="sv-events-state sv-soft" role="status">
           {e.loading}
@@ -180,7 +200,7 @@ export function EventsSection() {
       asked.page !== view.page;
     const pages = Math.ceil(data.total / PAGE_SIZE);
     const turn = (page: number, el: HTMLButtonElement) => {
-      focusLater(el);
+      focus.from(el);
       ask({ ...view, page });
     };
     return (
@@ -192,7 +212,7 @@ export function EventsSection() {
             options={ADMIN_SUBJECT_KINDS.map((k) => [k, e.subjects[k]] as const)}
             disabled={loading}
             onPick={(subjectKind, el) => {
-              focusLater(el);
+              focus.from(el);
               const keeps = asked.event && eventsOf(subjectKind).includes(asked.event);
               ask({ subjectKind, event: keeps ? asked.event : undefined, page: 1 });
             }}
@@ -203,12 +223,12 @@ export function EventsSection() {
             options={eventsOf(asked.subjectKind).map((k) => [k, e.names[k]] as const)}
             disabled={loading}
             onPick={(event, el) => {
-              focusLater(el);
+              focus.from(el);
               ask({ ...asked, event, page: 1 });
             }}
           />
           {!turning && loading && <Running />}
-          {!turning && failed && <Failed text={e.filterFailed} onRetry={retry} />}
+          {!turning && failed && <Failed text={e.filterFailed} onRetry={tryAgain} />}
         </div>
         {data.total > 0 ? (
           <Rows rows={data.rows} waiting={loading} />
@@ -225,7 +245,7 @@ export function EventsSection() {
               )}
             </span>
             {turning && loading && <Running />}
-            {turning && failed && <Failed text={e.pageFailed(asked.page)} onRetry={retry} />}
+            {turning && failed && <Failed text={e.pageFailed(asked.page)} onRetry={tryAgain} />}
             <div className="sv-events-turn">
               <SvButton
                 tone="light"
@@ -250,7 +270,7 @@ export function EventsSection() {
   };
 
   return (
-    <section className="sv-events" aria-labelledby="adm-events">
+    <section className="sv-events" aria-labelledby="adm-events" ref={focus.section}>
       <div className="sv-events-head">
         <h2 id="adm-events">{e.title}</h2>
         {total !== undefined && <span className="sv-soft">{e.total(total)}</span>}

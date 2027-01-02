@@ -75,10 +75,14 @@ test("AC19.4–AC19.6: re-enable, restore and read the event log from the Admin 
   const arch = await openRow(fin, DEPT, a.actions.archive, a.archiveForm.title(DEPT));
   await arch.getByRole("button", { name: a.archiveForm.ok, exact: true }).click();
   await announced(fin, a.done.departmentArchived);
+  // A15: the log names an archived department as such, on its older rows too.
+  const targets = log(fin).getByRole("row").filter({ hasText: DEPT }).locator("td:nth-child(3)");
+  await expect(targets).toHaveText([a.archivedName(DEPT), a.archivedName(DEPT)]);
   const back = await openRow(fin, DEPT, a.actions.unarchive, a.unarchiveForm.title(DEPT));
   await back.getByRole("button", { name: a.unarchiveForm.ok, exact: true }).click();
   await announced(fin, a.done.departmentUnarchived);
   await expect(rowOf(fin, DEPT)).toContainText(a.status.active);
+  await expect(targets).toHaveText([DEPT, DEPT, DEPT]);
   await op.reload();
   await upload(op, "fatura-tutarli.pdf", DEPT);
 

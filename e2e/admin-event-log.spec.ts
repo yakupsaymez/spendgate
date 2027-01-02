@@ -142,6 +142,12 @@ test("the log says it is loading or could not be loaded, and can be tried again"
     `Acilis-${run}`,
   );
 
+  // A second failure puts the focus on the button that has just come back.
+  const failedAgain = page.waitForEvent("requestfailed", (r) => LIST.test(r.url()));
+  await retry(page).click();
+  await failedAgain;
+  await expect(retry(page)).toBeFocused();
+
   await page.unroute(LIST);
   const release = await gate(page);
   await retry(page).click();
@@ -149,6 +155,8 @@ test("the log says it is loading or could not be loaded, and can be tried again"
   release();
   await expect(rows(page).first()).toBeVisible();
   await expect(log(page).getByRole("alert")).toHaveCount(0);
+  // Nothing was used before the log arrived: its first control takes the focus.
+  await expect(subjectFilter(page)).toBeFocused();
 });
 
 test("the old rows stay while a filter loads, and when it fails", async ({ page }) => {
@@ -177,9 +185,28 @@ test("the old rows stay while a filter loads, and when it fails", async ({ page 
   await expect(subjectFilter(page)).toHaveValue("DEPARTMENT");
   await expect(rows(page).first()).toBeVisible();
   await expect(created).toHaveCount(0);
+  await expect(subjectFilter(page)).toBeFocused();
   await page.unroute(LIST);
   await retry(page).click();
   await expect(created).toHaveCount(1);
+  await expect(subjectFilter(page)).toBeFocused();
+});
+
+test("offline, the log says the filter could not be loaded", async ({ page, context }) => {
+  await openAdmin(page);
+  await department(page, `Agsiz-${run}`);
+  await page.reload();
+  await expect(rows(page).first()).toBeVisible();
+
+  await context.setOffline(true);
+  await subjectFilter(page).selectOption({ label: ev.subjects.USER });
+  await expect(log(page).getByRole("alert")).toContainText(ev.filterFailed);
+  await expect(subjectFilter(page)).toBeFocused();
+
+  await context.setOffline(false);
+  await retry(page).click();
+  await expect(log(page).getByRole("alert")).toHaveCount(0);
+  await expect(rows(page).filter({ hasText: `Agsiz-${run}` })).toHaveCount(0);
 });
 
 test("the old rows stay while a page loads, and when it fails", async ({ page }) => {
@@ -189,6 +216,7 @@ test("the old rows stay while a page loads, and when it fails", async ({ page })
   await page.reload();
   const pager = log(page).getByTestId("event-pager");
   const next = pager.getByRole("button", { name: ev.next });
+  const prev = pager.getByRole("button", { name: ev.prev });
   await expect(pager).toContainText(/olayın 1–25 arası/);
   await expect(pager).toContainText(/1 \/ \d+/);
   const first = await rows(page).first().textContent();
@@ -198,8 +226,11 @@ test("the old rows stay while a page loads, and when it fails", async ({ page })
   await expect(pager.getByRole("alert")).toContainText(ev.pageFailed(2));
   await expect(pager).toContainText(/1 \/ \d+/);
   await expect(rows(page).first()).toHaveText(first ?? "");
+  await expect(next).toBeFocused();
   await page.unroute(LIST);
   await retry(page).click();
   await expect(pager).toContainText(/olayın 26–\d+ arası/);
   await expect(pager).toContainText(/2 \/ \d+/);
+  // On the last page "next" stays disabled, and its neighbour takes the focus.
+  await expect((await next.isEnabled()) ? next : prev).toBeFocused();
 });
