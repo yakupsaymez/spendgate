@@ -17,7 +17,7 @@ import {
   openingCopy,
   updateBody,
 } from "./department-draft";
-import { StepBar, useStepState } from "./step-bar";
+import { StepBar, useStepState, useUnsaved } from "./step-bar";
 import type { AdminOpen } from "./use-admin-open";
 
 const FIELDS = ["name", "approverEmail", "backupApproverEmail"] as const;
@@ -80,8 +80,14 @@ function Fields({
       DEPARTMENT_ARCHIVED: s.meanwhile.editArchived,
     },
   });
+  // An edit counts what differs from the row, a new department what is written.
+  const typed =
+    step === "edit"
+      ? departmentChanges(opened, draft)
+      : FIELDS.filter((name) => draft[name].trim() !== "");
+  useUnsaved(admin, state.spent ? 0 : typed.length, focusKey(typed[0] ?? "name"));
   // AC37.2: nothing to save, nothing to send.
-  const unchanged = step === "edit" && departmentChanges(opened, draft).length === 0;
+  const unchanged = step === "edit" && typed.length === 0;
   const note = step === "edit" && !state.locked ? noteOf(opened, draft) : null;
 
   const submit = (e: FormEvent) => {

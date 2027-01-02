@@ -11,6 +11,7 @@ import {
   addUser,
   decide,
   expectStatus,
+  fromBar,
   login,
   logout,
   openDocument,
@@ -66,7 +67,7 @@ async function expectCleanEmpty(page: Page, scope: Locator) {
 }
 
 const setLang = (page: Page, lang: "tr" | "en") =>
-  page.getByRole("button", { name: (lang === "en" ? tr : en).common.lang[lang] }).click();
+  fromBar(page, page.getByRole("button", { name: (lang === "en" ? tr : en).common.lang[lang] }));
 
 async function bothLanguages(page: Page, check: (d: typeof tr) => Promise<void>) {
   await check(tr);

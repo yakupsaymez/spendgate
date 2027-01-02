@@ -1,9 +1,10 @@
-import "./admin.css";
 import { useState } from "react";
 import { useI18n } from "../../i18n/provider";
 import { useAdminDepartments, useAdminUsers } from "../../queries/admin";
 import { navigate } from "../../route";
-import { Frame } from "../frame";
+import { useLogout, useMe } from "../../session";
+import { SvShell } from "../../ui/savak-shell";
+import { modKey } from "../frame";
 import { Help } from "../keys/help";
 import { Palette, type PaletteItem } from "../keys/palette";
 import { useKeymap } from "../keys/use-keymap";
@@ -21,11 +22,18 @@ export function Admin() {
   const [layer, setLayer] = useState<"palette" | "help" | null>(null);
   const a = t.admin;
   const admin = useAdminOpen();
+  const { leave } = admin;
+  const me = useMe().data;
+  const logout = useLogout();
   // The same queries the sections read: a list that has not arrived offers nothing new.
   const departments = useAdminDepartments().data;
   const users = useAdminUsers().data;
+  // Neither search nor help opens over a running request or the leave question.
+  const held = admin.running || leave.asking;
 
   useKeymap((action) => {
+    // Held, Ctrl K is still used up: it does not reach the browser either.
+    if (held) return action.kind === "palette";
     if (action.kind === "palette") {
       setLayer((l) => (l === "palette" ? null : l === null ? "palette" : l));
       return true;
@@ -42,6 +50,7 @@ export function Admin() {
     return false;
   });
 
+  const toBudget = () => leave.ask(() => navigate("/"));
   const command = (id: string, label: string, run: () => void): PaletteItem => ({
     id,
     group: t.keys.palette.groups.command,
@@ -55,7 +64,7 @@ export function Admin() {
       group: t.keys.palette.groups.screen,
       label: t.common.screens.budget,
       search: t.common.screens.budget,
-      run: () => navigate("/"),
+      run: toBudget,
     },
     ...(departments
       ? [
@@ -70,21 +79,38 @@ export function Admin() {
   ];
 
   return (
-    <div className="app">
-      <Frame onFind={() => setLayer("palette")} onHelp={() => setLayer("help")}>
-        <div className="admin">
-          <h1 className="visually-hidden" tabIndex={-1} data-focus="admin:title">
-            {a.title}
-          </h1>
-          <DepartmentsSection admin={admin} />
-          <UsersSection admin={admin} />
-          <EventsSection />
-        </div>
-      </Frame>
+    <>
+      <SvShell
+        links={[
+          { href: "/", label: t.common.screens.budget, current: false },
+          { href: "/?view=admin", label: t.common.screens.admin, current: true },
+        ]}
+        findKey={modKey("K")}
+        account={{
+          email: me?.email ?? "",
+          role: t.common.roles.FINANCE,
+          leaving: logout.isPending,
+          onSignOut: () => leave.ask(() => logout.mutate()),
+        }}
+        busy={admin.running}
+        onGo={(href) => leave.ask(() => navigate(href))}
+        onFind={() => {
+          if (!held) setLayer("palette");
+        }}
+      >
+        <h1 className="visually-hidden" tabIndex={-1} data-focus="admin:title">
+          {a.title}
+        </h1>
+        <DepartmentsSection admin={admin} />
+        <UsersSection admin={admin} />
+        <EventsSection />
+        {leave.window}
+      </SvShell>
+      {/* The palette and help keep their look until Slice 38: they stand outside Savak's page. */}
       {layer === "palette" && (
         <Palette items={items} docGroup={a.title} onClose={() => setLayer(null)} />
       )}
       {layer === "help" && <Help desk={false} onClose={() => setLayer(null)} />}
-    </div>
+    </>
   );
 }

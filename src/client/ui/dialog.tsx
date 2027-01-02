@@ -12,12 +12,15 @@ export function Dialog({
   label,
   labelledBy,
   className,
+  role,
   onClose,
   children,
 }: {
   label?: string;
   labelledBy?: string;
   className?: string;
+  /** For a window that asks before something is lost. */
+  role?: "alertdialog";
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -31,6 +34,7 @@ export function Dialog({
     <dialog
       ref={ref}
       className={className}
+      role={role}
       aria-label={label}
       aria-labelledby={labelledBy}
       onCancel={(e) => {

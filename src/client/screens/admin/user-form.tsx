@@ -5,7 +5,7 @@ import { errorCodeOf } from "../../api-error";
 import { useI18n } from "../../i18n/provider";
 import { useCreateUser, useEnableUser, useResetPassword } from "../../queries/admin";
 import { SvField } from "../../ui/savak";
-import { StepBar, useStepState } from "./step-bar";
+import { StepBar, useStepState, useUnsaved } from "./step-bar";
 import type { AdminOpen } from "./use-admin-open";
 
 type EmailError = "emailRequired" | "emailInvalid" | "emailTaken";
@@ -108,6 +108,10 @@ export function NewUserForm({ admin }: { admin: AdminOpen }) {
     noAnswer: s.noAnswer.new,
     meanwhile: {},
   });
+  // The role is a choice that starts made: only what is written counts.
+  const typed = [email.trim(), password].filter((value) => value !== "").length;
+  const first = email.trim() === "" ? "users:field:password" : "users:field:email";
+  useUnsaved(admin, state.spent ? 0 : typed, first);
   const { focus } = admin;
   useLayoutEffect(() => focus("users:field:email"), [focus]);
 
@@ -195,6 +199,7 @@ export function PasswordForm({
         ? { USER_DISABLED: s.meanwhile.resetDisabled }
         : { USER_ACTIVE: s.meanwhile.enableActive },
   });
+  useUnsaved(admin, state.spent || password === "" ? 0 : 1, "users:field:password");
   const { focus } = admin;
   useLayoutEffect(() => focus("users:field:password"), [focus]);
   const q = s.confirm[step === "reset" && own ? "resetOwn" : step];

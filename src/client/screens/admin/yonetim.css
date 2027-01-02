@@ -1,7 +1,6 @@
 /*
  * Yönetim's sections (docs/DESIGN.md §8): a table whose open row holds the actions, the
- * confirmation or the form. It stands on Savak's ground inside the old frame until the new strip
- * comes.
+ * confirmation or the form.
  */
 @layer savak {
   .sv-adm {

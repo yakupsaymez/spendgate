@@ -22,8 +22,18 @@ export async function login(page: Page, creds: { email: string; password: string
   await expect(page.getByRole("button", { name: tr.common.actions.logout.label })).toBeVisible();
 }
 
+/** A Savak screen's account menu, named after the role in either language. */
+export const accountMenu = (page: Page) => page.getByRole("button", { name: /^(Finans|Finance)$/ });
+
+/** Presses `control` wherever it is: on an old screen's bar, or in the account menu. */
+export async function fromBar(page: Page, control: Locator) {
+  await expect(control.or(accountMenu(page)).first()).toBeVisible();
+  if (!(await control.isVisible())) await accountMenu(page).click();
+  await control.click();
+}
+
 export async function logout(page: Page) {
-  await page.getByRole("button", { name: tr.common.actions.logout.label }).click();
+  await fromBar(page, page.getByRole("button", { name: tr.common.actions.logout.label }));
   await expect(page.getByRole("button", { name: tr.common.actions.login.label })).toBeVisible();
 }
 

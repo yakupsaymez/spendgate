@@ -220,6 +220,8 @@ Yazan oturum `shasum -a 256 -c SHA256SUMS` de koşamadı (G37.1); koşulduğuna 
 - Paletten ayrılırken soru paletin içinde değil, ortadaki pencerededir (paletin içi 38'in işi, AC38.9).
 - Satır içi formun alanları 768–1199'da iki, 1200 ve üstünde üç sütundur (notlar S9'un eşikleri); levhanın stili üç sütuna 928 px'te geçer.
 - Dil değiştirilince sonuç cümlesi ve alan hatası silinmez, yeni dile döner (geçici, eleştirmenin önerisi; ürün sahibi henüz onaylamadı).
+- Tarayıcının geri tuşu yazılanı sormadan siler; ayrı iş olarak kaydedilecek (geçici, eleştirmenin önerisi; ürün sahibi henüz onaylamadı).
+- Açık satırın kendisine yeniden basıp kapatmak da sorar (yazılan onunla da kaybolurdu).
 
 ## Gerçek uygulamada denenecekler (yapılmadı)
 

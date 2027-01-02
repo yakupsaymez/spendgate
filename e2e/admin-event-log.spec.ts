@@ -2,7 +2,7 @@ import { E2E_FINANCE } from "../playwright.config";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
 import { isolateAdminFixtures } from "./support/db";
 import { expect, type Page, test } from "./support/test";
-import { announced, departmentArea, login, tr } from "./support/ui";
+import { announced, departmentArea, fromBar, login, tr } from "./support/ui";
 
 const { en } = DICTIONARIES;
 const a = tr.admin;
@@ -124,10 +124,10 @@ test("#102: the done notice follows the language", async ({ page }) => {
   await form.getByRole("button", { name: a.departmentForm.create, exact: true }).click();
   await announced(page, a.departmentSteps.done.new);
 
-  await page.getByRole("button", { name: tr.common.lang.en }).click();
+  await fromBar(page, page.getByRole("button", { name: tr.common.lang.en }));
   await announced(page, en.admin.departmentSteps.done.new);
   await expect(page.getByText(a.departmentSteps.done.new)).toHaveCount(0);
-  await page.getByRole("button", { name: tr.common.lang.tr }).click();
+  await fromBar(page, page.getByRole("button", { name: tr.common.lang.tr }));
 });
 
 test("the log says it is loading or could not be loaded, and can be tried again", async ({

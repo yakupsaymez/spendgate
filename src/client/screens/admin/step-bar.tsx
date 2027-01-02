@@ -41,9 +41,9 @@ export function useStepState(
   const { hold, focus } = admin;
   const frozen = running || noAnswer;
   useEffect(() => {
-    hold(frozen);
-    return () => hold(false);
-  }, [frozen, hold]);
+    hold(frozen, running);
+    return () => hold(false, false);
+  }, [frozen, running, hold]);
   useEffect(() => {
     if (code === null || ON_A_FIELD.includes(code)) return;
     focus(`${section}:${noAnswer ? "refresh" : stopped ? "cancel" : "main"}`);
@@ -59,8 +59,19 @@ export function useStepState(
     running,
     noAnswer,
     locked: frozen || stopped,
+    /** Nothing typed here can still be saved: leaving drops it without asking. */
+    spent: noAnswer || stopped,
     status: status(),
   };
+}
+
+/** Tells the screen what a form holds that is not saved, and which field to go back to. */
+export function useUnsaved(admin: AdminOpen, count: number, field: string) {
+  const { report } = admin;
+  useEffect(() => {
+    report(count, field);
+    return () => report(0, "");
+  }, [count, field, report]);
 }
 
 export function StepStatus({ status }: { status: { tone: string; text: string } | null }) {
