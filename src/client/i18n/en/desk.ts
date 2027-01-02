@@ -3,7 +3,15 @@ import type { desk as tr } from "../tr/desk";
 export const desk: typeof tr = {
   listLabel: "Document list",
   paneLabel: "Selected document",
-  periods: { label: "Invoice period", all: "All periods" },
+  periods: {
+    label: "Invoice period",
+    all: "All periods",
+    closure: { closed: "closed", partly: "partly closed" },
+    hidden: (n: number) =>
+      n === 1
+        ? "1 open document without a readable date is not shown for this month."
+        : `${n} open documents without a readable date are not shown for this month.`,
+  },
   strip: {
     find: "Search",
     account: "Account",
@@ -17,7 +25,11 @@ export const desk: typeof tr = {
     retry: "Try again",
     emptyMine: ["Nothing is waiting for you.", "Upload a new document."],
     emptyOthers: "Nothing is in approval.",
-    emptyClosed: "Nothing was closed this month.",
+    emptyClosed: {
+      today: "Nothing was closed today.",
+      week: "Nothing was closed this week.",
+      month: "Nothing was closed this month.",
+    },
     lost: "Connection lost.",
     shownAt: (when: string) => `Showing the state at ${when}.`,
     noSubmit: "Cannot be submitted while offline.",
@@ -28,6 +40,7 @@ export const desk: typeof tr = {
     documents: (n: number) => (n === 1 ? "1 document" : `${n} documents`),
     toSubmit: (n: number) => `${n} to submit`,
     kept: "Records are never deleted.",
+    range: { label: "Closed range", today: "Today", week: "This week", month: "This month" },
     groups: {
       undelivered: "Email not delivered",
       expired: "Expired",

@@ -118,11 +118,9 @@ test("what closed today says the clock, under its group; a purged file is named"
   await markFilePurged(id);
   await page.goto("/");
 
-  // Closed groups come shut.
+  // Under Bugün the closed groups come open.
   const head = groupHead(page, b.groups.discarded);
-  await expect(head).toHaveAttribute("aria-expanded", "false");
-  await expect(deskRow(page, id)).toHaveCount(0);
-  await head.click();
+  await expect(head).toHaveAttribute("aria-expanded", "true");
   await expect(deskRow(page, id)).toContainText(/bugün \d\d:\d\d/);
   await expect(deskRow(page, id)).toContainText(b.byOperator);
 
@@ -226,10 +224,10 @@ test("AC29.15: J and K walk the rows, Enter opens, N takes the next job, 1–5 d
   await expect(group(page, b.groups.discarded).locator("button[data-row]")).toHaveCount(1);
   await expect(deskRow(page, ids[1] ?? "")).toBeFocused();
 
-  // A period that hides the document asked for gives way to it.
+  // A period that hides the document asked for gives way to it while it is open.
   await page.goto(`/?doc=${ids[0]}&p=2026-01`);
   await expect(deskRow(page, ids[0] ?? "")).toHaveAttribute("aria-expanded", "true");
-  expect(new URL(page.url()).searchParams.get("p")).toBeNull();
+  expect(new URL(page.url()).searchParams.get("p")).toBe("2026-01");
 });
 
 test("the counter and ‹ › walk the operator's own documents only", async ({ page }) => {

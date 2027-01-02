@@ -122,6 +122,7 @@ export function deskGroups(rows: readonly DeskRow[]): Group[] {
 }
 
 export const isSizde = (key: GroupKey) => (SIZDE as readonly GroupKey[]).includes(key);
+export const isClosedGroup = (key: GroupKey) => !isSizde(key) && key !== "pending";
 
 /** Rule 12: only the most urgent group of the operator's own work comes open. */
 export const firstOpenGroup = (groups: readonly Group[]): GroupKey | null =>

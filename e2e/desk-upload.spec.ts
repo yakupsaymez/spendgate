@@ -93,7 +93,12 @@ test("with a month chosen, the record opens its row and the period gives way", a
   await expect(form(page)).toHaveCount(0);
   await expect(deskRow(page, holder)).toHaveAttribute("aria-expanded", "true");
   await expect(deskRow(page, holder)).toBeFocused();
-  expect(new URL(page.url()).searchParams.get("p")).toBeNull();
+  const period = page.getByRole("banner").getByRole("button", { name: tr.desk.periods.label });
+  await expect(period).toContainText(tr.desk.periods.all);
+  // The chosen month is back once the row is closed.
+  await page.keyboard.press("Escape");
+  await expect(period).toContainText("Ekim 2026");
+  await expect(deskRow(page, holder)).toHaveCount(0);
 });
 
 test("an upload that went through opens the new row and keeps the focus there", async ({

@@ -13,7 +13,7 @@ const AFTER_RETRY = [
   "#full-back",
 ];
 
-export function focusAfterRetry() {
+export function focusList() {
   for (const selector of AFTER_RETRY) {
     const target = document.querySelector<HTMLElement>(selector);
     if (target) return target.focus();
@@ -27,7 +27,7 @@ function Retry({ onRetry }: { onRetry: () => void }) {
     const node = box.current;
     return () => {
       // Read now, while it is still in the page; move once the next state is drawn.
-      if (node?.contains(document.activeElement)) queueMicrotask(focusAfterRetry);
+      if (node?.contains(document.activeElement)) queueMicrotask(focusList);
     };
   }, []);
   return (

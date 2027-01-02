@@ -48,7 +48,7 @@ export function UploadForm({
     upload.error instanceof ApiError && upload.error.code === "DUPLICATE_FILE"
       ? upload.error.documentId
       : undefined;
-  const existing = holder ? hrefWith({ doc: holder, open: null, p: null }) : null;
+  const existing = holder ? hrefWith({ doc: holder, open: null }) : null;
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

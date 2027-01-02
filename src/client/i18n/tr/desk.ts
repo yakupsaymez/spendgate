@@ -7,7 +7,12 @@ import { countSuffix } from "./approval";
 export const desk = {
   listLabel: "Belge listesi",
   paneLabel: "Seçili belge",
-  periods: { label: "Fatura dönemi", all: "Tüm dönemler" },
+  periods: {
+    label: "Fatura dönemi",
+    all: "Tüm dönemler",
+    closure: { closed: "kapalı", partly: "kısmen kapalı" },
+    hidden: (n: number) => `Tarihi okunamayan ${n} açık iş bu ayda görünmüyor.`,
+  },
   strip: {
     find: "Ara",
     account: "Hesap",
@@ -21,7 +26,11 @@ export const desk = {
     retry: "Yeniden dene",
     emptyMine: ["Sizde bekleyen belge yok.", "Yeni belge yükleyin."],
     emptyOthers: "Onayda belge yok.",
-    emptyClosed: "Bu ay kapanan belge yok.",
+    emptyClosed: {
+      today: "Bugün kapanan belge yok.",
+      week: "Bu hafta kapanan belge yok.",
+      month: "Bu ay kapanan belge yok.",
+    },
     lost: "Bağlantı kesildi.",
     shownAt: (when: string, suffix: string) => `Görünen, ${when}${suffix}ki durum.`,
     noSubmit: "Bağlantı yokken sunulamaz.",
@@ -32,6 +41,7 @@ export const desk = {
     documents: (n: number) => `${n} belge`,
     toSubmit: (n: number) => `Sunulacak ${n} belge`,
     kept: "Kayıtlar silinmez.",
+    range: { label: "Kapandı aralığı", today: "Bugün", week: "Bu hafta", month: "Bu ay" },
     groups: {
       undelivered: "E-posta ulaşmadı",
       expired: "Süresi doldu",

@@ -25,8 +25,10 @@ describe("what is left of the desk model (DESIGN §7.7, §8f)", () => {
   it("lists the periods once, in order, and cycles through them from all periods", () => {
     const rows = ["2026-12", "2026-11", "2026-12", null].map((period) => row({ period }));
     expect(periodsOf(rows)).toEqual(["2026-11", "2026-12"]);
-    expect(nextPeriod(["2026-11", "2026-12"], null)).toBe("2026-11");
-    expect(nextPeriod(["2026-11", "2026-12"], "2026-12")).toBeNull();
+    // Shift+D walks the picker's order: all periods, then the newest month first.
+    expect(nextPeriod(["2026-11", "2026-12"], null)).toBe("2026-12");
+    expect(nextPeriod(["2026-11", "2026-12"], "2026-12")).toBe("2026-11");
+    expect(nextPeriod(["2026-11", "2026-12"], "2026-11")).toBeNull();
   });
 
   it("moves and settles the selection", () => {

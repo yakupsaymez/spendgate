@@ -2,8 +2,10 @@ import "./desk.css";
 import { type ReactNode, useId } from "react";
 import { useI18n } from "../../i18n/provider";
 import { SvMoney } from "../../ui/savak";
+import { ClosedPicker } from "./closed-picker";
 import { DeskGroup } from "./desk-group";
-import { blockOf, type Group, type GroupKey, isSizde } from "./desk-groups";
+import { blockOf, type Group, type GroupKey, isClosedGroup, isSizde } from "./desk-groups";
+import type { ClosedRange } from "./desk-range";
 import { NoList } from "./desk-states";
 
 const OTHERS: GroupKey = "pending";
@@ -61,7 +63,7 @@ function Section({
       {board.state !== "ready" && (
         <NoList failed={board.state === "failed"} mine={mine} onRetry={board.onRetry} />
       )}
-      {ready && groups.length === 0 && <p className="sv-nothing">{empty}</p>}
+      {ready && groups.length === 0 && empty && <p className="sv-nothing">{empty}</p>}
       {groups.map((g) => (
         <DeskGroup
           key={g.key}
@@ -98,14 +100,28 @@ function ToSubmit({ groups }: { groups: readonly Group[] }) {
 export function DeskSections({
   notice,
   upload,
+  range,
+  onRange,
+  undated,
+  onAllPeriods,
   ...board
-}: Board & { notice: ReactNode; upload: ReactNode }) {
+}: Board & {
+  notice: ReactNode;
+  upload: ReactNode;
+  range: ClosedRange;
+  onRange: (range: ClosedRange) => void;
+  /** AC29.3: open work the chosen month cannot show, for want of a date. */
+  undated: number;
+  onAllPeriods: () => void;
+}) {
   const { t } = useI18n();
   const b = t.desk.board;
   const s = t.desk.states;
   const mine = board.groups.filter((g) => isSizde(g.key));
   const others = board.groups.filter((g) => g.key === OTHERS);
-  const closed = board.groups.filter((g) => !isSizde(g.key) && g.key !== OTHERS);
+  const closed = board.groups.filter((g) => isClosedGroup(g.key));
+  const ready = board.state === "ready";
+  const hidden = ready && undated > 0;
   return (
     <div className="sv-cols">
       <div className="sv-col">
@@ -114,7 +130,19 @@ export function DeskSections({
           groups={mine}
           board={board}
           mine
-          notice={notice}
+          notice={
+            <>
+              {notice}
+              {hidden && (
+                <p className="sv-undated">
+                  <span>{t.desk.periods.hidden(undated)}</span>
+                  <button type="button" className="sv-link" onClick={onAllPeriods}>
+                    {t.desk.periods.all}
+                  </button>
+                </p>
+              )}
+            </>
+          }
           head={
             <>
               <ToSubmit groups={mine} />
@@ -122,16 +150,24 @@ export function DeskSections({
             </>
           }
           empty={
-            <>
-              <span className="sv-pass">{s.emptyMine[0]}</span> {s.emptyMine[1]}
-            </>
+            hidden ? null : (
+              <>
+                <span className="sv-pass">{s.emptyMine[0]}</span> {s.emptyMine[1]}
+              </>
+            )
           }
         />
       </div>
       <div className="sv-col">
         <Section title={b.sections.others} groups={others} board={board} empty={s.emptyOthers} />
-        <Section title={b.sections.closed} groups={closed} board={board} empty={s.emptyClosed} />
-        {board.state === "ready" && <p className="sv-kept">{b.kept}</p>}
+        <Section
+          title={b.sections.closed}
+          groups={closed}
+          board={board}
+          head={ready && <ClosedPicker range={range} onRange={onRange} />}
+          empty={s.emptyClosed[range]}
+        />
+        {ready && <p className="sv-kept">{b.kept}</p>}
       </div>
     </div>
   );

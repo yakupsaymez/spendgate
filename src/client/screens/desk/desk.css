@@ -92,6 +92,49 @@
     font-family: var(--sv-font);
   }
 
+  /* Bugün / Bu hafta / Bu ay at the end of the Kapandı head */
+  .sv-range {
+    display: flex;
+    min-width: 0;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: var(--sv-stroke) solid var(--sv-line-strong);
+  }
+
+  .sv-range button {
+    min-height: var(--sv-touch);
+    padding: 0 var(--sp-10);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: var(--fs-note);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .sv-range button + button {
+    border-left: var(--sv-stroke) solid var(--sv-line-strong);
+  }
+
+  .sv-range button[aria-pressed="true"] {
+    background: var(--sv-iron);
+    color: var(--sv-on-iron);
+  }
+
+  .sv-desk .sv-range button[aria-pressed="true"]:focus-visible {
+    outline-color: var(--sv-on-iron);
+    outline-offset: calc(-1 * var(--sp-4));
+  }
+
+  /* what a chosen month cannot show (AC29.3) */
+  .sv-desk .sv-undated {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-4) var(--sp-12);
+    padding-top: var(--sp-8);
+  }
+
   .sv-group {
     border-bottom: var(--sv-stroke) solid var(--sv-line);
   }
@@ -124,9 +167,17 @@
     .sv-desk {
       padding: var(--sp-20) var(--sp-24) var(--sp-40);
     }
+
+    .sv-range button {
+      min-height: var(--sv-btn-h-tablet);
+    }
   }
 
   @media (min-width: 1200px) {
+    .sv-range button {
+      min-height: var(--sv-btn-h-small);
+    }
+
     .sv-cols {
       grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     }

@@ -68,6 +68,15 @@ export const openEnvelope = (departmentName: string, period: string, limitMinor:
       });
   });
 
+/** A closed period, as FINANCE leaves it; the closing itself has its own specs. */
+export const closeEnvelope = (departmentName: string, period: string) =>
+  withTestDb((db) =>
+    db.execute(sql`UPDATE budget_envelopes SET closed_at = now(),
+        closed_by = (SELECT id FROM users WHERE email = ${E2E_FINANCE.email})
+      WHERE period = ${period}
+        AND department_id = (SELECT id FROM departments WHERE name = ${departmentName})`),
+  );
+
 /**
  * The E2E server runs on the real clock, so the 72-hour deadline (A1) is moved into the past
  * instead; the click-time check (A3) then expires the reservation exactly as it would at T + 72h.

@@ -1,16 +1,20 @@
 import { formatPeriod } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
+import { monthClosure } from "./desk-range";
 import { StripMenu } from "./strip-menu";
 
 /** "Fatura dönemi" on the strip: all periods, then the months, the newest first. */
 export function PeriodPicker({
   period,
   periods,
+  envelopes,
   onPeriod,
 }: {
   period: string | null;
-  /** Oldest first, as Shift+D walks them. */
+  /** Oldest first. */
   periods: readonly string[];
+  /** The budgets, which say what month is closed; empty until they arrive. */
+  envelopes: readonly { period: string; closedAt: string | null }[];
   onPeriod: (period: string | null) => void;
 }) {
   const { t, lang } = useI18n();
@@ -28,19 +32,23 @@ export function PeriodPicker({
       }
     >
       {(done) =>
-        [null, ...[...periods].reverse()].map((p) => (
-          <button
-            key={p ?? "all"}
-            type="button"
-            aria-pressed={p === period}
-            onClick={() => {
-              done();
-              onPeriod(p);
-            }}
-          >
-            {nameOf(p)}
-          </button>
-        ))
+        [null, ...[...periods].reverse()].map((p) => {
+          const closure = p ? monthClosure(envelopes, p) : "open";
+          return (
+            <button
+              key={p ?? "all"}
+              type="button"
+              aria-pressed={p === period}
+              onClick={() => {
+                done();
+                onPeriod(p);
+              }}
+            >
+              {nameOf(p)}
+              {closure !== "open" && <span className="sv-soft"> {d.closure[closure]}</span>}
+            </button>
+          );
+        })
       }
     </StripMenu>
   );

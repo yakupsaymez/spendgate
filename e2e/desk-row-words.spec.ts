@@ -108,7 +108,6 @@ test("posted, reversed and rejected: who decided, and what that means", async ({
   await page.goto(`/?doc=${posted}`);
   await expect(deskRow(page, posted)).toContainText(b.roles.PRIMARY);
   await expect(group(page, b.groups.posted)).toContainText(d.posted);
-  await groupHead(page, b.groups.rejected).click();
   await deskRow(page, rejected).click();
   await expect(group(page, b.groups.rejected)).toContainText(d.rejected);
 

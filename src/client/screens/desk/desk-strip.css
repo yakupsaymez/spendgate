@@ -90,7 +90,14 @@
 
   .sv-menu-list button {
     position: relative;
+    gap: var(--sp-4);
     cursor: pointer;
+  }
+
+  /* "kapalı", "kısmen kapalı" beside a month */
+  .sv-menu-list button .sv-soft {
+    color: var(--sv-ink-2);
+    font-weight: var(--w-medium);
   }
 
   .sv-menu-list button:hover {

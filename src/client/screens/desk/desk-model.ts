@@ -4,9 +4,9 @@ import type { DeskRow } from "../../../contracts/desk";
 export const periodsOf = (all: readonly DeskRow[]): string[] =>
   [...new Set(all.map((r) => r.period).filter((p): p is string => p !== null))].sort();
 
-/** Shift+D: all periods → first → … → last → all periods. */
+/** Shift+D walks the picker's order: all periods → the newest month → … → all periods. */
 export function nextPeriod(periods: readonly string[], current: string | null): string | null {
-  const cycle: (string | null)[] = [null, ...periods];
+  const cycle: (string | null)[] = [null, ...[...periods].reverse()];
   return cycle[(cycle.indexOf(current) + 1) % cycle.length] ?? null;
 }
 

@@ -10,11 +10,13 @@ import { StripMenu } from "./strip-menu";
 export function DeskStrip({
   period,
   periods,
+  envelopes,
   onPeriod,
   onFind,
 }: {
   period: string | null;
   periods: readonly string[];
+  envelopes: readonly { period: string; closedAt: string | null }[];
   onPeriod: (period: string | null) => void;
   onFind: () => void;
 }) {
@@ -35,7 +37,7 @@ export function DeskStrip({
             {t.common.screens.desk}
           </a>
         </nav>
-        <PeriodPicker period={period} periods={periods} onPeriod={onPeriod} />
+        <PeriodPicker period={period} periods={periods} envelopes={envelopes} onPeriod={onPeriod} />
         <button type="button" className="sv-top-find" onClick={onFind}>
           <span>{s.find}</span>
           <span className="sv-code">{modKey("K")}</span>

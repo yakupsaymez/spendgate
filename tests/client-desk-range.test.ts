@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  inClosedRange,
   inRange,
-  monthClosed,
+  monthClosure,
   shownRows,
   undatedOpenCount,
+  widenedRange,
 } from "../src/client/screens/desk/desk-range";
 import type { DocumentStatus } from "../src/contracts/documents";
 
@@ -64,24 +66,57 @@ describe("closed range (Bugün / Bu hafta / Bu ay)", () => {
   });
 });
 
+describe("AC29.2: what Kapandı draws, and the range that shows a document (rule 27)", () => {
+  const now = new Date("2026-12-17T13:41:00.000Z");
+  const today = closed("2026-12-17T06:00:00.000Z");
+  const week = closed("2026-12-15T06:00:00.000Z");
+  const month = closed("2026-12-02T06:00:00.000Z");
+
+  it("keeps all open work and the closed documents of the chosen range", () => {
+    const rows = [month, open("RESERVED"), week, today];
+    expect(inClosedRange(rows, "today", now)).toEqual([rows[1], today]);
+    expect(inClosedRange(rows, "week", now)).toEqual([rows[1], week, today]);
+    expect(inClosedRange(rows, "month", now)).toEqual(rows);
+  });
+
+  it("widens to the narrowest range that shows the document, and never narrows", () => {
+    expect(widenedRange(week, "today", now)).toBe("week");
+    expect(widenedRange(month, "today", now)).toBe("month");
+    expect(widenedRange(month, "week", now)).toBe("month");
+    expect(widenedRange(today, "month", now)).toBe("month");
+  });
+
+  it("goes back to the week for a document of last year that the month does not hold", () => {
+    const january = new Date("2027-01-02T09:00:00.000Z");
+    expect(widenedRange(closed("2026-12-31T09:00:00.000Z"), "month", january)).toBe("week");
+  });
+
+  it("changes nothing for open work or a closing no range holds", () => {
+    expect(widenedRange(open("EXPIRED"), "today", now)).toBe("today");
+    expect(widenedRange(closed(null), "week", now)).toBe("week");
+    expect(widenedRange(closed("2026-11-20T09:00:00.000Z"), "today", now)).toBe("today");
+  });
+});
+
 describe("AC29.11: when a month is closed", () => {
   const at = "2026-12-04T09:00:00.000Z";
   const envelope = (period: string, closedAt: string | null) => ({ period, closedAt });
 
-  it("is closed only when every budget of the month is closed", () => {
+  it("is closed only when every budget of the month is closed, and partly with some", () => {
     const november = [envelope("2026-11", at), envelope("2026-11", at)];
-    expect(monthClosed(november, "2026-11")).toBe(true);
-    expect(monthClosed([...november, envelope("2026-11", null)], "2026-11")).toBe(false);
+    expect(monthClosure(november, "2026-11")).toBe("closed");
+    expect(monthClosure([...november, envelope("2026-11", null)], "2026-11")).toBe("partly");
+    expect(monthClosure([envelope("2026-11", null)], "2026-11")).toBe("open");
   });
 
   it("does not count a department that never got a budget", () => {
     // Departments A and B have December budgets; C has none and so has no envelope.
     const envelopes = [envelope("2026-12", at), envelope("2026-12", at), envelope("2026-11", null)];
-    expect(monthClosed(envelopes, "2026-12")).toBe(true);
+    expect(monthClosure(envelopes, "2026-12")).toBe("closed");
   });
 
   it("is not closed when no budget was entered at all", () => {
-    expect(monthClosed([envelope("2026-11", at)], "2026-12")).toBe(false);
+    expect(monthClosure([envelope("2026-11", at)], "2026-12")).toBe("open");
   });
 });
 

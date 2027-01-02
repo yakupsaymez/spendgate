@@ -1,37 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import type { DeskRow } from "../../../contracts/desk";
+import { CLOSED_STATUSES, type DeskRow } from "../../../contracts/desk";
+import type { DocumentStatus } from "../../../contracts/documents";
 import { canSubmit } from "../../../domain/budget";
 import type { DocumentDetail } from "../../api";
 import { formatPeriod } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
+import { useEnvelopes } from "../../queries/budget";
 import { useDesk } from "../../queries/documents";
 import { useUrlState } from "../../route";
 import { Frame } from "../frame";
 import { useKeymap } from "../keys/use-keymap";
 import { useNow } from "../use-now";
 import { DeskFull } from "./desk-full";
-import {
-  deskGroups,
-  firstOpenGroup,
-  type Group,
-  type GroupKey,
-  isSizde,
-  nextJob,
-} from "./desk-groups";
+import { type Group, isSizde, nextJob } from "./desk-groups";
 import { deskKeyAction, type Layer } from "./desk-keys";
 import { DeskLayers } from "./desk-layers";
 import { moveSelection, periodsOf, stopOf } from "./desk-model";
-import { shownRows } from "./desk-range";
+import { type ClosedRange, shownRows } from "./desk-range";
 import { DeskSections } from "./desk-sections";
-import { ConnectionLost } from "./desk-states";
+import { ConnectionLost, focusList } from "./desk-states";
 import { DeskStrip } from "./desk-strip";
 import { DeskUpload } from "./desk-upload";
 import { type BandLink, LinkBand } from "./link-band";
+import { rowButton, useLayerFocus, useRowFocus } from "./use-desk-focus";
+import { useDeskView } from "./use-desk-view";
 import { useOpenDoc } from "./use-open-doc";
 import { useRetryFocus } from "./use-retry-focus";
-
-const rowButton = (id: string) =>
-  document.querySelector<HTMLElement>(`.sv-desk [data-row="${id}"]`);
 
 /** OPERATOR: the desk. Three sections of grouped rows; a row opens in place (Slice 29). */
 export function Desk() {
@@ -45,13 +39,7 @@ export function Desk() {
   const [links, setLinks] = useState<BandLink[] | null>(null);
   const [said, say] = useState("");
   const [head, setHead] = useState<"head" | "fix" | null>(null);
-  /** What the operator opened or closed by hand; the rest follows the rules below. */
-  const [toggled, setToggled] = useState<Partial<Record<GroupKey, boolean>>>({});
-  /** The row that gets the focus, and gets it back when it is drawn anew somewhere else. */
-  const refocus = useRef<{ id: string; placed: boolean } | null>(null);
-  const focusRow = (id: string | null) => {
-    refocus.current = id ? { id, placed: false } : null;
-  };
+  const envelopes = useEnvelopes();
 
   const rows = desk.data ?? [];
   const state = desk.data ? "ready" : desk.isError ? "failed" : "loading";
@@ -59,15 +47,13 @@ export function Desk() {
   const stale = desk.isError && desk.data !== undefined;
   const uploadBlocked = stale || state === "loading";
   const listed = shownRows(rows, now);
-  const period = url.get("p");
-  const shown = period ? listed.filter((r) => r.period === period) : listed;
-  const groups = deskGroups(shown);
   const doc = useOpenDoc(url, desk, listed);
   const docId = doc.id;
   const openId = doc.full ? null : docId;
-  const first = firstOpenGroup(groups);
+  const chosen = url.get("p");
+  const view = useDeskView({ listed, linked: doc.linked, openId, chosen, now });
+  const { groups, period, isOpen } = view;
   const holds = (g: Group, id: string | null) => g.rows.some((r) => r.id === id);
-  const isOpen = (g: Group) => toggled[g.key] ?? (g.key === first || holds(g, openId));
 
   /** The row the dialogs and single keys act on: the open one, never one read by id. */
   const row = doc.linked;
@@ -76,37 +62,15 @@ export function Desk() {
   const sizde = groups.filter((g) => isSizde(g.key)).flatMap((g) => g.rows.map((r) => r.id));
   const index = docId ? sizde.indexOf(docId) : -1;
 
-  // A document asked for by address shows whatever period was chosen.
-  const hidden = period !== null && row !== null && row.period !== period;
-  useEffect(() => {
-    if (hidden) setUrl({ p: null }, true);
-  }, [hidden, setUrl]);
+  const showLayer = useLayerFocus(layer, setLayer);
+  const focusRow = useRowFocus();
 
-  // A dialog that closes gives the focus back to what opened it (its removal would drop it).
-  const opener = useRef<HTMLElement | null>(null);
-  const showLayer = (next: Layer) => {
-    if (next && !layer) opener.current = document.activeElement as HTMLElement | null;
-    setLayer(next);
-  };
+  // What was pressed, or the row itself, leaves with the filter it changes.
+  const toGroups = useRef(false);
   useEffect(() => {
-    if (layer !== null) return;
-    if (opener.current?.isConnected) opener.current.focus();
-    opener.current = null;
-  }, [layer]);
-
-  useEffect(() => {
-    const want = refocus.current;
-    const button = want && rowButton(want.id);
-    if (!want || !button) return;
-    const at = document.activeElement;
-    if (!want.placed || at === document.body) {
-      button.focus();
-      button.scrollIntoView({ block: "nearest" });
-      want.placed = true;
-    } else if (at !== button) {
-      // The operator has gone elsewhere.
-      refocus.current = null;
-    }
+    if (!toGroups.current) return;
+    toGroups.current = false;
+    focusList();
   });
 
   // The full screen and the list each have their own #main: focus it once the list is drawn.
@@ -129,22 +93,37 @@ export function Desk() {
   });
 
   const toggleRow = (id: string) => {
-    const group = groups.find((g) => holds(g, id));
-    // Pinned as it is now, so closing the row does not close its group.
-    if (group) setToggled((v) => ({ ...v, [group.key]: isOpen(group) }));
-    focusRow(id);
-    setUrl({ doc: id === docId ? null : id, open: null }, true);
+    view.pinGroupOf(id);
+    const closing = id === docId;
+    if (closing && view.lifted) toGroups.current = true;
+    focusRow(closing && view.lifted ? null : id);
+    setUrl({ doc: closing ? null : id, open: null }, true);
   };
   const toggleGroup = (g: Group) => {
     const next = !isOpen(g);
-    setToggled((v) => ({ ...v, [g.key]: next }));
-    if (!next && holds(g, openId)) setUrl({ doc: null }, true);
+    view.setOpen(g.key, next);
+    if (!next && holds(g, openId)) {
+      toGroups.current = view.lifted;
+      setUrl({ doc: null }, true);
+    }
   };
   const show = (r: DeskRow) => {
-    const group = deskGroups(listed).find((g) => holds(g, r.id));
-    if (group) setToggled((v) => ({ ...v, [group.key]: true }));
+    view.openGroupOf(r);
     focusRow(r.id);
-    setUrl({ doc: r.id, open: null, p: period && r.period !== period ? null : period }, true);
+    setUrl({ doc: r.id, open: null }, true);
+  };
+  /** A range the operator chooses closes an open closed row with it. */
+  const chooseRange = (range: ClosedRange) => {
+    view.chooseRange(range);
+    const closed = CLOSED_STATUSES as readonly DocumentStatus[];
+    if (doc.linked && closed.includes(doc.linked.status)) {
+      focusRow(null);
+      setUrl({ doc: null, open: null }, true);
+    }
+  };
+  const allPeriods = () => {
+    toGroups.current = true;
+    choosePeriod(null);
   };
   const back = () => {
     if (doc.full && doc.linked && listed.some((r) => r.id === docId)) {
@@ -183,9 +162,9 @@ export function Desk() {
     if (id) rowButton(id)?.focus();
   };
   const doNextJob = () => {
-    const job = nextJob(shown, docId);
+    const job = nextJob(view.inPeriod, docId);
     if (job) show(job);
-    else say(period ? t.desk.nextJobNone.month : t.desk.nextJobNone.all);
+    else say(chosen ? t.desk.nextJobNone.month : t.desk.nextJobNone.all);
   };
   const openFull = (id: string, on: "head" | "fix" = "head") => {
     setHead(on);
@@ -283,6 +262,7 @@ export function Desk() {
           <DeskStrip
             period={period}
             periods={periodsOf(listed)}
+            envelopes={envelopes.data ?? []}
             onPeriod={choosePeriod}
             onFind={() => showLayer("palette")}
           />
@@ -297,6 +277,10 @@ export function Desk() {
                 isOpen={isOpen}
                 openId={openId}
                 now={now}
+                range={view.range}
+                onRange={chooseRange}
+                undated={view.undated}
+                onAllPeriods={allPeriods}
                 onRetry={retry}
                 onToggleGroup={toggleGroup}
                 onToggleRow={toggleRow}

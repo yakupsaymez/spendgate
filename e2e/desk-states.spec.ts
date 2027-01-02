@@ -46,7 +46,7 @@ test("an empty Desk says so in each section, in TR and EN", async ({ page }) => 
     await expect(region(mine)).toContainText(d.desk.board.documents(0));
     await expect(region(mine)).not.toContainText(d.desk.board.toSubmit(0));
     await expect(region(others)).toContainText(s.emptyOthers);
-    await expect(region(closed)).toContainText(s.emptyClosed);
+    await expect(region(closed)).toContainText(s.emptyClosed.today);
     await expect(uploadButton(page, d)).toBeEnabled();
   }
 });
@@ -213,7 +213,7 @@ test("a refresh that fails by itself is the same state; trying again ends it", a
   await expect.poll(() => focused(page)).toBe("BUTTON");
 });
 
-test("the strip picks the period by mouse; Shift+D keeps its order", async ({ page }) => {
+test("the strip picks the period by mouse; Shift+D follows the menu's order", async ({ page }) => {
   await login(page, E2E_OPERATOR);
   await upload(page, "fatura-tutarli.pdf");
   const november = openedDocumentId(page);
@@ -250,7 +250,8 @@ test("the strip picks the period by mouse; Shift+D keeps its order", async ({ pa
   await expect(menu).toHaveCount(0);
 
   await page.locator("#main").focus();
-  for (const expected of ["Kasım 2026", tr.desk.periods.all, "Ekim 2026"]) {
+  // From the chosen October, the menu's order: all periods, November, October.
+  for (const expected of [tr.desk.periods.all, "Kasım 2026", "Ekim 2026"]) {
     await page.keyboard.press("Shift+D");
     await expect(button).toContainText(expected);
   }

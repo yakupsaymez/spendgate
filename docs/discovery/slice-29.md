@@ -408,6 +408,13 @@ P2b (şerit, dönem seçici, dört durum, yükleme düğmesi):
 - Bağlantı kesikken "Bağlantı yokken sunulamaz." cümlesi bu parçada tam ekrandadır; satırdaki düğmeler ve cümle P6'dadır. İki iş de kapalıysa yalnız sunma cümlesi yazar. "Elden çıkarılamaz" cümlesinin İngilizcesi levhada yoktur.
 - Bağlantı kesilmeden önce açılmış yükleme formu açık kalır; gönderilirse istek sıraya girer (Dilim 31, §2'deki komşu hata).
 
+P3 (Kapandı seçicisi, kapalı ay, tarihsiz satırı). Yukarıdaki "P3'e kadar" maddeleri bu parçayla kapandı: Kapandı grupları Bugün'de açık gelir, Shift+D menünün sırasını izler, boş Kapandı seçili aralığın sözünü yazar.
+
+- Seçili ayın dışındaki belgeye gidilince levha dönemi "Tüm dönemler"de bırakır; burada seçili ay adreste kalır ve satır kapanınca geri gelir (plan §4 "geçici genişler").
+- Dönem menüsünde bütün bütçeleri kapalı ay "kapalı" yazar (notlar.md); levhanın örnek menüsünde yalnız "kısmen kapalı" çizilidir. Paletteki ay satırlarında kapanış sözü ve yeni sıra yoktur (palet Dilim 38).
+- Kapandı seçicisi 768 px'in altında 44 px, 768–1199'da 40 px, 1200'den itibaren küçük düğme boyundadır (26 px; levha 25).
+- "Tüm dönemler" satırına ya da dışarıda kalan satıra basıldıktan sonra odak ilk grup başlığına gider (levhada yazılı değil).
+
 ## Geçici seçimler
 
 Eleştirmenin önerisidir; ürün sahibi henüz onaylamadı. Dayanak: ürün sahibinin 2027-01-01 kaydı (cevap gelmezse eleştirmenin önerisiyle ilerlenir).

@@ -3,10 +3,11 @@ import { CLOSED_STATUSES, type DeskRow } from "../../../contracts/desk";
 import type { DocumentStatus } from "../../../contracts/documents";
 import { formatInstant } from "../../format/time";
 
-/** Bugün / Bu hafta / Bu ay. */
-type ClosedRange = "today" | "week" | "month";
+/** Bugün / Bu hafta / Bu ay, the narrowest first. */
+export const CLOSED_RANGES = ["today", "week", "month"] as const;
+export type ClosedRange = (typeof CLOSED_RANGES)[number];
 
-type Closable = Pick<DeskRow, "status" | "closing">;
+export type Closable = Pick<DeskRow, "status" | "closing">;
 
 const isClosed = (status: DocumentStatus) =>
   (CLOSED_STATUSES as readonly DocumentStatus[]).includes(status);
@@ -38,16 +39,34 @@ export function inRange(row: Closable, range: ClosedRange, now: Date): boolean {
 export const shownRows = <T extends Closable>(rows: readonly T[], now: Date): T[] =>
   rows.filter((r) => !isClosed(r.status) || inRange(r, "week", now) || inRange(r, "month", now));
 
+/** What the groups are drawn from: Kapandı holds only the chosen range. */
+export const inClosedRange = <T extends Closable>(
+  rows: readonly T[],
+  range: ClosedRange,
+  now: Date,
+): T[] => rows.filter((r) => !isClosed(r.status) || inRange(r, range, now));
+
+/**
+ * Rule 27: the narrowest range that shows the document, unless the selected one already does. The
+ * week and the month do not contain one another around the first of a month.
+ */
+export function widenedRange(row: Closable, selected: ClosedRange, now: Date): ClosedRange {
+  if (inRange(row, selected, now)) return selected;
+  return CLOSED_RANGES.find((range) => inRange(row, range, now)) ?? selected;
+}
+
 /**
  * AC29.11: a month is closed only when every budget of it is closed. A department that never got a
  * budget has no envelope and so does not count; a month without any budget is not closed.
  */
-export function monthClosed(
+export function monthClosure(
   envelopes: readonly { period: string; closedAt: string | null }[],
   period: string,
-): boolean {
+): "closed" | "partly" | "open" {
   const own = envelopes.filter((e) => e.period === period);
-  return own.length > 0 && own.every((e) => e.closedAt !== null);
+  const closed = own.filter((e) => e.closedAt !== null).length;
+  if (closed === 0) return "open";
+  return closed === own.length ? "closed" : "partly";
 }
 
 /** AC29.3: open documents with no readable date, which a chosen month cannot show. */

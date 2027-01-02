@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { focusAfterRetry } from "./desk-states";
+import { focusList } from "./desk-states";
 
 type Query = {
   data: unknown;
@@ -21,7 +21,7 @@ export function useRetryFocus(query: Query): () => void {
     asked.current = null;
     const at = document.activeElement;
     // The operator who has gone elsewhere stays there.
-    if (at === document.body || at?.matches(".sv-sec-head h2, .sv-retry")) focusAfterRetry();
+    if (at === document.body || at?.matches(".sv-sec-head h2, .sv-retry")) focusList();
   });
   return () => {
     if (query.data === undefined) asked.current = answered;
