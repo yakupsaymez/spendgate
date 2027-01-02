@@ -1,5 +1,5 @@
 import type { DocumentStatus, QuarantineReason } from "../../src/client/i18n/contract-types";
-import { tr } from "../../src/client/i18n/dictionary";
+import { DICTIONARIES, tr } from "../../src/client/i18n/dictionary";
 import { demoPdf } from "../../src/db/demo-files";
 import { expect, type Locator, type Page } from "./test";
 
@@ -19,12 +19,31 @@ export async function login(page: Page, creds: { email: string; password: string
   await page.getByLabel(tr.common.auth.email).fill(creds.email);
   await page.getByLabel(tr.common.auth.password).fill(creds.password);
   await page.getByRole("button", { name: tr.common.actions.login.label }).click();
-  await expect(page.getByRole("button", { name: tr.common.actions.logout.label })).toBeVisible();
+  const logoutButton = page.getByRole("button", { name: tr.common.actions.logout.label });
+  await expect(logoutButton.or(accountButton(page))).toBeVisible();
 }
 
+/** The Desk's strip keeps who, the language and "Çıkış yap" in this menu (Slice 29). */
+export const accountButton = (page: Page) =>
+  page.getByRole("button", {
+    name: new RegExp(`^(${tr.common.roles.OPERATOR}|${DICTIONARIES.en.common.roles.OPERATOR})$`),
+  });
+
 export async function logout(page: Page) {
+  if (await accountButton(page).isVisible()) await accountButton(page).click();
   await page.getByRole("button", { name: tr.common.actions.logout.label }).click();
   await expect(page.getByRole("button", { name: tr.common.actions.login.label })).toBeVisible();
+}
+
+/** The language, wherever the screen keeps it: the account menu on the list, the bar elsewhere. */
+export async function switchLanguage(page: Page, to: "tr" | "en") {
+  const name = DICTIONARIES[to].common.lang[to];
+  const inBar = page.getByRole("button", { name });
+  await expect(accountButton(page).or(inBar).first()).toBeVisible();
+  const inMenu = await accountButton(page).isVisible();
+  if (inMenu) await accountButton(page).click();
+  await inBar.click();
+  if (inMenu) await page.keyboard.press("Escape");
 }
 
 export const openedDocumentId = (page: Page) => new URL(page.url()).searchParams.get("doc") ?? "";

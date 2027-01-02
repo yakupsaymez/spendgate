@@ -10,6 +10,7 @@ import {
   openDocument,
   openedDocumentId,
   sheet,
+  switchLanguage,
   tr,
   upload,
 } from "./support/ui";
@@ -193,7 +194,7 @@ test("no hover-only content, no title attributes, no horizontal overflow (390/12
   expect(await page.locator("body").innerText()).toBe(text);
 
   for (const lang of ["tr", "en"] as const) {
-    await page.getByRole("button", { name: tr.common.lang[lang] }).click();
+    await switchLanguage(page, lang);
     for (const width of [390, 1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const overflow = await page.evaluate(

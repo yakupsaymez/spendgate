@@ -116,6 +116,12 @@ export const pendingApprovalExpiresAt = (documentId: string) =>
     return new Date(value);
   });
 
+/** A second invoice month: every demo invoice is read as November 2026. */
+export const setInvoiceDate = (documentId: string, isoDate: string) =>
+  withTestDb((db) =>
+    db.execute(sql`UPDATE documents SET invoice_date = ${isoDate} WHERE id = ${documentId}`),
+  );
+
 /** ADR-0013 §5: what `retention:mark --apply` sets on a due row (the DB CHECK still applies). */
 export const markFilePurged = (documentId: string) =>
   withTestDb((db) =>

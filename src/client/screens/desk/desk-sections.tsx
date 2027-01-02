@@ -1,17 +1,21 @@
 import "./desk.css";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { useI18n } from "../../i18n/provider";
 import { SvMoney } from "../../ui/savak";
 import { DeskGroup } from "./desk-group";
 import { blockOf, type Group, type GroupKey, isSizde } from "./desk-groups";
+import { NoList } from "./desk-states";
 
 const OTHERS: GroupKey = "pending";
 
 type Board = {
+  /** Without a list there are no groups, counts or sums: only what happened to it. */
+  state: "loading" | "failed" | "ready";
   groups: readonly Group[];
   isOpen: (group: Group) => boolean;
   openId: string | null;
   now: Date;
+  onRetry: () => void;
   onToggleGroup: (group: Group) => void;
   onToggleRow: (id: string) => void;
   /** "Belgeyi aç": the row's document full screen. */
@@ -22,20 +26,42 @@ function Section({
   title,
   groups,
   board,
-  children,
+  mine = false,
+  empty,
+  head,
+  notice,
 }: {
   title: string;
   groups: readonly Group[];
   board: Board;
-  children?: React.ReactNode;
+  mine?: boolean;
+  empty: ReactNode;
+  /** What stands at the end of the head. */
+  head?: ReactNode;
+  /** A warning between the head and the list. */
+  notice?: ReactNode;
 }) {
+  const { t } = useI18n();
   const id = useId();
+  const ready = board.state === "ready";
   return (
     <section className="sv-sec" aria-labelledby={id}>
       <div className="sv-sec-head">
-        <h2 id={id}>{title}</h2>
-        {children}
+        <h2 id={id} tabIndex={-1}>
+          {title}
+        </h2>
+        {ready && (
+          <p className="sv-sec-count">
+            {t.desk.board.documents(groups.reduce((sum, g) => sum + g.rows.length, 0))}
+          </p>
+        )}
+        {head}
       </div>
+      {notice}
+      {board.state !== "ready" && (
+        <NoList failed={board.state === "failed"} mine={mine} onRetry={board.onRetry} />
+      )}
+      {ready && groups.length === 0 && <p className="sv-nothing">{empty}</p>}
       {groups.map((g) => (
         <DeskGroup
           key={g.key}
@@ -69,25 +95,43 @@ function ToSubmit({ groups }: { groups: readonly Group[] }) {
 }
 
 /** The Desk's three sections: the operator's work, what waits on others, what is closed. */
-export function DeskSections(board: Board) {
+export function DeskSections({
+  notice,
+  upload,
+  ...board
+}: Board & { notice: ReactNode; upload: ReactNode }) {
   const { t } = useI18n();
   const b = t.desk.board;
+  const s = t.desk.states;
   const mine = board.groups.filter((g) => isSizde(g.key));
   const others = board.groups.filter((g) => g.key === OTHERS);
   const closed = board.groups.filter((g) => !isSizde(g.key) && g.key !== OTHERS);
-  const count = mine.reduce((sum, g) => sum + g.rows.length, 0);
   return (
     <div className="sv-cols">
       <div className="sv-col">
-        <Section title={b.sections.mine} groups={mine} board={board}>
-          <p className="sv-sec-count">{b.documents(count)}</p>
-          <ToSubmit groups={mine} />
-        </Section>
+        <Section
+          title={b.sections.mine}
+          groups={mine}
+          board={board}
+          mine
+          notice={notice}
+          head={
+            <>
+              <ToSubmit groups={mine} />
+              {upload}
+            </>
+          }
+          empty={
+            <>
+              <span className="sv-pass">{s.emptyMine[0]}</span> {s.emptyMine[1]}
+            </>
+          }
+        />
       </div>
       <div className="sv-col">
-        <Section title={b.sections.others} groups={others} board={board} />
-        <Section title={b.sections.closed} groups={closed} board={board} />
-        <p className="sv-kept">{b.kept}</p>
+        <Section title={b.sections.others} groups={others} board={board} empty={s.emptyOthers} />
+        <Section title={b.sections.closed} groups={closed} board={board} empty={s.emptyClosed} />
+        {board.state === "ready" && <p className="sv-kept">{b.kept}</p>}
       </div>
     </div>
   );

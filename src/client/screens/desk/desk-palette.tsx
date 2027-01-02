@@ -13,6 +13,8 @@ export function deskPaletteItems(o: {
   rows: readonly DeskRow[];
   row: DeskRow | null;
   submittable: boolean;
+  stale: boolean;
+  uploadBlocked: boolean;
   periods: readonly string[];
   show: (row: DeskRow) => void;
   setPeriod: (period: string | null) => void;
@@ -52,7 +54,7 @@ export function deskPaletteItems(o: {
           },
         ]
       : []),
-    ...(o.row && canDiscard(o.row)
+    ...(!o.stale && o.row && canDiscard(o.row)
       ? [
           {
             id: "discard",
@@ -64,14 +66,18 @@ export function deskPaletteItems(o: {
           },
         ]
       : []),
-    {
-      id: "upload",
-      group: g.command,
-      label: a.openUpload.label,
-      search: a.openUpload.label,
-      kbd: "U",
-      run: o.upload,
-    },
+    ...(o.uploadBlocked
+      ? []
+      : [
+          {
+            id: "upload",
+            group: g.command,
+            label: a.openUpload.label,
+            search: a.openUpload.label,
+            kbd: "U",
+            run: o.upload,
+          },
+        ]),
     {
       id: "next",
       group: g.command,

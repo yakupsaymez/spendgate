@@ -29,9 +29,16 @@ export function useDepartments({ enabled = true }: { enabled?: boolean } = {}) {
   });
 }
 
+/**
+ * Without a connection a refresh must fail, not wait, so the screen can say how old it is; and it
+ * must run again when the connection is back, which "always" alone would switch off.
+ */
+const SAYS_OFFLINE = { networkMode: "always", refetchOnReconnect: true } as const;
+
 /** The desk read model (rows, gate verdict, budget pre-check); see `src/server/desk-store.ts`. */
 export function useDesk() {
   return useQuery({
+    ...SAYS_OFFLINE,
     queryKey: DESK_KEY,
     queryFn: async () => {
       const res = await call(() => api.desk.$get());
@@ -43,6 +50,7 @@ export function useDesk() {
 
 export function useDocument(id: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    ...SAYS_OFFLINE,
     enabled,
     queryKey: detailKey(id),
     queryFn: async () => {

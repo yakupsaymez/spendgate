@@ -15,8 +15,8 @@ export function UploadForm({
   onLeave,
 }: {
   onUploaded: (doc: DocumentDetail) => void;
-  /** Closes the popover, e.g. when the operator opens the document already holding the file. */
-  onLeave: () => void;
+  /** The operator opens the record already holding the file: the popover closes. */
+  onLeave: (id: string) => void;
 }) {
   const { t } = useI18n();
   const departments = useDepartments();
@@ -141,16 +141,16 @@ export function UploadForm({
       {missingFile && <ProblemNotice problem={u.pickFile} />}
       {tooLarge && <ErrorNotice code="FILE_TOO_LARGE" />}
       {upload.isError && <ErrorNotice code={errorCodeOf(upload.error)} />}
-      {existing && (
+      {holder && existing && (
         <a
           href={existing}
           onClick={(e) => {
             e.preventDefault();
-            onLeave();
+            onLeave(holder);
             navigate(existing);
           }}
         >
-          {u.openExisting} →
+          {u.openExisting}
         </a>
       )}
     </form>

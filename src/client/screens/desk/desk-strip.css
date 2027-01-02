@@ -1,0 +1,154 @@
+/* The Desk's strip (Slice 29): ink, with the period, search and account menus. */
+@layer savak {
+  .sv-top {
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: var(--sp-4) var(--sp-18);
+    font-family: var(--sv-font);
+    font-size: var(--fs-body);
+    line-height: var(--sv-lh);
+  }
+
+  .sv-top-nav {
+    display: flex;
+    align-self: stretch;
+    margin-right: auto;
+  }
+
+  .sv-top-nav a {
+    display: flex;
+    align-items: center;
+    padding-top: var(--sp-3);
+    border-bottom: var(--sp-3) solid var(--sv-on-iron);
+    color: var(--sv-on-iron);
+    font-weight: var(--w-medium);
+    text-decoration: none;
+  }
+
+  .sv-menu {
+    position: relative;
+    display: flex;
+    align-self: stretch;
+  }
+
+  .sv-top-btn {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-7);
+    min-height: var(--sv-touch);
+    padding: 0 var(--sp-4);
+    border: 0;
+    background: transparent;
+    color: var(--sv-on-iron);
+    font-weight: var(--w-medium);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  /* the triangle that says something opens */
+  .sv-top-btn::after {
+    content: "";
+    border-top: var(--sp-5) solid currentColor;
+    border-right: var(--sp-4) solid transparent;
+    border-left: var(--sp-4) solid transparent;
+  }
+
+  .sv-top .sv-top-btn:focus-visible,
+  .sv-top-nav a:focus-visible {
+    outline: var(--stroke-strong) solid var(--sv-on-iron);
+    outline-offset: calc(-1 * var(--sp-4));
+  }
+
+  .sv-menu-list {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    min-width: max-content;
+    margin: 0;
+    padding: var(--sp-4) 0;
+    border: var(--sv-stroke) solid var(--sv-iron);
+    background: var(--sv-surface);
+    color: var(--sv-ink);
+  }
+
+  .sv-menu-list button,
+  .sv-menu-note {
+    display: flex;
+    align-items: center;
+    min-height: var(--sv-touch);
+    padding: 0 var(--sp-16) 0 var(--sp-28);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .sv-menu-list button {
+    position: relative;
+    cursor: pointer;
+  }
+
+  .sv-menu-list button:hover {
+    background: var(--sv-ground);
+  }
+
+  .sv-menu-list button[aria-pressed="true"] {
+    font-weight: var(--w-heading);
+  }
+
+  .sv-menu-list button[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    left: var(--sp-11);
+    width: var(--sp-7);
+    height: var(--sp-7);
+    background: var(--sv-iron);
+  }
+
+  .sv-menu-list button:focus-visible {
+    outline: var(--stroke-strong) solid var(--sv-focus);
+    outline-offset: calc(-1 * var(--sp-2px));
+  }
+
+  .sv-menu-note.sv-soft {
+    color: var(--sv-ink-2);
+  }
+
+  .sv-top-find {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-16);
+    min-height: var(--sv-touch);
+    padding: 0 var(--sp-10);
+    border: var(--sv-stroke) solid var(--sv-surface-2);
+    border-radius: var(--sv-radius);
+    background: transparent;
+    color: var(--sv-surface-2);
+    cursor: pointer;
+  }
+
+  .sv-top .sv-top-find:focus-visible {
+    outline: var(--stroke-strong) solid var(--sv-on-iron);
+  }
+
+  @media (min-width: 768px) {
+    .sv-top-btn,
+    .sv-top-find,
+    .sv-menu-list button,
+    .sv-menu-note {
+      min-height: var(--sv-btn-h-tablet);
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .sv-top-find {
+      min-height: var(--sv-btn-h);
+    }
+  }
+}

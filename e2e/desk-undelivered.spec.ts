@@ -11,6 +11,7 @@ import {
   login,
   openedDocumentId,
   sheet,
+  switchLanguage,
   tr,
   upload,
 } from "./support/ui";
@@ -100,10 +101,10 @@ test("the five classes have their sentence in TR and EN", async ({ page }) => {
     });
     await page.goto(`/?doc=${id}`);
     await expect(list(page)).toContainText(`Asıl onaycıya ulaşmadı: ${turkish}`);
-    await page.getByRole("button", { name: "English" }).click();
+    await switchLanguage(page, "en");
     await expect(page.getByRole("region", { name: "Document list" })).toContainText(
       `Not delivered to the primary approver: ${english}`,
     );
-    await page.getByRole("button", { name: "Türkçe" }).click();
+    await switchLanguage(page, "tr");
   }
 });

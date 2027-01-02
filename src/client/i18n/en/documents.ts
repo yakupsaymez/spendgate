@@ -8,7 +8,7 @@ export const documents: typeof tr = {
     noFile: "No file selected",
     hint: "PDF ≤10 MB · PNG/JPEG ≤5 MB · e-Invoice XML ≤5 MB. Every result passes the gate.",
     drop: "or drop it here",
-    openExisting: "Open the existing document",
+    openExisting: "Open the recorded document",
     pickFile: { what: "No file selected.", fix: "Choose the invoice to upload." },
     done: "Document uploaded; the gate result is in the selected document.",
   },

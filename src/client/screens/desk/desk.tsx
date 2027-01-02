@@ -2,16 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { DeskRow } from "../../../contracts/desk";
 import { canSubmit } from "../../../domain/budget";
 import type { DocumentDetail } from "../../api";
-import { errorCodeOf } from "../../api-error";
 import { formatPeriod } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
 import { useDesk } from "../../queries/documents";
 import { useUrlState } from "../../route";
-import { ErrorNotice, Loading } from "../../ui/notice";
 import { Frame } from "../frame";
 import { useKeymap } from "../keys/use-keymap";
 import { useNow } from "../use-now";
-import { DeskBar } from "./desk-bar";
 import { DeskFull } from "./desk-full";
 import {
   deskGroups,
@@ -26,8 +23,12 @@ import { DeskLayers } from "./desk-layers";
 import { moveSelection, periodsOf, stopOf } from "./desk-model";
 import { shownRows } from "./desk-range";
 import { DeskSections } from "./desk-sections";
+import { ConnectionLost } from "./desk-states";
+import { DeskStrip } from "./desk-strip";
+import { DeskUpload } from "./desk-upload";
 import { type BandLink, LinkBand } from "./link-band";
 import { useOpenDoc } from "./use-open-doc";
+import { useRetryFocus } from "./use-retry-focus";
 
 const rowButton = (id: string) =>
   document.querySelector<HTMLElement>(`.sv-desk [data-row="${id}"]`);
@@ -36,6 +37,7 @@ const rowButton = (id: string) =>
 export function Desk() {
   const { t, lang } = useI18n();
   const desk = useDesk();
+  const retry = useRetryFocus(desk);
   const now = useNow();
   const [url, setUrl] = useUrlState();
   const [layer, setLayer] = useState<Layer>(null);
@@ -52,6 +54,10 @@ export function Desk() {
   };
 
   const rows = desk.data ?? [];
+  const state = desk.data ? "ready" : desk.isError ? "failed" : "loading";
+  /** The refresh failed: the list stays, and nothing that would be sent is started from it. */
+  const stale = desk.isError && desk.data !== undefined;
+  const uploadBlocked = stale || state === "loading";
   const listed = shownRows(rows, now);
   const period = url.get("p");
   const shown = period ? listed.filter((r) => r.period === period) : listed;
@@ -66,7 +72,7 @@ export function Desk() {
   /** The row the dialogs and single keys act on: the open one, never one read by id. */
   const row = doc.linked;
   const submittable =
-    row !== null && canSubmit(row) && row.netMinor !== null && stopOf(row) === null;
+    !stale && row !== null && canSubmit(row) && row.netMinor !== null && stopOf(row) === null;
   const sizde = groups.filter((g) => isSizde(g.key)).flatMap((g) => g.rows.map((r) => r.id));
   const index = docId ? sizde.indexOf(docId) : -1;
 
@@ -103,6 +109,14 @@ export function Desk() {
     }
   });
 
+  // The full screen and the list each have their own #main: focus it once the list is drawn.
+  const toMain = useRef(false);
+  useEffect(() => {
+    if (doc.full || !toMain.current) return;
+    toMain.current = false;
+    document.getElementById("main")?.focus();
+  });
+
   // Focus moves to the document only on purpose (open, save): its heading or first fix field.
   useEffect(() => {
     if (!head || !doc.full || !doc.detail.data) return;
@@ -137,8 +151,8 @@ export function Desk() {
       focusRow(docId);
       setUrl({ open: null }, true);
     } else if (doc.full) {
+      toMain.current = true;
       setUrl({ doc: null, open: null }, true);
-      document.getElementById("main")?.focus();
     } else if (openId) {
       toggleRow(openId);
     }
@@ -199,6 +213,8 @@ export function Desk() {
       setLayer: showLayer,
       uploadOpen,
       setUploadOpen,
+      uploadBlocked,
+      stale,
       full: doc.full,
       openId,
       back,
@@ -216,21 +232,44 @@ export function Desk() {
   const envelope = row
     ? t.desk.envelopeOf(row.departmentName, row.period ? formatPeriod(row.period, lang) : "—")
     : "";
+  const band = links && (
+    <LinkBand
+      links={links}
+      onClose={() => {
+        setLinks(null);
+        say(t.desk.band.closed);
+      }}
+    />
+  );
+  const lost = stale && <ConnectionLost since={desk.dataUpdatedAt} now={now} onRetry={retry} />;
+  const upload = (
+    <DeskUpload
+      open={uploadOpen}
+      disabled={uploadBlocked}
+      onToggle={setUploadOpen}
+      onUploaded={(uploaded) => {
+        setUploadOpen(false);
+        say(t.documents.upload.done);
+        focusRow(uploaded.id);
+        setUrl({ doc: uploaded.id, open: null, p: null }, true);
+      }}
+      onExisting={(id) => {
+        setUploadOpen(false);
+        // Its row if the list carries it, the full screen's heading if not.
+        focusRow(id);
+        setHead("head");
+      }}
+    />
+  );
   return (
     <div className="app" data-detail={doc.full ? "" : undefined}>
-      <Frame onFind={() => showLayer("palette")} onHelp={() => showLayer("help")}>
-        {links && (
-          <LinkBand
-            links={links}
-            onClose={() => {
-              setLinks(null);
-              say(t.desk.band.closed);
-            }}
-          />
-        )}
-        {doc.full ? (
+      {doc.full ? (
+        <Frame onFind={() => showLayer("palette")} onHelp={() => showLayer("help")}>
+          {band}
           <DeskFull
             open={doc}
+            notice={lost}
+            offline={stale}
             nav={index >= 0 ? { index, total: sizde.length, go } : null}
             onBack={back}
             onSubmit={() => showLayer("submit")}
@@ -238,43 +277,35 @@ export function Desk() {
             onResend={() => showLayer("resend")}
             onSaved={onSaved}
           />
-        ) : (
-          <>
-            <DeskBar
-              period={period}
-              periods={periodsOf(listed)}
-              uploadOpen={uploadOpen}
-              onPeriod={choosePeriod}
-              onNextJob={doNextJob}
-              onUploadToggle={setUploadOpen}
-              onUploaded={(uploaded) => {
-                setUploadOpen(false);
-                say(t.documents.upload.done);
-                focusRow(uploaded.id);
-                setUrl({ doc: uploaded.id, open: null, p: null }, true);
-              }}
-            />
+        </Frame>
+      ) : (
+        <>
+          <DeskStrip
+            period={period}
+            periods={periodsOf(listed)}
+            onPeriod={choosePeriod}
+            onFind={() => showLayer("palette")}
+          />
+          <main id="main" tabIndex={-1}>
+            {band}
             <section className="sv-desk" aria-label={t.desk.listLabel}>
-              {desk.isPending && <Loading />}
-              {desk.isError && <ErrorNotice code={errorCodeOf(desk.error)} />}
-              {desk.data &&
-                (shown.length === 0 ? (
-                  <p className="sv-nothing">{t.desk.empty}</p>
-                ) : (
-                  <DeskSections
-                    groups={groups}
-                    isOpen={isOpen}
-                    openId={openId}
-                    now={now}
-                    onToggleGroup={toggleGroup}
-                    onToggleRow={toggleRow}
-                    onOpen={openFull}
-                  />
-                ))}
+              <DeskSections
+                state={state}
+                notice={lost}
+                upload={upload}
+                groups={groups}
+                isOpen={isOpen}
+                openId={openId}
+                now={now}
+                onRetry={retry}
+                onToggleGroup={toggleGroup}
+                onToggleRow={toggleRow}
+                onOpen={openFull}
+              />
             </section>
-          </>
-        )}
-      </Frame>
+          </main>
+        </>
+      )}
       <div className="visually-hidden" role="status" aria-live="polite">
         {said}
       </div>
@@ -284,6 +315,8 @@ export function Desk() {
         rows={listed}
         row={row}
         submittable={submittable}
+        stale={stale}
+        uploadBlocked={uploadBlocked}
         envelope={envelope}
         show={show}
         choosePeriod={choosePeriod}

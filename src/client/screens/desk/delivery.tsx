@@ -1,3 +1,4 @@
+import "./delivery.css";
 import type { DeskRow } from "../../../contracts/desk";
 import { useI18n } from "../../i18n/provider";
 import { StopNotice } from "../../ui/notice";

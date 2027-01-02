@@ -41,6 +41,7 @@ describe("AC25.1: the savak stylesheets", () => {
     expect(savakSheets().map(([p]) => p)).toEqual([
       "src/client/screens/approver/approver.css",
       "src/client/screens/desk/desk-row.css",
+      "src/client/screens/desk/desk-strip.css",
       "src/client/screens/desk/desk.css",
       "src/client/screens/login/login.css",
       "src/client/ui/savak.css",

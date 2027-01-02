@@ -19,6 +19,7 @@ import {
   login,
   openedDocumentId,
   sheet,
+  switchLanguage,
   tr,
   upload,
 } from "./support/ui";
@@ -102,7 +103,7 @@ test("a row says its job and its way into the full screen leads to the correctio
   await page.goBack();
   await expect(row).toHaveAttribute("aria-expanded", "true");
 
-  await page.getByRole("button", { name: tr.common.lang.en }).click();
+  await switchLanguage(page, "en");
   await expect(row).toContainText("Correct");
   await expect(page.getByRole("link", { name: "Open document" })).toBeVisible();
 });

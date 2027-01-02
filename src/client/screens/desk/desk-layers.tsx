@@ -15,6 +15,8 @@ type DeskLayersProps = {
   rows: DeskRow[];
   row: DeskRow | null;
   submittable: boolean;
+  stale: boolean;
+  uploadBlocked: boolean;
   envelope: string;
   show: (r: DeskRow) => void;
   choosePeriod: (period: string | null) => void;
@@ -43,6 +45,8 @@ export function DeskLayers(p: DeskLayersProps) {
             rows: p.rows,
             row,
             submittable: p.submittable,
+            stale: p.stale,
+            uploadBlocked: p.uploadBlocked,
             show: p.show,
             setPeriod: p.choosePeriod,
             periods: periodsOf(p.rows),

@@ -10,6 +10,10 @@ type DeskKeyContext = {
   setLayer: (layer: Layer) => void;
   uploadOpen: boolean;
   setUploadOpen: (update: (open: boolean) => boolean) => void;
+  /** No list yet, or no connection: the upload form does not open. */
+  uploadBlocked: boolean;
+  /** The list could not be refreshed: nothing is sent from it. */
+  stale: boolean;
   /** The full-screen document is on; otherwise the list, with `openId`'s row open. */
   full: boolean;
   openId: string | null;
@@ -51,7 +55,7 @@ export function deskKeyAction(c: DeskKeyContext) {
         c.choosePeriod(nextPeriod(c.periods, c.period));
         return true;
       case "upload":
-        if (c.full) return false;
+        if (c.full || (c.uploadBlocked && !c.uploadOpen)) return false;
         c.setUploadOpen((v) => !v);
         return true;
       case "nextJob":
@@ -70,7 +74,7 @@ export function deskKeyAction(c: DeskKeyContext) {
         if (c.submittable) c.setLayer("submit");
         return c.submittable;
       case "discard": {
-        const can = c.row !== null && canDiscard(c.row);
+        const can = !c.stale && c.row !== null && canDiscard(c.row);
         if (can) c.setLayer("discard");
         return can;
       }

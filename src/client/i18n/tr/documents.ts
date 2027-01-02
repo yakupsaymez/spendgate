@@ -7,7 +7,7 @@ export const documents = {
     noFile: "Dosya seçilmedi",
     hint: "PDF ≤10 MB · PNG/JPEG ≤5 MB · e-Fatura XML ≤5 MB. Her sonuç kapıdan geçer.",
     drop: "ya da buraya bırakın",
-    openExisting: "Mevcut belgeyi aç",
+    openExisting: "Kayıtlı belgeyi aç",
     pickFile: { what: "Dosya seçilmedi.", fix: "Yüklenecek faturayı seçin." },
     done: "Belge yüklendi; kapı sonucu seçili belgede.",
   },

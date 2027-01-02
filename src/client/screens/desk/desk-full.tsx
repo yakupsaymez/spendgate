@@ -21,7 +21,12 @@ export function DeskFull({
   onDiscard,
   onResend,
   onSaved,
+  notice,
+  offline,
 }: {
+  /** The list's "Bağlantı kesildi", above the document too. */
+  notice: ReactNode;
+  offline: boolean;
   open: ReturnType<typeof useOpenDoc>;
   nav: Nav | null;
   onBack: () => void;
@@ -46,6 +51,7 @@ export function DeskFull({
         row={row}
         doc={detail.data}
         readOnly={!linked}
+        offline={offline}
         onSubmit={onSubmit}
         onDiscard={onDiscard}
         onResend={onResend}
@@ -94,6 +100,7 @@ export function DeskFull({
           </>
         )}
       </div>
+      {notice && <div className="sv-full-alert">{notice}</div>}
       {body}
     </section>
   );

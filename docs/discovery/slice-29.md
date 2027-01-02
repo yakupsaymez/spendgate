@@ -399,6 +399,15 @@ Yan yana görüntü karşılaştırması henüz yapılmadı.
 - Tam ekran belge artık bütün genişliği kullanır; PDF ile alanlar daha dar ekrana kadar yan yana durur.
 - Yükleme formu (Dilim 31), yeniden gönderme penceresi (30), palet (38) ölçülmedi.
 
+P2b (şerit, dönem seçici, dört durum, yükleme düğmesi):
+
+- "Ara" düğmesinin üzerine gelince çıkan söz ("Belge, VKN, fatura no ara") yazılmaz: proje yalnız fareyle görülen içeriği ve `title` özniteliğini kabul etmez (`e2e/desk.spec.ts`). Düğmenin adı "Ara" ve kısayoludur.
+- Masa şeridinde "?" yardım düğmesi yoktur (levhada da yok); yardım `?` tuşu ve palettedir. Tam ekran belge eski üst şeritle kalır (Dilim 32).
+- Dönem menüsü ayları yeniden eskiye dizer (levha); Shift+D P3'e kadar eski sırasıyla (eskiden yeniye) gezer. Kapalı ay bilgisi P3'tedir.
+- Kapandı boşken seçici gelene kadar (P3) "Bu ay kapanan belge yok." yazar.
+- Bağlantı kesikken "Bağlantı yokken sunulamaz." cümlesi bu parçada tam ekrandadır; satırdaki düğmeler ve cümle P6'dadır. İki iş de kapalıysa yalnız sunma cümlesi yazar. "Elden çıkarılamaz" cümlesinin İngilizcesi levhada yoktur.
+- Bağlantı kesilmeden önce açılmış yükleme formu açık kalır; gönderilirse istek sıraya girer (Dilim 31, §2'deki komşu hata).
+
 ## Geçici seçimler
 
 Eleştirmenin önerisidir; ürün sahibi henüz onaylamadı. Dayanak: ürün sahibinin 2027-01-01 kaydı (cevap gelmezse eleştirmenin önerisiyle ilerlenir).

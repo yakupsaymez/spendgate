@@ -36,6 +36,7 @@ export function DocPane({
   row,
   doc,
   readOnly = false,
+  offline = false,
   onSubmit,
   onDiscard,
   onResend,
@@ -45,6 +46,8 @@ export function DocPane({
   doc: DocumentDetail;
   /** Read by id while the list does not carry it: nothing can be done to it here. */
   readOnly?: boolean;
+  /** The list could not be refreshed: nothing is submitted or discarded from it. */
+  offline?: boolean;
   onSubmit: () => void;
   onDiscard: () => void;
   onResend: () => void;
@@ -150,7 +153,12 @@ export function DocPane({
             )}
             {canSubmit(doc) && stop && <StopText reason={stop} />}
             {(submittable || (canSubmit(doc) && stop?.stop === "PERIOD_CLOSED")) && (
-              <Button variant="primary" kbd="S" onClick={onSubmit} disabled={!submittable}>
+              <Button
+                variant="primary"
+                kbd="S"
+                onClick={onSubmit}
+                disabled={!submittable || offline}
+              >
                 {doc.status === "EXPIRED"
                   ? t.common.actions.resubmit.label
                   : t.common.actions.submit.label}
@@ -160,9 +168,14 @@ export function DocPane({
               <Button onClick={onResend}>{`${t.common.actions.resend.label}…`}</Button>
             )}
             {canDiscard(doc) && (
-              <Button kbd="⌫" onClick={onDiscard}>
+              <Button kbd="⌫" onClick={onDiscard} disabled={offline}>
                 {t.common.actions.discard.label}
               </Button>
+            )}
+            {offline && canDiscard(doc) && (
+              <span className="mute">
+                {submittable ? t.desk.states.noSubmit : t.desk.states.noDiscard}
+              </span>
             )}
           </fieldset>
         )}

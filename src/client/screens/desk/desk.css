@@ -70,8 +70,26 @@
   }
 
   .sv-desk .sv-nothing {
-    padding: var(--sp-32) 0;
+    padding: var(--sp-14) 0 var(--sp-4);
     color: var(--sv-ink-2);
+  }
+
+  .sv-alert {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-8) var(--sp-14);
+    padding: var(--sp-10) 0 var(--sp-4);
+  }
+
+  .sv-desk .sv-up {
+    margin-left: auto;
+  }
+
+  /* the same warning above the full-screen document */
+  .sv-full-alert {
+    padding: 0 var(--sp-20);
+    font-family: var(--sv-font);
   }
 
   .sv-group {
