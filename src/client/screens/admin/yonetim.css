@@ -1,8 +1,20 @@
 /*
- * Yönetim's sections (docs/DESIGN.md §8): a table whose open row holds the actions, the
+ * Yönetim's title and sections (docs/DESIGN.md §8): a table whose open row holds the actions, the
  * confirmation or the form.
  */
 @layer savak {
+  .sv-adm-title {
+    margin: 0;
+    padding: var(--sp-18) var(--sp-16) 0;
+    font-size: var(--fs-title);
+    font-weight: var(--w-heading);
+  }
+
+  /* as wide as the page: an outline outside it would be cut off at the sides */
+  .sv-main .sv-adm-title:focus-visible {
+    outline-offset: calc(-1 * var(--sp-2px));
+  }
+
   .sv-adm {
     margin-bottom: var(--sp-40);
     padding: var(--sp-18) var(--sp-16);
@@ -273,6 +285,10 @@
   }
 
   @media (min-width: 768px) {
+    .sv-adm-title {
+      padding: var(--sp-18) var(--sp-24) 0;
+    }
+
     .sv-adm {
       padding: var(--sp-18) var(--sp-24);
     }

@@ -98,7 +98,7 @@ export function Admin() {
           if (!held) setLayer("palette");
         }}
       >
-        <h1 className="visually-hidden" tabIndex={-1} data-focus="admin:title">
+        <h1 className="sv-adm-title" tabIndex={-1} data-focus="admin:title">
           {a.title}
         </h1>
         <DepartmentsSection admin={admin} />

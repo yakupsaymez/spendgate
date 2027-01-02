@@ -268,3 +268,31 @@ test("the strip: skip link, account menu, and help without its button", async ({
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog")).toBeVisible();
 });
+
+test("the page's title is seen under the strip, in line with the sections", async ({ page }) => {
+  await openAdmin(page);
+  const title = page.getByRole("heading", { level: 1, name: a.title, exact: true });
+  const section = page.getByRole("heading", { level: 2, name: a.departments.title });
+  await expect(title).not.toHaveClass(/visually-hidden/);
+  await expect(title).toHaveCSS("font-size", "22px");
+  await expect(title).toHaveCSS("font-weight", "600");
+  for (const { width, side } of [
+    { width: 375, side: 16 },
+    { width: 768, side: 24 },
+    { width: 1440, side: 24 },
+  ]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(title).toHaveCSS("padding", `18px ${side}px 0px`);
+    const [strip, box, below] = [
+      await page.getByRole("banner").boundingBox(),
+      await title.boundingBox(),
+      await section.boundingBox(),
+    ];
+    // A box hidden for screen readers only is 1 px and still counts as visible.
+    expect(box?.width, `width at ${width}`).toBe(width);
+    expect(box?.height, `height at ${width}`).toBeGreaterThan(18 + 22);
+    expect(box?.y, `top at ${width}`).toBeCloseTo((strip?.y ?? 0) + (strip?.height ?? 0), 0);
+    expect(below?.x, `section at ${width}`).toBe(side);
+    expect(below?.y, `section at ${width}`).toBeGreaterThan((box?.y ?? 0) + (box?.height ?? 0));
+  }
+});
