@@ -206,6 +206,21 @@ test("AC37.8: while a request runs, no way leads out", async ({ page }) => {
   await expect(page).not.toHaveURL(/view=admin/);
 });
 
+test("AC37.8: Escape closes the account menu and leaves the typed form", async ({ page }) => {
+  const name = `Menu-${run}`;
+  await openAdmin(page);
+  await department(page, name);
+  const form = await dirtyEdit(page, name);
+
+  await accountMenu(page).click();
+  await expect(signOut(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(signOut(page)).toHaveCount(0);
+  await expect(accountMenu(page)).toBeFocused();
+  await expect(form.approver).toHaveValue(`new-${run}@test.local`);
+  await expect(asked(page)).toHaveCount(0);
+});
+
 test("AC37.8: a step that can only be closed asks nothing", async ({ page }) => {
   const name = `Arada-${run}`;
   await openAdmin(page);
