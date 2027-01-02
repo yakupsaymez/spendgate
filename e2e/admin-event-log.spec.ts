@@ -45,15 +45,18 @@ async function department(page: Page, name: string) {
   return { json, touch };
 }
 
-/** Holds or cuts the list's request; the total's own small query is left alone. */
-async function gate(page: Page) {
+/**
+ * Holds the list's request until released, then lets it through or cuts it. The total's own small
+ * query is left alone.
+ */
+async function gate(page: Page, end: "continue" | "abort" = "continue") {
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
   await page.route(LIST, async (route) => {
     await held;
-    await route.continue();
+    await route[end]();
   });
   return release;
 }
@@ -211,26 +214,65 @@ test("offline, the log says the filter could not be loaded", async ({ page, cont
 
 test("the old rows stay while a page loads, and when it fails", async ({ page }) => {
   await openAdmin(page);
+  // Three pages; the first two open with a row of their own, so the old page cannot pass for the new.
   const { touch } = await department(page, `Sayfa-${run}`);
-  for (let i = 0; i < 26; i++) await touch();
+  const touches = async (count: number) => {
+    for (let i = 0; i < count; i++) await touch();
+  };
+  await touches(25);
+  await department(page, `Sayfa2-${run}`);
+  await touches(24);
+  await department(page, `Sayfa1-${run}`);
   await page.reload();
   const pager = log(page).getByTestId("event-pager");
   const next = pager.getByRole("button", { name: ev.next });
   const prev = pager.getByRole("button", { name: ev.prev });
-  await expect(pager).toContainText(/olayın 1–25 arası/);
-  await expect(pager).toContainText(/1 \/ \d+/);
-  const first = await rows(page).first().textContent();
+  const firstRow = rows(page).first();
+  const onPage1 = async () => {
+    await expect(pager).toContainText(/olayın 1–25 arası/);
+    await expect(pager).toContainText(/1 \/ \d+/);
+    await expect(firstRow).toContainText(`Sayfa1-${run}`);
+  };
+  const onPage2 = async () => {
+    await expect(pager).toContainText(/olayın 26–50 arası/);
+    await expect(pager).toContainText(/2 \/ \d+/);
+    await expect(firstRow).toContainText(`Sayfa2-${run}`);
+  };
+  /** The wait is told beside the page buttons and nowhere else in the log. */
+  const waiting = async () => {
+    await expect(pager.getByRole("status")).toHaveText(tr.common.loading);
+    await expect(log(page).getByRole("status")).toHaveCount(1);
+    await expect(log(page).getByRole("table")).toHaveAttribute("aria-busy", "true");
+    await expect(prev).toBeDisabled();
+    await expect(next).toBeDisabled();
+  };
+  await onPage1();
 
-  await page.route(LIST, (route) => route.abort());
+  const arrive = await gate(page);
   await next.click();
-  await expect(pager.getByRole("alert")).toContainText(ev.pageFailed(2));
-  await expect(pager).toContainText(/1 \/ \d+/);
-  await expect(rows(page).first()).toHaveText(first ?? "");
+  await waiting();
+  await onPage1();
+  arrive();
+  await onPage2();
+  await expect(log(page).getByRole("status")).toHaveCount(0);
+  await expect(log(page).getByRole("table")).toHaveAttribute("aria-busy", "false");
+  await expect(next).toBeFocused();
+
+  // From the middle both buttons are open, so the wait is what closes them.
+  await expect(prev).toBeEnabled();
+  await expect(next).toBeEnabled();
+  const cut = await gate(page, "abort");
+  await next.click();
+  await waiting();
+  await onPage2();
+  cut();
+  await expect(pager.getByRole("alert")).toContainText(ev.pageFailed(3));
+  await onPage2();
   await expect(next).toBeFocused();
   await page.unroute(LIST);
   await retry(page).click();
-  await expect(pager).toContainText(/olayın 26–\d+ arası/);
-  await expect(pager).toContainText(/2 \/ \d+/);
+  await expect(pager).toContainText(/olayın 51–\d+ arası/);
+  await expect(pager).toContainText(/3 \/ \d+/);
   // On the last page "next" stays disabled, and its neighbour takes the focus.
   await expect((await next.isEnabled()) ? next : prev).toBeFocused();
 });
