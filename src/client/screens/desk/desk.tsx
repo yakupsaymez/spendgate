@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CLOSED_STATUSES, type DeskRow } from "../../../contracts/desk";
 import type { DocumentStatus } from "../../../contracts/documents";
-import { canSubmit } from "../../../domain/budget";
 import type { DocumentDetail } from "../../api";
 import { formatPeriod } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
@@ -12,16 +11,17 @@ import { Frame } from "../frame";
 import { useKeymap } from "../keys/use-keymap";
 import { useNow } from "../use-now";
 import { DeskFull } from "./desk-full";
-import { type Group, isSizde, nextJob } from "./desk-groups";
+import { type Group, isSizde, nextJob, submitStateOf } from "./desk-groups";
 import { deskKeyAction, type Layer } from "./desk-keys";
 import { DeskLayers } from "./desk-layers";
-import { moveSelection, periodsOf, stopOf } from "./desk-model";
+import { moveSelection, periodsOf } from "./desk-model";
 import { type ClosedRange, shownRows } from "./desk-range";
 import { DeskSections } from "./desk-sections";
 import { ConnectionLost, focusList } from "./desk-states";
 import { DeskStrip } from "./desk-strip";
 import { DeskUpload } from "./desk-upload";
 import { type BandLink, LinkBand } from "./link-band";
+import { DeskFacts } from "./row-reasons";
 import { rowButton, useLayerFocus, useRowFocus } from "./use-desk-focus";
 import { useDeskView } from "./use-desk-view";
 import { useOpenDoc } from "./use-open-doc";
@@ -57,8 +57,9 @@ export function Desk() {
 
   /** The row the dialogs and single keys act on: the open one, never one read by id. */
   const row = doc.linked;
-  const submittable =
-    !stale && row !== null && canSubmit(row) && row.netMinor !== null && stopOf(row) === null;
+  // The full screen may know a fresher status than the list.
+  const status = doc.full && doc.detail.data?.id === row?.id ? doc.detail.data?.status : undefined;
+  const submittable = row !== null && submitStateOf(row, { stale, status }).kind === "ready";
   const sizde = groups.filter((g) => isSizde(g.key)).flatMap((g) => g.rows.map((r) => r.id));
   const index = docId ? sizde.indexOf(docId) : -1;
 
@@ -269,23 +270,25 @@ export function Desk() {
           <main id="main" tabIndex={-1}>
             {band}
             <section className="sv-desk" aria-label={t.desk.listLabel}>
-              <DeskSections
-                state={state}
-                notice={lost}
-                upload={upload}
-                groups={groups}
-                isOpen={isOpen}
-                openId={openId}
-                now={now}
-                range={view.range}
-                onRange={chooseRange}
-                undated={view.undated}
-                onAllPeriods={allPeriods}
-                onRetry={retry}
-                onToggleGroup={toggleGroup}
-                onToggleRow={toggleRow}
-                onOpen={openFull}
-              />
+              <DeskFacts value={{ rows: listed, envelopes: envelopes.data ?? [] }}>
+                <DeskSections
+                  state={state}
+                  notice={lost}
+                  upload={upload}
+                  groups={groups}
+                  isOpen={isOpen}
+                  openId={openId}
+                  now={now}
+                  range={view.range}
+                  onRange={chooseRange}
+                  undated={view.undated}
+                  onAllPeriods={allPeriods}
+                  onRetry={retry}
+                  onToggleGroup={toggleGroup}
+                  onToggleRow={toggleRow}
+                  onOpen={openFull}
+                />
+              </DeskFacts>
             </section>
           </main>
         </>

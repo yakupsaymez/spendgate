@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import { type MouseEvent, type ReactNode, useContext } from "react";
 import type { ApproverRole } from "../../../contracts/budget";
 import { CLOSED_STATUSES, type DeskRow } from "../../../contracts/desk";
 import type { DocumentStatus } from "../../../contracts/documents";
@@ -12,6 +12,8 @@ import { useDocument } from "../../queries/documents";
 import { hrefWith } from "../../route";
 import { Code } from "../../ui/marks";
 import { SvButton, SvStandingNote } from "../../ui/savak";
+import { BudgetBar } from "./budget-bar";
+import { BlockDetail, DeskFacts } from "./row-reasons";
 
 const ROLES: readonly ApproverRole[] = ["PRIMARY", "BACKUP"];
 const isClosed = (status: DocumentStatus) =>
@@ -93,6 +95,7 @@ export function RowDetail({
 }) {
   const { t } = useI18n();
   const d = t.desk.detail;
+  const { rows, envelopes } = useContext(DeskFacts);
   const wanted = needsDetail(row);
   const doc = useDocument(row.id, { enabled: wanted });
   const closed = isClosed(row.status);
@@ -152,6 +155,8 @@ export function RowDetail({
       )}
       {row.status === "RESERVED" && <Recipients row={row} />}
       {stored}
+      <BlockDetail row={row} envelopes={envelopes} />
+      <BudgetBar row={row} rows={rows} />
       <p className="sv-acts">
         <a className="sv-link" href={hrefWith({ doc: row.id, open: "1" })} onClick={open}>
           {t.desk.board.open}

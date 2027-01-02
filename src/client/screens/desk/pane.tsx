@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import type { DeskRow } from "../../../contracts/desk";
-import { canSubmit } from "../../../domain/budget";
 import { canCorrect, canDiscard } from "../../../domain/document";
 import type { DocumentDetail } from "../../api";
 import { errorCodeOf } from "../../api-error";
@@ -22,10 +21,9 @@ import { FileSplit } from "../preview/file-preview";
 import { SignatureNote, TestRootMark } from "../preview/signature";
 import { Correction } from "./correction";
 import { DeliveryNotice } from "./delivery";
-import { stopOf } from "./desk-model";
 import { detailFacts, isXml, XmlDepartmentFix } from "./einvoice";
 import { PaneSide } from "./pane-side";
-import { Precheck, StopText } from "./precheck";
+import { Precheck, SubmitPart } from "./precheck";
 import { QuarantineNote } from "./quarantine-note";
 
 /**
@@ -89,8 +87,6 @@ export function DocPane({
     departmentLabel(t, row.departmentName, row.departmentArchived),
     row.period ? formatPeriod(row.period, lang) : "—",
   );
-  const stop = stopOf(row);
-  const submittable = canSubmit(doc) && row.netMinor !== null && !stop;
   const sentence = {
     EXPIRED: t.documents.sentences.EXPIRED,
     RESERVED: t.documents.sentences.RESERVED(
@@ -151,32 +147,16 @@ export function DocPane({
                 {t.common.actions.save.label}
               </Button>
             )}
-            {canSubmit(doc) && stop && <StopText reason={stop} />}
-            {(submittable || (canSubmit(doc) && stop?.stop === "PERIOD_CLOSED")) && (
-              <Button
-                variant="primary"
-                kbd="S"
-                onClick={onSubmit}
-                disabled={!submittable || offline}
-              >
-                {doc.status === "EXPIRED"
-                  ? t.common.actions.resubmit.label
-                  : t.common.actions.submit.label}
-              </Button>
-            )}
-            {row.resendTargets.length > 0 && (
-              <Button onClick={onResend}>{`${t.common.actions.resend.label}…`}</Button>
-            )}
-            {canDiscard(doc) && (
-              <Button kbd="⌫" onClick={onDiscard} disabled={offline}>
-                {t.common.actions.discard.label}
-              </Button>
-            )}
-            {offline && canDiscard(doc) && (
-              <span className="mute">
-                {submittable ? t.desk.states.noSubmit : t.desk.states.noDiscard}
-              </span>
-            )}
+            <SubmitPart row={row} doc={doc} offline={offline} onSubmit={onSubmit}>
+              {row.resendTargets.length > 0 && (
+                <Button onClick={onResend}>{`${t.common.actions.resend.label}…`}</Button>
+              )}
+              {canDiscard(doc) && (
+                <Button kbd="⌫" onClick={onDiscard} disabled={offline}>
+                  {t.common.actions.discard.label}
+                </Button>
+              )}
+            </SubmitPart>
           </fieldset>
         )}
         {editing && !dirty && !xml && (

@@ -60,7 +60,7 @@ test("keyboard: j/k move between documents, E jumps to the failing field, ⌘↵
   // The saved document stays, and the list shows its row open in its new group.
   await backToDesk(page);
   await expect(deskRow(page, quarantined)).toHaveAttribute("aria-expanded", "true");
-  await expect(deskRow(page, quarantined)).toContainText(tr.desk.reasons.noEnvelope);
+  await expect(deskRow(page, quarantined)).toContainText(tr.desk.blocks.row.noEnvelope("Kasım"));
 });
 
 test("S and ⌫ only open a confirmation; Cancel is focused and Esc closes it", async ({ page }) => {
@@ -131,7 +131,7 @@ test("§8f: the budget pre-check stops in red once per row; a reservation in bet
 
   const stopsIn = (id: string) => deskRow(page, id).locator(".sv-row-sub--stop");
   await backToDesk(page);
-  await expect(stopsIn(first)).toHaveText(tr.desk.reasons.noEnvelope);
+  await expect(stopsIn(first)).toHaveText(tr.desk.blocks.row.noEnvelope("Kasım"));
   await expect(stopsIn(second)).toHaveCount(1);
 
   // Room for one invoice only: both still look fine on the desk (precheck is per document).
@@ -155,7 +155,7 @@ test("§8f: the budget pre-check stops in red once per row; a reservation in bet
   await expectStatus(sheet(page), "EXTRACTED");
   await expect(sheet(page).locator(".why--stop")).toHaveText(tr.desk.reasons.short("2.000,00 ₺"));
   await backToDesk(page);
-  await expect(stopsIn(second)).toHaveText(tr.desk.reasons.short("2.000,00 ₺"));
+  await expect(stopsIn(second)).toHaveText(tr.desk.blocks.row.short("2.000,00 ₺"));
 });
 
 test("a document takes the whole screen and ← Masa returns, at every width", async ({ page }) => {

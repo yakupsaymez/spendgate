@@ -162,4 +162,168 @@
     display: flex;
     justify-content: flex-end;
   }
+
+  /* the closed period's dates (AC29.4) */
+  .sv-period dl,
+  .sv-dk {
+    margin: 0;
+  }
+
+  .sv-period-line {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--sp-12);
+    max-width: var(--sv-hs-w);
+    border-top: var(--stroke) solid var(--sv-line);
+    padding: var(--sp-4) 0;
+  }
+
+  .sv-period dd,
+  .sv-dk dd {
+    margin: 0;
+  }
+
+  /* "Geçerse": the budget bar and its breakdown; the widths are in budget-bar.css */
+  .sv-hs {
+    display: grid;
+    gap: var(--sp-6);
+    max-width: var(--sv-hs-w);
+  }
+
+  .sv-hs-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name limit" "bar end";
+    align-items: center;
+    gap: var(--sp-6) var(--sp-12);
+    width: 100%;
+    min-height: var(--sv-touch);
+    padding: var(--sp-6) 0 var(--sp-14);
+    border: 0;
+    border-block: var(--stroke) solid var(--sv-line);
+    background: transparent;
+    color: var(--sv-ink);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sv-hs-name {
+    grid-area: name;
+    overflow: hidden;
+    font-weight: var(--w-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sv-hs-row > .sv-soft {
+    grid-area: limit;
+    justify-self: end;
+  }
+
+  .sv-bar {
+    grid-area: bar;
+    display: flex;
+    height: var(--sv-btn-h-small);
+    background: var(--sv-surface-2);
+    font-size: var(--fs-small);
+    white-space: nowrap;
+  }
+
+  .sv-bar > span {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+  }
+
+  .sv-bar > span + span:not(.sv-pct-0) {
+    border-left: var(--stroke-strong) solid var(--sv-surface);
+  }
+
+  .sv-bar-posted {
+    background: var(--sv-line-strong);
+    color: var(--sv-on-iron);
+  }
+
+  .sv-bar-pending,
+  .sv-bar-mine {
+    background: var(--sv-pending);
+    color: var(--sv-ink);
+  }
+
+  /* the bracket under "this document" */
+  .sv-bar-mine::after {
+    content: "";
+    position: absolute;
+    top: calc(100% + var(--sp-4));
+    right: 0;
+    left: 0;
+    height: var(--sp-6);
+    border: var(--sv-stroke) solid var(--sv-brace);
+    border-top: 0;
+  }
+
+  .sv-bar > span.sv-bar-short {
+    border-left: var(--sv-stamp-stroke) solid var(--sv-iron);
+    background: var(--sv-stop);
+  }
+
+  /* more than twice the budget: the missing part is cut */
+  .sv-bar-short--cut::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: var(--sp-4);
+    background: var(--sv-surface);
+    transform: skewX(-20deg);
+  }
+
+  .sv-hs-end {
+    grid-area: end;
+    justify-self: end;
+    font-weight: var(--w-heading);
+    white-space: nowrap;
+  }
+
+  .sv-hs-end--short {
+    color: var(--sv-stop);
+  }
+
+  .sv-dk > div {
+    display: grid;
+    grid-template-columns: var(--sp-12) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--sp-8);
+    padding: var(--sp-2px) 0;
+  }
+
+  .sv-sw {
+    width: var(--sp-12);
+    height: var(--sp-12);
+  }
+
+  .sv-sw--posted {
+    background: var(--sv-line-strong);
+  }
+
+  .sv-sw--pending {
+    background: var(--sv-pending);
+  }
+
+  .sv-sw--mine {
+    border-bottom: var(--stroke-strong) solid var(--sv-brace);
+    background: var(--sv-pending);
+  }
+
+  .sv-sw--left {
+    background: var(--sv-surface-2);
+  }
+
+  .sv-sw--short {
+    background: var(--sv-stop);
+  }
 }

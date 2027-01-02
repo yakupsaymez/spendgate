@@ -415,6 +415,14 @@ P3 (Kapandı seçicisi, kapalı ay, tarihsiz satırı). Yukarıdaki "P3'e kadar"
 - Kapandı seçicisi 768 px'in altında 44 px, 768–1199'da 40 px, 1200'den itibaren küçük düğme boyundadır (26 px; levha 25).
 - "Tüm dönemler" satırına ya da dışarıda kalan satıra basıldıktan sonra odak ilk grup başlığına gider (levhada yazılı değil).
 
+P4 (dört engel, bütçe çubuğu):
+
+- Bütçe dökümü açık gelir, çubuğa basınca kapanır; levhada kapalı gelir. Arduvaz parçaların anlamı yazıyla hemen okunsun diye (AC29.13).
+- Dökümde onay bekleyen diğer belgeler tek satırdır (adet ve toplam), belgeler tek tek sayılmaz (levhadaki gibi).
+- Parçaların üzerine gelince çıkan sözler yazılmaz (`title` yok); tam tutarlar dökümdedir.
+- Çubuğun genişlikleri tam yüzdeye yuvarlanır. Bütçenin üstünde kalan eksik parça en az %2 çizilir.
+- Tam ekran belge engelleri eski sözleriyle yazar ("Sunulamaz: zarf yok"); yeni olan yalnız "Sunulamaz: departman arşivli"dir (Dilim 32).
+
 ## Geçici seçimler
 
 Eleştirmenin önerisidir; ürün sahibi henüz onaylamadı. Dayanak: ürün sahibinin 2027-01-01 kaydı (cevap gelmezse eleştirmenin önerisiyle ilerlenir).

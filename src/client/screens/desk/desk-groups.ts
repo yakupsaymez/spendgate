@@ -19,7 +19,7 @@ const GROUP_ORDER = [...SIZDE, "pending", "posted", "reversed", "rejected", "dis
 export type GroupKey = (typeof GROUP_ORDER)[number];
 export type Group = { key: GroupKey; rows: DeskRow[] };
 
-type Block =
+export type Block =
   | { kind: "ARCHIVED" }
   | { kind: "PERIOD_CLOSED" }
   | { kind: "NO_ENVELOPE" }
@@ -35,7 +35,7 @@ export function blockOf(row: Pick<DeskRow, "departmentArchived" | "precheck">): 
   return null;
 }
 
-type SubmitState =
+export type SubmitState =
   | { kind: "none" }
   | { kind: "stopped"; block: Block | { kind: "OFFLINE" } }
   | { kind: "ready" };

@@ -117,11 +117,58 @@ export const desk = {
     missing: "Bu belge Masa'da yok.",
     position: (i: number, n: number) => `belge ${i}/${n}`,
   },
+  /** The stop line of the full-screen document. */
   reasons: {
     short: (amount: string) => `Sunulamaz: ${amount} eksik`,
     noEnvelope: "Sunulamaz: zarf yok",
     periodClosed: "Sunulamaz: dönem kapalı",
-    archived: "Departman arşivli",
+    archived: "Sunulamaz: departman arşivli",
+  },
+  /** The four blocks on the row: closed, open, and the closed period's dates. */
+  blocks: {
+    row: {
+      archived: "Departman arşivli",
+      periodClosed: "Dönem kapalı",
+      noEnvelope: (month: string) => `${month} bütçesi girilmedi`,
+      short: (amount: string) => `Bütçede ${amount} eksik`,
+    },
+    open: {
+      archived: "Finans departmanı geri alırsa sunulur; yoksa elden çıkarın.",
+      short: "Bütçeyi Finans belirler; yer açılınca sunulur.",
+      // The name is free text: no suffix fits every one, and the row already says it.
+      noEnvelope: (_department: string, month: string) =>
+        `Departmanın ${month} bütçesi girilmedi. Bütçeyi Finans girer; girilince sunulur.`,
+    },
+    period: {
+      title: "Dönem",
+      invoiceDate: "Fatura tarihi",
+      period: "Dönem",
+      closedOn: "Kapanış",
+    },
+  },
+  budgetBar: {
+    title: "Geçerse",
+    effect: "Geçerse: bu belgenin bütçeye etkisi",
+    over: (amount: string) => `Bütçede ${amount} eksik; onaya sunulamaz.`,
+    zero: (month: string, zero: string) => `${month} bütçesi ${zero}.`,
+    left: (amount: string) => `${amount} kalır`,
+    shortBy: (amount: string) => `${amount} eksik`,
+    documents: (n: number) => `${n} belge`,
+    budgetOf: (month: string) => `${month} bütçesi`,
+    posted: "Deftere işlenen",
+    pending: "Onay bekleyen diğer belgeler",
+    mine: "Bu belge",
+    leftIfSubmitted: "Sunulursa kalan",
+    missing: "Bütçede eksik",
+    summary: (
+      department: string,
+      limit: string,
+      posted: string,
+      pending: string,
+      mine: string,
+      end: string,
+    ) =>
+      `${department} bütçesi ${limit}; deftere işlenen ${posted}, onay bekleyen diğer belgeler ${pending}, bu belge ${mine}; ${end}`,
   },
   head: {
     actions: "Belge eylemleri",

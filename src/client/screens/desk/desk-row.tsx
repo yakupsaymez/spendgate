@@ -2,7 +2,7 @@ import "./desk-row.css";
 import type { ReactNode } from "react";
 import type { DeskRow } from "../../../contracts/desk";
 import { departmentLabel } from "../../format/department";
-import { formatAmount, formatMinor } from "../../format/money";
+import { formatAmount } from "../../format/money";
 import { formatMoment, remainingUntil, sameDayClock } from "../../format/time";
 import type { Dictionary } from "../../i18n/dictionary";
 import type { Lang } from "../../i18n/lang";
@@ -10,6 +10,7 @@ import { useI18n } from "../../i18n/provider";
 import { StatusGlyph } from "../../ui/glyphs";
 import { Code } from "../../ui/marks";
 import { blockOf, isUrgent, verbOf } from "./desk-groups";
+import { blockWords } from "./row-reasons";
 
 type Line = { text: string; tone: "verb" | "stop" | "soft" };
 
@@ -24,15 +25,7 @@ function subLine(row: DeskRow, t: Dictionary, lang: Lang): Line | null {
     case "EXTRACTED":
     case "EXPIRED": {
       const block = blockOf(row);
-      if (!block) return null;
-      const r = t.desk.reasons;
-      const text = {
-        ARCHIVED: r.archived,
-        NO_ENVELOPE: r.noEnvelope,
-        PERIOD_CLOSED: r.periodClosed,
-        SHORT: r.short(formatMinor(block.kind === "SHORT" ? block.shortMinor : 0, lang)),
-      }[block.kind];
-      return { text, tone: "stop" };
+      return block ? { text: blockWords(t, lang, block, row.period), tone: "stop" } : null;
     }
     case "RESERVED":
       return soft(row.einvoiceProfile === "TICARIFATURA" ? b.commercial : null);

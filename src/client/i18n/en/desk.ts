@@ -118,7 +118,51 @@ export const desk: typeof tr = {
     short: (amount: string) => `Blocked: ${amount} short`,
     noEnvelope: "Blocked: no envelope",
     periodClosed: "Blocked: period closed",
-    archived: "Department archived",
+    archived: "Blocked: department archived",
+  },
+  blocks: {
+    row: {
+      archived: "Department archived",
+      periodClosed: "Period closed",
+      noEnvelope: (month: string) => `No budget entered for ${month}`,
+      short: (amount: string) => `${amount} short in the budget`,
+    },
+    open: {
+      archived: "It can be submitted if Finance restores the department; otherwise discard it.",
+      short: "Finance sets the budget; it can be submitted once there is room.",
+      noEnvelope: (department: string, month: string) =>
+        `No ${month} budget for ${department}. Finance enters it; the document can be submitted then.`,
+    },
+    period: {
+      title: "Period",
+      invoiceDate: "Invoice date",
+      period: "Period",
+      closedOn: "Closed on",
+    },
+  },
+  budgetBar: {
+    title: "If it passes",
+    effect: "If it passes: effect on the budget",
+    over: (amount: string) => `${amount} short in the budget; cannot be submitted.`,
+    zero: (month: string, zero: string) => `${month} budget ${zero}.`,
+    left: (amount: string) => `${amount} left`,
+    shortBy: (amount: string) => `${amount} short`,
+    documents: (n: number) => (n === 1 ? "1 document" : `${n} documents`),
+    budgetOf: (month: string) => `${month} budget`,
+    posted: "Posted",
+    pending: "Other documents awaiting approval",
+    mine: "This document",
+    leftIfSubmitted: "Left if submitted",
+    missing: "Short in the budget",
+    summary: (
+      department: string,
+      limit: string,
+      posted: string,
+      pending: string,
+      mine: string,
+      end: string,
+    ) =>
+      `${department} budget ${limit}; posted ${posted}, other documents awaiting approval ${pending}, this document ${mine}; ${end}`,
   },
   head: {
     actions: "Document actions",
