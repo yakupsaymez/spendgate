@@ -224,6 +224,9 @@
   --sv-field-h: 40px;
   --sv-field-h-phone: 48px;
   --sv-touch: 44px;
+  /* One desk row; a group's box is five of them (Slice 29). */
+  --sv-desk-row-h: 55px;
+  --sv-hs-w: 460px;
   --sv-status-h: 20px;
   --sv-form-w: 380px;
   --sv-mark: 24px;

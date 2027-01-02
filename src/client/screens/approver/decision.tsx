@@ -1,16 +1,13 @@
 import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import type { ApprovalView } from "../../api";
-import { type ErrorCode, errorCodeOf } from "../../api-error";
+import { type ErrorCode, errorCodeOf, isUnanswered } from "../../api-error";
 import type { Dictionary } from "../../i18n/dictionary";
 import { useI18n } from "../../i18n/provider";
 import type { Decision, useDecide } from "../../queries/budget";
 import { SvButton } from "../../ui/savak";
 
 type Decide = ReturnType<typeof useDecide>;
-
-/** No answer, or one that is not the server's own: the decision may have been recorded (AC27.7). */
-export const isUnanswered = (code: ErrorCode | null) => code === "NETWORK" || code === "UNEXPECTED";
 
 /** What stopped the decision; the question stays open and the same button tries again. */
 function refusal(code: ErrorCode, t: Dictionary): string {

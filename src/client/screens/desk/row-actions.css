@@ -1,0 +1,64 @@
+/* The foot of an open row (Slice 29): the buttons, the question and the one-time links. */
+@layer savak {
+  .sv-acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-8);
+  }
+
+  /* "Belgeyi aç" stands at the right end, alone or not. */
+  .sv-acts > .sv-link {
+    margin-left: auto;
+  }
+
+  .sv-ask,
+  .sv-links {
+    display: grid;
+    gap: var(--sp-8);
+    border-top: var(--stroke) solid var(--sv-line);
+    padding-top: var(--sp-8);
+  }
+
+  /* The question and its answer share one cell, as high as the taller: the buttons stay. */
+  .sv-ask-text {
+    display: grid;
+  }
+
+  .sv-ask-text > * {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+
+  .sv-ask-question--answered {
+    visibility: hidden;
+  }
+
+  .sv-ask-acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-8);
+  }
+
+  .sv-links h4 {
+    color: var(--sv-pass);
+  }
+
+  .sv-link-row {
+    display: grid;
+    gap: var(--sp-4);
+  }
+
+  .sv-link-field {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-8);
+  }
+
+  .sv-link-field > .sv-input {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}

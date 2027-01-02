@@ -1,0 +1,192 @@
+/*
+ * The Desk (Slice 29): three sections on Savak's ground, one column, two from 1200.
+ * The rows are in desk-row.css. What the old rules set on these elements by tag is set again here.
+ */
+@layer savak {
+  .sv-desk {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--sp-16) var(--sp-16) var(--sp-40);
+    background: var(--sv-ground);
+    color: var(--sv-ink);
+    font-family: var(--sv-font);
+    font-size: var(--fs-body);
+    font-variant-numeric: tabular-nums lining-nums;
+    line-height: var(--sv-lh);
+  }
+
+  .sv-desk h2,
+  .sv-desk h3,
+  .sv-desk h4,
+  .sv-desk p,
+  .sv-desk ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sv-desk :focus-visible {
+    outline: var(--stroke-strong) solid var(--sv-focus);
+    outline-offset: calc(-1 * var(--sp-2px));
+  }
+
+  .sv-cols {
+    display: grid;
+    align-items: start;
+    gap: var(--sp-24);
+  }
+
+  .sv-col {
+    display: grid;
+    gap: var(--sp-24);
+    min-width: 0;
+  }
+
+  .sv-sec-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-4) var(--sp-12);
+    padding-bottom: var(--sp-6);
+    border-bottom: var(--sv-stroke) solid var(--sv-iron);
+  }
+
+  .sv-sec-head h2 {
+    font-size: var(--fs-title);
+    font-weight: var(--w-heading);
+  }
+
+  .sv-desk .sv-sec-count,
+  .sv-desk .sv-sec-sum,
+  .sv-desk .sv-kept,
+  .sv-desk .sv-box-note {
+    color: var(--sv-ink-2);
+    font-size: var(--fs-note);
+  }
+
+  .sv-desk .sv-box-note {
+    padding: var(--sp-6) var(--sp-12);
+  }
+
+  .sv-desk .sv-nothing {
+    padding: var(--sp-14) 0 var(--sp-4);
+    color: var(--sv-ink-2);
+  }
+
+  .sv-alert {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-8) var(--sp-14);
+    padding: var(--sp-10) 0 var(--sp-4);
+  }
+
+  .sv-desk .sv-up {
+    margin-left: auto;
+  }
+
+  /* "Kayıtlı belgeyi aç" in today's upload form: pressed, so it has a target's height (AC29.16) */
+  .sv-up #up-pop a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--sv-btn-h-tablet);
+  }
+
+  /* the same warning above the full-screen document */
+  .sv-full-alert {
+    padding: 0 var(--sp-20);
+    font-family: var(--sv-font);
+  }
+
+  /* Bugün / Bu hafta / Bu ay at the end of the Kapandı head */
+  .sv-range {
+    display: flex;
+    min-width: 0;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: var(--sv-stroke) solid var(--sv-line-strong);
+  }
+
+  .sv-range button {
+    min-height: var(--sv-touch);
+    padding: 0 var(--sp-10);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: var(--fs-note);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .sv-range button + button {
+    border-left: var(--sv-stroke) solid var(--sv-line-strong);
+  }
+
+  .sv-range button[aria-pressed="true"] {
+    background: var(--sv-iron);
+    color: var(--sv-on-iron);
+  }
+
+  .sv-desk .sv-range button[aria-pressed="true"]:focus-visible {
+    outline-color: var(--sv-on-iron);
+    outline-offset: calc(-1 * var(--sp-4));
+  }
+
+  /* what a chosen month cannot show (AC29.3) */
+  .sv-desk .sv-undated {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-4) var(--sp-12);
+    padding-top: var(--sp-8);
+  }
+
+  .sv-group {
+    border-bottom: var(--sv-stroke) solid var(--sv-line);
+  }
+
+  .sv-group-head {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-10);
+    width: 100%;
+    min-height: var(--sv-touch);
+    padding: var(--sp-8) var(--sp-4);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: var(--fs-lead);
+    font-weight: var(--w-medium);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sv-group-count {
+    color: var(--sv-ink-2);
+  }
+
+  .sv-group-total {
+    margin-left: auto;
+  }
+
+  @media (min-width: 768px) {
+    .sv-desk {
+      padding: var(--sp-20) var(--sp-24) var(--sp-40);
+    }
+
+    .sv-range button {
+      min-height: var(--sv-btn-h-tablet);
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .sv-range button {
+      min-height: var(--sv-btn-h-small);
+    }
+
+    .sv-cols {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+  }
+}

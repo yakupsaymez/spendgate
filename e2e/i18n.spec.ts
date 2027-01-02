@@ -3,7 +3,16 @@ import { DICTIONARIES } from "../src/client/i18n/dictionary";
 import { flattenDictionary } from "../tests/i18n-flatten";
 import { openEnvelope, resetDocuments } from "./support/db";
 import { expect, type Page, test } from "./support/test";
-import { expectStatus, login, sheet, submitForApproval, tr, upload } from "./support/ui";
+import {
+  accountButton,
+  expectStatus,
+  login,
+  sheet,
+  submitForApproval,
+  switchLanguage,
+  tr,
+  upload,
+} from "./support/ui";
 
 const en = DICTIONARIES.en;
 const KEYS = [...flattenDictionary(tr).keys()];
@@ -17,7 +26,7 @@ async function expectNoRawKeys(page: Page) {
   expect(KEYS.filter((k) => text.includes(k))).toEqual([]);
 }
 
-test("AC25.3, AC25.5: Giriş and the approver have the new strip; the Desk keeps the old bar", async ({
+test("AC25.3, AC25.5: Giriş and the approver have the new strip; the Desk has its own", async ({
   page,
 }) => {
   await page.goto("/");
@@ -37,9 +46,10 @@ test("AC25.3, AC25.5: Giriş and the approver have the new strip; the Desk keeps
 
   await login(page, E2E_OPERATOR);
   await expect(page).toHaveTitle("Savak");
-  await expect(bar.locator(".brand")).toHaveText("Savak");
-  await expect(bar.getByRole("button", { name: tr.common.shortcuts })).toBeVisible();
-  await expect(page.locator(".sv-strip")).toHaveCount(0);
+  // Slice 29: the language lives in the account menu, not at the end of the strip.
+  await expect(bar).toContainText("Savak");
+  await expect(accountButton(page)).toBeVisible();
+  await expect(bar.getByRole("group", { name: tr.common.lang.groupLabel })).toHaveCount(0);
 
   await page.goto(`/approve/${"x".repeat(43)}`);
   await expect(bar).toHaveClass("sv-strip");
@@ -64,11 +74,13 @@ test("TR is the default; EN survives F5, applies to every screen and carries ove
   await page.getByLabel(en.common.auth.email).fill(E2E_OPERATOR.email);
   await page.getByLabel(en.common.auth.password).fill(E2E_OPERATOR.password);
   await page.getByRole("button", { name: en.common.actions.login.label }).click();
+  await accountButton(page).click();
   await expect(page.getByRole("button", { name: en.common.actions.logout.label })).toBeVisible();
   await expectNoRawKeys(page);
+  await page.keyboard.press("Escape");
 
   // Switch back to TR for the shared helpers, upload, then go to EN on the sheet.
-  await page.getByRole("button", { name: en.common.lang.tr }).click();
+  await switchLanguage(page, "tr");
   await upload(page, "fatura-onay.pdf");
   await expectStatus(sheet(page), "EXTRACTED");
   const link = await submitForApproval(page);
@@ -110,6 +122,7 @@ test("Slice 9: the preview and an upload error speak EN, with no raw key", async
   await expect(enSheet.getByText(en.documents.pane.fileKind, { exact: true })).toBeVisible();
 
   // 415: a text file named .pdf, refused by its bytes.
+  await enSheet.getByRole("button", { name: new RegExp(`← ${en.desk.full.back}`) }).click();
   await page.getByRole("button", { name: en.common.actions.openUpload.label }).click();
   const form = page.getByRole("form", { name: en.documents.upload.title });
   await form.getByLabel(en.documents.upload.file).setInputFiles({

@@ -25,7 +25,7 @@ export const labels = {
   reason: {
     PARSE_FAILED: {
       label: "Okunamadı",
-      note: "AI bu belgeden alan okuyamadı. Düzeltilemez; elden çıkarıp okunaklı bir kopyasını yükleyin.",
+      note: "Elle düzeltilmez; okunur bir kopya gerekir.",
     },
     SIGNATURE_INVALID: {
       label: "İmza doğrulanamadı",
@@ -33,7 +33,7 @@ export const labels = {
     },
     UNSUPPORTED_CONTENT: {
       label: "Desteklenmeyen içerik",
-      note: "Belgenin içeriği kabul kurallarına uymuyor. Düzeltilemez; yalnız elden çıkarılır.",
+      note: "Savak bu faturayı işleyemiyor.",
     },
     ARITHMETIC_MISMATCH: {
       label: "Aritmetik tutmuyor",
@@ -41,7 +41,7 @@ export const labels = {
     },
     DUPLICATE_CONFLICT: {
       label: "Mükerrer",
-      note: "Aynı fatura başka canlı bir belgede: VKN ve fatura no ya da e-Fatura ETTN'i aynı. Gerçek mükerrerse elden çıkarın; AI yanlış okuduysa düzeltin.",
+      note: "Aynı VKN ve fatura no kayıtlı.",
     },
   } satisfies Record<QuarantineReason, { label: string; note: string }>,
   checks: {

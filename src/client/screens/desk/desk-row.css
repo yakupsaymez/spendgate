@@ -1,0 +1,346 @@
+/* The Desk's rows (Slice 29): the closed row, the box of five and what an open row shows. */
+@layer savak {
+  .sv-box {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--sv-surface);
+  }
+
+  .sv-box[data-rows="1"] {
+    max-height: var(--sv-desk-row-h);
+  }
+
+  .sv-box[data-rows="2"] {
+    max-height: calc(2 * var(--sv-desk-row-h));
+  }
+
+  .sv-box[data-rows="3"] {
+    max-height: calc(3 * var(--sv-desk-row-h));
+  }
+
+  .sv-box[data-rows="4"] {
+    max-height: calc(4 * var(--sv-desk-row-h));
+  }
+
+  .sv-box[data-rows="5"] {
+    max-height: calc(5 * var(--sv-desk-row-h));
+  }
+
+  .sv-item {
+    border-top: var(--stroke) solid var(--sv-line);
+    background: var(--sv-surface);
+  }
+
+  .sv-item--open {
+    box-shadow: inset var(--sp-3) 0 var(--sv-iron);
+  }
+
+  .sv-row {
+    display: grid;
+    grid-template-columns: var(--sp-16) minmax(0, 1fr) auto;
+    grid-template-areas: "icon main end" ". mid end";
+    align-items: center;
+    column-gap: var(--sp-10);
+    width: 100%;
+    height: var(--sv-desk-row-h);
+    padding: 0 var(--sp-12);
+    overflow: hidden;
+    border: 0;
+    background: transparent;
+    color: var(--sv-ink);
+    font-size: var(--fs-body);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sv-row-icon {
+    grid-area: icon;
+  }
+
+  .sv-row-icon svg {
+    width: var(--glyph);
+    height: var(--glyph);
+  }
+
+  .sv-row-main {
+    grid-area: main;
+    display: flex;
+    gap: var(--sp-10);
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .sv-row-name {
+    overflow: hidden;
+    font-weight: var(--w-medium);
+    text-overflow: ellipsis;
+  }
+
+  .sv-row-sub--verb {
+    color: var(--sv-hand);
+    font-weight: var(--w-medium);
+  }
+
+  .sv-row-sub--stop {
+    color: var(--sv-stop);
+    font-weight: var(--w-medium);
+  }
+
+  .sv-row-sub--soft {
+    color: var(--sv-ink-2);
+  }
+
+  .sv-row-mid {
+    grid-area: mid;
+    display: flex;
+    gap: var(--sp-10);
+    min-width: 0;
+    overflow: hidden;
+    color: var(--sv-ink-2);
+    font-size: var(--fs-small);
+    white-space: nowrap;
+  }
+
+  .sv-row-end {
+    grid-area: end;
+    display: grid;
+    justify-items: end;
+    white-space: nowrap;
+  }
+
+  .sv-row-time {
+    color: var(--sv-ink-2);
+    font-size: var(--fs-small);
+  }
+
+  .sv-row-time--urgent {
+    color: var(--sv-stop);
+    font-weight: var(--w-medium);
+  }
+
+  .sv-detail {
+    display: grid;
+    gap: var(--sp-8);
+    padding: var(--sp-4) var(--sp-12) var(--sp-12) var(--sp-40);
+    overflow-wrap: anywhere;
+  }
+
+  .sv-detail h4 {
+    font-size: var(--fs-lead);
+    font-weight: var(--w-heading);
+  }
+
+  .sv-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2px) var(--sp-16);
+    color: var(--sv-ink-2);
+    font-size: var(--fs-note);
+  }
+
+  /* Said once (rule 3): the row says department and invoice no, except in the narrow column. */
+  @media (min-width: 768px) {
+    .sv-facts-where {
+      display: none;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .sv-col:last-child .sv-row-mid {
+      display: none;
+    }
+
+    .sv-col:last-child .sv-facts-where {
+      display: inline;
+    }
+  }
+
+  .sv-causes {
+    margin: 0;
+    padding-left: var(--sp-16);
+  }
+
+  .sv-test-root {
+    font-weight: var(--w-heading);
+  }
+
+  .sv-counts::before {
+    content: "";
+    display: inline-block;
+    width: var(--sp-7);
+    height: var(--sp-7);
+    margin-right: var(--sp-7);
+    background: var(--sv-pending);
+  }
+
+  .sv-detail-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-12);
+  }
+
+  /* the closed period's dates (AC29.4) */
+  .sv-period dl,
+  .sv-dk {
+    margin: 0;
+  }
+
+  .sv-period-line {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--sp-12);
+    max-width: var(--sv-hs-w);
+    border-top: var(--stroke) solid var(--sv-line);
+    padding: var(--sp-4) 0;
+  }
+
+  .sv-period dd,
+  .sv-dk dd {
+    margin: 0;
+  }
+
+  /* "Geçerse": the budget bar and its breakdown; the widths are in budget-bar.css */
+  .sv-hs {
+    display: grid;
+    gap: var(--sp-6);
+    max-width: var(--sv-hs-w);
+  }
+
+  .sv-hs-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name limit" "bar end";
+    align-items: center;
+    gap: var(--sp-6) var(--sp-12);
+    width: 100%;
+    min-height: var(--sv-touch);
+    padding: var(--sp-6) 0 var(--sp-14);
+    border: 0;
+    border-block: var(--stroke) solid var(--sv-line);
+    background: transparent;
+    color: var(--sv-ink);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sv-hs-name {
+    grid-area: name;
+    overflow: hidden;
+    font-weight: var(--w-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sv-hs-row > .sv-soft {
+    grid-area: limit;
+    justify-self: end;
+  }
+
+  .sv-bar {
+    grid-area: bar;
+    display: flex;
+    height: var(--sv-btn-h-small);
+    background: var(--sv-surface-2);
+    font-size: var(--fs-small);
+    white-space: nowrap;
+  }
+
+  .sv-bar > span {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+  }
+
+  .sv-bar > span + span:not(.sv-pct-0) {
+    border-left: var(--stroke-strong) solid var(--sv-surface);
+  }
+
+  .sv-bar-posted {
+    background: var(--sv-line-strong);
+    color: var(--sv-on-iron);
+  }
+
+  .sv-bar-pending,
+  .sv-bar-mine {
+    background: var(--sv-pending);
+    color: var(--sv-ink);
+  }
+
+  /* the bracket under "this document" */
+  .sv-bar-mine::after {
+    content: "";
+    position: absolute;
+    top: calc(100% + var(--sp-4));
+    right: 0;
+    left: 0;
+    height: var(--sp-6);
+    border: var(--sv-stroke) solid var(--sv-brace);
+    border-top: 0;
+  }
+
+  .sv-bar > span.sv-bar-short {
+    border-left: var(--sv-stamp-stroke) solid var(--sv-iron);
+    background: var(--sv-stop);
+  }
+
+  /* more than twice the budget: the missing part is cut */
+  .sv-bar-short--cut::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: var(--sp-4);
+    background: var(--sv-surface);
+    transform: skewX(-20deg);
+  }
+
+  .sv-hs-end {
+    grid-area: end;
+    justify-self: end;
+    font-weight: var(--w-heading);
+    white-space: nowrap;
+  }
+
+  .sv-hs-end--short {
+    color: var(--sv-stop);
+  }
+
+  .sv-dk > div {
+    display: grid;
+    grid-template-columns: var(--sp-12) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--sp-8);
+    padding: var(--sp-2px) 0;
+  }
+
+  .sv-sw {
+    width: var(--sp-12);
+    height: var(--sp-12);
+  }
+
+  .sv-sw--posted {
+    background: var(--sv-line-strong);
+  }
+
+  .sv-sw--pending {
+    background: var(--sv-pending);
+  }
+
+  .sv-sw--mine {
+    border-bottom: var(--stroke-strong) solid var(--sv-brace);
+    background: var(--sv-pending);
+  }
+
+  .sv-sw--left {
+    background: var(--sv-surface-2);
+  }
+
+  .sv-sw--short {
+    background: var(--sv-stop);
+  }
+}

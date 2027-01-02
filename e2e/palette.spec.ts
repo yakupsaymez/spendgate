@@ -1,13 +1,22 @@
 import { E2E_OPERATOR } from "../playwright.config";
 import { resetDocuments } from "./support/db";
 import { expect, test } from "./support/test";
-import { expectStatus, login, openedDocumentId, sheet, tr, upload } from "./support/ui";
+import {
+  backToDesk,
+  deskRow,
+  expectStatus,
+  login,
+  openedDocumentId,
+  sheet,
+  tr,
+  upload,
+} from "./support/ui";
 
 test.beforeEach(resetDocuments);
 
 const p = tr.keys.palette;
 
-test("⌘K finds a document outside the current filter by invoice no, tax id or file name", async ({
+test("⌘K finds a document in a closed group by invoice no, tax id or file name", async ({
   page,
 }) => {
   await login(page, E2E_OPERATOR);
@@ -15,14 +24,7 @@ test("⌘K finds a document outside the current filter by invoice no, tax id or 
   const parseFailed = openedDocumentId(page);
   await upload(page, "fatura-tutarli.pdf");
   const extracted = openedDocumentId(page);
-
-  // Move to "Okunuyor", where neither document lives.
-  await page.locator("#main").focus();
-  await page.keyboard.press("3");
-  await expect(page.getByRole("tab", { name: new RegExp(tr.desk.tabs.reading) })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await backToDesk(page);
 
   for (const [query, id] of [
     ["DMO2026000000001", extracted],
@@ -36,17 +38,16 @@ test("⌘K finds a document outside the current filter by invoice no, tax id or 
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect.poll(() => openedDocumentId(page)).toBe(id);
+    // The row opens in place, in its group, and takes the focus.
+    await expect(deskRow(page, id)).toHaveAttribute("aria-expanded", "true");
+    await expect(deskRow(page, id)).toBeFocused();
   }
-  await expectStatus(sheet(page), "QUARANTINED", "PARSE_FAILED");
-  await expect(page.getByRole("tab", { name: new RegExp(tr.desk.tabs.mine) })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
 });
 
 test("? opens the help; shortcuts stay off while typing in a field", async ({ page }) => {
   await login(page, E2E_OPERATOR);
   await upload(page, "fatura-kdv-hatali.pdf");
+  await expectStatus(sheet(page), "QUARANTINED", "ARITHMETIC_MISMATCH");
   await page.locator("#main").focus();
   await page.keyboard.press("?");
   const help = page.getByRole("dialog", { name: tr.keys.help.title });

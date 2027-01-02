@@ -15,7 +15,7 @@ export const labels: typeof tr = {
   reason: {
     PARSE_FAILED: {
       label: "Could not be read",
-      note: "The AI read no fields from this document. It cannot be corrected; discard it and upload a legible copy.",
+      note: "Cannot be corrected by hand; a readable copy is needed.",
     },
     SIGNATURE_INVALID: {
       label: "Signature not verified",
@@ -23,7 +23,7 @@ export const labels: typeof tr = {
     },
     UNSUPPORTED_CONTENT: {
       label: "Unsupported content",
-      note: "The document's content does not meet the intake rules. It cannot be corrected; discard only.",
+      note: "Savak cannot process this invoice.",
     },
     ARITHMETIC_MISMATCH: {
       label: "Arithmetic mismatch",
@@ -31,7 +31,7 @@ export const labels: typeof tr = {
     },
     DUPLICATE_CONFLICT: {
       label: "Duplicate",
-      note: "The same invoice is held by another live document: same tax ID and invoice no, or the same e-Fatura ETTN. Discard a true duplicate; correct a misreading.",
+      note: "The same tax ID and invoice no are on record.",
     },
   },
   checks: {

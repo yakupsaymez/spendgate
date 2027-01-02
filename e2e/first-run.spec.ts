@@ -11,13 +11,13 @@ import {
   addUser,
   decide,
   expectStatus,
-  fromBar,
   login,
   logout,
   openDocument,
   openedDocumentId,
   sheet,
   submitForApproval,
+  switchLanguage,
   tr,
   upload,
 } from "./support/ui";
@@ -66,15 +66,12 @@ async function expectCleanEmpty(page: Page, scope: Locator) {
   await expect(scope.locator("table, thead")).toHaveCount(0);
 }
 
-const setLang = (page: Page, lang: "tr" | "en") =>
-  fromBar(page, page.getByRole("button", { name: (lang === "en" ? tr : en).common.lang[lang] }));
-
 async function bothLanguages(page: Page, check: (d: typeof tr) => Promise<void>) {
   await check(tr);
-  await setLang(page, "en");
+  await switchLanguage(page, "en");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await check(en);
-  await setLang(page, "tr");
+  await switchLanguage(page, "tr");
   await expect(page.locator("html")).toHaveAttribute("lang", "tr");
 }
 
@@ -144,7 +141,8 @@ test("AC14.3: from an empty installation to POSTED through the UI only", async (
   // The operator FINANCE opened signs in without any seed; the empty Desk says how to start.
   await login(page, OPERATOR);
   await bothLanguages(page, async (d) => {
-    await expect(page.getByText(d.desk.empty)).toBeVisible();
+    // I3: the empty Desk names the next step.
+    await expect(page.locator("main")).toContainText(d.desk.states.emptyMine.join(" "));
     await expectCleanEmpty(page, page.locator("main"));
   });
 

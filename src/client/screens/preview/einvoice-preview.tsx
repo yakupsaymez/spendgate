@@ -23,6 +23,8 @@ export type EinvoiceFacts = {
   grossMinor: number | null;
   withheldVatMinor: number | null;
   payableMinor: number | null;
+  /** The stored currency (AC29.14); the approver's documents are always lira and carry none. */
+  currency?: string | null;
 };
 
 type Head = Pick<
@@ -98,21 +100,21 @@ export function EinvoicePreview({ facts }: { facts: EinvoiceFacts }) {
           </dd>
           <dt>{p.net}</dt>
           <dd>
-            <Amount minor={facts.netMinor} />
+            <Amount minor={facts.netMinor} currency={facts.currency} />
           </dd>
           <dt>{p.vat}</dt>
           <dd>
-            <Amount minor={facts.vatMinor} />
+            <Amount minor={facts.vatMinor} currency={facts.currency} />
           </dd>
           <dt>{p.gross}</dt>
           <dd>
-            <Amount minor={facts.grossMinor} />
+            <Amount minor={facts.grossMinor} currency={facts.currency} />
           </dd>
           {withheld && (
             <>
               <dt>{p.payable}</dt>
               <dd>
-                <Amount minor={facts.payableMinor} />
+                <Amount minor={facts.payableMinor} currency={facts.currency} />
               </dd>
             </>
           )}

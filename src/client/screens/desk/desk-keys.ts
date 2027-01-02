@@ -1,67 +1,71 @@
-import type { DeskRow } from "../../../contracts/desk";
-import { canDiscard } from "../../../domain/document";
 import type { KeyAction } from "../keys/keymap";
-import { moveSelection, nextPeriod, periodsOf, TAB_KEYS } from "./desk-model";
+import { nextPeriod } from "./desk-model";
 
-export type Layer = "palette" | "help" | "submit" | "discard" | "resend" | null;
+export type Layer = "palette" | "help" | "resend" | null;
 
 type DeskKeyContext = {
   layer: Layer;
   setLayer: (layer: Layer) => void;
   uploadOpen: boolean;
   setUploadOpen: (update: (open: boolean) => boolean) => void;
-  open: boolean;
+  /** No list yet, or no connection: the upload form does not open. */
+  uploadBlocked: boolean;
+  /** A question stands in the open row: single keys are off and Esc answers it. */
+  asking: boolean;
+  cancelAsk: () => void;
+  askSubmit: () => boolean;
+  askDiscard: () => boolean;
+  /** True while a link or a request holds the row. */
+  held: () => boolean;
+  /** The full-screen document is on; otherwise the list, with `openId`'s row open. */
+  full: boolean;
+  openId: string | null;
   back: () => void;
-  enter: () => void;
-  select: (id: string | null, patch?: Record<string, string | null>) => void;
-  ids: string[];
-  selected: string | null;
-  rows: DeskRow[];
+  move: (dir: 1 | -1) => void;
+  periods: readonly string[];
   period: string | null;
-  row: DeskRow | null;
-  submittable: boolean;
+  choosePeriod: (period: string | null) => void;
   doNextJob: () => void;
+  edit: () => void;
 };
 
-/** The desk's keyboard actions (DESIGN §7): true when the key was handled. */
+/** The desk's keyboard actions (docs/DESIGN.md §9.11): true when the key was handled. */
 export function deskKeyAction(c: DeskKeyContext) {
   return (a: KeyAction): boolean => {
-    if (a.kind === "palette") {
-      if (c.layer === "palette") c.setLayer(null);
-      else if (c.layer === null) c.setLayer("palette");
-      return true;
-    }
+    if (c.asking && a.kind !== "escape" && a.kind !== "palette") return false;
     switch (a.kind) {
+      case "palette":
+        if (c.layer === "palette") c.setLayer(null);
+        else if (c.layer === null) c.setLayer("palette");
+        return true;
       case "help":
         c.setLayer("help");
         return true;
       case "escape":
         if (c.uploadOpen) c.setUploadOpen(() => false);
-        else if (c.open) c.back();
+        else if (c.asking) c.cancelAsk();
+        else if (c.full || c.openId) c.back();
         else return false;
         return true;
       case "move":
-        c.select(moveSelection(c.ids, c.selected, a.dir));
+        c.move(a.dir);
         return true;
+      // A row opens with its own Enter.
       case "enter":
-        c.enter();
-        return true;
-      case "tab": {
-        const next = TAB_KEYS[a.index];
-        if (next) c.select(null, { tab: next });
-        return true;
-      }
+        return false;
       case "nextPeriod":
-        c.select(null, { p: nextPeriod(periodsOf(c.rows), c.period) });
+        if (c.full) return false;
+        if (!c.held()) c.choosePeriod(nextPeriod(c.periods, c.period));
         return true;
       case "upload":
-        c.setUploadOpen((v) => !v);
+        if (c.full || (c.uploadBlocked && !c.uploadOpen)) return false;
+        if (!c.held()) c.setUploadOpen((v) => !v);
         return true;
       case "nextJob":
         c.doNextJob();
         return true;
       case "edit":
-        (document.querySelector("#fix [data-fix]") as HTMLElement | null)?.focus();
+        c.edit();
         return true;
       case "save": {
         const form = document.getElementById("fix") as HTMLFormElement | null;
@@ -70,11 +74,9 @@ export function deskKeyAction(c: DeskKeyContext) {
         return form !== null;
       }
       case "submit":
-        if (c.submittable) c.setLayer("submit");
-        return c.submittable;
+        return c.askSubmit();
       case "discard":
-        if (c.row && canDiscard(c.row)) c.setLayer("discard");
-        return c.row !== null && canDiscard(c.row);
+        return c.askDiscard();
     }
   };
 }

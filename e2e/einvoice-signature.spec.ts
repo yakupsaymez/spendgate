@@ -10,7 +10,9 @@ import { type SignOptions, signInPlace } from "../tests/fixtures/einvoice/signin
 import { openEnvelope, resetDocuments, setSignerId } from "./support/db";
 import { expect, type Locator, test } from "./support/test";
 import {
+  backToDesk,
   expectStatus,
+  list,
   login,
   openDocument,
   openedDocumentId,
@@ -46,11 +48,11 @@ function xml(
 }
 
 const NO_REVOCATION = "İptal durumu denetlenmedi.";
-const DISCARD_ONLY = "Düzeltilemez; yalnız elden çıkarılır.";
-const MISSING_TR =
-  "Bu XML imzasız. GİB'den geçen e-Fatura mali mühür ya da e-imzayla imzalıdır; aslını tedarikçiden isteyin.";
+// K29.3: what is wrong, that revocation was not checked, what to do.
+const MISSING_TR = `Belgede imza yok. ${NO_REVOCATION} Tedarikçiden imzalı aslını isteyin.`;
 const MISSING_EN =
-  "This XML is unsigned. An e-Fatura that passed through GİB is signed with a financial seal or an e-signature; ask the supplier for the original.";
+  "The document is not signed. Revocation was not checked. Ask the supplier for the signed original.";
+const TAMPERED = `İmzadan sonra belgenin içeriği değişmiş. ${NO_REVOCATION} Tedarikçiden belgenin aslını isteyin.`;
 
 const gate = (pane: Locator) => pane.getByRole("region", { name: tr.documents.pane.gate });
 const info = (pane: Locator) => pane.getByRole("region", { name: tr.documents.pane.info });
@@ -70,6 +72,11 @@ test("VALID to the test root: TEST KÖKÜ on the desk and the approver screen; n
   const pane = sheet(page);
   await expectStatus(pane, "EXTRACTED");
   await expect(pane.locator(".pn-title").getByText("TEST KÖKÜ", { exact: true })).toBeVisible();
+  // The open row says it too (Slice 29).
+  const id = openedDocumentId(page);
+  await backToDesk(page);
+  await expect(list(page).getByText("TEST KÖKÜ", { exact: true })).toBeVisible();
+  await openDocument(page, id);
   await expect(gate(pane)).toContainText(
     `İmza geçerli: TEST KÖKÜNE bağlı. Gerçek bir mali mühür değildir. ${NO_REVOCATION}`,
   );
@@ -108,7 +115,7 @@ test("an 11-digit signer id is masked on the desk and the approver screen (owner
   await expect(term(info(pane), "İmzalayan no")).toHaveText("100******46");
   await expect(pane).not.toContainText("10000000146");
   await expect(gate(pane)).toContainText(
-    "İmza sağlam, ama sertifika güvenilen KamuSM köklerine bağlanmıyor ya da imza anında geçerli değildi.",
+    "İmza sağlam, ama sertifika KamuSM köküne bağlanmıyor ya da imza anında geçerli değildi.",
   );
   await expect(gate(pane).getByRole("list")).toContainText("NO_PATH");
 
@@ -138,7 +145,7 @@ test("MISSING: the corrected note in TR and EN, no generic reason note, only DIS
   await upload(page, file.name, "Operations", file);
   const pane = sheet(page);
   await expectStatus(pane, "QUARANTINED", "SIGNATURE_INVALID");
-  await expect(gate(pane)).toContainText(`${MISSING_TR} ${DISCARD_ONLY} ${NO_REVOCATION}`);
+  await expect(gate(pane)).toContainText(MISSING_TR);
   await expect(gate(pane)).not.toContainText(tr.labels.reason.SIGNATURE_INVALID.note);
   await expect(term(info(pane), "İmza")).toHaveText("İmza yok");
   await expect(dt(info(pane), "İmzalayan")).toHaveCount(0);
@@ -147,9 +154,7 @@ test("MISSING: the corrected note in TR and EN, no generic reason note, only DIS
 
   await page.getByRole("button", { name: tr.common.lang.en }).click();
   const enPane = page.getByRole("region", { name: DICTIONARIES.en.desk.paneLabel });
-  await expect(enPane).toContainText(
-    `${MISSING_EN} Cannot be corrected; can only be discarded. Revocation status not checked.`,
-  );
+  await expect(enPane).toContainText(MISSING_EN);
 });
 
 test("TAMPERED: a byte changed after signing shows the note and the raw code", async ({ page }) => {
@@ -158,9 +163,7 @@ test("TAMPERED: a byte changed after signing shows the note and the raw code", a
   await upload(page, file.name, "Operations", file);
   const pane = sheet(page);
   await expectStatus(pane, "QUARANTINED", "SIGNATURE_INVALID");
-  await expect(gate(pane)).toContainText(
-    `İmzadan sonra belgenin içeriği değişmiş: özet ya da imza değeri tutmuyor. ${DISCARD_ONLY} ${NO_REVOCATION}`,
-  );
+  await expect(gate(pane)).toContainText(TAMPERED);
   await expect(gate(pane).getByRole("list", { name: "İmza ayrıntı kodları" })).toContainText(
     "DIGEST_MISMATCH",
   );
@@ -184,12 +187,10 @@ test("PARSE_FAILED and TAMPERED: the reason note and the signature note together
   const pane = sheet(page);
   await expectStatus(pane, "QUARANTINED", "PARSE_FAILED");
   await expect(gate(pane)).toContainText(
-    "Bu e-Fatura XML'inin alanları okunamadı. Düzeltilemez; elden çıkarıp tedarikçiden düzeltilmiş XML isteyin.",
+    "e-Fatura'nın alanları okunamadı. Tedarikçiden düzeltilmiş e-Fatura isteyin.",
   );
   await expect(gate(pane)).not.toContainText(/\bAI\b/);
-  await expect(gate(pane)).toContainText(
-    `İmzadan sonra belgenin içeriği değişmiş: özet ya da imza değeri tutmuyor. ${DISCARD_ONLY} ${NO_REVOCATION}`,
-  );
+  await expect(gate(pane)).toContainText(TAMPERED);
   await expect(gate(pane).getByRole("list", { name: "İmza ayrıntı kodları" })).toContainText(
     "DIGEST_MISMATCH",
   );

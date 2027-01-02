@@ -6,6 +6,7 @@ import {
   formatMoment,
   formatPeriod,
   remainingUntil,
+  sameDayClock,
 } from "../src/client/format/time";
 
 const originalTz = process.env.TZ;
@@ -60,6 +61,20 @@ describe("Europe/Istanbul display (A1)", () => {
       expect(formatCalendarDate("2026-12-31", "en")).toBe("2026-12-31");
       expect(formatPeriod("2026-11", "tr")).toBe("Kasım 2026");
       expect(formatPeriod("2026-01", "en")).toBe("January 2026");
+    }
+  });
+
+  // Slice 29: "bugün 15:42" is said only when both instants fall on the same Istanbul day.
+  it("writes the clock alone for an instant of the same Istanbul day", () => {
+    for (const tz of ["UTC", "America/Los_Angeles", "Asia/Tokyo"]) {
+      process.env.TZ = tz;
+      const now = new Date("2027-01-02T12:00:00Z");
+      expect(sameDayClock("2027-01-02T12:42:00Z", now)).toBe("15:42");
+      // Another UTC day, the same Istanbul day (00:30 on the 2nd).
+      expect(sameDayClock("2027-01-01T21:30:00Z", now)).toBe("00:30");
+      // The same UTC day as the next instant, but still the 1st in Istanbul.
+      expect(sameDayClock("2027-01-01T20:59:00Z", now)).toBeNull();
+      expect(sameDayClock("2027-01-02T20:59:00Z", new Date("2027-01-02T21:00:00Z"))).toBeNull();
     }
   });
 

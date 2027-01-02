@@ -5,7 +5,6 @@ export type KeyAction =
   | { kind: "escape" }
   | { kind: "move"; dir: 1 | -1 }
   | { kind: "enter" }
-  | { kind: "tab"; index: number }
   | { kind: "nextPeriod" }
   | { kind: "upload" }
   | { kind: "nextJob" }
@@ -29,6 +28,8 @@ export type KeyContext = {
   dialogOpen: boolean;
   /** Focus is on a control (button, non-row link, summary) that handles Enter/Space itself. */
   onControl: boolean;
+  /** Focus is on a row (`[data-row]`): it takes Enter itself, the action keys stay the screen's. */
+  onRow?: boolean;
 };
 
 const TYPING = new Set(["INPUT", "SELECT", "TEXTAREA"]);
@@ -36,12 +37,13 @@ const TYPING = new Set(["INPUT", "SELECT", "TEXTAREA"]);
 /** The focus target of a key event, described for `resolveKey`. */
 export function describeTarget(
   target: EventTarget | null,
-): Pick<KeyContext, "typing" | "onControl"> {
+): Pick<KeyContext, "typing" | "onControl" | "onRow"> {
   if (typeof HTMLElement === "undefined" || !(target instanceof HTMLElement))
     return { typing: false, onControl: false };
   const typing = TYPING.has(target.tagName) || target.isContentEditable;
-  const onControl = !typing && target.closest("button, a:not([data-row]), summary") !== null;
-  return { typing, onControl };
+  const control = typing ? null : target.closest("button, a, summary");
+  const onRow = control?.hasAttribute("data-row") ?? false;
+  return { typing, onControl: control !== null && !onRow, onRow };
 }
 
 export function resolveKey(e: KeyInput, ctx: KeyContext): KeyAction | null {
@@ -69,9 +71,8 @@ export function resolveKey(e: KeyInput, ctx: KeyContext): KeyAction | null {
     case "n":
       return { kind: "nextJob" };
   }
-  if (/^[1-5]$/.test(e.key)) return { kind: "tab", index: Number(e.key) - 1 };
   // Enter/Space on a focused control belong to that control.
-  if (ctx.onControl) return null;
+  if (ctx.onControl || (ctx.onRow && e.key === "Enter")) return null;
   switch (e.key) {
     case "Enter":
       return { kind: "enter" };

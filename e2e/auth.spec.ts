@@ -1,7 +1,7 @@
 import { E2E_OPERATOR } from "../playwright.config";
 import { resetDocuments } from "./support/db";
 import { expect, type Page, test } from "./support/test";
-import { login, tr } from "./support/ui";
+import { accountButton, login, tr } from "./support/ui";
 
 test("OPERATOR logs in via the real form, survives F5, and stays logged out after logout + F5", async ({
   page,
@@ -9,19 +9,21 @@ test("OPERATOR logs in via the real form, survives F5, and stays logged out afte
   await page.goto("/");
   const loginButton = page.getByRole("button", { name: tr.common.actions.login.label });
   const logoutButton = page.getByRole("button", { name: tr.common.actions.logout.label });
-  const identity = page.getByText(
-    tr.common.auth.identity(E2E_OPERATOR.email, tr.common.roles.OPERATOR),
-  );
+  // Slice 29: who is signed in is inside the Desk's account menu.
+  const identity = page.getByText(E2E_OPERATOR.email, { exact: true });
+  const openAccount = () => accountButton(page).click();
 
   // (a) real form login
   await expect(loginButton).toBeVisible();
   await page.getByLabel(tr.common.auth.email).fill(E2E_OPERATOR.email);
   await page.getByLabel(tr.common.auth.password).fill(E2E_OPERATOR.password);
   await loginButton.click();
+  await openAccount();
   await expect(identity).toBeVisible();
 
   // (b) session survives a full reload
   await page.reload();
+  await openAccount();
   await expect(identity).toBeVisible();
   await expect(logoutButton).toBeVisible();
 

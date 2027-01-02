@@ -235,12 +235,8 @@ test("AC16.1: an ETTN twin of the live temel-satis is DUPLICATE_CONFLICT with th
   const pane = sheet(page);
   await expectStatus(pane, "QUARANTINED", "DUPLICATE_CONFLICT");
   await expect(pane.getByText(e.locked)).toBeVisible();
-  await expect(
-    pane.getByText(
-      "Aynı fatura başka canlı bir belgede: VKN ve fatura no ya da e-Fatura ETTN'i aynı. Gerçek mükerrerse elden çıkarın; diğer belge elden çıkarıldıysa bu belgeyi de elden çıkarıp dosyayı yeniden yükleyin.",
-    ),
-  ).toBeVisible();
-  await expect(pane.getByText(/AI yanlış okuduysa/)).toHaveCount(0);
+  await expect(pane.getByText("Aynı ETTN kayıtlı.", { exact: true })).toBeVisible();
+  await expect(pane).not.toContainText(/\bAI\b/);
 });
 
 test("UNSUPPORTED_CONTENT XML shows the raw cause and offers only DISCARD", async ({ page }) => {
@@ -253,7 +249,7 @@ test("UNSUPPORTED_CONTENT XML shows the raw cause and offers only DISCARD", asyn
   await upload(page, file.name, "Operations", file);
   const pane = sheet(page);
   await expectStatus(pane, "QUARANTINED", "UNSUPPORTED_CONTENT");
-  await expect(pane).toContainText(e.cause("TYPE", "IADE"));
+  await expect(pane).toContainText(`${e.causeNames.TYPE}: IADE TYPE`);
   await expect(pane.getByText(e.badge, { exact: true })).toBeVisible();
   const actions = pane.getByRole("group", { name: tr.desk.head.actions });
   await expect(actions.getByRole("button")).toHaveCount(1);

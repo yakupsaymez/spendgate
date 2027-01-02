@@ -37,15 +37,37 @@ const savakSheets = () =>
     .map((p) => [p, uncommented(read(p))] as const);
 
 describe("AC25.1: the savak stylesheets", () => {
-  it("are the shared two, Yönetim's two, the approver's and the login screen's", () => {
+  it("are the shared two, Yönetim's two, the approver's, the desk's and the login screen's", () => {
     expect(savakSheets().map(([p]) => p)).toEqual([
       "src/client/screens/admin/events.css",
       "src/client/screens/admin/yonetim.css",
       "src/client/screens/approver/approver.css",
+      "src/client/screens/desk/budget-bar.css",
+      "src/client/screens/desk/desk-row.css",
+      "src/client/screens/desk/desk-strip.css",
+      "src/client/screens/desk/desk.css",
+      "src/client/screens/desk/row-actions.css",
       "src/client/screens/login/login.css",
       "src/client/ui/savak-shell.css",
       "src/client/ui/savak.css",
     ]);
+  });
+
+  // Every sheet is loaded at once: one class with two meanings lets a screen restyle another.
+  it("give the Desk and the signed-in shell no class of the same name", () => {
+    const classes = (keep: (path: string) => boolean) =>
+      new Set(
+        savakSheets()
+          .filter(([path]) => keep(path))
+          // A selector's own first class says whose box it is.
+          .flatMap(([, css]) => [...css.matchAll(/(?:^|[{},])\s*\.(sv-[\w-]+)/g)])
+          .map((m) => m[1] ?? ""),
+      );
+    const desk = classes((p) => p.includes("/screens/desk/"));
+    const others = classes((p) => p.includes("/screens/admin/") || p.endsWith("savak-shell.css"));
+    expect(desk.size).toBeGreaterThan(20);
+    expect(others.size).toBeGreaterThan(20);
+    expect([...desk].filter((name) => others.has(name))).toEqual([]);
   });
 
   // #179 (AC27.14): the one rule that reaches past the page's own box. It names html and body only

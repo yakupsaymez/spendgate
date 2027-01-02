@@ -19,7 +19,7 @@ import { currentScreen } from "./screens/frame";
 import { LoginScreen, OpeningScreen } from "./screens/login/login";
 import { createQueryClient, useMe } from "./session";
 
-/** DESIGN §6.1: OPERATOR → Desk; FINANCE → Budget, or Admin under `?view=admin` (§9.10). */
+/** OPERATOR → Desk; FINANCE → Budget, or Admin under `?view=admin` (docs/DESIGN.md §9.10). */
 function App() {
   const me = useMe();
   const [url] = useUrlState();

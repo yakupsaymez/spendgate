@@ -85,19 +85,21 @@ export function LineHead() {
 }
 
 /** Line items as read; corrected cells in ballpoint, cells the gate rejected flagged. */
-export function LinesTable({
+function LinesTable({
   lines,
   caption,
-  marks = PLAIN,
+  marks,
+  currency,
 }: {
   lines: readonly Line[];
   caption: string;
-  marks?: CellMarks;
+  marks: CellMarks;
+  currency: string | null;
 }) {
   const { lang } = useI18n();
   const money = (i: number, key: keyof Line, v: number) => (
     <MarkedCell path={`lines.${i}.${key}`} value={v} marks={marks}>
-      <Amount minor={v} />
+      <Amount minor={v} currency={currency} />
     </MarkedCell>
   );
   return (
@@ -143,6 +145,27 @@ export function LinesTable({
   );
 }
 
+/** A stored document's lines and header sums, in its own currency. */
+export function StoredLines({
+  fields,
+  marks,
+  currency,
+}: {
+  fields: { lines: readonly Line[] } & Record<SumKey, number | null>;
+  marks: CellMarks;
+  currency: string | null;
+}) {
+  const { t } = useI18n();
+  const title = t.documents.sheet.lines;
+  return (
+    <section aria-labelledby="ln-h">
+      <h3 id="ln-h">{title}</h3>
+      <LinesTable lines={fields.lines} caption={title} marks={marks} currency={currency} />
+      <HeaderSum values={fields} marks={marks} currency={currency} />
+    </section>
+  );
+}
+
 type SumKey =
   | "documentDiscountMinor"
   | "netMinor"
@@ -160,9 +183,11 @@ export function HeaderSum({
   values,
   marks = PLAIN,
   render,
+  currency,
 }: {
   values: Record<SumKey, number | null>;
   marks?: CellMarks;
+  currency?: string | null;
   /** Editable sums replace the printed figure with an input. */
   render?: (key: SumKey) => ReactNode;
 }) {
@@ -178,7 +203,7 @@ export function HeaderSum({
             render(key)
           ) : (
             <Inked original={marks.original(key, values[key])}>
-              <Amount minor={values[key]} />
+              <Amount minor={values[key]} currency={currency} />
             </Inked>
           )}
           {fails && <FailFlag />}

@@ -1,22 +1,20 @@
 import type { DeskRow } from "../../../contracts/desk";
-import { canDiscard } from "../../../domain/document";
 import { formatPeriod } from "../../format/time";
 import type { Dictionary } from "../../i18n/dictionary";
 import type { Lang } from "../../i18n/lang";
 import { Code } from "../../ui/marks";
 import type { PaletteItem } from "../keys/palette";
-import { TAB_KEYS, type TabKey } from "./desk-model";
 
 /** ⌘K on the desk: documents (invoice no, tax id, file name), actions, filters, commands. */
 export function deskPaletteItems(o: {
   t: Dictionary;
   lang: Lang;
   rows: readonly DeskRow[];
-  row: DeskRow | null;
   submittable: boolean;
+  discardable: boolean;
+  uploadBlocked: boolean;
   periods: readonly string[];
   show: (row: DeskRow) => void;
-  setTab: (tab: TabKey) => void;
   setPeriod: (period: string | null) => void;
   open: (layer: "submit" | "discard" | "help") => void;
   upload: () => void;
@@ -54,7 +52,7 @@ export function deskPaletteItems(o: {
           },
         ]
       : []),
-    ...(o.row && canDiscard(o.row)
+    ...(o.discardable
       ? [
           {
             id: "discard",
@@ -66,14 +64,18 @@ export function deskPaletteItems(o: {
           },
         ]
       : []),
-    {
-      id: "upload",
-      group: g.command,
-      label: a.openUpload.label,
-      search: a.openUpload.label,
-      kbd: "U",
-      run: o.upload,
-    },
+    ...(o.uploadBlocked
+      ? []
+      : [
+          {
+            id: "upload",
+            group: g.command,
+            label: a.openUpload.label,
+            search: a.openUpload.label,
+            kbd: "U",
+            run: o.upload,
+          },
+        ]),
     {
       id: "next",
       group: g.command,
@@ -91,14 +93,6 @@ export function deskPaletteItems(o: {
       run: () => o.open("help"),
     },
   ];
-  const tabs: PaletteItem[] = TAB_KEYS.map((k, i) => ({
-    id: `tab-${k}`,
-    group: g.filter,
-    label: t.desk.tabs[k],
-    search: t.desk.tabs[k],
-    kbd: String(i + 1),
-    run: () => o.setTab(k),
-  }));
   const periods: PaletteItem[] = [null, ...o.periods].map((p) => {
     const label = p ? formatPeriod(p, lang) : t.desk.periods.all;
     return {
@@ -109,5 +103,5 @@ export function deskPaletteItems(o: {
       run: () => o.setPeriod(p),
     };
   });
-  return [...docs, ...actions, ...tabs, ...periods];
+  return [...docs, ...actions, ...periods];
 }

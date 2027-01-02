@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import type { DeskRow } from "../../../contracts/desk";
-import { canSubmit } from "../../../domain/budget";
 import { canCorrect, canDiscard } from "../../../domain/document";
 import type { DocumentDetail } from "../../api";
 import { errorCodeOf } from "../../api-error";
@@ -16,29 +15,26 @@ import { ErrorNotice } from "../../ui/notice";
 import { fromDraft, liveGate, sameDraft, toDraft } from "../correction-draft";
 import { modKey } from "../frame";
 import { GateChecks, gateChecks } from "../gate-checks";
-import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
+import { type CellMarks, StoredLines } from "../lines-table";
 import { EinvoiceHead } from "../preview/einvoice-preview";
 import { FileSplit } from "../preview/file-preview";
 import { SignatureNote, TestRootMark } from "../preview/signature";
 import { Correction } from "./correction";
 import { DeliveryNotice } from "./delivery";
-import { stopOf } from "./desk-model";
 import { detailFacts, isXml, XmlDepartmentFix } from "./einvoice";
 import { PaneSide } from "./pane-side";
-import { Precheck, StopText } from "./precheck";
+import { Precheck, SubmitPart } from "./precheck";
 import { QuarantineNote } from "./quarantine-note";
 
-export type PaneNav = { index: number; total: number; prev: () => void; next: () => void };
-
 /**
- * The selected document, always open (DESIGN §6.8–§6.10). Mount it keyed by id, audit length and
+ * One document with its actions (DESIGN §6.8–§6.10). Mount it keyed by id, audit length and
  * language, so a correction draft never leaks into another document or survives a save.
  */
 export function DocPane({
   row,
   doc,
-  nav,
-  onBack,
+  readOnly = false,
+  offline = false,
   onSubmit,
   onDiscard,
   onResend,
@@ -46,8 +42,10 @@ export function DocPane({
 }: {
   row: DeskRow;
   doc: DocumentDetail;
-  nav: PaneNav;
-  onBack: () => void;
+  /** Read by id while the list does not carry it: nothing can be done to it here. */
+  readOnly?: boolean;
+  /** The list could not be refreshed: nothing is submitted or discarded from it. */
+  offline?: boolean;
   onSubmit: () => void;
   onDiscard: () => void;
   onResend: () => void;
@@ -58,7 +56,10 @@ export function DocPane({
   const correct = useCorrect(doc.id);
   const p = t.documents.pane;
   const { fields } = doc;
-  const deptName = (id: string) => departments.data?.find((d) => d.id === id)?.name;
+  const deptName = (id: string) => {
+    const d = departments.data?.find((x) => x.id === id);
+    return d && departmentLabel(t, d.name, d.archivedAt !== null);
+  };
 
   const original = originalReading(correctionsOfAudit(doc.audit));
   const marks: CellMarks = {
@@ -66,7 +67,7 @@ export function DocPane({
       original(path, current, (q, v) => fieldValue(q, v, lang, deptName)),
     failing: new Set(),
   };
-  const editing = fields !== null && canCorrect(doc);
+  const editing = !readOnly && fields !== null && canCorrect(doc);
   const xml = isXml(doc);
   const facts = detailFacts(doc);
   const saved = useMemo(() => (fields ? toDraft(fields, lang) : null), [fields, lang]);
@@ -86,8 +87,6 @@ export function DocPane({
     departmentLabel(t, row.departmentName, row.departmentArchived),
     row.period ? formatPeriod(row.period, lang) : "—",
   );
-  const stop = stopOf(row);
-  const submittable = canSubmit(doc) && row.netMinor !== null && !stop;
   const sentence = {
     EXPIRED: t.documents.sentences.EXPIRED,
     RESERVED: t.documents.sentences.RESERVED(
@@ -108,32 +107,6 @@ export function DocPane({
   return (
     <>
       <header className="pn-head">
-        <div className="pn-nav">
-          <Button small kbd="Esc" onClick={onBack}>
-            ← {t.common.actions.back.label}
-          </Button>
-          <Button
-            small
-            kbd="K"
-            aria-label={t.common.actions.previous.label}
-            disabled={nav.index <= 0}
-            onClick={nav.prev}
-          >
-            ↑
-          </Button>
-          <Button
-            small
-            kbd="J"
-            aria-label={t.common.actions.next.label}
-            disabled={nav.index < 0 || nav.index >= nav.total - 1}
-            onClick={nav.next}
-          >
-            ↓
-          </Button>
-          {nav.index >= 0 && (
-            <span className="mute">{t.desk.head.position(nav.index + 1, nav.total)}</span>
-          )}
-        </div>
         <div className="pn-title">
           <p className="pn-st" data-testid="sheet-status">
             <StatusMark status={doc.status} reason={doc.quarantineReason} />
@@ -150,9 +123,9 @@ export function DocPane({
           <p className="pn-amt">
             {row.netMinor !== null ? (
               <>
-                <Amount minor={row.netMinor} />{" "}
+                <Amount minor={row.netMinor} currency={doc.currency} />{" "}
                 <span className="mute">
-                  {p.netGross} <Amount minor={row.grossMinor} />
+                  {p.netGross} <Amount minor={row.grossMinor} currency={doc.currency} />
                 </span>
               </>
             ) : (
@@ -160,36 +133,32 @@ export function DocPane({
             )}
           </p>
         </div>
-        <fieldset className="pn-acts">
-          <legend className="visually-hidden">{t.desk.head.actions}</legend>
-          {editing && (
-            <Button
-              type="submit"
-              form="fix"
-              variant="primary"
-              kbd={modKey("↵")}
-              disabled={!canSave}
-            >
-              {t.common.actions.save.label}
-            </Button>
-          )}
-          {canSubmit(doc) && stop && <StopText reason={stop} />}
-          {(submittable || (canSubmit(doc) && stop?.stop === "PERIOD_CLOSED")) && (
-            <Button variant="primary" kbd="S" onClick={onSubmit} disabled={!submittable}>
-              {doc.status === "EXPIRED"
-                ? t.common.actions.resubmit.label
-                : t.common.actions.submit.label}
-            </Button>
-          )}
-          {row.resendTargets.length > 0 && (
-            <Button onClick={onResend}>{`${t.common.actions.resend.label}…`}</Button>
-          )}
-          {canDiscard(doc) && (
-            <Button kbd="⌫" onClick={onDiscard}>
-              {t.common.actions.discard.label}
-            </Button>
-          )}
-        </fieldset>
+        {!readOnly && (
+          <fieldset className="pn-acts">
+            <legend className="visually-hidden">{t.desk.head.actions}</legend>
+            {editing && (
+              <Button
+                type="submit"
+                form="fix"
+                variant="primary"
+                kbd={modKey("↵")}
+                disabled={!canSave}
+              >
+                {t.common.actions.save.label}
+              </Button>
+            )}
+            <SubmitPart row={row} doc={doc} offline={offline} onSubmit={onSubmit}>
+              {row.resendTargets.length > 0 && (
+                <Button onClick={onResend}>{`${t.common.actions.resend.label}…`}</Button>
+              )}
+              {canDiscard(doc) && (
+                <Button kbd="⌫" onClick={onDiscard} disabled={offline}>
+                  {t.common.actions.discard.label}
+                </Button>
+              )}
+            </SubmitPart>
+          </fieldset>
+        )}
         {editing && !dirty && !xml && (
           <p className="pn-hint mute">{t.documents.correction.saveHint}</p>
         )}
@@ -207,7 +176,7 @@ export function DocPane({
               {correct.isError && <ErrorNotice code={errorCodeOf(correct.error)} />}
               <section aria-labelledby="gt-h">
                 <h3 id="gt-h">{p.gate}</h3>
-                <QuarantineNote doc={doc} />
+                <QuarantineNote doc={doc} row={readOnly ? null : row} />
                 <SignatureNote signature={doc.signature} />
                 {sentence && <p>{sentence}</p>}
                 <DeliveryNotice row={row} />
@@ -223,7 +192,7 @@ export function DocPane({
                         savedGate.checks.length,
                       )}
                     </summary>
-                    <GateChecks checks={savedGate.checks} />
+                    <GateChecks checks={savedGate.checks} currency={doc.currency} />
                   </details>
                 )}
               </section>
@@ -248,15 +217,7 @@ export function DocPane({
                 />
               )}
               {fields && (!editing || xml) && (
-                <section aria-labelledby="ln-h">
-                  <h3 id="ln-h">{t.documents.sheet.lines}</h3>
-                  <LinesTable
-                    lines={fields.lines}
-                    caption={t.documents.sheet.lines}
-                    marks={marks}
-                  />
-                  <HeaderSum values={fields} marks={marks} />
-                </section>
+                <StoredLines fields={fields} marks={marks} currency={doc.currency} />
               )}
               {corrections.length > 0 && (
                 <section aria-labelledby="pf-h">

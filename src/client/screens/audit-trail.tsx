@@ -1,4 +1,5 @@
 import type { DocumentDetail } from "../api";
+import { departmentLabel } from "../format/department";
 import { actorOf, fieldLabel, fieldValue } from "../format/fields";
 import { formatMinor } from "../format/money";
 import { formatInstant, formatPeriod } from "../format/time";
@@ -63,7 +64,10 @@ function detailOf(
 export function AuditTrail({ audit }: { audit: readonly AuditRow[] }) {
   const { t, lang } = useI18n();
   const departments = useDepartments();
-  const departmentName = (id: string) => departments.data?.find((d) => d.id === id)?.name;
+  const departmentName = (id: string) => {
+    const d = departments.data?.find((x) => x.id === id);
+    return d && departmentLabel(t, d.name, d.archivedAt !== null);
+  };
   const title = t.documents.pane.history;
   return (
     <section aria-labelledby="hs-h">

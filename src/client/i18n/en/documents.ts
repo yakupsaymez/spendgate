@@ -1,6 +1,16 @@
 import type { documents as tr } from "../tr/documents";
 
 export const documents: typeof tr = {
+  duplicate: {
+    ETTN: "The same ETTN is on record.",
+    FILE: "The same file belongs to a recorded document. This one can only be discarded.",
+    REJECTED: "The recorded document was rejected.",
+    DISCARDED: "The recorded document was discarded.",
+    REVERSED: "The recorded document was reversed.",
+    again: "Discard this document and upload the file again.",
+    missing: "The recorded document could not be found.",
+    discardOnly: "This document can only be discarded.",
+  },
   upload: {
     title: "Upload invoice",
     department: "Department",
@@ -8,7 +18,7 @@ export const documents: typeof tr = {
     noFile: "No file selected",
     hint: "PDF ≤10 MB · PNG/JPEG ≤5 MB · e-Invoice XML ≤5 MB. Every result passes the gate.",
     drop: "or drop it here",
-    openExisting: "Open the existing document",
+    openExisting: "Open the recorded document",
     pickFile: { what: "No file selected.", fix: "Choose the invoice to upload." },
     done: "Document uploaded; the gate result is in the selected document.",
   },
@@ -80,12 +90,24 @@ export const documents: typeof tr = {
     cause: (cause: string, value: string) => `${cause}: ${value}`,
     locked: "An XML record cannot be corrected.",
     noPreview: "No preview for XML.",
-    duplicateNote:
-      "The same invoice is held by another live document: same tax ID and invoice no, or the same e-Fatura ETTN. If it is a true duplicate, discard it; if the other document was discarded, discard this one too and upload the file again.",
     arithmeticNote:
-      "The supplier's figures do not add up. Discard the document or ask the supplier for a corrected invoice; only the department can change here.",
+      "Values cannot be corrected on an e-Invoice; ask the supplier for a corrected document.",
     parseFailedNote:
-      "The fields of this e-Fatura XML could not be read. It cannot be corrected; discard it and ask the supplier for a corrected XML.",
+      "The fields of this e-Invoice could not be read. Ask the supplier for a corrected e-Invoice.",
+    causeNames: {
+      TYPE: "Invoice type",
+      PROFILE: "Scenario",
+      CURRENCY: "Currency",
+      TAX_TYPE: "Tax type",
+      VAT_RATE: "VAT rate",
+      WITHHOLDING_AMBIGUOUS: "Ambiguous withholding code",
+      WITHHOLDING_INCONSISTENT: "Withholding code does not match the line",
+      CHARGE: "Extra charge",
+      PRECISION_UNSUPPORTED: "Amount below one kuruş",
+      LINE_TAX_AMBIGUOUS: "Ambiguous line tax",
+      RECIPIENT_MISMATCH: "Buyer is not our company",
+      RECIPIENT_UNCONFIGURED: "Company tax number is not set",
+    },
     fixesTitle: "Department change",
     download: "Download the raw XML",
     signature: {
@@ -104,7 +126,6 @@ export const documents: typeof tr = {
       notSupplier: "The signer may not be the supplier (an integrator's seal).",
       notSupplierShort: "The signer may not be the supplier.",
       noRevocation: "Revocation status not checked.",
-      discardOnly: "Cannot be corrected; can only be discarded.",
       state: {
         TAMPERED: "Tampered",
         WEAK_ALGORITHM: "Weak algorithm",
@@ -112,17 +133,28 @@ export const documents: typeof tr = {
         UNTRUSTED: "Untrusted root",
         MISSING: "No signature",
       },
+      noteRevocation: "Revocation was not checked.",
       note: {
-        TAMPERED:
-          "The document changed after signing: a digest or the signature value does not hold.",
-        WEAK_ALGORITHM:
-          "Signed with an algorithm that is no longer accepted (SHA-1); this does not mean the content changed. Ask the supplier for a new XML signed with SHA-256.",
-        STRUCTURE:
-          "The signature does not follow the GİB profile (structure, signing time or a parser warning). Ask the supplier for a reissued XML.",
-        UNTRUSTED:
-          "The signature holds, but the certificate does not chain to the trusted KamuSM roots or was not valid when it signed.",
-        MISSING:
-          "This XML is unsigned. An e-Fatura that passed through GİB is signed with a financial seal or an e-signature; ask the supplier for the original.",
+        TAMPERED: {
+          what: "The document changed after it was signed.",
+          todo: "Ask the supplier for the original.",
+        },
+        WEAK_ALGORITHM: {
+          what: "Signed with a method that is no longer accepted (SHA-1); it does not mean the content changed.",
+          todo: "Ask the supplier for a new document signed with SHA-256.",
+        },
+        STRUCTURE: {
+          what: "The signature does not follow the GİB format.",
+          todo: "Ask the supplier for a reissued document.",
+        },
+        UNTRUSTED: {
+          what: "The signature is intact, but the certificate does not chain to KamuSM or was not valid when signed.",
+          todo: "Ask the supplier for a document signed with a valid certificate.",
+        },
+        MISSING: {
+          what: "The document is not signed.",
+          todo: "Ask the supplier for the signed original.",
+        },
       },
     },
     ticari: {
