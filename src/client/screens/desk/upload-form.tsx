@@ -43,12 +43,12 @@ export function UploadForm({
     const dropped = e.dataTransfer.files[0];
     if (dropped) pick(dropped);
   };
-  // 409: the live document holding this file; opening it selects it (its tab follows).
+  // 409: the live document holding this file; opening it opens its row, wherever it is.
   const holder =
     upload.error instanceof ApiError && upload.error.code === "DUPLICATE_FILE"
       ? upload.error.documentId
       : undefined;
-  const existing = holder ? hrefWith({ doc: holder, tab: null, p: null }) : null;
+  const existing = holder ? hrefWith({ doc: holder, open: null, p: null }) : null;
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

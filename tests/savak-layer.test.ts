@@ -37,9 +37,11 @@ const savakSheets = () =>
     .map((p) => [p, uncommented(read(p))] as const);
 
 describe("AC25.1: the savak stylesheets", () => {
-  it("are the shared one, the approver's and the login screen's", () => {
+  it("are the shared one, the approver's, the desk's and the login screen's", () => {
     expect(savakSheets().map(([p]) => p)).toEqual([
       "src/client/screens/approver/approver.css",
+      "src/client/screens/desk/desk-row.css",
+      "src/client/screens/desk/desk.css",
       "src/client/screens/login/login.css",
       "src/client/ui/savak.css",
     ]);

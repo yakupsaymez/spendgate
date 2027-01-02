@@ -383,6 +383,22 @@ Planla çelişirse bunlar geçerlidir.
 - P7, 768 px'in altı: telefon düzeni Dilim 39'undur, ama yeni Masa telefonda bugünkünden kötü olmamalıdır. e2e/desk-widths 375 px'te yalnız şunları dener: sayfa yatay kaymaz, satır açılır, sunma ve link düğmelerine basılabilir. Telefon levhasıyla karşılaştırma yapılmaz ve "telefon geçti" yazılmaz.
 - P7, sapma listesine eklenecekler: satırda "Karşılaştır" yazıp karşılaştırmanın 30'a kadar olmaması; kapalı satırda "Yeniden yükle" yazıp düğmenin 31'e kadar olmaması; kapanış ya da kararı veren rol bilgisi boş olan eski belgede o parçanın yazılmaması.
 
+## Sapma listesi (P2a sonunda; levhayla yan yana görüntü P7'de)
+
+Yan yana görüntü karşılaştırması henüz yapılmadı.
+
+- Satır ve grup tutarları TR'de "₺" taşır (DESIGN §11.1, `formatAmount`); levha TR satırında yazmaz.
+- "Tedarikçi adı okunamadı." cümlesi yazılmaz: PDF'te tedarikçi adı hiç okunmaz (Dilim 43).
+- Süresi dolan satırda sunuluş anı yerine yüklenme anı yazar.
+- E-postası ulaşan onaycıda departmanın bugünkü adresi yazar.
+- Satırdan yapılamayan işler "Belgeyi aç" ile tam ekranda yapılır; sunma ve elden çıkarma P6'ya kadar orada ve klavyededir.
+- Kayıtlı belgesi bulunamayan mükerrerde satır "Karşılaştır" yazmaz.
+- Açık satırın karantina başlığı bugünkü sebep adıdır; levhanın sözleri P5'tedir.
+- Kapandı grupları, seçici gelene kadar (P3) kapalı gelir; aralık bu ay ve bu haftadır.
+- Tam ekran belge eski stillerle ve `formatInstant` ile kalır (Dilim 32). Kaydedilen belgenin gruplar arasında kayma hareketi (FLIP) kalktı: kayıt artık listede değil tam ekranda yapılır.
+- Tam ekran belge artık bütün genişliği kullanır; PDF ile alanlar daha dar ekrana kadar yan yana durur.
+- Yükleme formu (Dilim 31), yeniden gönderme penceresi (30), palet (38) ölçülmedi.
+
 ## Geçici seçimler
 
 Eleştirmenin önerisidir; ürün sahibi henüz onaylamadı. Dayanak: ürün sahibinin 2027-01-01 kaydı (cevap gelmezse eleştirmenin önerisiyle ilerlenir).

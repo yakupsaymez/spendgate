@@ -4,7 +4,7 @@ import { Help } from "../keys/help";
 import { Palette } from "../keys/palette";
 import { DiscardDialog, SubmitDialog } from "./confirm";
 import type { Layer } from "./desk-keys";
-import { periodsOf, type TabKey } from "./desk-model";
+import { periodsOf } from "./desk-model";
 import { deskPaletteItems } from "./desk-palette";
 import type { BandLink } from "./link-band";
 import { ResendDialog } from "./resend-dialog";
@@ -16,11 +16,14 @@ type DeskLayersProps = {
   row: DeskRow | null;
   submittable: boolean;
   envelope: string;
-  show: (r: DeskRow, focusOn?: "head" | "fix" | null) => void;
-  select: (id: string | null, patch?: Record<string, string | null>) => void;
+  show: (r: DeskRow) => void;
+  choosePeriod: (period: string | null) => void;
   upload: () => void;
   nextJob: () => void;
   say: (text: string) => void;
+  /** A submit or a resend went through. */
+  onSent: () => void;
+  onDiscarded: () => void;
   onLinks: (links: BandLink[]) => void;
 };
 
@@ -41,8 +44,7 @@ export function DeskLayers(p: DeskLayersProps) {
             row,
             submittable: p.submittable,
             show: p.show,
-            setTab: (k: TabKey) => p.select(null, { tab: k }),
-            setPeriod: (period) => p.select(null, { p: period }),
+            setPeriod: p.choosePeriod,
             periods: periodsOf(p.rows),
             open: (l) => p.setLayer(l),
             upload: p.upload,
@@ -59,6 +61,7 @@ export function DeskLayers(p: DeskLayersProps) {
           onClose={close}
           onSubmitted={(links) => {
             close();
+            p.onSent();
             p.onLinks(links);
             p.say(t.desk.submitDialog.done);
           }}
@@ -70,6 +73,7 @@ export function DeskLayers(p: DeskLayersProps) {
           onClose={close}
           onResent={(link) => {
             close();
+            p.onSent();
             p.onLinks([link]);
             p.say(t.desk.resendDialog.done);
           }}
@@ -81,6 +85,7 @@ export function DeskLayers(p: DeskLayersProps) {
           onClose={close}
           onDiscarded={() => {
             close();
+            p.onDiscarded();
             p.say(t.desk.discardDialog.done);
           }}
         />

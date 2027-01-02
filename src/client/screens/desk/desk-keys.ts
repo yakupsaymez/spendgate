@@ -1,7 +1,7 @@
 import type { DeskRow } from "../../../contracts/desk";
 import { canDiscard } from "../../../domain/document";
 import type { KeyAction } from "../keys/keymap";
-import { moveSelection, nextPeriod, periodsOf, TAB_KEYS } from "./desk-model";
+import { nextPeriod } from "./desk-model";
 
 export type Layer = "palette" | "help" | "submit" | "discard" | "resend" | null;
 
@@ -10,58 +10,55 @@ type DeskKeyContext = {
   setLayer: (layer: Layer) => void;
   uploadOpen: boolean;
   setUploadOpen: (update: (open: boolean) => boolean) => void;
-  open: boolean;
+  /** The full-screen document is on; otherwise the list, with `openId`'s row open. */
+  full: boolean;
+  openId: string | null;
   back: () => void;
-  enter: () => void;
-  select: (id: string | null, patch?: Record<string, string | null>) => void;
-  ids: string[];
-  selected: string | null;
-  rows: DeskRow[];
+  move: (dir: 1 | -1) => void;
+  periods: readonly string[];
   period: string | null;
+  choosePeriod: (period: string | null) => void;
   row: DeskRow | null;
   submittable: boolean;
   doNextJob: () => void;
+  edit: () => void;
 };
 
 /** The desk's keyboard actions (DESIGN §7): true when the key was handled. */
 export function deskKeyAction(c: DeskKeyContext) {
   return (a: KeyAction): boolean => {
-    if (a.kind === "palette") {
-      if (c.layer === "palette") c.setLayer(null);
-      else if (c.layer === null) c.setLayer("palette");
-      return true;
-    }
     switch (a.kind) {
+      case "palette":
+        if (c.layer === "palette") c.setLayer(null);
+        else if (c.layer === null) c.setLayer("palette");
+        return true;
       case "help":
         c.setLayer("help");
         return true;
       case "escape":
         if (c.uploadOpen) c.setUploadOpen(() => false);
-        else if (c.open) c.back();
+        else if (c.full || c.openId) c.back();
         else return false;
         return true;
       case "move":
-        c.select(moveSelection(c.ids, c.selected, a.dir));
+        c.move(a.dir);
         return true;
+      // A row opens with its own Enter.
       case "enter":
-        c.enter();
-        return true;
-      case "tab": {
-        const next = TAB_KEYS[a.index];
-        if (next) c.select(null, { tab: next });
-        return true;
-      }
+        return false;
       case "nextPeriod":
-        c.select(null, { p: nextPeriod(periodsOf(c.rows), c.period) });
+        if (c.full) return false;
+        c.choosePeriod(nextPeriod(c.periods, c.period));
         return true;
       case "upload":
+        if (c.full) return false;
         c.setUploadOpen((v) => !v);
         return true;
       case "nextJob":
         c.doNextJob();
         return true;
       case "edit":
-        (document.querySelector("#fix [data-fix]") as HTMLElement | null)?.focus();
+        c.edit();
         return true;
       case "save": {
         const form = document.getElementById("fix") as HTMLFormElement | null;
@@ -72,9 +69,11 @@ export function deskKeyAction(c: DeskKeyContext) {
       case "submit":
         if (c.submittable) c.setLayer("submit");
         return c.submittable;
-      case "discard":
-        if (c.row && canDiscard(c.row)) c.setLayer("discard");
-        return c.row !== null && canDiscard(c.row);
+      case "discard": {
+        const can = c.row !== null && canDiscard(c.row);
+        if (can) c.setLayer("discard");
+        return can;
+      }
     }
   };
 }

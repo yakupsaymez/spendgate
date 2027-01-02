@@ -45,6 +45,14 @@ export function formatMoment(instant: string | Date, lang: Lang, now: Date): str
   return formatInstant(instant, lang);
 }
 
+/** "15:42" when `instant` falls on `now`'s day in Istanbul; `null` on any other day. */
+export function sameDayClock(instant: string | Date, now: Date): string | null {
+  const then = istanbulParts(instant);
+  const today = istanbulParts(now);
+  const same = then.year === today.year && then.month === today.month && then.day === today.day;
+  return same ? then.time : null;
+}
+
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const PERIOD = /^(\d{4})-(\d{2})$/;
 

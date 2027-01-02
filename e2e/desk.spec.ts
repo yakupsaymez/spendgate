@@ -1,25 +1,34 @@
 import { E2E_OPERATOR } from "../playwright.config";
 import { openEnvelope, resetDocuments } from "./support/db";
 import { expect, type Page, test } from "./support/test";
-import { expectStatus, list, login, openedDocumentId, sheet, tr, upload } from "./support/ui";
+import {
+  backToDesk,
+  deskRow,
+  expectStatus,
+  list,
+  login,
+  openDocument,
+  openedDocumentId,
+  sheet,
+  tr,
+  upload,
+} from "./support/ui";
 
 test.beforeEach(resetDocuments);
 
 const line2Vat = tr.labels.fields.line(2, tr.labels.lineColumns.vatMinor);
-const rows = (page: Page) => list(page).locator("a.row");
-const selectedRow = (page: Page) => list(page).locator('a.row[aria-current="true"]');
+const rows = (page: Page) => list(page).locator("button[data-row]");
 
-test("keyboard: j/k move the selection in place, E jumps to the failing field, ⌘↵ saves", async ({
+test("keyboard: j/k move between documents, E jumps to the failing field, ⌘↵ saves", async ({
   page,
 }) => {
   await login(page, E2E_OPERATOR);
   await upload(page, "fatura-tutarli.pdf");
   await upload(page, "fatura-kdv-hatali.pdf");
   const quarantined = openedDocumentId(page);
-  await expect(rows(page)).toHaveCount(2);
 
-  // Work order: the fixable quarantine comes first in "Sizde bekleyen".
-  await expect(rows(page).first()).toHaveAttribute("data-row", quarantined);
+  // Work order: the fixable quarantine comes first of the operator's two.
+  await expect(sheet(page)).toContainText(tr.desk.full.position(1, 2));
   await page.locator("#main").focus();
   await page.keyboard.press("j");
   await expect.poll(() => openedDocumentId(page)).not.toBe(quarantined);
@@ -28,6 +37,8 @@ test("keyboard: j/k move the selection in place, E jumps to the failing field, �
   await expect.poll(() => openedDocumentId(page)).toBe(quarantined);
 
   // A dirty draft belongs to its document: moving away and back starts clean.
+  await expectStatus(sheet(page), "QUARANTINED", "ARITHMETIC_MISMATCH");
+  await page.locator("#main").focus();
   await page.keyboard.press("e");
   const vat = sheet(page).getByLabel(line2Vat, { exact: true });
   await expect(vat).toBeFocused();
@@ -45,8 +56,10 @@ test("keyboard: j/k move the selection in place, E jumps to the failing field, �
   await vat.fill("50,00");
   await page.keyboard.press("ControlOrMeta+Enter");
   await expectStatus(sheet(page), "EXTRACTED");
-  // The saved document keeps the selection after moving to its new group.
-  await expect(selectedRow(page)).toHaveAttribute("data-row", quarantined);
+  // The saved document stays, and the list shows its row open in its new group.
+  await backToDesk(page);
+  await expect(deskRow(page, quarantined)).toHaveAttribute("aria-expanded", "true");
+  await expect(deskRow(page, quarantined)).toContainText(tr.desk.reasons.noEnvelope);
 });
 
 test("S and ⌫ only open a confirmation; Cancel is focused and Esc closes it", async ({ page }) => {
@@ -72,6 +85,7 @@ test("S and ⌫ only open a confirmation; Cancel is focused and Esc closes it", 
 });
 
 test("the one-time link band cannot close before a copy, and survives a row click", async ({
+  // The submit closes the full screen, so the band stands above the list.
   page,
   context,
 }) => {
@@ -92,7 +106,7 @@ test("the one-time link band cannot close before a copy, and survives a row clic
   await close.dispatchEvent("click");
   await expect(band).toContainText(tr.desk.band.mustCopy);
 
-  // A plain left click selects in place: no reload, the band and its link stay.
+  // A row opens in place: no reload, the band and its link stay.
   await rows(page).first().click();
   await expect(band).toBeVisible();
 
@@ -114,15 +128,15 @@ test("§8f: the budget pre-check stops in red once per row; a reservation in bet
   await upload(page, "fatura-onay.pdf");
   const second = openedDocumentId(page);
 
-  const stopsIn = (id: string) =>
-    list(page).locator(`a.row[data-row="${id}"]`).locator(".why--stop");
+  const stopsIn = (id: string) => deskRow(page, id).locator(".sv-row-sub--stop");
+  await backToDesk(page);
   await expect(stopsIn(first)).toHaveText(tr.desk.reasons.noEnvelope);
   await expect(stopsIn(second)).toHaveCount(1);
 
   // Room for one invoice only: both still look fine on the desk (precheck is per document).
   await openEnvelope("Operations", "2026-11", 500_000);
-  await page.reload();
-  await expect(stopsIn(second)).toHaveCount(0);
+  await openDocument(page, second);
+  await expect(sheet(page).locator(".why--stop")).toHaveCount(0);
   await expect(
     sheet(page).getByRole("button", { name: tr.common.actions.submit.label }),
   ).toBeVisible();
@@ -136,24 +150,26 @@ test("§8f: the budget pre-check stops in red once per row; a reservation in bet
   await dialog.getByRole("button", { name: tr.common.actions.submit.label, exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText(tr.labels.errors.INSUFFICIENT_BUDGET.what);
   await page.keyboard.press("Escape");
-  // The desk refreshed: the same row now shows the shortfall as its one red stop.
-  await expect(stopsIn(second)).toHaveText(tr.desk.reasons.short("2.000,00 ₺"));
+  // The desk refreshed: the same document and its row now show the shortfall.
   await expectStatus(sheet(page), "EXTRACTED");
+  await expect(sheet(page).locator(".why--stop")).toHaveText(tr.desk.reasons.short("2.000,00 ₺"));
+  await backToDesk(page);
+  await expect(stopsIn(second)).toHaveText(tr.desk.reasons.short("2.000,00 ₺"));
 });
 
-test("below 1280 px a document takes the whole screen and ← Liste returns", async ({ page }) => {
+test("a document takes the whole screen and ← Masa returns, at every width", async ({ page }) => {
   await login(page, E2E_OPERATOR);
   await upload(page, "fatura-tutarli.pdf");
-  await page.setViewportSize({ width: 1279, height: 800 });
-  await expect(sheet(page)).toBeHidden();
-  await rows(page).first().click();
-  await expect(sheet(page)).toBeVisible();
-  await expect(list(page)).toBeHidden();
-  await sheet(page)
-    .getByRole("button", { name: new RegExp(tr.common.actions.back.label) })
-    .click();
-  await expect(list(page)).toBeVisible();
-  await expect(sheet(page)).toBeHidden();
+  await backToDesk(page);
+  for (const width of [1279, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(sheet(page)).toHaveCount(0);
+    await list(page).getByRole("link", { name: tr.desk.board.open }).click();
+    await expect(sheet(page)).toBeVisible();
+    await expect(list(page)).toHaveCount(0);
+    await backToDesk(page);
+    await expect(list(page)).toBeVisible();
+  }
 });
 
 test("no hover-only content, no title attributes, no horizontal overflow (390/1280/1440, TR+EN)", async ({
@@ -163,6 +179,8 @@ test("no hover-only content, no title attributes, no horizontal overflow (390/12
   await login(page, E2E_OPERATOR);
   await upload(page, "fatura-tutarli.pdf");
   await upload(page, "fatura-kdv-hatali.pdf");
+  await expect(page.locator("[title]")).toHaveCount(0);
+  await backToDesk(page);
   await expect(page.locator("[title]")).toHaveCount(0);
 
   const row = rows(page).last();

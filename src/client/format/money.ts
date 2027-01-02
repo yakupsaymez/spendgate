@@ -51,6 +51,15 @@ export function formatMinor(minor: number | null, lang: Lang): string {
   return unitFirst ? `${sign}${unit}${figures}` : `${sign}${figures} ${unit}`;
 }
 
+/**
+ * AC29.14: an amount in the document's own currency. Lira, and a currency that was never read, is
+ * written as everywhere else; another one by its code, never with ₺.
+ */
+export function formatAmount(minor: number | null, currency: string | null, lang: Lang): string {
+  if (currency === null || currency === "TRY") return formatMinor(minor, lang);
+  return minor === null ? "—" : `${formatMinorPlain(minor, lang)} ${currency}`;
+}
+
 /** "down" for what is left, "up" for what is missing: a short amount never flatters (AC29.12). */
 type Rounding = "down" | "up";
 

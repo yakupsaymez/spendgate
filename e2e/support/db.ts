@@ -92,10 +92,14 @@ export const setBackupApprover = (departmentName: string, email: string | null) 
  * AC18.1 without waiting 15 minutes of retries: the role's approval email ends exactly as the
  * worker leaves it after its fifth failed attempt (closed, unsent, raw SMTP text in last_error).
  */
-export const failApprovalEmail = (documentId: string, role: "PRIMARY" | "BACKUP") =>
+export const failApprovalEmail = (
+  documentId: string,
+  role: "PRIMARY" | "BACKUP",
+  lastError = "Connection timeout",
+) =>
   withTestDb((db) =>
     db.execute(sql`UPDATE outbox_messages SET sent_at = NULL, next_attempt_at = NULL,
-        attempt_count = 5, last_error = 'Connection timeout'
+        attempt_count = 5, last_error = ${lastError}
       WHERE approval_token_id IN (
         SELECT t.id FROM approval_tokens t JOIN reservations r ON r.id = t.reservation_id
         WHERE r.document_id = ${documentId} AND r.released_at IS NULL

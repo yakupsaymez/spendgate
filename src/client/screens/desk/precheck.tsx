@@ -4,10 +4,10 @@ import { useI18n } from "../../i18n/provider";
 import { Chip } from "../../ui/chip";
 import { ArrowGlyph } from "../../ui/glyphs";
 import { Stop } from "../../ui/marks";
-import type { Reason } from "./desk-model";
+import type { StopReason } from "./desk-model";
 
 /** The one red stop line of §8f, in the list row and in the pane head alike. */
-export function StopText({ reason }: { reason: Extract<Reason, { kind: "stop" }> }) {
+export function StopText({ reason }: { reason: StopReason }) {
   const { t, lang } = useI18n();
   const r = t.desk.reasons;
   if (reason.stop === "SHORT") return <Stop>{r.short(formatMinor(reason.shortMinor, lang))}</Stop>;

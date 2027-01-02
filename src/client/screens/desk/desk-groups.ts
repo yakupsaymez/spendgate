@@ -17,7 +17,7 @@ const SIZDE = [
 ] as const;
 const GROUP_ORDER = [...SIZDE, "pending", "posted", "reversed", "rejected", "discarded"] as const;
 export type GroupKey = (typeof GROUP_ORDER)[number];
-type Group = { key: GroupKey; rows: DeskRow[] };
+export type Group = { key: GroupKey; rows: DeskRow[] };
 
 type Block =
   | { kind: "ARCHIVED" }
@@ -121,11 +121,65 @@ export function deskGroups(rows: readonly DeskRow[]): Group[] {
   });
 }
 
-const isSizde = (key: GroupKey) => (SIZDE as readonly GroupKey[]).includes(key);
+export const isSizde = (key: GroupKey) => (SIZDE as readonly GroupKey[]).includes(key);
 
 /** Rule 12: only the most urgent group of the operator's own work comes open. */
 export const firstOpenGroup = (groups: readonly Group[]): GroupKey | null =>
   groups.find((g) => isSizde(g.key))?.key ?? null;
+
+/** The one word a closed row says about its job. */
+export type Verb =
+  | "resend"
+  | "resubmit"
+  | "correct"
+  | "compare"
+  | "reupload"
+  | "ask"
+  | "discard"
+  | "submit";
+
+/** Null where the row has no job of the operator's, or where a block says why instead. */
+export function verbOf(row: DeskRow): Verb | null {
+  switch (groupOf(row)) {
+    case "undelivered":
+      return "resend";
+    case "expired":
+      return blockOf(row) ? null : "resubmit";
+    case "gatePassed":
+      return "submit";
+    case "quarantine":
+      if (row.quarantineReason === "ARITHMETIC_MISMATCH") return "correct";
+      // Nothing to compare with when no recorded document was found.
+      return row.registeredDocument ? "compare" : "correct";
+    case "uncorrectable":
+      return deadEndVerb(row);
+    default:
+      return null;
+  }
+}
+
+function deadEndVerb({ quarantineReason: reason, source }: DeskRow): Verb {
+  if (reason === "SIGNATURE_INVALID") return "ask";
+  const xml = source === "EINVOICE_XML";
+  if (reason === "PARSE_FAILED") return xml ? "ask" : "reupload";
+  if (reason === "ARITHMETIC_MISMATCH") return "ask";
+  return "discard";
+}
+
+/**
+ * A group head's total, of the amounts that were read. Not written on an open group of the
+ * operator's own work, nor where a foreign currency would have to be added to lira.
+ */
+export function groupTotal(
+  group: Group,
+  open: boolean,
+): { minor: number; known: number; count: number } | null {
+  if (open && isSizde(group.key)) return null;
+  if (group.rows.some((r) => r.currency !== null && r.currency !== "TRY")) return null;
+  const amounts = group.rows.flatMap((r) => (r.netMinor === null ? [] : [r.netMinor]));
+  const minor = amounts.reduce((sum, n) => sum + n, 0);
+  return minor === 0 ? null : { minor, known: amounts.length, count: group.rows.length };
+}
 
 const URGENT_MS = 12 * 60 * 60 * 1000;
 

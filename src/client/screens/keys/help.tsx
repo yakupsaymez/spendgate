@@ -23,11 +23,10 @@ export function Help({ onClose, desk }: { onClose: () => void; desk: boolean }) 
     [
       h.list,
       [
-        [["↑", "↓"], h.move],
-        [["↵"], h.enter],
+        [["↑", "↓"], desk ? h.rowMove : h.move],
+        [["↵"], desk ? h.rowEnter : h.enter],
         ...(desk
           ? ([
-              [["1–5"], h.tabs],
               [["⇧ D"], h.period],
               [["U"], h.upload],
               [["N"], h.nextJob],

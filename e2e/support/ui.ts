@@ -29,9 +29,19 @@ export async function logout(page: Page) {
 
 export const openedDocumentId = (page: Page) => new URL(page.url()).searchParams.get("doc") ?? "";
 
-/** The right pane: the selected document, always open at 1280 px (DESIGN §4.2). */
+/** The full-screen document (Slice 29: "Belgeyi aç"). */
 export const sheet = (page: Page) => page.getByRole("region", { name: tr.desk.paneLabel });
-export const list = (page: Page) => page.getByRole("tabpanel", { name: tr.desk.listLabel });
+export const list = (page: Page) => page.getByRole("region", { name: tr.desk.listLabel });
+/** A desk row, and a group of rows with its head. */
+export const deskRow = (page: Page, id: string) => page.locator(`button[data-row="${id}"]`);
+export const group = (page: Page, name: string) =>
+  list(page).getByRole("region", { name, exact: true });
+export const groupHead = (page: Page, name: string) =>
+  group(page, name).getByRole("heading", { level: 3 }).getByRole("button");
+export const backToDesk = (page: Page) =>
+  sheet(page)
+    .getByRole("button", { name: new RegExp(`← ${tr.desk.full.back}`) })
+    .click();
 /** Append-only audit trail of the selected document (L1). */
 export const history = (page: Page) =>
   sheet(page).getByRole("region", { name: tr.documents.pane.history });
@@ -49,8 +59,8 @@ export const announced = (page: Page, text: string) =>
   expect(page.getByRole("status").filter({ hasText: text })).toHaveCount(1);
 
 /**
- * Uploads a demo invoice through the popover (FakeLLMAdapter picks its script by file name) and
- * waits until the new document is the selected one.
+ * Uploads a demo invoice through the popover (FakeLLMAdapter picks its script by file name), then
+ * opens the new document full screen from its row.
  */
 export async function upload(
   page: Page,
@@ -58,14 +68,20 @@ export async function upload(
   department = "Operations",
   file: UploadFile = freshPdf(name),
 ) {
+  // A document view has no upload button. Wait for whichever view is drawn (a reload takes a while).
+  const openUpload = page.getByRole("button", { name: tr.common.actions.openUpload.label });
+  const back = sheet(page).getByRole("button", { name: new RegExp(`← ${tr.desk.full.back}`) });
+  await expect(openUpload.or(back)).toBeVisible();
+  if (await back.isVisible()) await back.click();
   const before = openedDocumentId(page);
-  await page.getByRole("button", { name: tr.common.actions.openUpload.label }).click();
+  await openUpload.click();
   const form = page.getByRole("form", { name: tr.documents.upload.title });
   await form.getByLabel(tr.documents.upload.department).selectOption({ label: department });
   await form.getByLabel(tr.documents.upload.file).setInputFiles(file);
   await form.getByRole("button", { name: tr.common.actions.upload.label, exact: true }).click();
   await expect(form).toHaveCount(0);
   await expect.poll(() => openedDocumentId(page)).not.toBe(before);
+  await list(page).getByRole("link", { name: tr.desk.board.open }).click();
   await expect(sheet(page)).toContainText(name);
 }
 
@@ -79,9 +95,9 @@ export async function expectStatus(
   if (reason) await expect(mark).toContainText(tr.labels.reason[reason].label);
 }
 
-/** Selects a document wherever it lives: the desk switches to its tab (`?doc=` alone). */
+/** Opens a document full screen wherever it lives, by its address. */
 export async function openDocument(page: Page, id: string) {
-  await page.goto(`/?doc=${id}`);
+  await page.goto(`/?doc=${id}&open=1`);
   await expect.poll(() => openedDocumentId(page)).toBe(id);
 }
 

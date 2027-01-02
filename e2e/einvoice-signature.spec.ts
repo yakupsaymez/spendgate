@@ -10,7 +10,9 @@ import { type SignOptions, signInPlace } from "../tests/fixtures/einvoice/signin
 import { openEnvelope, resetDocuments, setSignerId } from "./support/db";
 import { expect, type Locator, test } from "./support/test";
 import {
+  backToDesk,
   expectStatus,
+  list,
   login,
   openDocument,
   openedDocumentId,
@@ -70,6 +72,11 @@ test("VALID to the test root: TEST KÖKÜ on the desk and the approver screen; n
   const pane = sheet(page);
   await expectStatus(pane, "EXTRACTED");
   await expect(pane.locator(".pn-title").getByText("TEST KÖKÜ", { exact: true })).toBeVisible();
+  // The open row says it too (Slice 29).
+  const id = openedDocumentId(page);
+  await backToDesk(page);
+  await expect(list(page).getByText("TEST KÖKÜ", { exact: true })).toBeVisible();
+  await openDocument(page, id);
   await expect(gate(pane)).toContainText(
     `İmza geçerli: TEST KÖKÜNE bağlı. Gerçek bir mali mühür değildir. ${NO_REVOCATION}`,
   );

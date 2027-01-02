@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatAmount,
   formatMinor,
   formatMinorPlain,
   formatQuantityMilli,
@@ -36,6 +37,21 @@ describe("formatMinor (integer kuruş → text, no float)", () => {
   it("formats editable values without a currency", () => {
     expect(formatMinorPlain(5_002, "tr")).toBe("50,02");
     expect(formatMinorPlain(1_234_500, "en")).toBe("12,345.00");
+  });
+});
+
+describe("formatAmount (an amount in the document's own currency)", () => {
+  it("writes lira, and an unread currency, as before", () => {
+    expect(formatAmount(125_000, "TRY", "tr")).toBe("1.250,00 ₺");
+    expect(formatAmount(125_000, null, "en")).toBe("₺1,250.00");
+    expect(formatAmount(null, "TRY", "tr")).toBe("—");
+  });
+
+  it("writes a foreign currency by its code, never with ₺", () => {
+    expect(formatAmount(125_000, "USD", "tr")).toBe("1.250,00 USD");
+    expect(formatAmount(125_000, "USD", "en")).toBe("1,250.00 USD");
+    expect(formatAmount(-1, "EUR", "en")).toBe("−0.01 EUR");
+    expect(formatAmount(null, "USD", "tr")).toBe("—");
   });
 });
 

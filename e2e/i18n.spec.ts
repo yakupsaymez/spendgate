@@ -110,6 +110,7 @@ test("Slice 9: the preview and an upload error speak EN, with no raw key", async
   await expect(enSheet.getByText(en.documents.pane.fileKind, { exact: true })).toBeVisible();
 
   // 415: a text file named .pdf, refused by its bytes.
+  await enSheet.getByRole("button", { name: new RegExp(`← ${en.desk.full.back}`) }).click();
   await page.getByRole("button", { name: en.common.actions.openUpload.label }).click();
   const form = page.getByRole("form", { name: en.documents.upload.title });
   await form.getByLabel(en.documents.upload.file).setInputFiles({

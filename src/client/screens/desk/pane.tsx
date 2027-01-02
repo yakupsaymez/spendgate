@@ -28,17 +28,14 @@ import { PaneSide } from "./pane-side";
 import { Precheck, StopText } from "./precheck";
 import { QuarantineNote } from "./quarantine-note";
 
-export type PaneNav = { index: number; total: number; prev: () => void; next: () => void };
-
 /**
- * The selected document, always open (DESIGN §6.8–§6.10). Mount it keyed by id, audit length and
+ * One document with its actions (DESIGN §6.8–§6.10). Mount it keyed by id, audit length and
  * language, so a correction draft never leaks into another document or survives a save.
  */
 export function DocPane({
   row,
   doc,
-  nav,
-  onBack,
+  readOnly = false,
   onSubmit,
   onDiscard,
   onResend,
@@ -46,8 +43,8 @@ export function DocPane({
 }: {
   row: DeskRow;
   doc: DocumentDetail;
-  nav: PaneNav;
-  onBack: () => void;
+  /** Read by id while the list does not carry it: nothing can be done to it here. */
+  readOnly?: boolean;
   onSubmit: () => void;
   onDiscard: () => void;
   onResend: () => void;
@@ -58,7 +55,10 @@ export function DocPane({
   const correct = useCorrect(doc.id);
   const p = t.documents.pane;
   const { fields } = doc;
-  const deptName = (id: string) => departments.data?.find((d) => d.id === id)?.name;
+  const deptName = (id: string) => {
+    const d = departments.data?.find((x) => x.id === id);
+    return d && departmentLabel(t, d.name, d.archivedAt !== null);
+  };
 
   const original = originalReading(correctionsOfAudit(doc.audit));
   const marks: CellMarks = {
@@ -66,7 +66,7 @@ export function DocPane({
       original(path, current, (q, v) => fieldValue(q, v, lang, deptName)),
     failing: new Set(),
   };
-  const editing = fields !== null && canCorrect(doc);
+  const editing = !readOnly && fields !== null && canCorrect(doc);
   const xml = isXml(doc);
   const facts = detailFacts(doc);
   const saved = useMemo(() => (fields ? toDraft(fields, lang) : null), [fields, lang]);
@@ -108,32 +108,6 @@ export function DocPane({
   return (
     <>
       <header className="pn-head">
-        <div className="pn-nav">
-          <Button small kbd="Esc" onClick={onBack}>
-            ← {t.common.actions.back.label}
-          </Button>
-          <Button
-            small
-            kbd="K"
-            aria-label={t.common.actions.previous.label}
-            disabled={nav.index <= 0}
-            onClick={nav.prev}
-          >
-            ↑
-          </Button>
-          <Button
-            small
-            kbd="J"
-            aria-label={t.common.actions.next.label}
-            disabled={nav.index < 0 || nav.index >= nav.total - 1}
-            onClick={nav.next}
-          >
-            ↓
-          </Button>
-          {nav.index >= 0 && (
-            <span className="mute">{t.desk.head.position(nav.index + 1, nav.total)}</span>
-          )}
-        </div>
         <div className="pn-title">
           <p className="pn-st" data-testid="sheet-status">
             <StatusMark status={doc.status} reason={doc.quarantineReason} />
@@ -160,36 +134,38 @@ export function DocPane({
             )}
           </p>
         </div>
-        <fieldset className="pn-acts">
-          <legend className="visually-hidden">{t.desk.head.actions}</legend>
-          {editing && (
-            <Button
-              type="submit"
-              form="fix"
-              variant="primary"
-              kbd={modKey("↵")}
-              disabled={!canSave}
-            >
-              {t.common.actions.save.label}
-            </Button>
-          )}
-          {canSubmit(doc) && stop && <StopText reason={stop} />}
-          {(submittable || (canSubmit(doc) && stop?.stop === "PERIOD_CLOSED")) && (
-            <Button variant="primary" kbd="S" onClick={onSubmit} disabled={!submittable}>
-              {doc.status === "EXPIRED"
-                ? t.common.actions.resubmit.label
-                : t.common.actions.submit.label}
-            </Button>
-          )}
-          {row.resendTargets.length > 0 && (
-            <Button onClick={onResend}>{`${t.common.actions.resend.label}…`}</Button>
-          )}
-          {canDiscard(doc) && (
-            <Button kbd="⌫" onClick={onDiscard}>
-              {t.common.actions.discard.label}
-            </Button>
-          )}
-        </fieldset>
+        {!readOnly && (
+          <fieldset className="pn-acts">
+            <legend className="visually-hidden">{t.desk.head.actions}</legend>
+            {editing && (
+              <Button
+                type="submit"
+                form="fix"
+                variant="primary"
+                kbd={modKey("↵")}
+                disabled={!canSave}
+              >
+                {t.common.actions.save.label}
+              </Button>
+            )}
+            {canSubmit(doc) && stop && <StopText reason={stop} />}
+            {(submittable || (canSubmit(doc) && stop?.stop === "PERIOD_CLOSED")) && (
+              <Button variant="primary" kbd="S" onClick={onSubmit} disabled={!submittable}>
+                {doc.status === "EXPIRED"
+                  ? t.common.actions.resubmit.label
+                  : t.common.actions.submit.label}
+              </Button>
+            )}
+            {row.resendTargets.length > 0 && (
+              <Button onClick={onResend}>{`${t.common.actions.resend.label}…`}</Button>
+            )}
+            {canDiscard(doc) && (
+              <Button kbd="⌫" onClick={onDiscard}>
+                {t.common.actions.discard.label}
+              </Button>
+            )}
+          </fieldset>
+        )}
         {editing && !dirty && !xml && (
           <p className="pn-hint mute">{t.documents.correction.saveHint}</p>
         )}

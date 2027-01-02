@@ -315,6 +315,13 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
 - Desteklenmeyen içerik tek cümle ve sebep listesidir; değeri varsa yanında yazar ("KDV oranı: %18"). Tek çıkış Elden çıkar.
 - Dövizli belge "Düzeltilemeyenler"dedir, sebebi "Para birimi: USD"dir. Tutarı kendi para birimiyle yazılır (§11.1); bu grubun toplamı yazılmaz.
 - Geçerli imza Masa'da yazılmaz; "TEST KÖKÜ" ve imza sorunu görünür.
+- Aşağıdakiler geçici, eleştirmenin önerisi; ürün sahibi henüz onaylamadı:
+  - "Belgeyi aç" bugünkü belge görünümünü tam ekran açar (Dilim 32'ye kadar).
+  - İşi henüz satırda yapılamayan belgede açılan satırda yalnız "Belgeyi aç" durur.
+  - Bu aydan ve bu haftadan önce kapanan belge listede ve aramada yoktur; yalnız adresiyle açılır.
+  - Süresi dolan belgede saat, son "süresi doldu" kaydındandır; kayıt yoksa saat yazılmaz.
+  - Kayıtlı belgesi bulunamayan mükerrer PDF'te "Düzelt", e-Fatura'da "Elden çıkar" yazar.
+  - Adresiyle açılan belge alınamazsa "Belge alınamadı." ve "Yeniden dene"; departmanı bilinmiyorsa "—" yazar.
 
 ### 9.4 Masa: satırdaki işler (Dilim 30)
 - Başlıkta "Hesap tutmuyor", değer düzelince "Hesap tutuyor"; yanında kontrol sayısı ("11 kontrolün 10'u tutuyor").

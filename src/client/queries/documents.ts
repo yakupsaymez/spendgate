@@ -16,8 +16,9 @@ export function fileHref(id: string, approval?: string): string {
 }
 const detailKey = (id: string) => ["documents", id] as const;
 
-export function useDepartments() {
+export function useDepartments({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: ["departments"],
     queryFn: async () => {
       const res = await call(() => api.departments.$get());

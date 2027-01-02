@@ -5,7 +5,6 @@ import type { Dictionary } from "../../i18n/dictionary";
 import type { Lang } from "../../i18n/lang";
 import { Code } from "../../ui/marks";
 import type { PaletteItem } from "../keys/palette";
-import { TAB_KEYS, type TabKey } from "./desk-model";
 
 /** ⌘K on the desk: documents (invoice no, tax id, file name), actions, filters, commands. */
 export function deskPaletteItems(o: {
@@ -16,7 +15,6 @@ export function deskPaletteItems(o: {
   submittable: boolean;
   periods: readonly string[];
   show: (row: DeskRow) => void;
-  setTab: (tab: TabKey) => void;
   setPeriod: (period: string | null) => void;
   open: (layer: "submit" | "discard" | "help") => void;
   upload: () => void;
@@ -91,14 +89,6 @@ export function deskPaletteItems(o: {
       run: () => o.open("help"),
     },
   ];
-  const tabs: PaletteItem[] = TAB_KEYS.map((k, i) => ({
-    id: `tab-${k}`,
-    group: g.filter,
-    label: t.desk.tabs[k],
-    search: t.desk.tabs[k],
-    kbd: String(i + 1),
-    run: () => o.setTab(k),
-  }));
   const periods: PaletteItem[] = [null, ...o.periods].map((p) => {
     const label = p ? formatPeriod(p, lang) : t.desk.periods.all;
     return {
@@ -109,5 +99,5 @@ export function deskPaletteItems(o: {
       run: () => o.setPeriod(p),
     };
   });
-  return [...docs, ...actions, ...tabs, ...periods];
+  return [...docs, ...actions, ...periods];
 }

@@ -4,7 +4,8 @@ import { expect, type Page, test } from "./support/test";
 import {
   adminRow,
   announced,
-  list,
+  deskRow,
+  group,
   login,
   openDocument,
   openedDocumentId,
@@ -86,14 +87,12 @@ test("AC18.4 + AC18.1–AC18.3: two links on submit, an undelivered email on the
   await expect(two.getByRole("textbox")).toHaveCount(2);
   await copyAllAndClose(page, true);
 
-  // AC18.1: the backup's email ran out of attempts; the desk shows it, the filter finds it.
+  // AC18.1: the backup's email ran out of attempts; the desk lists it in its own group.
   await failApprovalEmail(id, "BACKUP");
-  await page.reload();
-  const filter = page.getByRole("button", { name: d.delivery.filterOf(1) });
-  await filter.click();
-  await expect(filter).toHaveAttribute("aria-pressed", "true");
-  await expect(list(page).locator("a.row")).toHaveCount(1);
-  await expect(list(page)).toContainText(d.delivery.reason);
+  await page.goto("/");
+  const undelivered = group(page, d.board.groups.undelivered);
+  await expect(undelivered.locator("button[data-row]")).toHaveCount(1);
+  await expect(deskRow(page, id)).toContainText(d.board.verbs.resend);
   await openDocument(page, id);
   const notice = sheet(page).getByRole("note").filter({ hasText: d.delivery.title });
   await expect(notice).toContainText(BACKUP);
@@ -112,9 +111,12 @@ test("AC18.4 + AC18.1–AC18.3: two links on submit, an undelivered email on the
   await announced(page, d.resendDialog.done);
   await copyAllAndClose(page, false);
 
-  // The renewed link has not failed: the warning and the filter are gone.
+  // The renewed link has not failed: the warning and the group are gone, and the row is back
+  // on the list, focused, among those in approval.
+  await expect(undelivered).toHaveCount(0);
+  await expect(deskRow(page, id)).toBeFocused();
+  await openDocument(page, id);
   await expect(sheet(page).getByRole("note").filter({ hasText: d.delivery.title })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: d.delivery.filterOf(1) })).toHaveCount(0);
 });
 
 test("without a backup the resend dialog names the one recipient and offers no choice", async ({

@@ -8,6 +8,7 @@ import {
   discardOpen,
   expectStatus,
   freshPdf,
+  list,
   login,
   openDocument,
   openedDocumentId,
@@ -67,8 +68,8 @@ test("AC9.1/AC9.5: a real PDF is shown next to what was read, with locked-down h
   });
   expect((await res.body()).subarray(0, 5).toString()).toBe("%PDF-");
 
-  // 1280 px: the pane is too narrow for two halves; the invoice sits on top.
-  await page.setViewportSize({ width: 1280, height: 900 });
+  // The document is full screen now: at 800 px it is too narrow for two halves.
+  await page.setViewportSize({ width: 800, height: 900 });
   await expect
     .poll(() => layout(page, ".pn-body .fp-view", ".pn-body .fp-content"))
     .toBe("stacked");
@@ -107,6 +108,8 @@ test("AC9.3/AC9.4: the same file is refused while live, opens the holder, and is
   await expect(form.getByRole("alert")).toContainText(tr.labels.errors.DUPLICATE_FILE.what);
   await form.getByRole("link", { name: tr.documents.upload.openExisting }).click();
   await expect.poll(() => openedDocumentId(page)).toBe(holder);
+  // Its row opens on the list; the document itself is one step further.
+  await list(page).getByRole("link", { name: tr.desk.board.open }).click();
   await expectStatus(sheet(page), "EXTRACTED");
 
   await discardOpen(page);

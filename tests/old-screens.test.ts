@@ -18,6 +18,8 @@ describe("AC27.1: the short date belongs to the screens that moved to Savak", ()
   const MOVED = [
     "src/client/screens/approver/",
     "src/client/screens/login/",
+    "src/client/screens/desk/desk-row.tsx",
+    "src/client/screens/desk/row-detail.tsx",
     "src/client/ui/savak",
   ];
 
