@@ -35,6 +35,18 @@ export const departmentInputSchema = z.object({
   backupApproverEmail: emailSchema.nullable().default(null),
 });
 
+/**
+ * ADR-0024 §3: an update also says what the form held when it was opened. `expected` is compared
+ * exactly as sent, so it has no transform and no default.
+ */
+export const departmentUpdateSchema = departmentInputSchema.extend({
+  expected: z.object({
+    name: z.string(),
+    approverEmail: z.string(),
+    backupApproverEmail: z.string().nullable(),
+  }),
+});
+
 /** AC18.8: both addresses are already trimmed and lower-cased by `emailSchema`. */
 export const sameApprovers = (d: { approverEmail: string; backupApproverEmail: string | null }) =>
   d.backupApproverEmail !== null && d.backupApproverEmail === d.approverEmail;

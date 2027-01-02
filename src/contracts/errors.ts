@@ -20,6 +20,8 @@ export const API_ERROR_CODES = [
   "EMAIL_ALREADY_EXISTS",
   "DEPARTMENT_ALREADY_EXISTS",
   "DEPARTMENT_ARCHIVED",
+  /** ADR-0024 §3: the department changed since the edit form was opened. */
+  "DEPARTMENT_CHANGED",
   "LAST_FINANCE_ADMIN",
   "USER_DISABLED",
   "FILE_TOO_LARGE",

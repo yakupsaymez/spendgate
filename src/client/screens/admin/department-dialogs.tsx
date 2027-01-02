@@ -112,13 +112,24 @@ export function EditDepartmentDialog({
 }: Props & { department: AdminDepartment }) {
   const { t } = useI18n();
   const f = t.admin.departmentForm;
-  const save = useUpdateDepartment(department.id);
+  const update = useUpdateDepartment(department.id);
+  // The copy taken when the form opened; a list that refreshes behind it does not move it.
+  const [opened] = useState(() => ({
+    name: department.name,
+    approverEmail: department.approverEmail,
+    backupApproverEmail: department.backupApproverEmail,
+  }));
+  const save: Save = {
+    mutate: (values, o) => update.mutate({ ...values, expected: opened }, o),
+    isPending: update.isPending,
+    error: update.error,
+  };
   return (
     <DepartmentForm
       {...props}
-      title={f.editTitle(department.name)}
+      title={f.editTitle(opened.name)}
       ok={f.save}
-      initial={department}
+      initial={opened}
       save={save}
       done={t.admin.done.departmentSaved}
     />

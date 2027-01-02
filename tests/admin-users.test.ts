@@ -90,7 +90,14 @@ describe("AC8.1 — FINANCE opens a department and an OPERATOR account", () => {
         as(cookie),
       ),
       ctx.client.admin.departments[":id"].$put(
-        { param: { id }, json: { name: "X", approverEmail: "x@test.local" } },
+        {
+          param: { id },
+          json: {
+            name: "X",
+            approverEmail: "x@test.local",
+            expected: { name: "X", approverEmail: "x@test.local", backupApproverEmail: null },
+          },
+        },
         as(cookie),
       ),
       ctx.client.admin.departments[":id"].archive.$post({ param: { id } }, as(cookie)),

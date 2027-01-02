@@ -7,8 +7,8 @@ import {
 } from "@tanstack/react-query";
 import type { AdminEvent, AdminSubjectKind } from "../../contracts/admin";
 import type { Role } from "../../contracts/auth";
-import { api } from "../api";
-import { call, failure } from "../api-error";
+import { type AdminDepartment, api } from "../api";
+import { call, errorCodeOf, failure } from "../api-error";
 import { type SessionEnd, signOutLocally } from "../session";
 
 const USERS_KEY = ["admin", "users"] as const;
@@ -58,15 +58,25 @@ export function useCreateDepartment() {
   });
 }
 
+/** `expected` is what the form held when it was opened (ADR-0024 §3). */
 export function useUpdateDepartment(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (json: DepartmentInput) => {
+    mutationFn: async (json: DepartmentInput & { expected: DepartmentInput }) => {
       const res = await call(() => api.admin.departments[":id"].$put({ param: { id }, json }));
       if (res.status !== 200) throw await failure(res);
       return res.json();
     },
-    onSuccess: () => refreshDepartments(qc),
+    onSuccess: (saved) => {
+      // The next form must open with what was just saved, before the list arrives again (AC37.1).
+      qc.setQueryData<AdminDepartment[]>(DEPARTMENTS_KEY, (rows) =>
+        rows?.map((row) => (row.id === id ? saved : row)),
+      );
+      refreshDepartments(qc);
+    },
+    onError: (error) => {
+      if (errorCodeOf(error) === "DEPARTMENT_CHANGED") refreshDepartments(qc);
+    },
   });
 }
 
