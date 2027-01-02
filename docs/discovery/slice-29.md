@@ -8,11 +8,11 @@ Bugün Masa sekmeli liste ve hep açık sağ bölmedir (`desk.tsx:209-247`). Bu 
 
 ## 1. Ön koşullar
 
-- **G29.1** KARŞILANDI: geçici, eleştirmenin önerisi bekleniyor. Tasarımcının cevabı dosyalarda yok. `notlar.md` kural 27 ve `docs/DESIGN.md:210` yalnız "Bu aydan önce kapanan belge Masa'da yoktur, aramada da çıkmaz" der. A18 "Daha eskiler yalnız Bütçe defterinde" der, ama defterde ret ve elden çıkarma yoktur. Öneri: kural 27 uygulanır; eski belge yalnız kimliğiyle açılır (ADR-0026 §2); aranıp bulunamaması ürün sahibine açık soru olarak kalır.
+- **G29.1** KARŞILANDI: eleştirmenin geçici kararıyla; ürün sahibi henüz onaylamadı: kural 27 uygulanır; bu aydan (ve bu haftadan) önce kapanan belge listede ve aramada yoktur, yalnız adresiyle ya da "Kayıtlı belgeyi aç" bağıyla açılır (ADR-0026 §2); aranıp bulunamaması ürün sahibine açık soru olarak kalır. Tasarımcının cevabı dosyalarda yok. `notlar.md` kural 27 ve `docs/DESIGN.md:210` yalnız "Bu aydan önce kapanan belge Masa'da yoktur, aramada da çıkmaz" der. A18 "Daha eskiler yalnız Bütçe defterinde" der, ama defterde ret ve elden çıkarma yoktur.
 - **G29.2** KARŞILANDI: klasörde `notlar.md`, `satirlar-29.md`, 14 levha ve 7 stil dosyası var. Koşuyu açan program `SHA256SUMS` içindeki 23 dosyanın özetini doğruladı. Tuval sürümü `1798131838-10bd` = `docs/DESIGN.md:9`.
 - **K29.1** KARŞILANDI: migration, şema, sunucu ve sözleşme değişikliği yok. Satır alanları Masa yanıtındadır (`src/contracts/desk.ts:142-178`), para birimi (`:158`), departmanın arşivi (`:162`), kayıtlı belge (`:172`) ve ulaşmayan e-postanın alıcısı (`:87-91`) dahil. Dönem kapanışı `GET /envelopes` ile her oturuma açıktır (`src/server/budget.ts:39`, `src/server/budget-store.ts:61-78`). Sebep, imza ayrıntısı, olaylar ve Masa yanıtında olmayan eski belge `GET /documents/:id`'den gelir (`src/server/document-read.ts:77-112`). PDF'te tedarikçi adı saklanmaz; başlık fatura no, yoksa dosya adıdır (Dilim 43).
-- **K29.2** KARŞILANDI: geçici, eleştirmenin önerisi bekleniyor. Öneri: "Belgeyi aç" bugünkü `DocPane`'i (`pane.tsx`) tam ekran açar; adres `?doc=<id>&open=1`. Düzeltme (30, 33) ve Belge sayfası (32) gelene kadar çalışan yollar kaybolmaz.
-- **K29.3** KARŞILANDI: geçici, eleştirmenin önerisi bekleniyor. Karşılaştırma tablosu ve öneri §5'tedir.
+- **K29.2** KARŞILANDI: eleştirmenin geçici kararıyla; ürün sahibi henüz onaylamadı: "Belgeyi aç" bugünkü `DocPane`'i (`pane.tsx`) tam ekran açar; adres `?doc=<id>&open=1`. Düzeltme (30, 33) ve Belge sayfası (32) gelene kadar çalışan yollar kaybolmaz.
+- **K29.3** KARŞILANDI: eleştirmenin geçici kararıyla; ürün sahibi henüz onaylamadı: §5 tablosundaki "Öneri" sütunu (tasarımın sözleri; okunamayan e-Fatura'da düzeltilmiş e-Fatura isteme cümlesi). Karşılaştırma tablosu §5'tedir.
 - **K29.4** KARŞILANDI: satır bütçesi ve ön bölme planı §6'dadır.
 
 ## 2. Bulgular
@@ -143,6 +143,7 @@ Levhası yok (Belge sayfası Dilim 32'dir); bağ "Belgeyi aç" `Main` levhasınd
 - **Karantina** (yalnız elle düzeltilebilen): PDF ve görselde hesap tutmayan; PDF ve görselde anahtarı VKN + fatura no olan ve kayıtlı belgesi canlı mükerrer; PDF ve görselde kayıtlı belgesi bulunamayan mükerrer (`canCorrect` izin verir).
 - **Düzeltilemeyenler**: okunamayan (sebebi yazılmamış karantina dahil), imza, desteklenmeyen içerik; e-Fatura'da hesap tutmayan ve her mükerrer (kayıtlı belgesi bulunamayan dahil); aynı dosya; kayıtlı belgesi reddedilmiş, elden çıkarılmış ya da ters kayıtlı mükerrer.
 - Her satır tam bir gruptadır, hiçbir satır düşmez.
+- Grup içi sıra: E-posta ulaşmadı ve Onayda'da son süresi en yakın üstte; Kapandı'da en yeni kapanış üstte; Sizde'nin öteki gruplarında en yeni yüklenen üstte (bu grupların süresi yoktur; Masa yanıtının bugünkü sırası ve levhadaki gibi).
 - Grup kutusunda 5 satır görünür ("9 belgenin 5'i görünüyor; kaydırın."); açılan satır kutudan çıkar ve bütün durur. Kapalı Onayda grubu 12 saatten az kalanları yine gösterir. Kapandı grupları yalnız "Bugün" aralığında açık gelir.
 
 **Satırın sağındaki zaman.**
@@ -166,7 +167,7 @@ Levhası yok (Belge sayfası Dilim 32'dir); bağ "Belgeyi aç" `Main` levhasınd
 | AUTH | kimlik doğrulama reddedildi. | authentication refused. |
 | OTHER | bilinmeyen hata. | unknown error. |
 
-**Açık satırda yapılacak iş (tek kural; geçici, eleştirmenin önerisi bekleniyor).** Kapalı satır levhanın sözünü yazar. Satırın işi bu dilimde satırda yapılamıyorsa, açılan satırda düğmelerin yerinde ilk öğe "Belgeyi aç" bağıdır ve iş tam ekranda yapılır; yeni düğme ve açıklama cümlesi eklenmez, çalışmayan düğme çizilmez.
+**Açık satırda yapılacak iş (tek kural; geçici, eleştirmenin önerisi; ürün sahibi henüz onaylamadı).** Kapalı satır levhanın sözünü yazar. Satırın işi bu dilimde satırda yapılamıyorsa, açılan satırda düğmelerin yerinde ilk öğe "Belgeyi aç" bağıdır ve iş tam ekranda yapılır; yeni düğme ve açıklama cümlesi eklenmez, çalışmayan düğme çizilmez.
 - "Düzelt" ve "Karşılaştır" (Karantina): "Belgeyi aç" → bugünkü düzeltme formu (30'a kadar).
 - "Yeniden gönder" (E-posta ulaşmadı) ve Onayda: "Belgeyi aç" → "Yeniden gönder…" düğmesi (30'a kadar).
 - "Yeniden yükle" (okunamayan PDF ve görsel): açılan satır "okunur bir kopya gerekir" der; kopya Sizde başlığındaki "Belge yükle" ya da U ile yüklenir, eski belge elden çıkarılana kadar listede kalır. Satırdaki düğme 31'dedir.
@@ -182,7 +183,7 @@ P2a–P5 arasında sunma ve elden çıkarma da aynı bağla tam ekrandan yapıl�
 - Kullananlar: satır, S tuşu, palet ve tam ekran. Başka yerde `canSubmit` ya da ön denetimle hesap yapılmaz; `stopOf` P4'te silinir. P6'da teyidi açan tek işlev de (`askSubmit`) aynı yardımcıya sorar; `ready` değilse hiçbir yol teyit başlatamaz.
 - Tam ekranda sunma düğmesi ve engel cümlesi `pane.tsx:176-183`'ten `precheck.tsx` içindeki `SubmitPart`'a taşınır; `pane.tsx` kısalır. Dönem kapalıyken bugünkü kapalı düğme durur; arşivlide düğme çizilmez, "Sunulamaz: departman arşivli" yazar ve bütçe hesabı gösterilmez.
 
-**Engel cümleleri (levhadan).** Kapalı satırda: "Departman arşivli" / "Dönem kapalı" / "Aralık bütçesi girilmedi" / "Bütçede <tutar> eksik". Açık satırda arşivli: "Finans departmanı geri alırsa sunulur; yoksa elden çıkarın." Bütçesi yetmeyen: "Bütçeyi Finans belirler; yer açılınca sunulur." Bütçesi girilmemiş (geçici, eleştirmenin önerisi bekleniyor): "Departmanın Aralık bütçesi girilmedi. Bütçeyi Finans girer; girilince sunulur." Levha departman adını ekle yazar ("…'nin"); ad serbest metindir, sabit ek yanlış olur, ad da satırda zaten yazılıdır. İngilizcesi levhadaki gibidir. Ay, belgenin ayıdır.
+**Engel cümleleri (levhadan).** Kapalı satırda: "Departman arşivli" / "Dönem kapalı" / "Aralık bütçesi girilmedi" / "Bütçede <tutar> eksik". Açık satırda arşivli: "Finans departmanı geri alırsa sunulur; yoksa elden çıkarın." Bütçesi yetmeyen: "Bütçeyi Finans belirler; yer açılınca sunulur." Bütçesi girilmemiş (geçici, eleştirmenin önerisi; ürün sahibi henüz onaylamadı): "Departmanın Aralık bütçesi girilmedi. Bütçeyi Finans girer; girilince sunulur." Levha departman adını ekle yazar ("…'nin"); ad serbest metindir, sabit ek yanlış olur, ad da satırda zaten yazılıdır. İngilizcesi levhadaki gibidir. Ay, belgenin ayıdır.
 
 **Kimlikle açma (`?doc`; ADR-0026 §2).**
 - Belge gösterilen kümedeyse satırı açılır; grubu açılır, gerekirse dönem ve aralık geçici genişler. `open=1` ise tam ekran açılır.
@@ -198,7 +199,7 @@ P2a–P5 arasında sunma ve elden çıkarma da aynı bağla tam ekrandan yapıl�
 
 **Saatler (DESIGN §11.1).** Yeni Savak parçalarında anlar `formatMoment` ile yazılır (`format/time.ts:42`): TR bu yıl kısa (`17.12 11:02`), EN yıllı (`2026-12-17 11:02`). Aynı İstanbul gününü `sameDayClock(instant, now)` söyler: aynı günse "15:42", değilse `null`. Kapandı satırı ve bağlantı cümlesi onu kullanır.
 - Saatin Türkçe eki tek yardımcıdadır: `clockSuffix` (`i18n/tr/suffix.ts`). Okunan son sayıya bakar: dakika 0 değilse dakika, 0 ise saat. Örnek: 16:38'de, 09:40'ta, 16:30'da, 15:15'te, 16:03'te, 17:00'de, 00:00'da.
-- "Onay süresi 16.12 09:40'ta doldu.": an, belge yanıtındaki son `EXPIRED` olayının anıdır (geçici, eleştirmenin önerisi bekleniyor). Sistem dolmayı sonradan fark ettiyse son karar anından biraz geç olabilir.
+- "Onay süresi 16.12 09:40'ta doldu.": an, belge yanıtındaki son `EXPIRED` olayının anıdır (geçici, eleştirmenin önerisi; ürün sahibi henüz onaylamadı). Sistem dolmayı sonradan fark ettiyse son karar anından biraz geç olabilir. Kayıt yoksa cümle saatsizdir: "Onay süresi doldu."
 
 **Hâller ve parçaları.**
 - Boş (`MasaDurum1`, P2b): "Sizde bekleyen belge yok. Yeni belge yükleyin."; "Onayda belge yok."; "Bugün kapanan belge yok.", "Bu hafta kapanan belge yok.", "Bu ay kapanan belge yok.".
@@ -226,7 +227,7 @@ P2a–P5 arasında sunma ve elden çıkarma da aynı bağla tam ekrandan yapıl�
 - Cümle belge kimliğiyle `desk.tsx`'te durur. Onu yalnız operatör kapatır: "Listeyi yenile" ya da "Vazgeç". Kendiliğinden gelen yenileme listeyi tazeler, cümleyi kapatmaz; belge başka gruba geçtiyse satırı orada açık durur.
 - "Listeyi yenile" hem Masa'yı hem belgeyi yeniler. Yenileme de düşerse cümle ve düğmeler kalır, üstte "Bağlantı kesildi" görünür. "Bağlantı kesildi" hâli açık teyidi kapatmaz.
 - Sunma: "Sunucudan yanıt gelmedi; belge sunulmuş olabilir. Listeyi yenileyin." Yenileme sonunda belge onaydaysa link gösterilmez: "Belge sunuldu; onay linki bir daha gösterilmez. Gerekirse "Yeniden gönder…" yenisini üretir." Değilse teyit kapanır, belge yerinde kalır, yeniden denenebilir.
-- Elden çıkarma (kendi cümlesi; geçici, eleştirmenin önerisi bekleniyor): "Sunucudan yanıt gelmedi; belge elden çıkarılmış olabilir. Listeyi yenileyin." / "No answer from the server; the document may have been discarded. Refresh the list." Levhanın ortak dalı (`Main.dc.html:414`) burada "belge sunulmuş olabilir" yazar; yanlıştır, alınmaz (sapma listesine girer). Yenileme sonunda belge elden çıkarılmışsa "Elden çıkarıldı; belge Kapandı'da duruyor." yazar; değilse teyit kapanır, yeniden denenebilir.
+- Elden çıkarma (kendi cümlesi; geçici, eleştirmenin önerisi; ürün sahibi henüz onaylamadı): "Sunucudan yanıt gelmedi; belge elden çıkarılmış olabilir. Listeyi yenileyin." / "No answer from the server; the document may have been discarded. Refresh the list." Levhanın ortak dalı (`Main.dc.html:414`) burada "belge sunulmuş olabilir" yazar; yanlıştır, alınmaz (sapma listesine girer). Yenileme sonunda belge elden çıkarılmışsa "Elden çıkarıldı; belge Kapandı'da duruyor." yazar; değilse teyit kapanır, yeniden denenebilir.
 
 **Bütçe çubuğu.** Çubuk, kalan ve eksik yalnız `precheck`'ten gelir (`contracts/desk.ts:67-74`). Satırlar yalnız onay bekleyenlerin döküm listesinde kullanılır, toplamları hesaba girmez. Bütçe 0 ise çubuk yerine "Aralık bütçesi 0,00." (DESIGN §8.6). Arşivli, dönemi kapalı ve bütçesiz belgede çubuk yok. Genişlik yüzde sınıflarıyladır; arduvaz parçanın anlamı yanında yazar.
 
@@ -253,7 +254,7 @@ P2a–P5 arasında sunma ve elden çıkarma da aynı bağla tam ekrandan yapıl�
 | Mükerrer: kayıtlı belge REJECTED | uzun cümle | "Kayıtlı belge reddedildi." + "Bu belgeyi elden çıkarıp dosyayı yeniden yükleyin." | levha / "The recorded document was rejected." + "Discard this document and upload the file again." |
 | Mükerrer: kayıtlı belge DISCARDED | uzun cümle | "Kayıtlı belge elden çıkarıldı." + aynı ikinci cümle | levha / "The recorded document was discarded." + aynı ikinci cümle |
 | Mükerrer: kayıtlı belge REVERSED | uzun cümle | "Kayıtlı belgenin ters kaydı yapıldı." + aynı ikinci cümle | levha / "The recorded document was reversed." + aynı ikinci cümle |
-| Mükerrer: kayıtlı belge bulunamadı | uzun cümle | çizilmemiş | "Kayıtlı belge bulunamadı." / "The recorded document could not be found."; e-Fatura'da ardından "Bu belge yalnız elden çıkarılır." / "This document can only be discarded." (geçici, eleştirmenin önerisi bekleniyor) |
+| Mükerrer: kayıtlı belge bulunamadı | uzun cümle | çizilmemiş | "Kayıtlı belge bulunamadı." / "The recorded document could not be found."; e-Fatura'da ardından "Bu belge yalnız elden çıkarılır." / "This document can only be discarded." (geçici, eleştirmenin önerisi; ürün sahibi henüz onaylamadı) |
 
 Mükerrer cümlesi tek saf işlevden gelir (`desk-groups.ts` `duplicateNoteOf`): önce `registeredDocument.status` (reddedilmiş, elden çıkarılmış, ters kayıtlı), sonra `registeredDocument.key` (FILE, ETTN, D1). Levhadaki yan yana karşılaştırma tablosu ("Kayıtlı belge", satırdaki "Kayıtlı belgeyi aç") ve "Kaydedildi; hâlâ mükerrer." 30'dadır (AC30.1), sapma listesine yazılır. Engeli kalkmış ya da aynı dosyalı PDF'te tam ekrandaki bugünkü düzeltme formu 30'a kadar durur; satırda önerilmez.
 
@@ -322,6 +323,7 @@ Her parça testini önce yazar; sonunda `npm run check`, ardından `npm run test
 ## 9. Testler
 
 **Birim:**
+- P1'de 350 satır sınırı için aşağıdaki `client-desk-groups` maddesinin engel ve `submitStateOf` testleri `tests/client-desk-submit.test.ts`'e ayrıldı; ortak satır üreticisi `tests/desk-group-rows.ts`'tedir.
 - `client-desk-groups`: gruplar, sıra, sıradaki iş, 12 saat; dört engel × kapıdan geçmiş ve süresi dolmuş = 8 hâl; kayıtlı belgesi bulunamayan mükerrer PDF'te Karantina, e-Fatura'da Düzeltilemeyenler; **her satır tam bir gruptadır**: dokuz durum × beş sebep ve boş × iki kaynak × kayıtlı belge (boş; üç anahtar × yedi durum) × dört engel ve engelsiz birleşimlerinde satır düşmez, yinelenmez. `submitStateOf`: arşivli belge ön denetimi OK iken de `stopped`, arşiv öteki üç engelden önce gelir, `stale` yalnız engelsiz belgede `OFFLINE` verir ve grubu değiştirmez, onaydaki ve kapanmış belge `none`. P5'te `duplicateNoteOf`: her anahtar × durum ve boş, TR ve EN.
 - `client-desk-range` (geçen ay kapanan yok; 2027-01-02'de 31 Aralık'ta kapanan "Bu hafta"da var, "Bu ay"da yok; `closedAt` boş; kapalı ay; tarihsiz sayısı).
 - `clock-suffix` (16:38, 09:40, 15:15, 11:20, 16:30, 16:03, 16:00, 17:00, 00:00).
@@ -354,7 +356,7 @@ Her parça testini önce yazar; sonunda `npm run check`, ardından `npm run test
 
 - Satırların kanıtı: L8, L11, L19, L20, L26, L50, L98, L151, L154, L158, L159, L162, L164, L197, L198, L200, L210, L211, L219, L233; kısmi L221, L224.
 - TR ve EN; ham anahtar ve konsolda iç içe eleman uyarısı yok.
-- 14 levhanın her biriyle yan yana görüntü ve sapma listesi. Listede en az şunlar vardır: süresi dolan satırda sunuluş yerine yüklenme anı; e-postası ulaşan onaycıda departmanın bugünkü adresi; mükerrerde yan yana karşılaştırma tablosunun ve satırdaki "Kayıtlı belgeyi aç"ın 30'a kalması; kayıtlı belgesi bulunamayan mükerrerin cümlesi; kimlikle açılamayan belgenin iki hâli ve alanı saklanmamış eski belgede "—" departman; elden çıkarmanın yanıtsız cümlesi; satırdan "Belgeyi aç"a giden işler; bağlantı kesildi cümlesinde başka günün tarihi ve 500'de de aynı hâl; bütçesi girilmemiş cümlesinde departman adının yazılmaması; okunamayan e-Fatura'nın cümlesi.
+- 14 levhanın her biriyle yan yana görüntü ve sapma listesi. Listede en az şunlar vardır: süresi dolan satırda sunuluş yerine yüklenme anı; e-postası ulaşan onaycıda departmanın bugünkü adresi; mükerrerde yan yana karşılaştırma tablosunun ve satırdaki "Kayıtlı belgeyi aç"ın 30'a kalması; kayıtlı belgesi bulunamayan mükerrerin cümlesi; kimlikle açılamayan belgenin iki hâli ve alanı saklanmamış eski belgede "—" departman; elden çıkarmanın yanıtsız cümlesi; satırdan "Belgeyi aç"a giden işler; bağlantı kesildi cümlesinde başka günün tarihi ve 500'de de aynı hâl; bütçesi girilmemiş cümlesinde departman adının yazılmaması; okunamayan e-Fatura'nın cümlesi; kısa tutar bine yuvarlanınca 1.000'e ulaşırsa levhadaki "1000 bin" yerine "1 milyon" (milyonda da "1 milyar") yazılması.
 - Ana JS parçasının önceki ve sonraki boyutu (L185).
 - Sapma listesine ölçülmeyen eski parçalar numarasıyla yazılır, "geçti" denmez: tam ekran belge (32), yükleme formunun kalanı (31), yeniden gönderme penceresi (30), palet (38).
 

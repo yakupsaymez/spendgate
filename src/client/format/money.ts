@@ -51,6 +51,51 @@ export function formatMinor(minor: number | null, lang: Lang): string {
   return unitFirst ? `${sign}${unit}${figures}` : `${sign}${figures} ${unit}`;
 }
 
+/** "down" for what is left, "up" for what is missing: a short amount never flatters (AC29.12). */
+type Rounding = "down" | "up";
+
+const divide = (value: bigint, by: bigint, rounding: Rounding) =>
+  (value + (rounding === "up" ? by - 1n : 0n)) / by;
+
+/** Units in kuruş, largest first; `below` is the next smaller one. */
+const SHORT_UNITS = [
+  { size: 100_000_000_000n, below: 100_000_000n, tr: "milyar", en: "billion" },
+  { size: 100_000_000n, below: 100_000n, tr: "milyon", en: "million" },
+] as const;
+
+/**
+ * Rule 24, for charts and their result sentence: "653 bin", "3,5 milyon"; no currency sign. Under
+ * ten thousand the amount stays whole. One decimal up to a hundred millions or billions.
+ */
+export function shortAmount(minor: number, lang: Lang, rounding: Rounding): string {
+  const size = Math.abs(minor);
+  if (size < 1_000_000) return formatMinorPlain(minor, lang);
+  const value = BigInt(size);
+  const sign = minor < 0 ? MINUS : "";
+  // Rounding up may reach a thousand of the smaller unit: that reads as one of the larger.
+  const unit = SHORT_UNITS.find(
+    (u) => value >= u.size || divide(value, u.below, rounding) >= 1000n,
+  );
+  if (!unit) {
+    const thousand = lang === "tr" ? "bin" : "thousand";
+    return `${sign}${divide(value, 100_000n, rounding)} ${thousand}`;
+  }
+  const tenths = divide(value * 10n, unit.size, rounding);
+  const figures =
+    tenths >= 1000n
+      ? `${divide(value, unit.size, rounding)}`
+      : `${tenths / 10n}${tenths % 10n ? `${SEPARATORS[lang].decimal}${tenths % 10n}` : ""}`;
+  return `${sign}${figures} ${unit[lang]}`;
+}
+
+/** A share of a budget, rounded down; something under one percent says so. `null`: no budget. */
+export function shortPercent(partMinor: number, wholeMinor: number, lang: Lang): string | null {
+  if (wholeMinor <= 0) return null;
+  const percent = Number((BigInt(partMinor) * 100n) / BigInt(wholeMinor));
+  if (percent === 0 && partMinor > 0) return lang === "tr" ? "<%1" : "<1%";
+  return formatVatRate(percent, lang);
+}
+
 const escapeDot = (s: string) => s.replace(/[.]/g, "\\.");
 
 function parseDecimal(input: string, lang: Lang, maxFraction: number): bigint | null {
