@@ -26,6 +26,15 @@ function Actions({
 }) {
   const { t } = useI18n();
   const a = t.admin;
+  // A list that arrives late can take away the button that has the focus; the row takes it then.
+  const archived = department.archivedAt !== null;
+  const was = useRef(archived);
+  const { focus } = admin;
+  useLayoutEffect(() => {
+    if (was.current === archived) return;
+    was.current = archived;
+    if (document.activeElement === document.body) focus(`departments:row:${department.id}`);
+  }, [archived, department.id, focus]);
   const steps =
     department.archivedAt === null
       ? ([
@@ -190,18 +199,19 @@ export function DepartmentsSection({ admin }: { admin: AdminOpen }) {
   const adding = admin.open?.section === "departments" && admin.open.id === null;
   const active = rows.filter((d) => d.archivedAt === null).length;
 
+  // The alert leaves with its button once the list arrives, so the focus goes to the heading.
+  const retry = async (button: HTMLButtonElement) => {
+    const { isSuccess } = await q.refetch();
+    const idle = document.activeElement === button || document.activeElement === document.body;
+    if (isSuccess && idle) admin.focus("departments:title");
+  };
+
   const body = () => {
     if (q.data) {
       if (rows.length === 0 && !adding) return <p>{a.departments.empty}</p>;
       return <Rows admin={admin} rows={rows} />;
     }
-    if (q.isError)
-      return (
-        <p className="sv-adm-state" role="alert">
-          <span className="sv-stop">{a.departments.failed}</span>
-          <SvButton onClick={() => void q.refetch()}>{t.common.actions.retry.label}</SvButton>
-        </p>
-      );
+    if (q.isError) return null;
     return (
       <p className="sv-adm-state sv-soft" role="status">
         {a.departments.loading}
@@ -221,7 +231,9 @@ export function DepartmentsSection({ admin }: { admin: AdminOpen }) {
       }}
     >
       <div className="sv-adm-head">
-        <h2 id="adm-departments">{a.departments.title}</h2>
+        <h2 id="adm-departments" tabIndex={-1} data-focus="departments:title">
+          {a.departments.title}
+        </h2>
         {q.data && rows.length > 0 && (
           <span className="sv-soft">{a.departments.count(active, rows.length - active)}</span>
         )}
@@ -233,6 +245,15 @@ export function DepartmentsSection({ admin }: { admin: AdminOpen }) {
           {a.actions.newDepartment}
         </SvButton>
       </div>
+      {/* A list that could not be fetched again keeps its rows, and says they may be old. */}
+      {q.isError && (
+        <p className="sv-adm-state" role="alert">
+          <span className="sv-stop">{a.departments.failed}</span>
+          <SvButton onClick={(e) => void retry(e.currentTarget)}>
+            {t.common.actions.retry.label}
+          </SvButton>
+        </p>
+      )}
       {body()}
     </section>
   );

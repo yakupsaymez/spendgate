@@ -12,23 +12,30 @@ export type Open = {
   done: Step | null;
 };
 
+const find = (name: string) => document.querySelector<HTMLElement>(`[data-focus="${name}"]`);
+
 /**
  * One row or one new form is open at a time. While `frozen` (a request runs, or it had no answer)
  * nothing else opens or closes. `focus` names a `data-focus` element that takes the focus as soon
- * as it is on screen and can.
+ * as it is on screen and can; `otherwise` takes it when the named one is not on screen at all.
  */
 export function useAdminOpen() {
   const [open, setOpen] = useState<Open | null>(null);
   const [frozen, setFrozen] = useState(false);
-  const [wanted, focus] = useState<string | null>(null);
+  const [wanted, setWanted] = useState<{ name: string; otherwise?: string } | null>(null);
+  const focus = useCallback(
+    (name: string | null, otherwise?: string) =>
+      setWanted(name === null ? null : { name, otherwise }),
+    [],
+  );
 
   // A layout effect: the focus moves before the next key can arrive, never under one's typing.
   useLayoutEffect(() => {
     if (wanted === null) return;
-    const el = document.querySelector<HTMLElement>(`[data-focus="${wanted}"]`);
+    const el = find(wanted.name) ?? (wanted.otherwise ? find(wanted.otherwise) : null);
     if (!el || el.matches(":disabled")) return;
     el.focus();
-    focus(null);
+    setWanted(null);
   });
 
   const hold = useCallback((on: boolean) => setFrozen(on), []);
@@ -59,7 +66,8 @@ export function useAdminOpen() {
         focus(`${section}:${id === null ? "new" : `row:${id}`}`);
       } else {
         setOpen({ section, id, step: null, done: null });
-        focus(`${section}:action:${step}`);
+        // Someone else's change may have taken the button away; the row is always there.
+        focus(`${section}:action:${step}`, `${section}:row:${id}`);
       }
     },
     /** The request went through: the row stays open and says what was done. */

@@ -1,15 +1,7 @@
-import { E2E_FINANCE } from "../playwright.config";
+import { cancelIn, newButton, openAdmin, openEdit } from "./support/admin-departments";
 import { isolateAdminFixtures } from "./support/db";
 import { expect, type Page, test } from "./support/test";
-import {
-  addDepartment,
-  adminRow,
-  departmentArea,
-  departmentStep,
-  login,
-  openDepartmentRow,
-  tr,
-} from "./support/ui";
+import { addDepartment, adminRow, departmentArea, openDepartmentRow, tr } from "./support/ui";
 
 const a = tr.admin;
 const f = a.departmentForm;
@@ -18,27 +10,6 @@ const run = Date.now().toString(36);
 const lead = `lead-${run}@test.local`;
 
 test.beforeAll(isolateAdminFixtures);
-
-async function openAdmin(page: Page) {
-  await login(page, E2E_FINANCE);
-  await page.getByRole("link", { name: tr.common.screens.admin }).click();
-}
-
-const newButton = (page: Page) => page.getByRole("button", { name: a.actions.newDepartment });
-const cancelIn = (area: ReturnType<typeof departmentArea>) =>
-  area.getByRole("button", { name: tr.common.actions.cancel.label });
-
-async function openEdit(page: Page, name: string) {
-  const area = await departmentStep(page, name, a.actions.edit);
-  return {
-    area,
-    name: area.getByLabel(f.name),
-    approver: area.getByLabel(f.approverEmail),
-    backup: area.getByLabel(f.backupEmail),
-    status: area.getByRole("status").last(),
-    save: area.getByRole("button", { name: f.save, exact: true }),
-  };
-}
 
 /** Counts the updates that leave the browser. */
 function countPuts(page: Page) {
@@ -184,54 +155,6 @@ test("AC37.5: a field's error stands under the field and goes when it is typed i
   await expect(form.save).toBeEnabled();
 });
 
-test("a department archived or restored meanwhile: the step says so and only closes", async ({
-  browser,
-}) => {
-  const name = `Arsiv-${run}`;
-  const first = await (await browser.newContext()).newPage();
-  const second = await (await browser.newContext()).newPage();
-  await openAdmin(first);
-  await addDepartment(first, name, lead);
-  await openAdmin(second);
-  const act = async (page: Page, action: string, ok: string) => {
-    const area = await departmentStep(page, name, action);
-    await expect(cancelIn(area)).toBeFocused();
-    await area.getByRole("button", { name: ok, exact: true }).click();
-    return area;
-  };
-
-  const form = await openEdit(second, name);
-  await form.approver.fill(`late-${run}@test.local`);
-  const mine = await act(first, a.actions.archive, a.departmentSteps.confirm.archive.ok);
-  await expect(mine.getByRole("status")).toHaveText(s.done.archive);
-  await expect(adminRow(first, name).first()).toContainText(a.archivedName(name));
-
-  await second.bringToFront();
-  await form.save.click();
-  await expect(form.status).toHaveText(s.meanwhile.editArchived);
-  await expect(adminRow(second, name).first()).toContainText(a.archivedName(name));
-  await expect(form.save).toBeDisabled();
-  await cancelIn(form.area).click();
-
-  // The other way round: second asks to restore what first has already restored.
-  const theirs = await departmentStep(second, name, a.actions.unarchive);
-  await expect(theirs).toContainText(s.confirm.unarchive.question);
-  await act(first, a.actions.unarchive, s.confirm.unarchive.ok);
-  await expect(mine.getByRole("status")).toHaveText(s.done.unarchive);
-  await second.bringToFront();
-  await theirs.getByRole("button", { name: s.confirm.unarchive.ok, exact: true }).click();
-  await expect(theirs.getByRole("status")).toHaveText(s.meanwhile.unarchiveActive);
-  await cancelIn(theirs).click();
-
-  // And archive what is already archived.
-  const again = await departmentStep(second, name, a.actions.archive);
-  await act(first, a.actions.archive, s.confirm.archive.ok);
-  await expect(mine.getByRole("status")).toHaveText(s.done.archive);
-  await second.bringToFront();
-  await again.getByRole("button", { name: s.confirm.archive.ok, exact: true }).click();
-  await expect(again.getByRole("status")).toHaveText(s.meanwhile.archiveArchived);
-});
-
 test("while a save runs, nothing can be pressed, closed or opened", async ({ page }) => {
   const name = `Suren-${run}`;
   await openAdmin(page);
@@ -262,48 +185,6 @@ test("while a save runs, nothing can be pressed, closed or opened", async ({ pag
   await expect(form.status).toHaveText(s.done.edit);
   await expect(newButton(page)).toBeEnabled();
   await expect(adminRow(page, name).getByRole("button", { name })).toBeFocused();
-});
-
-test("no answer leaves one way out; a clear refusal says its own sentence", async ({ page }) => {
-  const name = `Yanitsiz-${run}`;
-  await openAdmin(page);
-  await addDepartment(page, name, lead);
-  const refresh = page.getByRole("button", { name: a.refresh });
-  const answers = (status: number, error: string) =>
-    page.route("**/admin/departments/*", (route) =>
-      route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error }) }),
-    );
-
-  await answers(403, "FORBIDDEN");
-  const form = await openEdit(page, name);
-  await form.approver.fill(`refused-${run}@test.local`);
-  await form.save.click();
-  await expect(form.status).toHaveText(tr.labels.errors.FORBIDDEN.what);
-  await expect(form.save).toBeEnabled();
-  await expect(refresh).toHaveCount(0);
-  await page.unroute("**/admin/departments/*");
-
-  await page.route("**/admin/departments/*", (route) => route.abort());
-  await form.save.click();
-  await expect(form.status).toHaveText(s.noAnswer.edit);
-  await expect(refresh).toBeFocused();
-  await expect(form.save).toHaveCount(0);
-  await expect(cancelIn(form.area)).toHaveCount(0);
-  await expect(newButton(page)).toBeDisabled();
-  await page.keyboard.press("Escape");
-  await expect(form.approver).toBeDisabled();
-  await page.unroute("**/admin/departments/*");
-  await refresh.click();
-  await expect(form.area).toHaveCount(0);
-  await expect(newButton(page)).toBeEnabled();
-  await expect(page.getByRole("heading", { level: 1, name: a.title })).toBeFocused();
-
-  await page.route("**/admin/departments/*/archive", (route) =>
-    route.fulfill({ status: 502, body: "" }),
-  );
-  const archive = await departmentStep(page, name, a.actions.archive);
-  await archive.getByRole("button", { name: s.confirm.archive.ok, exact: true }).click();
-  await expect(archive.getByRole("status")).toHaveText(s.noAnswer.archive);
 });
 
 test("the keyboard opens a row; Escape closes the form, then the row", async ({ page }) => {
