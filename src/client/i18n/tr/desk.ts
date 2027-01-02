@@ -1,5 +1,6 @@
 import type { ApproverRole } from "../../../contracts/budget";
 import type { DeliveryErrorClass } from "../../../contracts/desk";
+import type { QuarantineReason } from "../../../contracts/documents";
 import type { GroupKey, Verb } from "../../screens/desk/desk-groups";
 import { countSuffix } from "./approval";
 
@@ -108,6 +109,14 @@ export const desk = {
     kept: "Asıl kayıt silinmedi.",
     rejected: "Tutar bütçeye geri döndü.",
     purged: "Saklama süresi dolduğu için dosya kaldırıldı.",
+    heading: {
+      PARSE_FAILED: "Okunamadı",
+      SIGNATURE_INVALID: "İmza doğrulanamadı",
+      UNSUPPORTED_CONTENT: "Desteklenmeyen içerik",
+      ARITHMETIC_MISMATCH: "Hesap tutmuyor",
+      DUPLICATE_CONFLICT: "Mükerrer",
+    } satisfies Record<QuarantineReason, string>,
+    xmlUnread: "e-Fatura okunamadı",
     loading: "Yükleniyor…",
     notLoaded: "Belge alınamadı.",
     retry: "Yeniden dene",

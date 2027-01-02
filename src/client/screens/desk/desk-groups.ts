@@ -129,6 +129,16 @@ export const isClosedGroup = (key: GroupKey) => !isSizde(key) && key !== "pendin
 export const firstOpenGroup = (groups: readonly Group[]): GroupKey | null =>
   groups.find((g) => isSizde(g.key))?.key ?? null;
 
+/** The open row's heading for a quarantined document, in the board's words. */
+export function quarantineHeadingOf(
+  { quarantineReason, source }: Pick<DeskRow, "quarantineReason" | "source">,
+  t: Dictionary,
+): string {
+  if (!quarantineReason) return "";
+  const xmlUnread = quarantineReason === "PARSE_FAILED" && source === "EINVOICE_XML";
+  return xmlUnread ? t.desk.detail.xmlUnread : t.desk.detail.heading[quarantineReason];
+}
+
 /**
  * K29.3: what a duplicate says about the recorded document; a released one first, then the key it
  * collided on. With none found, only an e-Fatura is told that discarding is the one way out.

@@ -441,6 +441,50 @@ P6 (satırda sunma, elden çıkarma, onay linki). Yukarıdaki "P6'ya kadar" madd
 - Elden çıkarmadan sonra açılan iş, teyit açıldığı andaki sıradaki iştir (N ile aynı kural); sırada olmayan belge (Sunulamayanlar) elden çıkarılınca ilk iş açılır.
 - Kapat düğmesi kopyalanana kadar `aria-disabled`'dır: odak alır, basınca "Linki kopyala"ya götürür.
 
+P7 (genişlik, İngilizce, belgeler):
+
+- Satırda "Karşılaştır" yazar; karşılaştırma Dilim 30'a kadar yoktur.
+- Kapalı satırda "Yeniden yükle" yazar; düğmesi Dilim 31'e kadar yoktur.
+- Kapanış anı ya da kararı veren rol bilgisi boş olan eski belgede o parça yazılmaz, tahmin edilmez.
+- 768 px'in altında yalnız yatay kayma, satırın açılması, sunma ve link denendi (375 px). Telefon levhasıyla karşılaştırma yapılmadı; telefon düzeni Dilim 39'dur.
+- 1200 px ve üstünde satırın, teyidin ve linkin düğmeleri normal boydadır (34 px, DESIGN §6.3); P4–P6'da küçük boydaydı.
+- İngilizcede satır anı bu yıl da yıllıdır (`2027-01-02 13:06`, DESIGN §11.1).
+
+### Levhayla karşılaştırma
+
+Levhalar betiklidir ve çağırdıkları `support.js` kaynak klasöründe yoktur; bu yüzden levha tarafının görüntüsü alınamadı. "Yan yana görüntü" yapılamadı: karşılaştırma, levhanın ve stil dosyalarının kaynağı okunarak bizim ekran görüntülerimizle yapıldı. Görüntüler `var/slice-29-levha/` altındadır (depoya girmez). Örnek veri levhanınkinden farklıdır.
+
+| Levha | Görüntü | Görülen fark |
+|---|---|---|
+| Main | `Main.png`, `Main-teyit.png` | Satır adı tedarikçi yerine fatura no (Dilim 43); bütçe dökümü açık gelir |
+| Masa1024 | `Masa1024.png` | Yukarıdakiler dışında görülmedi |
+| MasaAySecili | `MasaAySecili.png` | Görülmedi |
+| MasaKapandi | `MasaKapandi.png` | Seçici 26 px (levha 25) |
+| MasaDurum1 | `MasaDurum1.png` | Görülmedi |
+| MasaDurum2 | `MasaDurum2.png` | Görülmedi |
+| MasaDurum3 | `MasaDurum3.png` | Görülmedi |
+| MasaDurum4 | `MasaDurum4.png` | 500'de de aynı hâl |
+| MasaDurum6 | `MasaDurum6.png` | Uzun ad ve tutar örneği levhanınki kadar uzun değil: örnek dosyalar kısa tutarlıdır |
+| MasaDurum7 | `MasaDurum7.png` | Görülmedi |
+| MasaDurum8 | `MasaDurum8.png` | Görülmedi |
+| MasaDurumButcesiz | `MasaDurumButcesiz.png` | Cümlede departman adı yazmaz |
+| MasaDuzeltilemeyen | `MasaDuzeltilemeyen.png` | Örnek USD belgedir; mükerrerin karşılaştırma tablosu Dilim 30'dadır |
+| MasaDiger | `MasaDiger-link.png`, `MasaDiger-eposta.png` | İmza ve kaldırılmış dosya hâllerinin görüntüsü alınmadı |
+
+P7'de karşılaştırmadan çıkan iki fark düzeltildi: açık satırın karantina başlığı levhanın sözü oldu ("Hesap tutmuyor", "e-Fatura okunamadı"; P2a'daki başlık maddesi kapandı); "departman · fatura no" açık satırda yalnız kapalı satırın yazmadığı yerde yazılır (geniş ekranın sağ sütunu ve telefon).
+
+### Ölçülmeyen eski parçalar
+
+Bunlar ölçülmedi, "geçti" denmez: tam ekran belge (Dilim 32), yükleme formunun kalanı (31), yeniden gönderme penceresi (30), palet (38). "Kayıtlı belgeyi aç" bağı formun içinde olduğu hâlde ölçüldü.
+
+`equations.tsx`, `pane.tsx`, `pane-side.tsx`, `precheck.tsx`, `keys/` içindeki "DESIGN §" atıfları arşivdeki Eşik metnini gösterir; o parçalar kendi dilimlerinde geçer (32, 33, 38).
+
+### Ana JS parçası (L185)
+
+- Sonra (P7, `npm run check` içindeki `vite build`): 590,59 kB (gzip 178,57 kB).
+- Önce: bu koşuda `main` derlenmedi, ölçülmedi. Depoda yazılı son değer 525.762 B'dir (`eef8647`, Dilim 27 planı); Dilim 28'i içermez.
+- Vite'ın 500 kB uyarısı sürer (#93).
+
 ## Geçici seçimler
 
 Eleştirmenin önerisidir; ürün sahibi henüz onaylamadı. Dayanak: ürün sahibinin 2027-01-01 kaydı (cevap gelmezse eleştirmenin önerisiyle ilerlenir).

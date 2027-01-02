@@ -4,6 +4,7 @@ import type { DocumentDetail } from "../../api";
 import { useI18n } from "../../i18n/provider";
 import { Button } from "../../ui/controls";
 import { Loading } from "../../ui/notice";
+import { SvButton } from "../../ui/savak";
 import { DocPane } from "./pane";
 import type { useOpenDoc } from "./use-open-doc";
 
@@ -63,9 +64,7 @@ export function DeskFull({
     body = (
       <div className="full-error">
         <p role="alert">{t.desk.detail.notLoaded}</p>
-        <Button small onClick={retry}>
-          {t.desk.detail.retry}
-        </Button>
+        <SvButton onClick={retry}>{t.desk.detail.retry}</SvButton>
       </div>
     );
   } else body = <Loading />;

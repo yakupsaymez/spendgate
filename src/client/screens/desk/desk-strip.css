@@ -19,6 +19,8 @@
   .sv-top-nav a {
     display: flex;
     align-items: center;
+    justify-content: center;
+    min-width: var(--sv-touch);
     padding-top: var(--sp-3);
     border-bottom: var(--sp-3) solid var(--sv-on-iron);
     color: var(--sv-on-iron);

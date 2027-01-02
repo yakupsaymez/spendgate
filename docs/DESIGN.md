@@ -324,6 +324,11 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
   - Adresiyle açılan belge alınamazsa "Belge alınamadı." ve "Yeniden dene"; departmanı bilinmiyorsa "—" yazar.
   - Okunamayan e-Fatura'da "e-Fatura'nın alanları okunamadı. Tedarikçiden düzeltilmiş e-Fatura isteyin." yazar.
   - Mükerrerde kayıtlı belge bulunamazsa "Kayıtlı belge bulunamadı."; e-Fatura'da ardından "Bu belge yalnız elden çıkarılır."
+  - Karantina ve mükerrer belgelerde tasarımın cümleleri yazar; tek fark okunamayan e-Fatura cümlesidir.
+  - Bütçesi girilmemiş belgede cümle departman adını yazmaz: "Departmanın Aralık bütçesi girilmedi. Bütçeyi Finans girer; girilince sunulur." Ay, belgenin ayıdır.
+  - Elden çıkarma isteğine yanıt gelmezse: "Sunucudan yanıt gelmedi; belge elden çıkarılmış olabilir. Listeyi yenileyin."
+  - Elden çıkarınca "Elden çıkarıldı; belge Kapandı'da duruyor." yazar ve sıradaki iş açılır; iş kalmadıysa satır açılmaz. Onaya sunmada sıradaki iş açılmaz.
+  - 767 px ve altında telefon düzeni gelene kadar (Dilim 39) tek sütunlu sade hâl çalışır: sayfa yana kaymaz, satır açılır, sunma ve link kullanılır.
 
 ### 9.4 Masa: satırdaki işler (Dilim 30)
 - Başlıkta "Hesap tutmuyor", değer düzelince "Hesap tutuyor"; yanında kontrol sayısı ("11 kontrolün 10'u tutuyor").

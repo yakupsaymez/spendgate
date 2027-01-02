@@ -138,6 +138,23 @@
     font-size: var(--fs-note);
   }
 
+  /* Said once (rule 3): the row says department and invoice no, except in the narrow column. */
+  @media (min-width: 768px) {
+    .sv-facts-where {
+      display: none;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .sv-col:last-child .sv-row-mid {
+      display: none;
+    }
+
+    .sv-col:last-child .sv-facts-where {
+      display: inline;
+    }
+  }
+
   .sv-causes {
     margin: 0;
     padding-left: var(--sp-16);

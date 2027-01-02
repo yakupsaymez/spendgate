@@ -23,8 +23,8 @@ export function moveSelection(
 }
 
 /**
- * DESIGN §7.7: after the list changed, keep the selection if it is still listed; otherwise take
- * the row that slid into its old place (`at`), or the one above when it was the last.
+ * After the list changed, keep the selection if it is still listed; otherwise take the row that
+ * slid into its old place (`at`), or the one above when it was the last.
  */
 export function settleSelection(
   ids: readonly string[],

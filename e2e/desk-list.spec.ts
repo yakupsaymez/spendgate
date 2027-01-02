@@ -93,7 +93,7 @@ test("a row says its job and its way into the full screen leads to the correctio
   await expect(row).toContainText(b.verbs.correct);
   await expect(row).toContainText("Operations");
   await expect(group(page, b.groups.quarantine)).toContainText(
-    tr.labels.reason.ARITHMETIC_MISMATCH.label,
+    tr.desk.detail.heading.ARITHMETIC_MISMATCH,
   );
   await list(page).getByRole("link", { name: b.open }).click();
   await expect(

@@ -29,7 +29,7 @@ type DeskKeyContext = {
   edit: () => void;
 };
 
-/** The desk's keyboard actions (DESIGN §7): true when the key was handled. */
+/** The desk's keyboard actions (docs/DESIGN.md §9.11): true when the key was handled. */
 export function deskKeyAction(c: DeskKeyContext) {
   return (a: KeyAction): boolean => {
     if (c.asking && a.kind !== "escape" && a.kind !== "palette") return false;

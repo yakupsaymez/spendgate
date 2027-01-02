@@ -86,6 +86,13 @@
     margin-left: auto;
   }
 
+  /* "Kayıtlı belgeyi aç" in today's upload form: pressed, so it has a target's height (AC29.16) */
+  .sv-up #up-pop a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--sv-btn-h-tablet);
+  }
+
   /* the same warning above the full-screen document */
   .sv-full-alert {
     padding: 0 var(--sp-20);

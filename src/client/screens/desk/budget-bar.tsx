@@ -13,7 +13,7 @@ const POSTED_LABEL_FROM = 14;
 const PENDING_LABEL_FROM = 27;
 
 /**
- * "Geçerse": what submitting this document does to its budget (DESIGN §8.6). Every figure comes
+ * "Geçerse": what submitting this document does to its budget (docs/DESIGN.md §8.6). Every figure comes
  * from the pre-check; the other rows only count the documents awaiting approval. Nothing is drawn
  * without a budget to draw: no envelope, a closed period or an archived department.
  */

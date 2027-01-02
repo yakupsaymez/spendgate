@@ -48,15 +48,10 @@ function Question({ ask, work }: { ask: Ask; work: RowActionsState }) {
         )}
       </div>
       <div className="sv-ask-acts">
-        <SvButton
-          ref={main}
-          size="small"
-          disabled={pending}
-          onClick={unanswered ? work.refresh : work.confirm}
-        >
+        <SvButton ref={main} disabled={pending} onClick={unanswered ? work.refresh : work.confirm}>
           {unanswered ? a.refresh : words.ok}
         </SvButton>
-        <SvButton ref={cancel} size="small" tone="light" disabled={pending} onClick={work.cancel}>
+        <SvButton ref={cancel} tone="light" disabled={pending} onClick={work.cancel}>
           {t.common.actions.cancel.label}
         </SvButton>
         <p className="sv-soft" role="status">
@@ -83,13 +78,12 @@ function Buttons({ row, work, open }: { row: DeskRow; work: RowActionsState; ope
       )}
       <div className="sv-acts">
         {submit && (
-          <SvButton size="small" data-ask="submit" disabled={work.stale} onClick={work.askSubmit}>
+          <SvButton data-ask="submit" disabled={work.stale} onClick={work.askSubmit}>
             {row.status === "EXPIRED" ? t.desk.ask.resubmit.open : t.desk.ask.submit.open}
           </SvButton>
         )}
         {discard && (
           <SvButton
-            size="small"
             tone={only ? "ink" : "light"}
             data-ask="discard"
             disabled={work.stale}

@@ -82,7 +82,6 @@ export function LinkBlock({
                 onCopy={() => copied(i)}
               />
               <SvButton
-                size="small"
                 tone={done ? "light" : "ink"}
                 data-copy={i === next ? "next" : undefined}
                 onClick={() => copy(i, url)}
@@ -103,7 +102,6 @@ export function LinkBlock({
       </p>
       <p>
         <SvButton
-          size="small"
           tone="light"
           data-close=""
           aria-disabled={!all}

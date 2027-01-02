@@ -13,6 +13,7 @@ import { hrefWith } from "../../route";
 import { Code } from "../../ui/marks";
 import { SvButton, SvStandingNote } from "../../ui/savak";
 import { BudgetBar } from "./budget-bar";
+import { quarantineHeadingOf } from "./desk-groups";
 import { DeskWork, RowActions } from "./row-actions";
 import { BlockDetail, DeskFacts, QuarantineWords } from "./row-reasons";
 
@@ -128,9 +129,7 @@ export function RowDetail({
         <p className="sv-stop" role="alert">
           {d.notLoaded}
         </p>
-        <SvButton size="small" tone="light" onClick={retry}>
-          {d.retry}
-        </SvButton>
+        <SvButton onClick={retry}>{d.retry}</SvButton>
       </div>
     );
   } else if (wanted) stored = <p className="sv-soft">{d.loading}</p>;
@@ -138,7 +137,7 @@ export function RowDetail({
   return (
     <div className="sv-detail">
       {row.quarantineReason && row.status === "QUARANTINED" && (
-        <h4>{t.labels.reason[row.quarantineReason].label}</h4>
+        <h4>{quarantineHeadingOf(row, t)}</h4>
       )}
       <p className="sv-facts">
         {row.supplierTaxId && (
@@ -147,7 +146,7 @@ export function RowDetail({
             <Code>{row.supplierTaxId}</Code>
           </span>
         )}
-        <span>
+        <span className="sv-facts-where">
           {departmentLabel(t, row.departmentName, row.departmentArchived)}
           {row.invoiceNo && (
             <>
