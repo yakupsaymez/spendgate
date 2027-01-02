@@ -64,7 +64,7 @@ const isClosed = (status: DocumentStatus) =>
   (CLOSED_STATUSES as readonly DocumentStatus[]).includes(status);
 
 /** ADR-0008 §7: the deciding link's role; decisions from before Slice 18 carry none. */
-function roleOf(after: unknown) {
+export function roleOf(after: unknown) {
   const role = (after as { role?: unknown } | null)?.role;
   return APPROVER_ROLES.find((r) => r === role) ?? null;
 }

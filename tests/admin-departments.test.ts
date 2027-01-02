@@ -14,8 +14,22 @@ const op = () => as(h.operatorCookie);
 
 const archive = (id: string) =>
   h.client.admin.departments[":id"].archive.$post({ param: { id } }, fin());
-const update = (id: string, json: { name: string; approverEmail: string }) =>
-  h.client.admin.departments[":id"].$put({ param: { id }, json }, fin());
+/** What an edit form opened right now would send as `expected` (AC37.1). */
+async function opened(id: string) {
+  const list = await (await h.client.admin.departments.$get(undefined, fin())).json();
+  const row = list.find((d) => d.id === id);
+  if (!row) throw new Error(`no department ${id}`);
+  const { name, approverEmail, backupApproverEmail } = row;
+  return { name, approverEmail, backupApproverEmail };
+}
+const update = async (
+  id: string,
+  json: { name: string; approverEmail: string; backupApproverEmail?: string | null },
+) =>
+  h.client.admin.departments[":id"].$put(
+    { param: { id }, json: { ...json, expected: await opened(id) } },
+    fin(),
+  );
 const createDept = (json: { name: string; approverEmail: string }) =>
   h.client.admin.departments.$post({ json }, fin());
 
@@ -58,8 +72,6 @@ describe("department management", () => {
 describe("AC18.8 — the backup approver is a second person", () => {
   type Input = { name: string; approverEmail: string; backupApproverEmail?: string | null };
   const createWith = (json: Input) => h.client.admin.departments.$post({ json }, fin());
-  const updateWith = (id: string, json: Input) =>
-    h.client.admin.departments[":id"].$put({ param: { id }, json }, fin());
 
   it("saves an optional backup; the same address as the approver (any case) → 422", async () => {
     const res = await createWith({
@@ -80,7 +92,7 @@ describe("AC18.8 — the backup approver is a second person", () => {
       expect(created.status).toBe(422);
       expect(await created.json()).toEqual({ error: "BACKUP_SAME_AS_PRIMARY" });
 
-      const updated = await updateWith(d.id, {
+      const updated = await update(d.id, {
         name: "Backup Ops",
         approverEmail: "lead@test.local",
         backupApproverEmail,
@@ -90,7 +102,7 @@ describe("AC18.8 — the backup approver is a second person", () => {
     }
 
     // Clearing the backup goes back to one approver (v2 behaviour, AC18.7).
-    const cleared = await updateWith(d.id, {
+    const cleared = await update(d.id, {
       name: "Backup Ops",
       approverEmail: "lead@test.local",
       backupApproverEmail: null,

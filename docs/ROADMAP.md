@@ -435,8 +435,8 @@ Keşif ön koşulu:
 
 Kapsam: Satır içinde formlar ve teyitler, olay kaydı ve eşzamanlı düzenlemede durma.
 Levhalar (9): `Yonetim`, `Yonetim1024`, `Yonetim768`, `YonetimUzun`, `YonetimIngilizce`, `YonetimAdimlar`, `YonetimKullanici`, `YonetimOlay`, `BHY_Yonetim`.
-Satırlar (10): L46, L48, L88, L89, L90, L91, L111, L174, L175, L202.
-Burada kanıtlanan parça: L221 (Yönetim).
+Satırlar (9): L46, L48, L88, L89, L90, L91, L174, L175, L202.
+Burada kanıtlanan parça: L111 (Yönetim), L221 (Yönetim).
 Şema etkisi: yok.
 Bağımlılık: 25.
 `docs/PRODUCT.md` değişir: departman güncellemesi (ADR-0024 §3) ve yeni hata kodu.
@@ -447,7 +447,7 @@ Girdi ön koşulu:
 Keşif ön koşulu:
 - **K37.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
 - **K37.2** Eşzamanlılık denetiminin istemciyle birlikte nasıl değişeceği; eski istemcinin isteğine ne olacağı.
-- **K37.3** L111 bu dilimde kapanır: Masa (30), Belge (33) ve Bütçe (36) kanıtları yerindedir. Biri eksikse ■ DUR ve SOR.
+- **K37.3** Bu dilim L111'in yalnız Yönetim parçasını kanıtlar; satır Dilim 38'de kapanır (ADR-0031). Masa, Belge ve Bütçe için kapandı yazılmaz.
 
 - **AC37.1** (L90) Given iki FINANCE oturumu aynı departmanı açtı, When biri kaydettikten sonra öteki kaydeder, Then ikincisi yeni bir hata koduyla reddedilir, olay yazılmaz ve "Kaydedilmedi; departman bu arada değişmiş." görünür. Karşılaştırma formun açıldığı andaki ad, onaycı ve yedekledir (ADR-0024 §3); eşzamanlı istek testlidir.
 - **AC37.2** (L88) Given hiçbir şeyin değişmediği form, When "Kaydet" denenir, Then istemci istek göndermez.
@@ -456,14 +456,14 @@ Keşif ön koşulu:
 - **AC37.5** (L48) Given yedek onaycı asılla aynı adres, When kaydedilir, Then hata alanın altında yazar.
 - **AC37.6** (L174) Given son aktif FINANCE hesabı, When satır açılır, Then "Pasife al…" baştan kapalıdır ve nedeni yanındadır.
 - **AC37.7** (L175) Given üç bölümden birinin isteği düşer, When Yönetim açılır, Then ötekiler çalışır ve düşen bölüm kendi yerinde "Yeniden dene" gösterir.
-- **AC37.8** (L111) Given Masa, Belge, Bütçe ve Yönetim'de kaydedilmemiş değer, When "Çıkış yap" ya da üst menü denenir, Then dördünde de sorulur (e2e dördünde).
+- **AC37.8** (L111 parçası) Given Yönetim'de kaydedilmemiş değer, When "Çıkış yap" ya da üst menü denenir, Then ortadaki pencerede sorulur ve dönüş düğmesi "Forma dön"dür.
 - **AC37.9** (L221 parçası) Given 768 ve 1024 px, When dokunulan öğeler ölçülür, Then hepsi en az 40 px'tir ve alanları üst üste binmez. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
 
 ## Dilim 38 — Klavye ve Palet
 
 Kapsam: Dört sayfanın paleti, yardımı ve kısayolları.
 Levhalar (16): `KlavyeYardimi`, `KlavyeYardimi768`, `KlavyeYardimiBelge`, `KlavyeYardimiButce`, `KlavyeYardimiYonetim`, `KomutPaleti`, `KomutPaleti768`, `KomutPaletiIngilizce`, `KomutPaletiHaller`, `KomutPaletiBelge`, `KomutPaletiBelgeHaller`, `KomutPaletiButce`, `KomutPaletiButce768`, `KomutPaletiFinansHaller`, `KomutPaletiYonetim`, `KomutPaletiYonetimHaller`.
-Satırlar (23): L52, L53, L92, L93, L94, L95, L96, L97, L99, L100, L101, L102, L103, L104, L105, L106, L114, L115, L116, L117, L118, L221, L224.
+Satırlar (24): L52, L53, L92, L93, L94, L95, L96, L97, L99, L100, L101, L102, L103, L104, L105, L106, L111, L114, L115, L116, L117, L118, L221, L224.
 Şema etkisi: yok.
 Bağımlılık: 33, 36, 37.
 Kapsam dışı: üretime geçiş (38'de üretime geçilmez; üretim Savak'a 42B'nin v4.0.0 mührüyle geçer, ADR-0023 §7); telefonda arama ve hesap menüsü (41).
@@ -475,6 +475,7 @@ Keşif ön koşulu:
 - **K38.1** Plan migration gerektirmiyor; gerektirirse ■ DUR ve SOR.
 - **K38.2** L221 bu dilimde kapanır: 27, 29, 30, 31, 32, 33, 35, 36 ve 37'nin 768 ve 1024 ölçümleri yerindedir. Biri eksikse ■ DUR ve SOR.
 - **K38.3** Aramadaki Türkçe harf eşlemesinin, sunucudaki fatura no normalleştirmesinden ayrı durduğu.
+- **K38.4** L111 bu dilimde kapanır: Masa (30), Belge (33), Bütçe (36) ve Yönetim (37) kanıtları yerindedir. Biri eksikse ■ DUR ve SOR.
 
 - **AC38.1** (L52, L102) Given her sayfa, When yardım açılır, Then yalnız o sayfada çalışan tuşlar görünür; tek tuşlu kısayollar yazı alanında, teyit, form ya da pencere açıkken, iş sürerken ve Ctrl, ⌘ ya da Alt ile çalışmaz.
 - **AC38.2** (L92, L93) Given arama, When tedarikçi adı, "inv" ya da "sahin" yazılır, Then ad, INV2026 ve Şahin bulunur; büyük/küçük ve Türkçe harf fark etmez.
@@ -488,6 +489,7 @@ Keşif ön koşulu:
 - **AC38.10** (L114, L115, L116, L117, L118) Given FINANCE paleti, When açılır, Then departmanlar sayfadaki sırayla görünür, bütçesi olmayan "bütçe girilmedi" der; "Bütçeyi değiştir…", Klavye kısayolları ve Yönetim satırları vardır; "Zarf limiti" ve "Tüm dönemler" yoktur.
 - **AC38.11** (L224) Given Masa ve Belge'de kopyalanmamış onay linki, When arama, palet ya da "Çıkış yap" denenir, Then açılmaz ve çalışmaz; odak "Linki kopyala"ya gider ve düğme ekranda görünür. Dil değiştirmek serbesttir. Kanıt masaüstü genişliğindedir; telefonda arama ve menü 41'de geldiği için telefon genişliğindeki e2e oradadır (AC41.9).
 - **AC38.12** (L221) Given 768 ve 1024 px, When palet ve yardım dahil bütün masaüstü sayfaları ölçülür, Then dokunulan her şey en az 40 px'tir ve alanları üst üste binmez: "Ham XML'i indir", şeritteki "Ara", Kapandı seçicisi, hesap menüsünün satırları, basınca düzeltilen değerler, "Yeni sekmede aç" ve "Kayıtlı belgeyi aç" adlarıyla ölçülür. Dilim 768 ve 1440 px'te kendi düğmelerini ölçer: boylar `docs/DESIGN.md` §6.3'teki gibidir (L234).
+- **AC38.13** (L111) Given Masa, Belge, Bütçe ve Yönetim'de kaydedilmemiş değer, When "Çıkış yap" ya da üst menü denenir, Then dördünde de sorulur (e2e dördünde).
 
 ## Dilim 39 — Telefon 1: Masa ve Yükleme
 

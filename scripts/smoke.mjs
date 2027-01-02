@@ -26,6 +26,7 @@ const LIST_ENDPOINTS = [
   "/envelopes",
   "/desk",
   "/budget/ledger",
+  "/budget/month",
   "/budget/entries",
   "/budget/entries.csv",
   "/admin/users",

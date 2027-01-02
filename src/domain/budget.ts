@@ -49,11 +49,16 @@ const istanbulMonth = new Intl.DateTimeFormat("en-CA", {
   month: "2-digit",
 });
 
-/** A5: whether the `YYYY-MM` period lies wholly before the Europe/Istanbul month of `now`. */
-export function periodEnded(period: string, now: Date): boolean {
+/** The Europe/Istanbul month of `now` as `YYYY-MM`. */
+export function istanbulPeriod(now: Date): string {
   const parts = istanbulMonth.formatToParts(now);
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return period < `${part("year")}-${part("month")}`;
+  return `${part("year")}-${part("month")}`;
+}
+
+/** A5: whether the `YYYY-MM` period lies wholly before the Europe/Istanbul month of `now`. */
+export function periodEnded(period: string, now: Date): boolean {
+  return period < istanbulPeriod(now);
 }
 
 /**
@@ -121,6 +126,23 @@ export function precheck(b: Balance | null, amountMinor: number, closed = false)
     availableMinor,
     shortMinor: short ? amountMinor - availableMinor : null,
   };
+}
+
+type SubmitBlockInput = {
+  departmentArchived: boolean;
+  /** The envelope of the document's department and month; null when there is none (E1). */
+  envelope: (Balance & { closedAt: Date | null }) | null;
+  amountMinor: number;
+};
+
+/**
+ * AC34.1: why SUBMIT would refuse a submittable document, in SUBMIT's own order (archive,
+ * envelope, closed period, balance); null when nothing does. Informational, like `precheck`.
+ */
+export function submitBlock({ departmentArchived, envelope, amountMinor }: SubmitBlockInput) {
+  if (departmentArchived) return { reason: "DEPARTMENT_ARCHIVED" as const, shortMinor: null };
+  const check = precheck(envelope, amountMinor, envelope !== null && envelope.closedAt !== null);
+  return check.kind === "OK" ? null : { reason: check.kind, shortMinor: check.shortMinor };
 }
 
 /** State table row 17; the reason (L4) and the role are checked at the boundary. */

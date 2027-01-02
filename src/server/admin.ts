@@ -6,6 +6,7 @@ import {
   adminIdParamSchema,
   createUserSchema,
   departmentInputSchema,
+  departmentUpdateSchema,
   resetPasswordSchema,
   sameApprovers,
 } from "../contracts/admin";
@@ -81,7 +82,7 @@ export function adminRoutes(db: Db, auth: Auth) {
         if (!outcome.ok) return c.json({ error: outcome.error satisfies ApiErrorCode }, 409);
         return c.json(outcome.department, 201);
       })
-      .put("/departments/:id", idParam, departmentBody, async (c) => {
+      .put("/departments/:id", idParam, zValidator("json", departmentUpdateSchema), async (c) => {
         const input = c.req.valid("json");
         if (sameApprovers(input)) return sameApproverError(c);
         const { id } = c.req.valid("param");

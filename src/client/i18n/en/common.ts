@@ -9,6 +9,14 @@ export const common: typeof tr = {
   screens: { label: "Screens", desk: "Desk", budget: "Budget", admin: "Admin" },
   find: "Search or run a command",
   shortcuts: "Keyboard shortcuts",
+  search: "Search",
+  account: { label: "Account", role: (role: string) => `Role: ${role}` },
+  leave: {
+    question: "Delete what you typed?",
+    unsaved: (n: number) => (n === 1 ? "1 value is not saved." : `${n} values are not saved.`),
+    discard: "Delete and leave",
+    stay: "Back to the form",
+  },
   auth: {
     title: "Sign in",
     intro: "Use your Operator or Finance account.",

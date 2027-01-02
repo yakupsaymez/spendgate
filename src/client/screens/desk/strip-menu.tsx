@@ -50,7 +50,7 @@ export function StripMenu({
   }, [open]);
 
   return (
-    <div className="sv-menu" ref={box}>
+    <div className="sv-drop" ref={box}>
       <button
         ref={button}
         type="button"

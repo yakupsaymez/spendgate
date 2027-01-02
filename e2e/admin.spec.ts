@@ -2,8 +2,11 @@ import { E2E_FINANCE, E2E_OPERATOR } from "../playwright.config";
 import { isolateAdminFixtures, resetDocuments } from "./support/db";
 import { expect, type Page, test } from "./support/test";
 import {
+  addDepartment,
+  addUser,
   adminRow,
-  announced,
+  departmentArea,
+  departmentStep,
   login,
   logout,
   openDocument,
@@ -27,22 +30,23 @@ test.beforeAll(async () => {
 const rowOf = adminRow;
 
 /**
- * Opens a row action's dialog; returns it and its confirm click. A pure confirmation starts on
- * Cancel (DESIGN §8.5); a form starts on its first field (§8.8).
+ * Opens an account's row and one of its steps; returns the area and its confirm click. A pure
+ * confirmation starts on Cancel (DESIGN §8.5); a form starts on its password.
  */
-async function confirmRow(page: Page, row: string, action: string, title: string, ok: string) {
+async function userStep(page: Page, email: string, action: string, ok: string) {
   // Two contexts are open: focus checks need this page in front.
-  await page.bringToFront();
-  await rowOf(page, row).getByRole("button", { name: action }).click();
-  const dialog = page.getByRole("dialog", { name: title });
-  const first =
-    (await dialog.locator("input").count()) > 0 ? dialog.locator("input").first() : null;
+  const area = await departmentStep(page, email, action);
+  const password = area.getByLabel(a.userForm.newPassword, { exact: true });
   await expect(
-    first ?? dialog.getByRole("button", { name: tr.common.actions.cancel.label }),
+    (await password.count()) > 0
+      ? password
+      : area.getByRole("button", { name: tr.common.actions.cancel.label }),
   ).toBeFocused();
   return {
-    dialog,
-    confirm: () => dialog.getByRole("button", { name: ok, exact: true }).click(),
+    area,
+    password,
+    done: area.getByRole("status"),
+    confirm: () => area.getByRole("button", { name: ok, exact: true }).click(),
   };
 }
 
@@ -70,21 +74,10 @@ test("AC8.1–AC8.5: FINANCE runs departments and accounts from the Admin screen
     "page",
   );
 
-  await fin.getByRole("button", { name: a.actions.newDepartment }).click();
-  const deptDialog = fin.getByRole("dialog", { name: a.departmentForm.newTitle });
-  await deptDialog.getByLabel(a.departmentForm.name).fill(DEPT);
-  await deptDialog.getByLabel(a.departmentForm.approverEmail).fill(`approver-${run}@test.local`);
-  await deptDialog.getByRole("button", { name: a.departmentForm.create, exact: true }).click();
-  await announced(fin, a.done.departmentCreated);
-  await expect(rowOf(fin, DEPT)).toContainText(a.status.active);
+  await addDepartment(fin, DEPT, `approver-${run}@test.local`);
+  await expect(rowOf(fin, DEPT).first()).not.toContainText(a.archivedName(DEPT));
 
-  await fin.getByRole("button", { name: a.actions.newUser }).click();
-  const userDialog = fin.getByRole("dialog", { name: a.userForm.title });
-  await userDialog.getByLabel(a.userForm.email).fill(OP.email);
-  await userDialog.getByLabel(a.userForm.role).selectOption({ label: tr.common.roles.OPERATOR });
-  await userDialog.getByLabel(a.userForm.password).fill(OP.password);
-  await userDialog.getByRole("button", { name: a.userForm.ok, exact: true }).click();
-  await announced(fin, a.done.userCreated);
+  await addUser(fin, OP);
 
   // The new operator signs in without any seed and uploads into the new department.
   await login(op, OP);
@@ -92,61 +85,38 @@ test("AC8.1–AC8.5: FINANCE runs departments and accounts from the Admin screen
   const docId = openedDocumentId(op);
 
   // AC8.5: a reset ends the open session; the old password fails, the new one works.
-  const reset = await confirmRow(
-    fin,
-    OP.email,
-    a.actions.resetPassword,
-    a.passwordForm.title(OP.email),
-    a.passwordForm.ok,
-  );
-  await reset.dialog.getByLabel(a.passwordForm.password).fill(NEW_PASSWORD);
+  const steps = a.userSteps;
+  const reset = await userStep(fin, OP.email, a.actions.resetPassword, steps.confirm.reset.ok);
+  await reset.password.fill(NEW_PASSWORD);
   await reset.confirm();
-  await announced(fin, a.done.passwordReset);
+  await expect(reset.done).toHaveText(steps.done.reset);
   await op.reload();
   await expect(op.getByRole("button", { name: tr.common.actions.login.label })).toBeVisible();
   await failedLogin(op, OP.password);
   await login(op, { email: OP.email, password: NEW_PASSWORD });
 
   // AC8.2: disabling drops the session at once and refuses the next login.
-  const off = await confirmRow(
-    fin,
-    OP.email,
-    a.actions.disable,
-    a.disableForm.title(OP.email),
-    a.disableForm.ok,
-  );
+  const off = await userStep(fin, OP.email, a.actions.disable, steps.confirm.disable.ok);
   await off.confirm();
-  await announced(fin, a.done.userDisabled);
-  await expect(rowOf(fin, OP.email)).toContainText(a.status.disabled);
+  await expect(off.done).toHaveText(steps.done.disable);
+  await expect(rowOf(fin, OP.email).first()).toContainText(a.users.inactiveName(OP.email));
   await op.reload();
   await failedLogin(op, NEW_PASSWORD);
 
-  // AC8.3: the seed FINANCE is the last active one; the dialog explains and nothing changes.
-  const last = await confirmRow(
-    fin,
-    a.users.you(E2E_FINANCE.email),
-    a.actions.disable,
-    a.disableForm.title(E2E_FINANCE.email),
-    a.disableForm.ok,
-  );
-  await last.confirm();
-  await expect(last.dialog.getByRole("alert")).toContainText(
-    tr.labels.errors.LAST_FINANCE_ADMIN.what,
-  );
-  await last.dialog.getByRole("button", { name: tr.common.actions.cancel.label }).click();
-  await expect(rowOf(fin, a.users.you(E2E_FINANCE.email))).toContainText(a.status.active);
+  // AC8.3: the seed FINANCE is the last active one; the button is closed and the row says why.
+  await rowOf(fin, E2E_FINANCE.email).getByRole("button", { name: E2E_FINANCE.email }).click();
+  const last = departmentArea(fin, E2E_FINANCE.email);
+  await expect(last.getByRole("button", { name: a.actions.disable })).toBeDisabled();
+  await expect(last).toContainText(a.users.lastFinance);
 
   // AC8.4: archiving closes the department to new documents; its history reads "(arşivli)".
-  const arch = await confirmRow(
-    fin,
-    DEPT,
-    a.actions.archive,
-    a.archiveForm.title(DEPT),
-    a.archiveForm.ok,
-  );
-  await arch.confirm();
-  await announced(fin, a.done.departmentArchived);
-  await expect(rowOf(fin, DEPT)).toContainText(a.status.archived);
+  const arch = await departmentStep(fin, DEPT, a.actions.archive);
+  await expect(arch.getByRole("button", { name: tr.common.actions.cancel.label })).toBeFocused();
+  await arch
+    .getByRole("button", { name: a.departmentSteps.confirm.archive.ok, exact: true })
+    .click();
+  await expect(arch.getByRole("status")).toHaveText(a.departmentSteps.done.archive);
+  await expect(rowOf(fin, DEPT).first()).toContainText(a.archivedName(DEPT));
 
   await login(op, E2E_OPERATOR);
   await op.getByRole("button", { name: tr.common.actions.openUpload.label }).click();
@@ -180,29 +150,26 @@ test("AC25.10: a FINANCE user who ends their own session reads why, in TR and EN
 
   await login(page, E2E_FINANCE);
   await openAdmin();
-  await page.getByRole("button", { name: a.actions.newUser }).click();
-  const form = page.getByRole("dialog", { name: a.userForm.title });
-  await form.getByLabel(a.userForm.email).fill(own.email);
-  await form.getByLabel(a.userForm.role).selectOption({ label: tr.common.roles.FINANCE });
-  await form.getByLabel(a.userForm.password).fill(own.password);
-  await form.getByRole("button", { name: a.userForm.ok, exact: true }).click();
-  await announced(page, a.done.userCreated);
+  await addUser(page, own, "FINANCE");
   // Signing out by hand gives no reason: the user knows it.
   await logout(page);
   await expect(alert).toHaveCount(0);
 
   await login(page, own);
   await openAdmin();
-  const { passwordForm: pw, disableForm: off } = a;
-  const reset = await confirmRow(page, you, a.actions.resetPassword, pw.title(own.email), pw.ok);
-  await reset.dialog.getByLabel(pw.password).fill(NEW_PASSWORD);
+  const { resetOwn, disableOwn } = a.userSteps.confirm;
+  await expect(rowOf(page, own.email)).toContainText(you);
+  const reset = await userStep(page, own.email, a.actions.resetPassword, resetOwn.ok);
+  await expect(reset.area).toContainText(resetOwn.question);
+  await reset.password.fill(NEW_PASSWORD);
   await reset.confirm();
   await expect(alert).toHaveText("Şifreniz değişti; yeni şifreyle giriş yapın.");
   await expect(alert).toHaveCSS("color", green);
 
   await login(page, { email: own.email, password: NEW_PASSWORD });
   await openAdmin();
-  const disable = await confirmRow(page, you, a.actions.disable, off.title(own.email), off.ok);
+  const disable = await userStep(page, own.email, a.actions.disable, disableOwn.ok);
+  await expect(disable.area).toContainText(disableOwn.question);
   await disable.confirm();
   await expect(alert).toHaveText("Hesabınız pasife alındı.");
   await expect(alert).toHaveCSS("color", green);

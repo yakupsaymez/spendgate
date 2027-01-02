@@ -20,8 +20,15 @@ setupAdminSuite();
 type Dept = { name: string; approverEmail: string; backupApproverEmail?: string | null };
 const depts = () => ctx.client.admin.departments;
 const createDept = (json: Dept) => depts().$post({ json }, as(ctx.financeCookie));
-const updateDept = (id: string, json: Dept) =>
-  depts()[":id"].$put({ param: { id }, json }, as(ctx.financeCookie));
+/** Sends the row as it is now as `expected` (AC37.1), like a freshly opened form. */
+async function updateDept(id: string, json: Dept) {
+  const list = await (await depts().$get(undefined, as(ctx.financeCookie))).json();
+  const row = list.find((d) => d.id === id);
+  if (!row) throw new Error(`no department ${id}`);
+  const { name, approverEmail, backupApproverEmail } = row;
+  const expected = { name, approverEmail, backupApproverEmail };
+  return depts()[":id"].$put({ param: { id }, json: { ...json, expected } }, as(ctx.financeCookie));
+}
 const archive = (id: string) =>
   depts()[":id"].archive.$post({ param: { id } }, as(ctx.financeCookie));
 const unarchive = (id: string) =>

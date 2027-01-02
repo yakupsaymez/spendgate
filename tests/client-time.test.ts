@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   formatCalendarDate,
+  formatDay,
   formatInstant,
   formatMoment,
   formatPeriod,
@@ -19,6 +20,15 @@ describe("Europe/Istanbul display (A1)", () => {
       process.env.TZ = tz;
       expect(formatInstant("2026-03-28T21:30:00Z", "tr")).toBe("29.03.2026 00:30");
       expect(formatInstant("2026-03-28T21:30:00Z", "en")).toBe("2026-03-29 00:30");
+    }
+  });
+
+  // 21:30 UTC is already the next day in Istanbul.
+  it("writes the Istanbul day of an instant whatever the runtime zone is", () => {
+    for (const tz of ["UTC", "America/Los_Angeles", "Asia/Tokyo"]) {
+      process.env.TZ = tz;
+      expect(formatDay("2026-03-28T21:30:00Z", "tr")).toBe("29.03.2026");
+      expect(formatDay("2026-03-28T21:30:00Z", "en")).toBe("2026-03-29");
     }
   });
 

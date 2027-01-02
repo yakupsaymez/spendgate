@@ -130,5 +130,7 @@ test("the Desk, Budget and Admin write a deadline, a posting and an account with
     new RegExp(`^${INSTANT.tr.source}$`),
   );
   await page.goto("/?view=admin");
-  await expect(adminRow(page, E2E_FINANCE.email)).toContainText(INSTANT.tr);
+  // Slice 37: an account says the day it was opened, without the time.
+  const opened = adminRow(page, E2E_FINANCE.email).getByRole("cell").last();
+  await expect(opened).toHaveText(/^\d{2}\.\d{2}\.\d{4}$/);
 });

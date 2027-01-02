@@ -63,16 +63,23 @@ const lockDepartmentRow = async (tx: Tx, id: string) =>
     await tx.select(departmentColumns).from(departments).where(eq(departments.id, id)).for("update")
   )[0];
 
+/** ADR-0024 §3: exact comparison; nothing is normalized here. */
+const sameValues = (row: DepartmentInput, expected: DepartmentInput) =>
+  row.name === expected.name &&
+  row.approverEmail === expected.approverEmail &&
+  row.backupApproverEmail === expected.backupApproverEmail;
+
 /**
- * Name and approvers of an active department; an archived one is frozen (AC8.4). Every PUT is
- * recorded as DEPARTMENT_UPDATED, also one that changes nothing, and also one whose body leaves
- * out `backupApproverEmail` and so clears the backup (#94, ADR-0012 §3–§4).
+ * Name and approvers of an active department; an archived one is frozen (AC8.4). A PUT whose
+ * `expected` no longer matches the locked row is refused (AC37.1). Every accepted PUT is recorded
+ * as DEPARTMENT_UPDATED, also one that changes nothing, and also one whose body leaves out
+ * `backupApproverEmail` and so clears the backup (#94, ADR-0012 §3–§4).
  */
 export async function updateDepartment(
   db: Db,
   id: string,
   actorId: string,
-  input: DepartmentInput,
+  { expected, ...input }: DepartmentInput & { expected: DepartmentInput },
 ) {
   try {
     return await db.transaction(async (tx) => {
@@ -80,6 +87,8 @@ export async function updateDepartment(
       if (!row) return { ok: false as const, error: "NOT_FOUND" as const };
       if (row.archivedAt !== null)
         return { ok: false as const, error: "DEPARTMENT_ARCHIVED" as const };
+      if (!sameValues(row, expected))
+        return { ok: false as const, error: "DEPARTMENT_CHANGED" as const };
       const [department] = await tx
         .update(departments)
         .set(input)

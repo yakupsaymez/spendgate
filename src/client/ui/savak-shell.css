@@ -1,0 +1,210 @@
+/*
+ * The signed-in strip with its account menu, and the window that asks before typed values are lost
+ * (docs/DESIGN.md §6.2, §8.1, §8.4). Phone first; the layout changes at 768 and 1200 only.
+ */
+@layer savak {
+  .sv-shell {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: var(--sp-6) var(--sp-18);
+  }
+
+  .sv-shell nav {
+    display: flex;
+    align-self: stretch;
+    gap: var(--sp-14);
+  }
+
+  .sv-shell nav a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--sv-touch);
+    min-height: var(--sv-touch);
+    border-bottom: var(--sp-3) solid transparent;
+    color: var(--sv-surface-2);
+    font-size: var(--fs-ui);
+    font-weight: var(--w-medium);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .sv-shell nav a[aria-current="page"] {
+    border-bottom-color: var(--sv-on-iron);
+    color: var(--sv-on-iron);
+  }
+
+  .sv-shell nav a[aria-disabled="true"],
+  .sv-shell-find[aria-disabled="true"] {
+    cursor: default;
+  }
+
+  .sv-shell-find {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-12);
+    height: var(--sv-touch);
+    min-width: var(--sv-touch);
+    margin-left: auto;
+    padding: 0 var(--sp-10);
+    border: var(--sv-stroke) solid var(--sv-surface-2);
+    border-radius: var(--sv-radius);
+    background: transparent;
+    color: var(--sv-surface-2);
+    font-size: var(--fs-ui);
+    cursor: pointer;
+  }
+
+  .sv-shell-find kbd {
+    font: inherit;
+    white-space: nowrap;
+  }
+
+  .sv-account {
+    position: relative;
+    display: flex;
+    align-self: stretch;
+  }
+
+  .sv-account > button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-7);
+    min-width: var(--sv-touch);
+    min-height: var(--sv-touch);
+    padding: 0 var(--sp-4);
+    border: 0;
+    background: transparent;
+    color: var(--sv-on-iron);
+    font-size: var(--fs-ui);
+    font-weight: var(--w-medium);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  /* the triangle that says there is more */
+  .sv-account > button::after {
+    content: "";
+    border-top: var(--sp-5) solid currentColor;
+    border-right: var(--sp-4) solid transparent;
+    border-left: var(--sp-4) solid transparent;
+  }
+
+  .sv-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    width: max-content;
+    min-width: calc(var(--sv-form-w) / 2);
+    max-width: calc(100vw - var(--sp-32));
+    margin: 0;
+    padding: var(--sp-4) 0;
+    border: var(--sv-stroke) solid var(--sv-iron);
+    background: var(--sv-surface);
+    color: var(--sv-ink);
+  }
+
+  .sv-menu p {
+    margin: 0;
+    padding: var(--sp-6) var(--sp-12) var(--sp-6) var(--sp-28);
+    overflow-wrap: anywhere;
+  }
+
+  .sv-menu button {
+    position: relative;
+    min-height: var(--sv-touch);
+    padding: 0 var(--sp-12) 0 var(--sp-28);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sv-menu button:disabled {
+    color: var(--sv-ink-2);
+    cursor: default;
+  }
+
+  .sv-menu button:hover:enabled {
+    background: var(--sv-ground);
+  }
+
+  .sv-menu button[aria-pressed="true"] {
+    font-weight: var(--w-heading);
+  }
+
+  .sv-menu button[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: var(--sp-11);
+    width: var(--sp-7);
+    height: var(--sp-7);
+    background: var(--sv-iron);
+    transform: translateY(-50%);
+  }
+
+  .sv-shell nav a:focus-visible,
+  .sv-shell .sv-account > button:focus-visible {
+    outline-offset: calc(-1 * var(--sp-4));
+  }
+
+  .sv-shell .sv-menu :focus-visible {
+    outline-color: var(--sv-focus);
+    outline-offset: calc(-1 * var(--sp-3));
+  }
+
+  .sv-leave {
+    width: min(var(--dialog-w), 94vw);
+    padding: var(--sp-18);
+    border: 0;
+    border-top: var(--sv-stamp-stroke) solid var(--sv-iron);
+    border-radius: 0;
+    background: var(--sv-ground);
+    color: var(--sv-ink);
+  }
+
+  .sv-leave p {
+    margin: 0 0 var(--sp-12);
+  }
+
+  .sv-leave b {
+    font-weight: var(--w-heading);
+  }
+
+  .sv-leave div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-10);
+  }
+
+  @media (min-width: 768px) {
+    .sv-shell nav a,
+    .sv-account > button,
+    .sv-menu button {
+      min-height: var(--sv-btn-h-tablet);
+    }
+
+    .sv-shell-find {
+      min-width: calc(var(--sv-form-w) / 3);
+      height: var(--sv-btn-h-tablet);
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .sv-shell-find,
+    .sv-menu button {
+      min-height: var(--sv-btn-h);
+    }
+
+    .sv-shell-find {
+      height: var(--sv-btn-h);
+    }
+  }
+}

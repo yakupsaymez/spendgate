@@ -233,6 +233,13 @@
   --sv-mark-small: 20px;
   --sv-stamp-stroke: 3px;
 
+  /* Yönetim (§9.10): the event log's time column and filters, and the widest a form grows */
+  --sv-adm-at-w: 170px;
+  --sv-adm-at-w-tablet: 142px;
+  --sv-adm-subject-w: 140px;
+  --sv-adm-event-w: 220px;
+  --sv-adm-fields-w: 1040px;
+
   /* the approver's page (§9.2) */
   --fs-amount: 34px;
   --sv-ap-act-w: 420px;

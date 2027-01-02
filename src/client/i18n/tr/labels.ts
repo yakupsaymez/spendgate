@@ -151,6 +151,10 @@ export const labels = {
       what: "Departman arşivli.",
       fix: "Aktif bir departman seçin; donmuş belgede elden çıkarıp yeniden yükleyin.",
     },
+    DEPARTMENT_CHANGED: {
+      what: "Kaydedilmedi; departman bu arada değişmiş.",
+      fix: "Formu kapatıp yeniden açın.",
+    },
     LAST_FINANCE_ADMIN: {
       what: "Son aktif Finans hesabı pasife alınamaz.",
       fix: "Önce başka bir Finans hesabı açın.",

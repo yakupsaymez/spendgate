@@ -1,73 +1,39 @@
-import "./admin.css";
 import { useState } from "react";
 import { useI18n } from "../../i18n/provider";
+import { useAdminDepartments, useAdminUsers } from "../../queries/admin";
 import { navigate } from "../../route";
-import { DoneNotice } from "../../ui/notice";
-import { Frame } from "../frame";
+import { useLogout, useMe } from "../../session";
+import { SvShell } from "../../ui/savak-shell";
+import { modKey } from "../frame";
 import { Help } from "../keys/help";
 import { Palette, type PaletteItem } from "../keys/palette";
 import { useKeymap } from "../keys/use-keymap";
-import {
-  ArchiveDepartmentDialog,
-  EditDepartmentDialog,
-  NewDepartmentDialog,
-  UnarchiveDepartmentDialog,
-} from "./department-dialogs";
+import { DepartmentsSection } from "./departments-section";
 import { EventsSection } from "./events-section";
-import { type AdminDialog, DepartmentsSection, UsersSection } from "./sections";
-import {
-  DisableUserDialog,
-  EnableUserDialog,
-  NewUserDialog,
-  ResetPasswordDialog,
-} from "./user-dialogs";
-
-function DialogView({
-  dialog,
-  onClose,
-  onDone,
-}: {
-  dialog: AdminDialog;
-  onClose: () => void;
-  onDone: (message: string) => void;
-}) {
-  const props = { onClose, onDone };
-  switch (dialog.kind) {
-    case "newDepartment":
-      return <NewDepartmentDialog {...props} />;
-    case "editDepartment":
-      return <EditDepartmentDialog {...props} department={dialog.department} />;
-    case "archiveDepartment":
-      return <ArchiveDepartmentDialog {...props} department={dialog.department} />;
-    case "unarchiveDepartment":
-      return <UnarchiveDepartmentDialog {...props} department={dialog.department} />;
-    case "newUser":
-      return <NewUserDialog {...props} />;
-    case "resetPassword":
-      return <ResetPasswordDialog {...props} user={dialog.user} />;
-    case "disableUser":
-      return <DisableUserDialog {...props} user={dialog.user} />;
-    case "enableUser":
-      return <EnableUserDialog {...props} user={dialog.user} />;
-  }
-}
+import { useAdminOpen } from "./use-admin-open";
+import { UsersSection } from "./users-section";
 
 /**
- * FINANCE `?view=admin`: departments and approvers, accounts, then the event log (DESIGN §8.8,
- * Slices 8 and 19).
+ * FINANCE `?view=admin`: departments and approvers, accounts, then the event log (DESIGN §9.10,
+ * Slices 8, 19 and 37).
  */
 export function Admin() {
   const { t } = useI18n();
   const [layer, setLayer] = useState<"palette" | "help" | null>(null);
-  const [dialog, setDialog] = useState<AdminDialog | null>(null);
-  const [done, setDone] = useState<string | null>(null);
   const a = t.admin;
+  const admin = useAdminOpen();
+  const { leave } = admin;
+  const me = useMe().data;
+  const logout = useLogout();
+  // The same queries the sections read: a list that has not arrived offers nothing new.
+  const departments = useAdminDepartments().data;
+  const users = useAdminUsers().data;
+  // Neither search nor help opens over a running request or the leave question.
+  const held = admin.running || leave.asking;
 
-  const open = (next: AdminDialog) => {
-    setDone(null);
-    setDialog(next);
-  };
   useKeymap((action) => {
+    // Held, Ctrl K is still used up: it does not reach the browser either.
+    if (held) return action.kind === "palette";
     if (action.kind === "palette") {
       setLayer((l) => (l === "palette" ? null : l === null ? "palette" : l));
       return true;
@@ -76,9 +42,15 @@ export function Admin() {
       setLayer("help");
       return true;
     }
+    // Heard wherever the focus is, also nowhere; an open window keeps Escape to itself.
+    if (action.kind === "escape" && admin.open) {
+      admin.back();
+      return true;
+    }
     return false;
   });
 
+  const toBudget = () => leave.ask(() => navigate("/"));
   const command = (id: string, label: string, run: () => void): PaletteItem => ({
     id,
     group: t.keys.palette.groups.command,
@@ -92,37 +64,53 @@ export function Admin() {
       group: t.keys.palette.groups.screen,
       label: t.common.screens.budget,
       search: t.common.screens.budget,
-      run: () => navigate("/"),
+      run: toBudget,
     },
-    command("new-department", a.actions.newDepartment, () => open({ kind: "newDepartment" })),
-    command("new-user", a.actions.newUser, () => open({ kind: "newUser" })),
+    ...(departments
+      ? [
+          command("new-department", a.actions.newDepartment, () =>
+            admin.start("departments", null, "new"),
+          ),
+        ]
+      : []),
+    ...(users
+      ? [command("new-user", a.actions.newUser, () => admin.start("users", null, "new"))]
+      : []),
   ];
 
   return (
-    <div className="app">
-      <Frame onFind={() => setLayer("palette")} onHelp={() => setLayer("help")}>
-        <div className="admin">
-          <h1 className="visually-hidden">{a.title}</h1>
-          {done && <DoneNotice>{done}</DoneNotice>}
-          <DepartmentsSection onOpen={open} />
-          <UsersSection onOpen={open} />
-          <EventsSection />
-        </div>
-      </Frame>
-      {dialog && (
-        <DialogView
-          dialog={dialog}
-          onClose={() => setDialog(null)}
-          onDone={(message) => {
-            setDialog(null);
-            setDone(message);
-          }}
-        />
-      )}
+    <>
+      <SvShell
+        links={[
+          { href: "/", label: t.common.screens.budget, current: false },
+          { href: "/?view=admin", label: t.common.screens.admin, current: true },
+        ]}
+        findKey={modKey("K")}
+        account={{
+          email: me?.email ?? "",
+          role: t.common.roles.FINANCE,
+          leaving: logout.isPending,
+          onSignOut: () => leave.ask(() => logout.mutate()),
+        }}
+        busy={admin.running}
+        onGo={(href) => leave.ask(() => navigate(href))}
+        onFind={() => {
+          if (!held) setLayer("palette");
+        }}
+      >
+        <h1 className="sv-adm-title" tabIndex={-1} data-focus="admin:title">
+          {a.title}
+        </h1>
+        <DepartmentsSection admin={admin} />
+        <UsersSection admin={admin} />
+        <EventsSection />
+        {leave.window}
+      </SvShell>
+      {/* The palette and help keep their look until Slice 38: they stand outside Savak's page. */}
       {layer === "palette" && (
         <Palette items={items} docGroup={a.title} onClose={() => setLayer(null)} />
       )}
       {layer === "help" && <Help desk={false} onClose={() => setLayer(null)} />}
-    </div>
+    </>
   );
 }

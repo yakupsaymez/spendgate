@@ -484,6 +484,12 @@ Bunlar ölçülmedi, "geçti" denmez: tam ekran belge (Dilim 32), yükleme formu
 - Sonra (P7, `npm run check` içindeki `vite build`): 590,59 kB (gzip 178,57 kB).
 - Önce: bu koşuda `main` derlenmedi, ölçülmedi. Depoda yazılı son değer 525.762 B'dir (`eef8647`, Dilim 27 planı); Dilim 28'i içermez.
 - Vite'ın 500 kB uyarısı sürer (#93).
+- `main` alındıktan sonra (Yönetim ile birlikte, aynı komut): 613,78 kB (gzip 185,38 kB).
+
+### `main` alınırken
+
+- Masa şeridi ile Yönetim şeridi aynı `.sv-menu` sınıfını farklı kutular için kullanıyordu; Masa'nınki `.sv-drop` oldu (`tests/savak-layer.test.ts` iki tarafın sınıf adlarını ayrı tutar).
+- İki hesap menüsü ayrı kaldı (`desk/desk-strip.tsx`, `ui/savak-shell.tsx`). Tek bileşene indirmek bu dilimin işi değildir; issue olarak açılır.
 
 ## Geçici seçimler
 
