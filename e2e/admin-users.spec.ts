@@ -168,13 +168,22 @@ test("the new user form: field errors, the hidden password and the sorted place"
   await addUser(page, added);
   await expect(areaOf(page, added.email)).toBeVisible();
   await expect(adminRow(page, added.email).first().getByRole("button")).toBeFocused();
+  // Added last but first in the alphabet: being new does not put it at the end.
+  const first = account("aaa-sorted");
+  await addUser(page, first);
+  await expect(areaOf(page, first.email)).toBeVisible();
   // Operators come before Finance, whatever the address; within a role the address decides.
-  const rows = section(page, a.users.title).locator("tbody th");
-  const names = await rows.allTextContents();
-  const at = (email: string) => names.findIndex((n) => n.startsWith(email));
-  expect(at(E2E_OPERATOR.email)).toBeGreaterThanOrEqual(0);
-  expect(at(added.email)).toBeGreaterThan(at(E2E_OPERATOR.email));
-  expect(at(added.email)).toBeLessThan(at(E2E_FINANCE.email));
+  const names = await section(page, a.users.title).locator("tbody th").allTextContents();
+  const emails = names.map((n) => n.split(" ")[0] ?? "");
+  const firstFinance = emails.indexOf(E2E_FINANCE.email);
+  expect(firstFinance).toBeGreaterThan(0);
+  // All of this file's Operators, not only the new two: without a rule PostgreSQL may put a new row
+  // anywhere, so one pair can look sorted by chance.
+  const operators = emails
+    .slice(0, firstFinance)
+    .filter((e) => e === E2E_OPERATOR.email || e.includes(`-${run}@`));
+  expect(operators).toEqual(expect.arrayContaining([first.email, E2E_OPERATOR.email, added.email]));
+  expect(operators).toEqual([...operators].sort());
 });
 
 test("what someone else did meanwhile is said, and the step can only be closed", async ({

@@ -55,6 +55,22 @@ describe("AC8.1 — FINANCE opens a department and an OPERATOR account", () => {
     expect(JSON.stringify(rows)).not.toMatch(/password|hash/i);
   });
 
+  it("lists Operators before Finance and sorts each role by email, not by insertion", async () => {
+    const mail = (letter: string) => `${letter}-order@test.local`;
+    // Ten of them in no order, the roles interleaved: no scan of the table returns these sorted.
+    const added = [..."hcjaegbidf"].map((letter, i) => ({
+      email: mail(letter),
+      role: i % 2 === 0 ? ("OPERATOR" as const) : ("FINANCE" as const),
+      passwordHash: "never-signs-in",
+    }));
+    await ctx.conn.db.insert(users).values(added);
+
+    const res = await ctx.client.admin.users.$get(undefined, as(ctx.financeCookie));
+    const rows = (await res.json()) as { email: string; role: string }[];
+    const listed = rows.filter((r) => r.email.endsWith("-order@test.local")).map((r) => r.email);
+    expect(listed).toEqual([..."bdehj", ..."acfgi"].map(mail));
+  });
+
   it("a case variant of an existing email is 409 EMAIL_ALREADY_EXISTS; a short password is 400", async () => {
     const dup = await createUser({
       email: "NEW.OP@test.local",
