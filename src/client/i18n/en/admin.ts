@@ -6,15 +6,14 @@ export const admin: typeof tr = {
   status: { active: "Active", archived: "Archived", disabled: "Disabled" },
   departments: {
     title: "Departments",
-    empty: "No departments yet. Add the first one and its approver with New department.",
-    columns: {
-      name: "Name",
-      approver: "Approver email",
-      backup: "Backup approver",
-      status: "Status",
-      actions: "Actions",
-    },
+    empty: "No departments yet. Create the first one with its approver.",
+    count: (active: number, archived: number) =>
+      archived > 0 ? `${active} active · ${archived} archived` : `${active} active`,
+    columns: { name: "Department", approver: "Approver", backup: "Backup approver" },
+    loading: "Departments loading…",
+    failed: "Departments could not be loaded.",
   },
+  refresh: "Refresh administration",
   users: {
     title: "Users",
     empty: "No users yet.",
@@ -39,25 +38,68 @@ export const admin: typeof tr = {
   },
   departmentForm: {
     newTitle: "New department",
-    editTitle: (name: string) => `Edit department: ${name}`,
-    name: "Name",
+    name: "Department name",
     approverEmail: "Approver email",
     approverHint: "Approval links go to this address.",
     backupEmail: "Backup approver (optional)",
-    backupHint:
-      "If set, each submission also sends a separate link here; the first decision counts.",
+    backupHint: "Gets its own link; the first decision counts.",
     create: "Create",
     save: "Save",
   },
-  archiveForm: {
-    title: (name: string) => `Archive ${name}?`,
-    body: "No new upload, submission or envelope. Pending approvals still settle; history stays readable. Restore can reopen it later.",
-    ok: "Archive",
+  fieldErrors: {
+    nameRequired: "Enter a name.",
+    nameTaken: "This name is already in use.",
+    emailRequired: "Enter an email.",
+    emailInvalid: "This email is not valid.",
+    sameAsApprover: "Must differ from the approver.",
   },
-  unarchiveForm: {
-    title: (name: string) => `Restore ${name}?`,
-    body: "The department becomes active again: uploads, submissions and envelopes are open. Past records do not change.",
-    ok: "Restore",
+  departmentNotes: {
+    moved:
+      "Links for pending documents stay at the old address; an operator sends the new address one.",
+    removed: "Links already sent to the removed backup keep working for pending documents.",
+    added: "The new backup gets no link for documents already pending.",
+    approverAndRemoved:
+      "Pending links stay with the old approver and removed backup; an operator sends the new approver one.",
+    approverAndAdded:
+      "Pending links stay with the old approver; an operator sends the new one. The new backup gets no link.",
+  },
+  departmentSteps: {
+    confirm: {
+      archive: {
+        question: "Archive this department?",
+        body: "It takes no new documents and its budget cannot change; pending documents are still decided. It can be restored later.",
+        ok: "Archive",
+      },
+      unarchive: {
+        question: "Restore this department?",
+        body: "It takes documents again and its budget can change.",
+        ok: "Restore",
+      },
+    },
+    running: {
+      new: "Creating…",
+      edit: "Saving…",
+      archive: "Archiving…",
+      unarchive: "Restoring…",
+    },
+    done: {
+      new: "Department created.",
+      edit: "Saved.",
+      archive: "Archived.",
+      unarchive: "Restored.",
+    },
+    noAnswer: {
+      new: "No answer from the server; the department may have been created.",
+      edit: "No answer from the server; the change may have been saved.",
+      archive: "No answer from the server; the department may have been archived.",
+      unarchive: "No answer from the server; the department may have been restored.",
+    },
+    meanwhile: {
+      editChanged: "Not saved; the department was changed meanwhile.",
+      editArchived: "Not saved; the department was archived meanwhile.",
+      archiveArchived: "Not archived; the department was archived meanwhile.",
+      unarchiveActive: "Not restored; the department was restored meanwhile.",
+    },
   },
   userForm: {
     title: "New user",
@@ -85,10 +127,6 @@ export const admin: typeof tr = {
     ok: "Re-enable",
   },
   done: {
-    departmentCreated: "Department created",
-    departmentSaved: "Department saved",
-    departmentArchived: "Department archived",
-    departmentUnarchived: "Department restored",
     userCreated: "User created",
     passwordReset: "Password reset",
     userDisabled: "User disabled",

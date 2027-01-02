@@ -2,8 +2,10 @@ import { E2E_FINANCE, E2E_OPERATOR } from "../playwright.config";
 import { isolateAdminFixtures, resetDocuments } from "./support/db";
 import { expect, type Page, test } from "./support/test";
 import {
+  addDepartment,
   adminRow,
   announced,
+  departmentStep,
   login,
   logout,
   openDocument,
@@ -70,13 +72,8 @@ test("AC8.1–AC8.5: FINANCE runs departments and accounts from the Admin screen
     "page",
   );
 
-  await fin.getByRole("button", { name: a.actions.newDepartment }).click();
-  const deptDialog = fin.getByRole("dialog", { name: a.departmentForm.newTitle });
-  await deptDialog.getByLabel(a.departmentForm.name).fill(DEPT);
-  await deptDialog.getByLabel(a.departmentForm.approverEmail).fill(`approver-${run}@test.local`);
-  await deptDialog.getByRole("button", { name: a.departmentForm.create, exact: true }).click();
-  await announced(fin, a.done.departmentCreated);
-  await expect(rowOf(fin, DEPT)).toContainText(a.status.active);
+  await addDepartment(fin, DEPT, `approver-${run}@test.local`);
+  await expect(rowOf(fin, DEPT).first()).not.toContainText(a.archivedName(DEPT));
 
   await fin.getByRole("button", { name: a.actions.newUser }).click();
   const userDialog = fin.getByRole("dialog", { name: a.userForm.title });
@@ -137,16 +134,13 @@ test("AC8.1–AC8.5: FINANCE runs departments and accounts from the Admin screen
   await expect(rowOf(fin, a.users.you(E2E_FINANCE.email))).toContainText(a.status.active);
 
   // AC8.4: archiving closes the department to new documents; its history reads "(arşivli)".
-  const arch = await confirmRow(
-    fin,
-    DEPT,
-    a.actions.archive,
-    a.archiveForm.title(DEPT),
-    a.archiveForm.ok,
-  );
-  await arch.confirm();
-  await announced(fin, a.done.departmentArchived);
-  await expect(rowOf(fin, DEPT)).toContainText(a.status.archived);
+  const arch = await departmentStep(fin, DEPT, a.actions.archive);
+  await expect(arch.getByRole("button", { name: tr.common.actions.cancel.label })).toBeFocused();
+  await arch
+    .getByRole("button", { name: a.departmentSteps.confirm.archive.ok, exact: true })
+    .click();
+  await expect(arch.getByRole("status")).toHaveText(a.departmentSteps.done.archive);
+  await expect(rowOf(fin, DEPT).first()).toContainText(a.archivedName(DEPT));
 
   await login(op, E2E_OPERATOR);
   await op.getByRole("button", { name: tr.common.actions.openUpload.label }).click();

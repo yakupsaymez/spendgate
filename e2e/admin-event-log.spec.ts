@@ -2,7 +2,7 @@ import { E2E_FINANCE } from "../playwright.config";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
 import { isolateAdminFixtures } from "./support/db";
 import { expect, type Page, test } from "./support/test";
-import { announced, login, tr } from "./support/ui";
+import { announced, departmentArea, login, tr } from "./support/ui";
 
 const { en } = DICTIONARIES;
 const a = tr.admin;
@@ -118,15 +118,15 @@ test("#101: Target comes first and narrows Event; both selects are named", async
 test("#102: the done notice follows the language", async ({ page }) => {
   await openAdmin(page);
   await page.getByRole("button", { name: a.actions.newDepartment }).click();
-  const dialog = page.getByRole("dialog", { name: a.departmentForm.newTitle });
-  await dialog.getByLabel(a.departmentForm.name).fill(`Dil-${run}`);
-  await dialog.getByLabel(a.departmentForm.approverEmail).fill(`lead-${run}@test.local`);
-  await dialog.getByRole("button", { name: a.departmentForm.create, exact: true }).click();
-  await announced(page, a.done.departmentCreated);
+  const form = departmentArea(page, a.departmentForm.newTitle);
+  await form.getByLabel(a.departmentForm.name).fill(`Dil-${run}`);
+  await form.getByLabel(a.departmentForm.approverEmail).fill(`lead-${run}@test.local`);
+  await form.getByRole("button", { name: a.departmentForm.create, exact: true }).click();
+  await announced(page, a.departmentSteps.done.new);
 
   await page.getByRole("button", { name: tr.common.lang.en }).click();
-  await announced(page, en.admin.done.departmentCreated);
-  await expect(page.getByText(a.done.departmentCreated)).toHaveCount(0);
+  await announced(page, en.admin.departmentSteps.done.new);
+  await expect(page.getByText(a.departmentSteps.done.new)).toHaveCount(0);
   await page.getByRole("button", { name: tr.common.lang.tr }).click();
 });
 

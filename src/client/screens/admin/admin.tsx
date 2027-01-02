@@ -8,14 +8,10 @@ import { Frame } from "../frame";
 import { Help } from "../keys/help";
 import { Palette, type PaletteItem } from "../keys/palette";
 import { useKeymap } from "../keys/use-keymap";
-import {
-  ArchiveDepartmentDialog,
-  EditDepartmentDialog,
-  NewDepartmentDialog,
-  UnarchiveDepartmentDialog,
-} from "./department-dialogs";
+import { DepartmentsSection } from "./departments-section";
 import { EventsSection } from "./events-section";
-import { type AdminDialog, DepartmentsSection, UsersSection } from "./sections";
+import { type AdminDialog, UsersSection } from "./sections";
+import { useAdminOpen } from "./use-admin-open";
 import {
   DisableUserDialog,
   EnableUserDialog,
@@ -37,14 +33,6 @@ function DialogView({
 }) {
   const props = { onClose, onDone };
   switch (dialog.kind) {
-    case "newDepartment":
-      return <NewDepartmentDialog {...props} />;
-    case "editDepartment":
-      return <EditDepartmentDialog {...props} department={dialog.department} />;
-    case "archiveDepartment":
-      return <ArchiveDepartmentDialog {...props} department={dialog.department} />;
-    case "unarchiveDepartment":
-      return <UnarchiveDepartmentDialog {...props} department={dialog.department} />;
     case "newUser":
       return <NewUserDialog {...props} />;
     case "resetPassword":
@@ -66,10 +54,15 @@ export function Admin() {
   const [dialog, setDialog] = useState<AdminDialog | null>(null);
   const [done, setDone] = useState<DoneKey | null>(null);
   const a = t.admin;
+  const admin = useAdminOpen();
 
   const open = (next: AdminDialog) => {
     setDone(null);
     setDialog(next);
+  };
+  const newDepartment = () => {
+    setDone(null);
+    admin.start("departments", null, "new");
   };
   useKeymap((action) => {
     if (action.kind === "palette") {
@@ -98,7 +91,7 @@ export function Admin() {
       search: t.common.screens.budget,
       run: () => navigate("/"),
     },
-    command("new-department", a.actions.newDepartment, () => open({ kind: "newDepartment" })),
+    command("new-department", a.actions.newDepartment, newDepartment),
     command("new-user", a.actions.newUser, () => open({ kind: "newUser" })),
   ];
 
@@ -106,9 +99,11 @@ export function Admin() {
     <div className="app">
       <Frame onFind={() => setLayer("palette")} onHelp={() => setLayer("help")}>
         <div className="admin">
-          <h1 className="visually-hidden">{a.title}</h1>
+          <h1 className="visually-hidden" tabIndex={-1} data-focus="admin:title">
+            {a.title}
+          </h1>
           {done && <DoneNotice>{a.done[done]}</DoneNotice>}
-          <DepartmentsSection onOpen={open} />
+          <DepartmentsSection admin={admin} />
           <UsersSection onOpen={open} />
           <EventsSection />
         </div>

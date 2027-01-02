@@ -1,0 +1,237 @@
+/*
+ * Yönetim's sections (docs/DESIGN.md §8): a table whose open row holds the actions, the
+ * confirmation or the form. It stands on Savak's ground inside the old frame until the new strip
+ * comes.
+ */
+@layer savak {
+  .sv-adm {
+    margin-bottom: var(--sp-40);
+    padding: var(--sp-18) var(--sp-16);
+    background: var(--sv-ground);
+    color: var(--sv-ink);
+    font-family: var(--sv-font);
+    font-size: var(--fs-body);
+    font-variant-numeric: tabular-nums lining-nums;
+    line-height: var(--sv-lh);
+  }
+
+  .sv-adm :focus-visible {
+    outline: var(--stroke-strong) solid var(--sv-focus);
+    outline-offset: var(--sp-2px);
+  }
+
+  .sv-adm-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-4) var(--sp-18);
+    margin-bottom: var(--sp-8);
+  }
+
+  .sv-adm-head h2 {
+    margin: 0;
+    font-size: var(--fs-title);
+    font-weight: var(--w-heading);
+  }
+
+  .sv-adm-head span {
+    font-size: var(--fs-note);
+  }
+
+  .sv-adm-head .sv-btn {
+    margin-left: auto;
+  }
+
+  /* one line that says how things stand, with its retry */
+  .sv-adm-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-6) var(--sp-14);
+    min-height: var(--sv-touch);
+  }
+
+  .sv-adm table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    text-align: left;
+  }
+
+  .sv-adm th,
+  .sv-adm td {
+    padding: var(--sp-9) var(--sp-10);
+    border-bottom: var(--stroke) solid var(--sv-line);
+    background: var(--sv-surface);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .sv-adm thead th {
+    border-bottom-color: var(--sv-line-strong);
+    background: transparent;
+    color: var(--sv-ink-2);
+    font-size: var(--fs-ui);
+    font-weight: var(--w-medium);
+  }
+
+  .sv-adm thead th:first-child {
+    width: 36%;
+  }
+
+  .sv-adm-row {
+    cursor: pointer;
+  }
+
+  .sv-adm .sv-adm-row > * {
+    vertical-align: middle;
+  }
+
+  .sv-adm-row th button {
+    min-height: var(--sv-touch);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: var(--w-medium);
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .sv-adm-row:hover th button {
+    text-decoration: underline;
+    text-underline-offset: var(--sp-3);
+  }
+
+  /* the open row and what is in it are one area, with one line at its left */
+  .sv-adm .sv-adm-row--open > *,
+  .sv-adm .sv-adm-panel > td {
+    background: var(--sv-ground);
+    box-shadow: none;
+  }
+
+  .sv-adm .sv-adm-row--open > * {
+    border-bottom: 0;
+  }
+
+  .sv-adm .sv-adm-row--open > :first-child,
+  .sv-adm .sv-adm-panel > td {
+    box-shadow: inset var(--bar-left) 0 0 var(--sv-iron);
+  }
+
+  .sv-adm-area {
+    display: grid;
+    gap: var(--sp-8);
+    min-width: 0;
+    margin: 0;
+    padding: 0 var(--sp-6);
+    border: 0;
+    font-size: var(--fs-note);
+  }
+
+  .sv-adm-area h3 {
+    margin: 0;
+    font-size: var(--fs-lead);
+    font-weight: var(--w-heading);
+  }
+
+  .sv-adm-area p {
+    margin: 0;
+  }
+
+  .sv-adm-form {
+    display: grid;
+    gap: var(--sp-8);
+  }
+
+  .sv-adm-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--sp-8) var(--sp-16);
+    max-width: calc(var(--sv-form-w) * 3);
+  }
+
+  /* A field without a hint keeps the hint's line, so that an error moves nothing. */
+  .sv-adm-fields .sv-field:not(:has(.sv-field-hint, .sv-field-error))::after {
+    content: "\00a0";
+    font-size: var(--fs-ui);
+  }
+
+  .sv-field-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-8);
+  }
+
+  .sv-field-count {
+    color: var(--sv-ink-2);
+    font-size: var(--fs-ui);
+    white-space: nowrap;
+  }
+
+  .sv-field-hint {
+    font-size: var(--fs-ui);
+  }
+
+  .sv-adm .sv-input:disabled {
+    color: var(--sv-ink-2);
+  }
+
+  /* the sentence's line is there before there is a sentence */
+  .sv-adm-note {
+    min-height: var(--sp-20);
+  }
+
+  .sv-adm-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-8) var(--sp-10);
+  }
+
+  .sv-adm-status {
+    flex: 1 1 calc(var(--sv-form-w) / 2);
+    min-width: 0;
+  }
+
+  .sv-adm-status .sv-stop {
+    display: block;
+  }
+
+  @media (min-width: 768px) {
+    .sv-adm {
+      padding: var(--sp-18) var(--sp-24);
+    }
+
+    .sv-adm-row th button {
+      min-height: var(--sv-btn-h-tablet);
+    }
+
+    .sv-adm-fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .sv-adm-fields > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .sv-adm-row th button {
+      min-height: var(--sv-btn-h-small);
+    }
+
+    .sv-adm-fields {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .sv-adm-fields > :first-child {
+      grid-column: auto;
+    }
+  }
+}

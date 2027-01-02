@@ -1,7 +1,15 @@
 import { E2E_FINANCE } from "../playwright.config";
 import { isolateAdminFixtures, resetDocuments } from "./support/db";
 import { expect, type Page, test } from "./support/test";
-import { adminRow, announced, login, tr, upload } from "./support/ui";
+import {
+  addDepartment,
+  adminRow,
+  announced,
+  departmentStep,
+  login,
+  tr,
+  upload,
+} from "./support/ui";
 
 const a = tr.admin;
 const ev = a.events;
@@ -40,12 +48,7 @@ test("AC19.4–AC19.6: re-enable, restore and read the event log from the Admin 
   await login(fin, E2E_FINANCE);
   await fin.getByRole("link", { name: tr.common.screens.admin }).click();
 
-  await fin.getByRole("button", { name: a.actions.newDepartment }).click();
-  const deptDialog = fin.getByRole("dialog", { name: a.departmentForm.newTitle });
-  await deptDialog.getByLabel(a.departmentForm.name).fill(DEPT);
-  await deptDialog.getByLabel(a.departmentForm.approverEmail).fill(`approver-${run}@test.local`);
-  await deptDialog.getByRole("button", { name: a.departmentForm.create, exact: true }).click();
-  await announced(fin, a.done.departmentCreated);
+  await addDepartment(fin, DEPT, `approver-${run}@test.local`);
 
   await fin.getByRole("button", { name: a.actions.newUser }).click();
   const userDialog = fin.getByRole("dialog", { name: a.userForm.title });
@@ -72,16 +75,17 @@ test("AC19.4–AC19.6: re-enable, restore and read the event log from the Admin 
   await login(op, { email: OP.email, password: NEW_PASSWORD });
 
   // AC19.5: archive, then restore; the operator can upload into it again.
-  const arch = await openRow(fin, DEPT, a.actions.archive, a.archiveForm.title(DEPT));
-  await arch.getByRole("button", { name: a.archiveForm.ok, exact: true }).click();
-  await announced(fin, a.done.departmentArchived);
+  const { archive, unarchive } = a.departmentSteps.confirm;
+  const arch = await departmentStep(fin, DEPT, a.actions.archive);
+  await arch.getByRole("button", { name: archive.ok, exact: true }).click();
+  await expect(arch.getByRole("status")).toHaveText(a.departmentSteps.done.archive);
   // A15: the log names an archived department as such, on its older rows too.
   const targets = log(fin).getByRole("row").filter({ hasText: DEPT }).locator("td:nth-child(3)");
   await expect(targets).toHaveText([a.archivedName(DEPT), a.archivedName(DEPT)]);
-  const back = await openRow(fin, DEPT, a.actions.unarchive, a.unarchiveForm.title(DEPT));
-  await back.getByRole("button", { name: a.unarchiveForm.ok, exact: true }).click();
-  await announced(fin, a.done.departmentUnarchived);
-  await expect(rowOf(fin, DEPT)).toContainText(a.status.active);
+  const back = await departmentStep(fin, DEPT, a.actions.unarchive);
+  await back.getByRole("button", { name: unarchive.ok, exact: true }).click();
+  await expect(back.getByRole("status")).toHaveText(a.departmentSteps.done.unarchive);
+  await expect(rowOf(fin, DEPT).first()).not.toContainText(a.archivedName(DEPT));
   await expect(targets).toHaveText([DEPT, DEPT, DEPT]);
   await op.reload();
   await upload(op, "fatura-tutarli.pdf", DEPT);

@@ -4,6 +4,7 @@ import { expect, type Page, test } from "./support/test";
 import {
   adminRow,
   announced,
+  departmentStep,
   list,
   login,
   openDocument,
@@ -46,20 +47,17 @@ test("AC18.8: FINANCE sets a backup approver; the same address twice is refused"
 }) => {
   await login(page, E2E_FINANCE);
   await page.getByRole("link", { name: tr.common.screens.admin }).click();
-  const row = adminRow(page, "Operations");
-  await row.getByRole("button", { name: tr.admin.actions.edit }).click();
-  const dialog = page.getByRole("dialog", {
-    name: tr.admin.departmentForm.editTitle("Operations"),
-  });
-  const primary = await dialog.getByLabel(tr.admin.departmentForm.approverEmail).inputValue();
-  const backup = dialog.getByLabel(tr.admin.departmentForm.backupEmail);
+  const area = await departmentStep(page, "Operations", tr.admin.actions.edit);
+  const primary = await area.getByLabel(tr.admin.departmentForm.approverEmail).inputValue();
+  const backup = area.getByLabel(tr.admin.departmentForm.backupEmail);
+  const save = area.getByRole("button", { name: tr.admin.departmentForm.save, exact: true });
   await backup.fill(primary.toUpperCase());
-  await dialog.getByRole("button", { name: tr.admin.departmentForm.save, exact: true }).click();
-  await expect(dialog).toContainText(tr.labels.errors.BACKUP_SAME_AS_PRIMARY.what);
+  await save.click();
+  await expect(backup).toHaveAccessibleDescription(tr.admin.fieldErrors.sameAsApprover);
   await backup.fill(BACKUP);
-  await dialog.getByRole("button", { name: tr.admin.departmentForm.save, exact: true }).click();
-  await announced(page, tr.admin.done.departmentSaved);
-  await expect(row).toContainText(BACKUP);
+  await save.click();
+  await expect(area.getByRole("status").last()).toHaveText(tr.admin.departmentSteps.done.edit);
+  await expect(adminRow(page, "Operations").first()).toContainText(BACKUP);
 });
 
 test("AC18.4 + AC18.1–AC18.3: two links on submit, an undelivered email on the desk, a resend", async ({

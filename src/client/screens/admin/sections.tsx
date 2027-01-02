@@ -1,19 +1,15 @@
 import type { ReactNode } from "react";
-import type { AdminDepartment, AdminUser } from "../../api";
+import type { AdminUser } from "../../api";
 import { errorCodeOf } from "../../api-error";
 import { formatInstant } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
-import { useAdminDepartments, useAdminUsers } from "../../queries/admin";
+import { useAdminUsers } from "../../queries/admin";
 import { useMe } from "../../session";
 import { Button } from "../../ui/controls";
 import { ErrorNotice, Loading } from "../../ui/notice";
 
 /** What an action button opens; one dialog at a time, mounted only while open. */
 export type AdminDialog =
-  | { kind: "newDepartment" }
-  | { kind: "editDepartment"; department: AdminDepartment }
-  | { kind: "archiveDepartment"; department: AdminDepartment }
-  | { kind: "unarchiveDepartment"; department: AdminDepartment }
   | { kind: "newUser" }
   | { kind: "resetPassword"; user: AdminUser }
   | { kind: "disableUser"; user: AdminUser }
@@ -52,76 +48,6 @@ function Section({
       {count === 0 && <p className="empty">{empty}</p>}
       {count !== null && count > 0 && <div className="table-scroll">{children}</div>}
     </section>
-  );
-}
-
-export function DepartmentsSection({ onOpen }: { onOpen: Open }) {
-  const { t } = useI18n();
-  const a = t.admin;
-  const c = a.departments.columns;
-  const q = useAdminDepartments();
-  const rows = q.data ?? [];
-  return (
-    <Section
-      id="adm-departments"
-      title={a.departments.title}
-      count={q.isSuccess ? rows.length : null}
-      action={
-        <Button small onClick={() => onOpen({ kind: "newDepartment" })}>
-          {a.actions.newDepartment}
-        </Button>
-      }
-      query={q}
-      empty={a.departments.empty}
-    >
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th scope="col">{c.name}</th>
-            <th scope="col">{c.approver}</th>
-            <th scope="col">{c.backup}</th>
-            <th scope="col">{c.status}</th>
-            <th scope="col">{c.actions}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((d) => (
-            <tr key={d.id}>
-              <th scope="row">{d.name}</th>
-              <td>{d.approverEmail}</td>
-              <td className={d.backupApproverEmail ? undefined : "mute"}>
-                {d.backupApproverEmail ?? "—"}
-              </td>
-              <td className={d.archivedAt ? "mute" : undefined}>
-                {d.archivedAt ? a.status.archived : a.status.active}
-              </td>
-              <td>
-                {d.archivedAt ? (
-                  <Button
-                    small
-                    onClick={() => onOpen({ kind: "unarchiveDepartment", department: d })}
-                  >
-                    {a.actions.unarchive}
-                  </Button>
-                ) : (
-                  <div className="admin-acts">
-                    <Button small onClick={() => onOpen({ kind: "editDepartment", department: d })}>
-                      {a.actions.edit}
-                    </Button>
-                    <Button
-                      small
-                      onClick={() => onOpen({ kind: "archiveDepartment", department: d })}
-                    >
-                      {a.actions.archive}
-                    </Button>
-                  </div>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </Section>
   );
 }
 

@@ -7,6 +7,7 @@ import { assertTestDatabaseName, truncateTestTables } from "../tests/db-guard";
 import { flattenDictionary } from "../tests/i18n-flatten";
 import { expect, type Locator, type Page, test } from "./support/test";
 import {
+  addDepartment,
   announced,
   decide,
   expectStatus,
@@ -109,12 +110,7 @@ test("AC14.3: from an empty installation to POSTED through the UI only", async (
   await login(page, FINANCE);
   await page.getByRole("link", { name: tr.common.screens.admin }).click();
 
-  await page.getByRole("button", { name: a.actions.newDepartment }).click();
-  const deptDialog = page.getByRole("dialog", { name: a.departmentForm.newTitle });
-  await deptDialog.getByLabel(a.departmentForm.name).fill(DEPT);
-  await deptDialog.getByLabel(a.departmentForm.approverEmail).fill(APPROVER);
-  await deptDialog.getByRole("button", { name: a.departmentForm.create, exact: true }).click();
-  await announced(page, a.done.departmentCreated);
+  await addDepartment(page, DEPT, APPROVER);
 
   await page.getByRole("button", { name: a.actions.newUser }).click();
   const userDialog = page.getByRole("dialog", { name: a.userForm.title });

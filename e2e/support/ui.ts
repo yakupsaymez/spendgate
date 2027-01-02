@@ -44,6 +44,39 @@ const MANAGED = new RegExp(`^(${tr.admin.departments.title}|${tr.admin.users.tit
 export const adminRow = (page: Page, text: string) =>
   page.getByRole("region", { name: MANAGED }).getByRole("row").filter({ hasText: text });
 
+/** The open area under a department's row, or the "new department" form; named after its subject. */
+export const departmentArea = (page: Page, name: string) =>
+  page.getByRole("group", { name, exact: true });
+
+/** Opens the row (a press on an open row would close it) and returns what is in it. */
+export async function openDepartmentRow(page: Page, name: string) {
+  await page.bringToFront();
+  const area = departmentArea(page, name);
+  if ((await area.count()) === 0) await adminRow(page, name).getByRole("button", { name }).click();
+  await expect(area).toBeVisible();
+  return area;
+}
+
+/** "Yeni departman…", filled and sent; the new row comes open and says so. */
+export async function addDepartment(page: Page, name: string, approverEmail: string) {
+  const a = tr.admin;
+  await page.getByRole("button", { name: a.actions.newDepartment }).click();
+  const form = departmentArea(page, a.departmentForm.newTitle);
+  await form.getByLabel(a.departmentForm.name).fill(name);
+  await form.getByLabel(a.departmentForm.approverEmail).fill(approverEmail);
+  await form.getByRole("button", { name: a.departmentForm.create, exact: true }).click();
+  await expect(departmentArea(page, name).getByRole("status")).toHaveText(
+    a.departmentSteps.done.new,
+  );
+}
+
+/** Opens the row, presses one of its actions and returns the area, now showing that step. */
+export async function departmentStep(page: Page, name: string, action: string) {
+  const area = await openDepartmentRow(page, name);
+  await area.getByRole("button", { name: action }).click();
+  return area;
+}
+
 /** Something the screen said in a polite live region. */
 export const announced = (page: Page, text: string) =>
   expect(page.getByRole("status").filter({ hasText: text })).toHaveCount(1);

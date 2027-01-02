@@ -5,15 +5,14 @@ export const admin = {
   status: { active: "Aktif", archived: "Arşivli", disabled: "Pasif" },
   departments: {
     title: "Departmanlar",
-    empty: "Henüz departman yok. İlk departmanı ve onaycısını Yeni departman ile açın.",
-    columns: {
-      name: "Ad",
-      approver: "Onaycı e-postası",
-      backup: "Yedek onaycı",
-      status: "Durum",
-      actions: "Eylemler",
-    },
+    empty: "Henüz departman yok. İlk departmanı ve onaycısını açın.",
+    count: (active: number, archived: number) =>
+      archived > 0 ? `${active} aktif · ${archived} arşivli` : `${active} aktif`,
+    columns: { name: "Departman", approver: "Onaycı", backup: "Yedek onaycı" },
+    loading: "Departmanlar yükleniyor…",
+    failed: "Departmanlar alınamadı.",
   },
+  refresh: "Yönetimi yenile",
   users: {
     title: "Kullanıcılar",
     empty: "Henüz kullanıcı yok.",
@@ -38,24 +37,67 @@ export const admin = {
   },
   departmentForm: {
     newTitle: "Yeni departman",
-    editTitle: (name: string) => `Departmanı düzenle: ${name}`,
-    name: "Ad",
+    name: "Departman adı",
     approverEmail: "Onaycı e-postası",
     approverHint: "Onay linkleri bu adrese gider.",
     backupEmail: "Yedek onaycı (isteğe bağlı)",
-    backupHint: "Doluysa her sunumda bu adrese de ayrı bir link gider; ilk karar geçerlidir.",
+    backupHint: "Ayrı link gider; ilk karar geçerlidir.",
     create: "Oluştur",
     save: "Kaydet",
   },
-  archiveForm: {
-    title: (name: string) => `${name} arşivlensin mi?`,
-    body: "Yeni belge yüklenemez, onaya sunulamaz ve zarf açılamaz. Onayda bekleyenler sonuçlanır; geçmiş okunur kalır. Sonradan Geri al ile yeniden açılabilir.",
-    ok: "Arşivle",
+  fieldErrors: {
+    nameRequired: "Departman adı girin.",
+    nameTaken: "Bu adda bir departman var.",
+    emailRequired: "E-posta girin.",
+    emailInvalid: "E-posta geçerli değil.",
+    sameAsApprover: "Asıl onaycıyla aynı adres olamaz.",
   },
-  unarchiveForm: {
-    title: (name: string) => `${name} geri alınsın mı?`,
-    body: "Departman yeniden aktif olur: belge yüklenebilir, onaya sunulabilir ve zarf açılabilir. Geçmiş kayıtlar değişmez.",
-    ok: "Geri al",
+  departmentNotes: {
+    moved: "Onayda bekleyen belgelerin linki eski adreste kalır; yeni adrese operatör gönderir.",
+    removed: "Onayda bekleyen belgelerin linki kaldırılan yedekte çalışmayı sürdürür.",
+    added: "Onayda bekleyen belgeler için yeni yedeğe link gitmez.",
+    approverAndRemoved:
+      "Onayda bekleyen belgelerin linki eski onaycıda ve kaldırılan yedekte kalır; yeni onaycıya operatör gönderir.",
+    approverAndAdded:
+      "Onayda bekleyen belgelerin linki eski onaycıda kalır; yenisine operatör gönderir, yeni yedeğe link gitmez.",
+  },
+  departmentSteps: {
+    confirm: {
+      archive: {
+        question: "Departman arşivlensin mi?",
+        body: "Yeni belge almaz, bütçesi değişmez; onayda bekleyenler sonuçlanır. Sonradan geri alınabilir.",
+        ok: "Arşivle",
+      },
+      unarchive: {
+        question: "Departman geri alınsın mı?",
+        body: "Yeniden belge alır; bütçesi değiştirilebilir.",
+        ok: "Geri al",
+      },
+    },
+    running: {
+      new: "Oluşturuluyor…",
+      edit: "Kaydediliyor…",
+      archive: "Arşivleniyor…",
+      unarchive: "Geri alınıyor…",
+    },
+    done: {
+      new: "Departman açıldı.",
+      edit: "Kaydedildi.",
+      archive: "Arşivlendi.",
+      unarchive: "Geri alındı.",
+    },
+    noAnswer: {
+      new: "Sunucudan yanıt gelmedi; departman açılmış olabilir.",
+      edit: "Sunucudan yanıt gelmedi; değişiklik kaydedilmiş olabilir.",
+      archive: "Sunucudan yanıt gelmedi; departman arşivlenmiş olabilir.",
+      unarchive: "Sunucudan yanıt gelmedi; departman geri alınmış olabilir.",
+    },
+    meanwhile: {
+      editChanged: "Kaydedilmedi; departman bu arada değişmiş.",
+      editArchived: "Kaydedilmedi; departman bu arada arşivlenmiş.",
+      archiveArchived: "Arşivlenmedi; departman bu arada arşivlenmiş.",
+      unarchiveActive: "Geri alınmadı; departman bu arada geri alınmış.",
+    },
   },
   userForm: {
     title: "Yeni kullanıcı",
@@ -83,10 +125,6 @@ export const admin = {
     ok: "Yeniden aç",
   },
   done: {
-    departmentCreated: "Departman oluşturuldu",
-    departmentSaved: "Departman kaydedildi",
-    departmentArchived: "Departman arşivlendi",
-    departmentUnarchived: "Departman geri alındı",
     userCreated: "Kullanıcı oluşturuldu",
     passwordReset: "Şifre yenilendi",
     userDisabled: "Kullanıcı pasife alındı",

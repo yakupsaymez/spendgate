@@ -63,31 +63,56 @@ export function SvButton({
 type SvFieldProps = Omit<ComponentProps<"input">, "id" | "className"> & {
   label: string;
   error: string | null;
+  /** What the field is for; the error takes its place. */
+  hint?: string;
+  /** Writes "n / max" beside the label from four fifths of `maxLength` on. */
+  counter?: boolean;
 };
 
 /**
- * Label, input and the error under it. The error is no alert: it describes its own input, so it
- * is read when the focus lands there (docs/DESIGN.md §8.3).
+ * Label, input and the hint or error under it. The error is no alert: it describes its own input,
+ * so it is read when the focus lands there (docs/DESIGN.md §8.3).
  */
-export function SvField({ label, error, ...input }: SvFieldProps) {
+export function SvField({ label, error, hint, counter = false, ...input }: SvFieldProps) {
   const id = useId();
-  const errorId = `${id}-error`;
+  const noteId = `${id}-note`;
+  const note = error ?? hint;
+  const max = input.maxLength;
+  const length = String(input.value ?? "").length;
+  const name = (
+    <label className="sv-field-label" htmlFor={id}>
+      {label}
+    </label>
+  );
   return (
     <div className="sv-field">
-      <label className="sv-field-label" htmlFor={id}>
-        {label}
-      </label>
+      {/* Without a counter the label stays a child of the column itself (Giriş). */}
+      {counter && max !== undefined ? (
+        <span className="sv-field-head">
+          {name}
+          {length >= max * 0.8 && (
+            <span className="sv-field-count">
+              {length} / {max}
+            </span>
+          )}
+        </span>
+      ) : (
+        name
+      )}
       <input
         {...input}
         id={id}
         className="sv-input"
         // Always written: without it a browser reports an empty required field as invalid itself.
         aria-invalid={error !== null}
-        aria-describedby={error === null ? undefined : errorId}
+        aria-describedby={note === undefined ? undefined : noteId}
       />
-      {error !== null && (
-        <span className="sv-field-error sv-stop" id={errorId}>
-          {error}
+      {note !== undefined && (
+        <span
+          className={error === null ? "sv-field-hint sv-soft" : "sv-field-error sv-stop"}
+          id={noteId}
+        >
+          {note}
         </span>
       )}
     </div>
