@@ -1,13 +1,16 @@
 import { createContext, useId } from "react";
 import type { DeskRow } from "../../../contracts/desk";
 import { canSubmit } from "../../../domain/budget";
-import type { EnvelopeRow } from "../../api";
+import type { DocumentDetail, EnvelopeRow } from "../../api";
 import { formatMinor } from "../../format/money";
 import { formatCalendarDate, formatInstant, formatPeriod, monthNames } from "../../format/time";
 import type { Dictionary } from "../../i18n/dictionary";
 import type { Lang } from "../../i18n/lang";
 import { useI18n } from "../../i18n/provider";
-import { type Block, blockOf } from "./desk-groups";
+import { signatureSentences } from "../preview/signature";
+import { type Block, blockOf, duplicateNoteOf } from "./desk-groups";
+import { isXml } from "./einvoice";
+import { pdfCauses, xmlCauses } from "./quarantine-causes";
 
 /** What an open row reads beside its own row: the other rows and the budgets' closing days. */
 export const DeskFacts = createContext<{
@@ -62,6 +65,52 @@ function ClosedPeriod({ row, envelopes }: { row: DeskRow; envelopes: readonly En
         ))}
       </dl>
     </section>
+  );
+}
+
+/** The sentences that need the document: its signature, or the causes of its content. */
+function fromDocument(row: DeskRow, doc: DocumentDetail, t: Dictionary, lang: Lang) {
+  if (row.quarantineReason === "SIGNATURE_INVALID") {
+    const group = doc.signature?.noteGroup;
+    const lines = group ? signatureSentences(group, t) : [t.labels.reason.SIGNATURE_INVALID.note];
+    return { lines, causes: [] };
+  }
+  const causes = isXml(doc)
+    ? xmlCauses(doc.audit, t, lang).map((c) => c.words)
+    : pdfCauses(doc, t, lang);
+  return { lines: [], causes };
+}
+
+/**
+ * What an open quarantined row says about its reason (K29.3). A signature's sentences and the
+ * causes arrive with the document; the rest is on the row already.
+ */
+export function QuarantineWords({ row, doc }: { row: DeskRow; doc?: DocumentDetail }) {
+  const { t, lang } = useI18n();
+  const reason = row.status === "QUARANTINED" ? row.quarantineReason : null;
+  if (!reason) return null;
+  const xml = row.source === "EINVOICE_XML";
+  const e = t.documents.einvoice;
+  let lines: string[] = [];
+  if (reason === "DUPLICATE_CONFLICT") lines = duplicateNoteOf(row, t);
+  else if (reason === "PARSE_FAILED" && xml) lines = [e.parseFailedNote];
+  else if (reason === "ARITHMETIC_MISMATCH") lines = xml ? [e.arithmeticNote] : [];
+  else if (reason !== "SIGNATURE_INVALID") lines = [t.labels.reason[reason].note];
+  const needs = reason === "SIGNATURE_INVALID" || reason === "UNSUPPORTED_CONTENT";
+  const read = needs && doc ? fromDocument(row, doc, t, lang) : null;
+  return (
+    <>
+      {[...lines, ...(read?.lines ?? [])].map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      {read && read.causes.length > 0 && (
+        <ul className="sv-causes" aria-label={e.causes}>
+          {read.causes.map((cause) => (
+            <li key={cause}>{cause}</li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 

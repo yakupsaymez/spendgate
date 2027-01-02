@@ -15,7 +15,7 @@ import { ErrorNotice } from "../../ui/notice";
 import { fromDraft, liveGate, sameDraft, toDraft } from "../correction-draft";
 import { modKey } from "../frame";
 import { GateChecks, gateChecks } from "../gate-checks";
-import { type CellMarks, HeaderSum, LinesTable } from "../lines-table";
+import { type CellMarks, StoredLines } from "../lines-table";
 import { EinvoiceHead } from "../preview/einvoice-preview";
 import { FileSplit } from "../preview/file-preview";
 import { SignatureNote, TestRootMark } from "../preview/signature";
@@ -123,9 +123,9 @@ export function DocPane({
           <p className="pn-amt">
             {row.netMinor !== null ? (
               <>
-                <Amount minor={row.netMinor} />{" "}
+                <Amount minor={row.netMinor} currency={doc.currency} />{" "}
                 <span className="mute">
-                  {p.netGross} <Amount minor={row.grossMinor} />
+                  {p.netGross} <Amount minor={row.grossMinor} currency={doc.currency} />
                 </span>
               </>
             ) : (
@@ -176,7 +176,7 @@ export function DocPane({
               {correct.isError && <ErrorNotice code={errorCodeOf(correct.error)} />}
               <section aria-labelledby="gt-h">
                 <h3 id="gt-h">{p.gate}</h3>
-                <QuarantineNote doc={doc} />
+                <QuarantineNote doc={doc} row={readOnly ? null : row} />
                 <SignatureNote signature={doc.signature} />
                 {sentence && <p>{sentence}</p>}
                 <DeliveryNotice row={row} />
@@ -192,7 +192,7 @@ export function DocPane({
                         savedGate.checks.length,
                       )}
                     </summary>
-                    <GateChecks checks={savedGate.checks} />
+                    <GateChecks checks={savedGate.checks} currency={doc.currency} />
                   </details>
                 )}
               </section>
@@ -217,15 +217,7 @@ export function DocPane({
                 />
               )}
               {fields && (!editing || xml) && (
-                <section aria-labelledby="ln-h">
-                  <h3 id="ln-h">{t.documents.sheet.lines}</h3>
-                  <LinesTable
-                    lines={fields.lines}
-                    caption={t.documents.sheet.lines}
-                    marks={marks}
-                  />
-                  <HeaderSum values={fields} marks={marks} />
-                </section>
+                <StoredLines fields={fields} marks={marks} currency={doc.currency} />
               )}
               {corrections.length > 0 && (
                 <section aria-labelledby="pf-h">

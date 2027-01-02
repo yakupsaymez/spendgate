@@ -1,6 +1,6 @@
 import type { DeskRow } from "../../../contracts/desk";
 import { errorCodeOf } from "../../api-error";
-import { formatMinor } from "../../format/money";
+import { formatAmount } from "../../format/money";
 import { useI18n } from "../../i18n/provider";
 import { useDiscard, useSubmit } from "../../queries/documents";
 import { ConfirmDialog } from "../../ui/dialog";
@@ -12,7 +12,7 @@ const Subject = ({ row }: { row: DeskRow }) => {
   return (
     <p>
       {row.invoiceNo ? <Code>{row.invoiceNo}</Code> : row.fileName}
-      {row.netMinor !== null && <> · {formatMinor(row.netMinor, lang)}</>}
+      {row.netMinor !== null && <> · {formatAmount(row.netMinor, row.currency, lang)}</>}
     </p>
   );
 };

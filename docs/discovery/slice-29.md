@@ -423,6 +423,15 @@ P4 (dört engel, bütçe çubuğu):
 - Çubuğun genişlikleri tam yüzdeye yuvarlanır. Bütçenin üstünde kalan eksik parça en az %2 çizilir.
 - Tam ekran belge engelleri eski sözleriyle yazar ("Sunulamaz: zarf yok"); yeni olan yalnız "Sunulamaz: departman arşivli"dir (Dilim 32).
 
+P5 (karantina ve mükerrer sözleri, para birimi):
+
+- Levhanın örneğe özel cümleleri ("Görüntü bulanık…", "Okunan: …", "Okunamayan: …") ve dosya türü satırı yazılmaz; verisi yoktur.
+- Levha neden adının yanında çevrilmiş değer yazar ("Fatura tipi: iade"); burada XML'deki değer aynen durur ("Fatura tipi: IADE").
+- Levhadaki yan yana karşılaştırma tablosu ("Kayıtlı belge", satırdaki "Kayıtlı belgeyi aç") ve "Kaydedildi; hâlâ mükerrer." Dilim 30'dadır.
+- İmza cümleleri tam ekranda da aynı sırayla yazılır; eski "Düzeltilemez; yalnız elden çıkarılır." cümlesi kalktı.
+- Adresiyle okunan ve satırı henüz gelmemiş açık belgede mükerrer cümlesi yazılmaz: kayıtlı belge yalnız Masa satırından bilinir.
+- GİB biçimine uymayan, güvenilmeyen kök ve SHA-1 notlarından teknik ayrıntı ("yapı, imza zamanı…") çıktı; ayrıntı kodları tam ekranda durur.
+
 ## Geçici seçimler
 
 Eleştirmenin önerisidir; ürün sahibi henüz onaylamadı. Dayanak: ürün sahibinin 2027-01-01 kaydı (cevap gelmezse eleştirmenin önerisiyle ilerlenir).

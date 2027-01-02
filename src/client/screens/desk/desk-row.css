@@ -138,6 +138,11 @@
     font-size: var(--fs-note);
   }
 
+  .sv-causes {
+    margin: 0;
+    padding-left: var(--sp-16);
+  }
+
   .sv-test-root {
     font-weight: var(--w-heading);
   }

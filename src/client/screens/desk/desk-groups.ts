@@ -5,6 +5,7 @@
 import type { DeskRow } from "../../../contracts/desk";
 import type { DocumentStatus } from "../../../contracts/documents";
 import { canSubmit } from "../../../domain/budget";
+import type { Dictionary } from "../../i18n/dictionary";
 
 /** Screen order: Sizde, then Başkasında, then Kapandı. */
 const SIZDE = [
@@ -127,6 +128,23 @@ export const isClosedGroup = (key: GroupKey) => !isSizde(key) && key !== "pendin
 /** Rule 12: only the most urgent group of the operator's own work comes open. */
 export const firstOpenGroup = (groups: readonly Group[]): GroupKey | null =>
   groups.find((g) => isSizde(g.key))?.key ?? null;
+
+/**
+ * K29.3: what a duplicate says about the recorded document; a released one first, then the key it
+ * collided on. With none found, only an e-Fatura is told that discarding is the one way out.
+ */
+export function duplicateNoteOf(
+  { source, registeredDocument: held }: Pick<DeskRow, "source" | "registeredDocument">,
+  t: Dictionary,
+): string[] {
+  const d = t.documents.duplicate;
+  if (!held) return source === "EINVOICE_XML" ? [d.missing, d.discardOnly] : [d.missing];
+  const { status, key } = held;
+  if (status === "REJECTED" || status === "DISCARDED" || status === "REVERSED") {
+    return [d[status], d.again];
+  }
+  return [key === "D1" ? t.labels.reason.DUPLICATE_CONFLICT.note : d[key]];
+}
 
 /** The one word a closed row says about its job. */
 export type Verb =

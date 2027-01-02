@@ -1,6 +1,7 @@
 import "./signature.css";
 import type { SignatureTrust } from "../../../contracts/documents";
 import type { SignatureNoteGroup } from "../../../domain/einvoice-signature";
+import type { Dictionary } from "../../i18n/dictionary";
 import { useI18n } from "../../i18n/provider";
 import { CheckGlyph } from "../../ui/glyphs";
 import { Code } from "../../ui/marks";
@@ -27,6 +28,13 @@ export function TestRootMark({ signature }: { signature: SignatureView | null })
   return <span className="sg-test">{t.documents.einvoice.signature.testRoot}</span>;
 }
 
+/** K29.3: what is wrong, that revocation was not checked, what to do; one order everywhere. */
+export function signatureSentences(group: SignatureNoteGroup, t: Dictionary): string[] {
+  const s = t.documents.einvoice.signature;
+  const { what, todo } = s.note[group];
+  return [what, s.noteRevocation, todo];
+}
+
 /** Desk gate section: one note for the signature, then the raw detail codes (`XmlCauses` form). */
 export function SignatureNote({ signature }: { signature: SignatureView | null }) {
   const { t } = useI18n();
@@ -41,7 +49,7 @@ export function SignatureNote({ signature }: { signature: SignatureView | null }
   const causes = signature.causes ?? [];
   return (
     <>
-      <p>{`${s.note[group]} ${s.discardOnly} ${s.noRevocation}`}</p>
+      <p>{signatureSentences(group, t).join(" ")}</p>
       {causes.length > 0 && (
         <ul className="ef-causes" aria-label={s.causes}>
           {causes.map((c) => (

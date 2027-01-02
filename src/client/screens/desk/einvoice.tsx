@@ -27,6 +27,7 @@ export function detailFacts(doc: DocumentDetail): EinvoiceFacts | null {
     grossMinor: f?.grossMinor ?? null,
     withheldVatMinor: f?.withheldVatMinor ?? null,
     payableMinor: f?.payableMinor ?? null,
+    currency: doc.currency,
   };
 }
 

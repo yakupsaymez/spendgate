@@ -1,13 +1,10 @@
 // Slice 23D (ADR-0020): the desk's notes on a quarantined document, and the DOM nesting audit's
 // positive control. SPENDGATE_SHOTS=<dir> also writes the screenshots; the tests run either way.
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { E2E_OPERATOR } from "../playwright.config";
 import { DICTIONARIES } from "../src/client/i18n/dictionary";
-import { freshEttn, withKeys } from "../tests/fixtures/einvoice/keys";
-import { signInPlace } from "../tests/fixtures/einvoice/signing/sign";
-import { EINVOICE_FIXTURES, VARIANTS, variantXml } from "../tests/fixtures/einvoice/synthetic";
 import { openDepartment, openEnvelope, resetDocuments, setStoredContent } from "./support/db";
+import { uploadXml } from "./support/einvoice-docs";
 import { expect, type Locator, type Page, test } from "./support/test";
 import {
   correctAndSave,
@@ -38,11 +35,11 @@ async function shoot(target: Locator, name: string) {
 type Lang = "tr" | "en";
 type Dict = (typeof DICTIONARIES)[Lang];
 
-/** The approved copy (slice-23d.md Ek 2), spelled out so a changed sentence fails this spec. */
+/** The approved copy (slice-29.md §5), spelled out so a changed sentence fails this spec. */
 const COPY = {
   unsupported: {
-    tr: "Belgenin içeriği kabul kurallarına uymuyor. Düzeltilemez; yalnız elden çıkarılır.",
-    en: "The document's content does not meet the intake rules. It cannot be corrected; discard only.",
+    tr: "Savak bu faturayı işleyemiyor.",
+    en: "Savak cannot process this invoice.",
   },
   currency: { tr: "Para birimi: USD", en: "Currency: USD" },
   vatRate: { tr: "KDV oranı: %18", en: "VAT rate: 18%" },
@@ -52,42 +49,24 @@ const COPY = {
     en: "No fields were stored for this document.",
   },
   arithmetic: {
-    tr: "Tedarikçinin rakamları tutmuyor. Belgeyi elden çıkarın ya da tedarikçiden düzeltilmiş fatura isteyin; burada yalnız departman değişir.",
-    en: "The supplier's figures do not add up. Discard the document or ask the supplier for a corrected invoice; only the department can change here.",
+    tr: "e-Fatura'da değer düzeltilemez; tedarikçiden düzeltilmiş belge isteyin.",
+    en: "Values cannot be corrected on an e-Invoice; ask the supplier for a corrected document.",
   },
   parseFailed: {
-    tr: "Bu e-Fatura XML'inin alanları okunamadı. Düzeltilemez; elden çıkarıp tedarikçiden düzeltilmiş XML isteyin.",
-    en: "The fields of this e-Fatura XML could not be read. It cannot be corrected; discard it and ask the supplier for a corrected XML.",
+    tr: "e-Fatura'nın alanları okunamadı. Tedarikçiden düzeltilmiş e-Fatura isteyin.",
+    en: "The fields of this e-Invoice could not be read. Ask the supplier for a corrected e-Invoice.",
+  },
+  recipient: {
+    tr: "Alıcı şirketimiz değil: 9205121120 RECIPIENT_MISMATCH",
+    en: "Buyer is not our company: 9205121120 RECIPIENT_MISMATCH",
+  },
+  precision: {
+    tr: "Kuruştan küçük tutar: 45.5012 PRECISION_UNSUPPORTED",
+    en: "Amount below one kuruş: 45.5012 PRECISION_UNSUPPORTED",
   },
   fixesTitle: { tr: "Departman değişikliği", en: "Department change" },
   pdfFixesTitle: { tr: "AI okudu · elle düzeltilen", en: "Read by AI · corrected by hand" },
 } as const;
-
-const TEMEL = readFileSync(join(EINVOICE_FIXTURES, "temel-satis.xml"), "utf8");
-let seq = 0;
-/** Uploads temel-satis or a named variant with its own keys, signed with the test root. */
-async function uploadXml(
-  page: Page,
-  opts: {
-    variant?: string;
-    invoiceNo?: string;
-    sign?: false;
-    edit?: (text: string) => string;
-  } = {},
-) {
-  seq += 1;
-  const variant = VARIANTS.find((v) => v.name === opts.variant);
-  if (opts.variant && !variant) throw new Error(`no variant ${opts.variant}`);
-  const invoiceNo = opts.invoiceNo ?? `SGF2026002330${String(seq).padStart(3, "0")}`;
-  const keyed = withKeys(variant ? variantXml(variant) : TEMEL, { invoiceNo, ettn: freshEttn() });
-  const text = opts.edit ? opts.edit(keyed) : keyed;
-  const file = {
-    name: `not-${seq}.xml`,
-    mimeType: "application/xml",
-    buffer: Buffer.from(opts.sign === false ? text : signInPlace(text)),
-  };
-  await upload(page, file.name, "Operations", file);
-}
 
 /** Runs the check in TR, then in EN, and leaves the page in TR. */
 async function inBoth(page: Page, check: (pane: Locator, d: Dict, lang: Lang) => Promise<void>) {
@@ -206,7 +185,7 @@ test("AC23D.3: an XML recipient cause is not called a currency or VAT problem", 
   await expectStatus(sheet(page), "QUARANTINED", "UNSUPPORTED_CONTENT");
   await inBoth(page, async (pane, d, lang) => {
     await expect(gate(pane, d).locator("p").first()).toHaveText(COPY.unsupported[lang]);
-    await expect(causes(pane, d)).toHaveText(["RECIPIENT_MISMATCH: 9205121120"]);
+    await expect(causes(pane, d)).toHaveText([COPY.recipient[lang]]);
     await expect(gate(pane, d)).not.toContainText(/para birimi|KDV oranı|currency|VAT rate/i);
   });
 });
@@ -236,7 +215,7 @@ test("AC23D.7: an XML without stored fields and an XML department change never m
   await expectStatus(sheet(page), "QUARANTINED", "UNSUPPORTED_CONTENT");
   await inBoth(page, async (pane, d, lang) => {
     await expect(gate(pane, d).locator("p").first()).toHaveText(COPY.unsupported[lang]);
-    await expect(causes(pane, d)).toHaveText(["PRECISION_UNSUPPORTED: 45.5012"]);
+    await expect(causes(pane, d)).toHaveText([COPY.precision[lang]]);
     await expect(gate(pane, d).locator("p.mute")).toHaveText(COPY.noFields[lang]);
     await expect(pane).not.toContainText(/\bAI\b/);
     await shoot(pane.locator(".pn-main"), `ac23d7-alansiz-${lang}`);

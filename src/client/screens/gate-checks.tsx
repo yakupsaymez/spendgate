@@ -40,7 +40,13 @@ export function checkName(c: { kind: CheckKind; line: number | null }, t: Dictio
 }
 
 /** "Satır 2 KDV: okunan 50,02, hesaplanan 50,00, fark 2 kuruş, tolerans ±1 kuruş" as a table. */
-export function GateChecks({ checks }: { checks: readonly ArithmeticCheck[] }) {
+export function GateChecks({
+  checks,
+  currency,
+}: {
+  checks: readonly ArithmeticCheck[];
+  currency?: string | null;
+}) {
   const { t } = useI18n();
   const g = t.documents.correction.checks;
   const c = g.columns;
@@ -75,9 +81,11 @@ export function GateChecks({ checks }: { checks: readonly ArithmeticCheck[] }) {
             {rows.map((k) => (
               <tr key={`${k.kind}-${k.line}`} className={k.ok ? undefined : "is-stop"}>
                 <th scope="row">{name(k)}</th>
-                <td className="num">{k.kind === "lineNet" ? "—" : <Amount minor={k.read} />}</td>
                 <td className="num">
-                  <Amount minor={k.computed} />
+                  {k.kind === "lineNet" ? "—" : <Amount minor={k.read} currency={currency} />}
+                </td>
+                <td className="num">
+                  <Amount minor={k.computed} currency={currency} />
                 </td>
                 <td className="num">
                   {k.kind === "lineNet" ? "—" : g.kurus(Math.abs(k.difference))}

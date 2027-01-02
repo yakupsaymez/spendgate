@@ -322,6 +322,8 @@ Numaralar tuvaldeki "ortak-kurallar" notunun numaralarıdır. 7 ve 25 tasarımc�
   - Süresi dolan belgede saat, son "süresi doldu" kaydındandır; kayıt yoksa saat yazılmaz.
   - Kayıtlı belgesi bulunamayan mükerrer PDF'te "Düzelt", e-Fatura'da "Elden çıkar" yazar.
   - Adresiyle açılan belge alınamazsa "Belge alınamadı." ve "Yeniden dene"; departmanı bilinmiyorsa "—" yazar.
+  - Okunamayan e-Fatura'da "e-Fatura'nın alanları okunamadı. Tedarikçiden düzeltilmiş e-Fatura isteyin." yazar.
+  - Mükerrerde kayıtlı belge bulunamazsa "Kayıtlı belge bulunamadı."; e-Fatura'da ardından "Bu belge yalnız elden çıkarılır."
 
 ### 9.4 Masa: satırdaki işler (Dilim 30)
 - Başlıkta "Hesap tutmuyor", değer düzelince "Hesap tutuyor"; yanında kontrol sayısı ("11 kontrolün 10'u tutuyor").

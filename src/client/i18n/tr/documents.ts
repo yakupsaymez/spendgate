@@ -1,5 +1,18 @@
+import type { UnsupportedCause } from "../../../domain/einvoice-gate";
+
 /** The selected document: gate, in-place correction, history and the upload form. */
 export const documents = {
+  /** K29.3: the recorded document a duplicate collided with (its D1 sentence is the reason note). */
+  duplicate: {
+    ETTN: "Aynı ETTN kayıtlı.",
+    FILE: "Aynı dosya kayıtlı bir belgede. Bu belge yalnız elden çıkarılır.",
+    REJECTED: "Kayıtlı belge reddedildi.",
+    DISCARDED: "Kayıtlı belge elden çıkarıldı.",
+    REVERSED: "Kayıtlı belgenin ters kaydı yapıldı.",
+    again: "Bu belgeyi elden çıkarıp dosyayı yeniden yükleyin.",
+    missing: "Kayıtlı belge bulunamadı.",
+    discardOnly: "Bu belge yalnız elden çıkarılır.",
+  },
   upload: {
     title: "Fatura yükle",
     department: "Departman",
@@ -82,14 +95,24 @@ export const documents = {
     cause: (cause: string, value: string) => `${cause}: ${value}`,
     locked: "XML kaydı düzeltilemez.",
     noPreview: "XML önizlemesi yok.",
-    /** Slice 16: DUPLICATE_CONFLICT on an e-Fatura; its fields cannot be corrected (AC15.11). */
-    duplicateNote:
-      "Aynı fatura başka canlı bir belgede: VKN ve fatura no ya da e-Fatura ETTN'i aynı. Gerçek mükerrerse elden çıkarın; diğer belge elden çıkarıldıysa bu belgeyi de elden çıkarıp dosyayı yeniden yükleyin.",
     /** Slice 23D (Q6): no AI runs on the XML path, so these replace the general notes. */
-    arithmeticNote:
-      "Tedarikçinin rakamları tutmuyor. Belgeyi elden çıkarın ya da tedarikçiden düzeltilmiş fatura isteyin; burada yalnız departman değişir.",
-    parseFailedNote:
-      "Bu e-Fatura XML'inin alanları okunamadı. Düzeltilemez; elden çıkarıp tedarikçiden düzeltilmiş XML isteyin.",
+    arithmeticNote: "e-Fatura'da değer düzeltilemez; tedarikçiden düzeltilmiş belge isteyin.",
+    parseFailedNote: "e-Fatura'nın alanları okunamadı. Tedarikçiden düzeltilmiş e-Fatura isteyin.",
+    /** Slice 29 (K29.3): the XML gate's causes by name; the value is written beside it. */
+    causeNames: {
+      TYPE: "Fatura tipi",
+      PROFILE: "Senaryo",
+      CURRENCY: "Para birimi",
+      TAX_TYPE: "Vergi türü",
+      VAT_RATE: "KDV oranı",
+      WITHHOLDING_AMBIGUOUS: "Tevkifat kodu belirsiz",
+      WITHHOLDING_INCONSISTENT: "Tevkifat kodu satırla tutmuyor",
+      CHARGE: "Ek masraf",
+      PRECISION_UNSUPPORTED: "Kuruştan küçük tutar",
+      LINE_TAX_AMBIGUOUS: "Satırın vergisi belirsiz",
+      RECIPIENT_MISMATCH: "Alıcı şirketimiz değil",
+      RECIPIENT_UNCONFIGURED: "Şirketin vergi numarası tanımlı değil",
+    } satisfies Record<UnsupportedCause["cause"], string>,
     fixesTitle: "Departman değişikliği",
     download: "Ham XML'i indir",
     /** Slice 23 (ADR-0016 §4, §8, §11; PRODUCT SG4–SG6): the embedded signature. */
@@ -109,7 +132,6 @@ export const documents = {
       notSupplier: "İmzalayan tedarikçi olmayabilir (özel entegratör mührü).",
       notSupplierShort: "İmzalayan tedarikçi olmayabilir.",
       noRevocation: "İptal durumu denetlenmedi.",
-      discardOnly: "Düzeltilemez; yalnız elden çıkarılır.",
       state: {
         TAMPERED: "Kurcalanmış",
         WEAK_ALGORITHM: "Zayıf algoritma",
@@ -117,16 +139,29 @@ export const documents = {
         UNTRUSTED: "Güvenilmeyen kök",
         MISSING: "İmza yok",
       },
+      noteRevocation: "İptal durumu denetlenmedi.",
+      /** K29.3: what is wrong, then what to do; the revocation sentence goes between them. */
       note: {
-        TAMPERED: "İmzadan sonra belgenin içeriği değişmiş: özet ya da imza değeri tutmuyor.",
-        WEAK_ALGORITHM:
-          "İmza artık kabul edilmeyen bir algoritmayla (SHA-1) atılmış; bu, içeriğin değiştiği anlamına gelmez. Tedarikçiden SHA-256 ile imzalı yeni XML isteyin.",
-        STRUCTURE:
-          "İmza GİB profiline uymuyor (yapı, imza zamanı ya da ayrıştırma uyarısı). Tedarikçiden yeniden düzenlenmiş XML isteyin.",
-        UNTRUSTED:
-          "İmza sağlam, ama sertifika güvenilen KamuSM köklerine bağlanmıyor ya da imza anında geçerli değildi.",
-        MISSING:
-          "Bu XML imzasız. GİB'den geçen e-Fatura mali mühür ya da e-imzayla imzalıdır; aslını tedarikçiden isteyin.",
+        TAMPERED: {
+          what: "İmzadan sonra belgenin içeriği değişmiş.",
+          todo: "Tedarikçiden belgenin aslını isteyin.",
+        },
+        WEAK_ALGORITHM: {
+          what: "İmza artık kabul edilmeyen bir yöntemle (SHA-1) atılmış; içeriğin değiştiği anlamına gelmez.",
+          todo: "Tedarikçiden SHA-256 ile imzalı yeni belge isteyin.",
+        },
+        STRUCTURE: {
+          what: "İmza GİB biçimine uymuyor.",
+          todo: "Tedarikçiden yeniden düzenlenmiş belge isteyin.",
+        },
+        UNTRUSTED: {
+          what: "İmza sağlam, ama sertifika KamuSM köküne bağlanmıyor ya da imza anında geçerli değildi.",
+          todo: "Tedarikçiden geçerli sertifikayla imzalı belge isteyin.",
+        },
+        MISSING: {
+          what: "Belgede imza yok.",
+          todo: "Tedarikçiden imzalı aslını isteyin.",
+        },
       },
     },
     /** AC27.3 (in place of AC16.4's text): two fixed lines, only for TICARIFATURA. */

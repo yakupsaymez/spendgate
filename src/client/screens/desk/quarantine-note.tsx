@@ -1,61 +1,50 @@
-import { unsupportedContent } from "../../../domain/document";
+import type { DeskRow } from "../../../contracts/desk";
 import type { DocumentDetail } from "../../api";
-import { formatVatRate, formatWithholding } from "../../format/money";
 import type { Dictionary } from "../../i18n/dictionary";
-import type { Lang } from "../../i18n/lang";
 import { useI18n } from "../../i18n/provider";
+import { duplicateNoteOf } from "./desk-groups";
 import { isXml } from "./einvoice";
+import { pdfCauses, xmlCauses } from "./quarantine-causes";
 
-/** Q6: one sentence per quarantined document. No AI runs on the XML path, so its notes name none. */
-function noteOf(doc: DocumentDetail, t: Dictionary): string | null {
+/** Q6: the note of one quarantined document. No AI runs on the XML path, so its notes name none. */
+function noteOf(doc: DocumentDetail, row: DeskRow | null, t: Dictionary): string | null {
   const reason = doc.quarantineReason;
   if (doc.status !== "QUARANTINED" || !reason) return null;
   // Slice 23: a signature quarantine gets its group note instead (SignatureNote).
   if (reason === "SIGNATURE_INVALID" && doc.signature) return null;
+  // The recorded document is known only from the Desk's row.
+  if (reason === "DUPLICATE_CONFLICT") return row && duplicateNoteOf(row, t).join(" ");
   if (isXml(doc)) {
     const e = t.documents.einvoice;
     if (reason === "PARSE_FAILED") return e.parseFailedNote;
     if (reason === "ARITHMETIC_MISMATCH") return e.arithmeticNote;
-    // Slice 16: an e-Fatura duplicate (D1 or ETTN) cannot be corrected.
-    if (reason === "DUPLICATE_CONFLICT") return e.duplicateNote;
   }
   return t.labels.reason[reason].note;
 }
 
-type After = { causes?: { cause: string; value: string }[]; cause?: string; field?: string };
-
-/** ADR-0010 §11: the raw causes the XML gate audited, as written ("TYPE: IADE"). */
-function rawCauses(doc: DocumentDetail, line: (cause: string, value: string) => string) {
+/** The parse error an unreadable e-Fatura was audited with, as written. */
+function parseError(doc: DocumentDetail, line: (cause: string, value: string) => string) {
   for (const event of doc.audit) {
-    const after = (event.after ?? {}) as After;
-    if (after.causes) return after.causes.map((c) => line(c.cause, c.value));
+    const after = (event.after ?? {}) as { cause?: string; field?: string };
     if (after.cause && after.field) return [line(after.cause, after.field)];
   }
   return [];
 }
 
-/** ADR-0020 §2: a PDF's causes are not stored; the gate's own rule names them again. */
-function computedCauses(doc: DocumentDetail, t: Dictionary, lang: Lang): string[] {
-  if (!doc.fields) return [];
-  const u = t.documents.pane.unsupported;
-  return unsupportedContent({ currency: doc.currency, lines: doc.fields.lines }).map((c) => {
-    if (c.kind === "CURRENCY") return u.CURRENCY(c.value);
-    if (c.kind === "VAT_RATE") return u.VAT_RATE(formatVatRate(c.value, lang));
-    return u.WITHHOLDING(formatWithholding(c.value));
-  });
-}
-
-/** Why the gate stopped the document: the note, then the causes (raw codes on an XML document). */
-export function QuarantineNote({ doc }: { doc: DocumentDetail }) {
+/** Why the gate stopped the document: the note, then the causes. `row` is null when read by id. */
+export function QuarantineNote({ doc, row }: { doc: DocumentDetail; row: DeskRow | null }) {
   const { t, lang } = useI18n();
   const reason = doc.quarantineReason;
   const xml = isXml(doc);
-  const note = noteOf(doc, t);
-  let causes: string[] = [];
-  if (xml && (reason === "UNSUPPORTED_CONTENT" || reason === "PARSE_FAILED")) {
-    causes = rawCauses(doc, t.documents.einvoice.cause);
-  } else if (!xml && reason === "UNSUPPORTED_CONTENT" && doc.status === "QUARANTINED") {
-    causes = computedCauses(doc, t, lang);
+  const note = noteOf(doc, row, t);
+  // `code` is the raw code, which only the full screen keeps.
+  let causes: { words: string; code?: string }[] = [];
+  if (xml && reason === "UNSUPPORTED_CONTENT") {
+    causes = xmlCauses(doc.audit, t, lang);
+  } else if (xml && reason === "PARSE_FAILED") {
+    causes = parseError(doc, t.documents.einvoice.cause).map((words) => ({ words }));
+  } else if (reason === "UNSUPPORTED_CONTENT" && doc.status === "QUARANTINED") {
+    causes = pdfCauses(doc, t, lang).map((words) => ({ words }));
   }
   return (
     <>
@@ -64,7 +53,15 @@ export function QuarantineNote({ doc }: { doc: DocumentDetail }) {
         <ul className="ef-causes" aria-label={t.documents.einvoice.causes}>
           {causes.map((c, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the cause order is fixed (§11).
-            <li key={i}>{xml ? <code>{c}</code> : c}</li>
+            <li key={i}>
+              {xml && reason === "PARSE_FAILED" ? <code>{c.words}</code> : c.words}
+              {c.code && (
+                <>
+                  {" "}
+                  <code>{c.code}</code>
+                </>
+              )}
+            </li>
           ))}
         </ul>
       )}

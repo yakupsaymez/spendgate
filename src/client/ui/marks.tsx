@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { formatMinor } from "../format/money";
+import { formatAmount } from "../format/money";
 import type { DocumentStatus, QuarantineReason } from "../i18n/contract-types";
 import { useI18n } from "../i18n/provider";
 import { HandGlyph, StatusGlyph, StopGlyph } from "./glyphs";
@@ -32,9 +32,18 @@ export function StatusMark({
  * Integer kuruş in the text face, tabular; negatives carry U+2212. `stop` is reserved for the
  * negative reversal amount on the Budget screen (DESIGN §3.2).
  */
-export function Amount({ minor, stop }: { minor: number | null; stop?: boolean }) {
+export function Amount({
+  minor,
+  stop,
+  currency = null,
+}: {
+  minor: number | null;
+  stop?: boolean;
+  /** The document's own currency (AC29.14); lira when not given. */
+  currency?: string | null;
+}) {
   const { lang } = useI18n();
-  return <span className={stop ? "n stop-ink" : "n"}>{formatMinor(minor, lang)}</span>;
+  return <span className={stop ? "n stop-ink" : "n"}>{formatAmount(minor, currency, lang)}</span>;
 }
 
 /** The "by hand" mark: a value a person typed, saved or not. */

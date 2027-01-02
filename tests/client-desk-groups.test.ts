@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { DICTIONARIES } from "../src/client/i18n/dictionary";
 import {
   deskGroups,
+  duplicateNoteOf,
   firstOpenGroup,
   type GroupKey,
   isUrgent,
@@ -114,6 +116,56 @@ describe("desk groups: which group a document is in", () => {
     const listed = deskGroups(rows).flatMap((g) => g.rows.map((r) => r.id));
     expect(listed).toHaveLength(rows.length);
     expect(new Set(listed)).toEqual(new Set(rows.map((r) => r.id)));
+  });
+});
+
+describe("desk groups: what a duplicate says (duplicateNoteOf)", () => {
+  const AGAIN = {
+    tr: "Bu belgeyi elden çıkarıp dosyayı yeniden yükleyin.",
+    en: "Discard this document and upload the file again.",
+  };
+  const LIVE = {
+    D1: {
+      tr: "Aynı VKN ve fatura no kayıtlı.",
+      en: "The same tax ID and invoice no are on record.",
+    },
+    ETTN: { tr: "Aynı ETTN kayıtlı.", en: "The same ETTN is on record." },
+    FILE: {
+      tr: "Aynı dosya kayıtlı bir belgede. Bu belge yalnız elden çıkarılır.",
+      en: "The same file belongs to a recorded document. This one can only be discarded.",
+    },
+  };
+  const GONE = {
+    REJECTED: { tr: "Kayıtlı belge reddedildi.", en: "The recorded document was rejected." },
+    DISCARDED: {
+      tr: "Kayıtlı belge elden çıkarıldı.",
+      en: "The recorded document was discarded.",
+    },
+    REVERSED: {
+      tr: "Kayıtlı belgenin ters kaydı yapıldı.",
+      en: "The recorded document was reversed.",
+    },
+  };
+
+  it.each(["tr", "en"] as const)("every key and status, and none found (%s)", (lang) => {
+    const t = DICTIONARIES[lang];
+    for (const key of DUPLICATE_KEYS) {
+      for (const status of ["EXTRACTED", "RESERVED", "EXPIRED", "POSTED"] as const) {
+        expect(duplicateNoteOf(duplicate("LLM", held(status, key)), t)).toEqual([LIVE[key][lang]]);
+      }
+      for (const status of ["REJECTED", "DISCARDED", "REVERSED"] as const) {
+        expect(duplicateNoteOf(duplicate("LLM", held(status, key)), t)).toEqual([
+          GONE[status][lang],
+          AGAIN[lang],
+        ]);
+      }
+    }
+    const missing = {
+      tr: ["Kayıtlı belge bulunamadı.", "Bu belge yalnız elden çıkarılır."],
+      en: ["The recorded document could not be found.", "This document can only be discarded."],
+    }[lang];
+    expect(duplicateNoteOf(duplicate("LLM", null), t)).toEqual(missing.slice(0, 1));
+    expect(duplicateNoteOf(duplicate("EINVOICE_XML", null), t)).toEqual(missing);
   });
 });
 

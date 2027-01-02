@@ -13,7 +13,7 @@ import { hrefWith } from "../../route";
 import { Code } from "../../ui/marks";
 import { SvButton, SvStandingNote } from "../../ui/savak";
 import { BudgetBar } from "./budget-bar";
-import { BlockDetail, DeskFacts } from "./row-reasons";
+import { BlockDetail, DeskFacts, QuarantineWords } from "./row-reasons";
 
 const ROLES: readonly ApproverRole[] = ["PRIMARY", "BACKUP"];
 const isClosed = (status: DocumentStatus) =>
@@ -24,6 +24,8 @@ const needsDetail = (row: DeskRow) =>
   row.status === "EXPIRED" ||
   row.source === "EINVOICE_XML" ||
   row.manuallyCorrected ||
+  // A PDF's causes are computed from its lines.
+  (row.status === "QUARANTINED" && row.quarantineReason === "UNSUPPORTED_CONTENT") ||
   isClosed(row.status);
 
 /** Who the approval went to, and which of them it did not reach (AC29.8). */
@@ -154,6 +156,7 @@ export function RowDetail({
         <SvStandingNote lines={[ticari.answer, ticari.untracked]} />
       )}
       {row.status === "RESERVED" && <Recipients row={row} />}
+      <QuarantineWords row={row} doc={doc.data} />
       {stored}
       <BlockDetail row={row} envelopes={envelopes} />
       <BudgetBar row={row} rows={rows} />
