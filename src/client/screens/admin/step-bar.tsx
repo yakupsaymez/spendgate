@@ -8,7 +8,11 @@ import type { AdminOpen } from "./use-admin-open";
 /** Nothing came back that says whether the work was done. */
 const UNANSWERED: ErrorCode[] = ["NETWORK", "UNEXPECTED"];
 /** These are said under their field, not beside the buttons. */
-const ON_A_FIELD: ErrorCode[] = ["DEPARTMENT_ALREADY_EXISTS", "BACKUP_SAME_AS_PRIMARY"];
+const ON_A_FIELD: ErrorCode[] = [
+  "DEPARTMENT_ALREADY_EXISTS",
+  "BACKUP_SAME_AS_PRIMARY",
+  "EMAIL_ALREADY_EXISTS",
+];
 
 type Texts = {
   running: string;

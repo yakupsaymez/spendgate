@@ -8,7 +8,7 @@ import { flattenDictionary } from "../tests/i18n-flatten";
 import { expect, type Locator, type Page, test } from "./support/test";
 import {
   addDepartment,
-  announced,
+  addUser,
   decide,
   expectStatus,
   login,
@@ -106,19 +106,11 @@ test("AC14.3: from an empty installation to POSTED through the UI only", async (
   page,
   browser,
 }) => {
-  const a = tr.admin;
   await login(page, FINANCE);
   await page.getByRole("link", { name: tr.common.screens.admin }).click();
 
   await addDepartment(page, DEPT, APPROVER);
-
-  await page.getByRole("button", { name: a.actions.newUser }).click();
-  const userDialog = page.getByRole("dialog", { name: a.userForm.title });
-  await userDialog.getByLabel(a.userForm.email).fill(OPERATOR.email);
-  await userDialog.getByLabel(a.userForm.role).selectOption({ label: tr.common.roles.OPERATOR });
-  await userDialog.getByLabel(a.userForm.password).fill(OPERATOR.password);
-  await userDialog.getByRole("button", { name: a.userForm.ok, exact: true }).click();
-  await announced(page, a.done.userCreated);
+  await addUser(page, OPERATOR);
 
   // A department now exists: the Budget's next step is the envelope; the ledger is still empty.
   await page.getByRole("link", { name: tr.common.screens.budget }).click();

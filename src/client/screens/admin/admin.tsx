@@ -1,69 +1,30 @@
 import "./admin.css";
 import { useState } from "react";
-import type { Dictionary } from "../../i18n/dictionary";
 import { useI18n } from "../../i18n/provider";
+import { useAdminDepartments, useAdminUsers } from "../../queries/admin";
 import { navigate } from "../../route";
-import { DoneNotice } from "../../ui/notice";
 import { Frame } from "../frame";
 import { Help } from "../keys/help";
 import { Palette, type PaletteItem } from "../keys/palette";
 import { useKeymap } from "../keys/use-keymap";
 import { DepartmentsSection } from "./departments-section";
 import { EventsSection } from "./events-section";
-import { type AdminDialog, UsersSection } from "./sections";
 import { useAdminOpen } from "./use-admin-open";
-import {
-  DisableUserDialog,
-  EnableUserDialog,
-  NewUserDialog,
-  ResetPasswordDialog,
-} from "./user-dialogs";
-
-/** What was done is kept by name, not as words, so the notice follows the language (#102). */
-export type DoneKey = keyof Dictionary["admin"]["done"];
-
-function DialogView({
-  dialog,
-  onClose,
-  onDone,
-}: {
-  dialog: AdminDialog;
-  onClose: () => void;
-  onDone: (done: DoneKey) => void;
-}) {
-  const props = { onClose, onDone };
-  switch (dialog.kind) {
-    case "newUser":
-      return <NewUserDialog {...props} />;
-    case "resetPassword":
-      return <ResetPasswordDialog {...props} user={dialog.user} />;
-    case "disableUser":
-      return <DisableUserDialog {...props} user={dialog.user} />;
-    case "enableUser":
-      return <EnableUserDialog {...props} user={dialog.user} />;
-  }
-}
+import { UsersSection } from "./users-section";
 
 /**
  * FINANCE `?view=admin`: departments and approvers, accounts, then the event log (DESIGN §8.8,
- * Slices 8 and 19).
+ * Slices 8, 19 and 37).
  */
 export function Admin() {
   const { t } = useI18n();
   const [layer, setLayer] = useState<"palette" | "help" | null>(null);
-  const [dialog, setDialog] = useState<AdminDialog | null>(null);
-  const [done, setDone] = useState<DoneKey | null>(null);
   const a = t.admin;
   const admin = useAdminOpen();
+  // The same queries the sections read: a list that has not arrived offers nothing new.
+  const departments = useAdminDepartments().data;
+  const users = useAdminUsers().data;
 
-  const open = (next: AdminDialog) => {
-    setDone(null);
-    setDialog(next);
-  };
-  const newDepartment = () => {
-    setDone(null);
-    admin.start("departments", null, "new");
-  };
   useKeymap((action) => {
     if (action.kind === "palette") {
       setLayer((l) => (l === "palette" ? null : l === null ? "palette" : l));
@@ -96,8 +57,16 @@ export function Admin() {
       search: t.common.screens.budget,
       run: () => navigate("/"),
     },
-    command("new-department", a.actions.newDepartment, newDepartment),
-    command("new-user", a.actions.newUser, () => open({ kind: "newUser" })),
+    ...(departments
+      ? [
+          command("new-department", a.actions.newDepartment, () =>
+            admin.start("departments", null, "new"),
+          ),
+        ]
+      : []),
+    ...(users
+      ? [command("new-user", a.actions.newUser, () => admin.start("users", null, "new"))]
+      : []),
   ];
 
   return (
@@ -107,22 +76,11 @@ export function Admin() {
           <h1 className="visually-hidden" tabIndex={-1} data-focus="admin:title">
             {a.title}
           </h1>
-          {done && <DoneNotice>{a.done[done]}</DoneNotice>}
           <DepartmentsSection admin={admin} />
-          <UsersSection onOpen={open} />
+          <UsersSection admin={admin} />
           <EventsSection />
         </div>
       </Frame>
-      {dialog && (
-        <DialogView
-          dialog={dialog}
-          onClose={() => setDialog(null)}
-          onDone={(key) => {
-            setDialog(null);
-            setDone(key);
-          }}
-        />
-      )}
       {layer === "palette" && (
         <Palette items={items} docGroup={a.title} onClose={() => setLayer(null)} />
       )}

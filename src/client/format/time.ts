@@ -34,6 +34,12 @@ export function formatInstant(instant: string | Date, lang: Lang): string {
   return `${ymd(year, month, day, lang)} ${time}`;
 }
 
+/** The Istanbul day of an instant, with its year: when an account was opened. */
+export function formatDay(instant: string | Date, lang: Lang): string {
+  const { year, month, day } = istanbulParts(instant);
+  return ymd(year, month, day, lang);
+}
+
 /**
  * An instant on a Savak screen (docs/DESIGN.md §11.1): TR leaves this year's year out, "17.12 21:53";
  * EN always writes it. "This year" is `now`'s year in Istanbul. An invoice date is not an instant:

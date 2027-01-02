@@ -1,8 +1,10 @@
 import { useCallback, useLayoutEffect, useState } from "react";
 
 /** What an open row or new form is doing; `null` shows the row's actions. */
-export type Step = "new" | "edit" | "archive" | "unarchive";
-type Section = "departments" | "users";
+export type DepartmentStep = "new" | "edit" | "archive" | "unarchive";
+export type UserStep = "new" | "reset" | "disable" | "enable";
+type Step = DepartmentStep | UserStep;
+export type Section = "departments" | "users";
 export type Open = {
   section: Section;
   /** `null`: the section's new form, above its rows. */
@@ -17,7 +19,7 @@ const find = (name: string) => document.querySelector<HTMLElement>(`[data-focus=
 /**
  * One row or one new form is open at a time. While `frozen` (a request runs, or it had no answer)
  * nothing else opens or closes. `focus` names a `data-focus` element that takes the focus as soon
- * as it is on screen and can; `otherwise` takes it when the named one is not on screen at all.
+ * as it is on screen and can; `otherwise` takes it when the named one is not on screen or is closed.
  */
 export function useAdminOpen() {
   const [open, setOpen] = useState<Open | null>(null);
@@ -32,7 +34,9 @@ export function useAdminOpen() {
   // A layout effect: the focus moves before the next key can arrive, never under one's typing.
   useLayoutEffect(() => {
     if (wanted === null) return;
-    const el = find(wanted.name) ?? (wanted.otherwise ? find(wanted.otherwise) : null);
+    const named = find(wanted.name);
+    const gone = !named || named.matches(":disabled");
+    const el = wanted.otherwise && gone ? find(wanted.otherwise) : named;
     if (!el || el.matches(":disabled")) return;
     el.focus();
     setWanted(null);

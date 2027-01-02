@@ -1,15 +1,7 @@
 import { E2E_FINANCE } from "../playwright.config";
 import { isolateAdminFixtures, resetDocuments } from "./support/db";
 import { expect, type Page, test } from "./support/test";
-import {
-  addDepartment,
-  adminRow,
-  announced,
-  departmentStep,
-  login,
-  tr,
-  upload,
-} from "./support/ui";
+import { addDepartment, addUser, adminRow, departmentStep, login, tr, upload } from "./support/ui";
 
 const a = tr.admin;
 const ev = a.events;
@@ -26,20 +18,6 @@ test.beforeAll(async () => {
 const rowOf = adminRow;
 const log = (page: Page) => page.getByRole("region", { name: new RegExp(`^${ev.title}`) });
 
-/** Opens a row action, checks DESIGN §8.8 first focus, and returns the dialog. */
-async function openRow(page: Page, row: string, action: string, title: string) {
-  await page.bringToFront();
-  await rowOf(page, row).getByRole("button", { name: action }).click();
-  const dialog = page.getByRole("dialog", { name: title });
-  const field = dialog.locator("input");
-  await expect(
-    (await field.count()) > 0
-      ? field.first()
-      : dialog.getByRole("button", { name: tr.common.actions.cancel.label }),
-  ).toBeFocused();
-  return dialog;
-}
-
 test("AC19.4–AC19.6: re-enable, restore and read the event log from the Admin screen", async ({
   browser,
 }) => {
@@ -50,22 +28,18 @@ test("AC19.4–AC19.6: re-enable, restore and read the event log from the Admin 
 
   await addDepartment(fin, DEPT, `approver-${run}@test.local`);
 
-  await fin.getByRole("button", { name: a.actions.newUser }).click();
-  const userDialog = fin.getByRole("dialog", { name: a.userForm.title });
-  await userDialog.getByLabel(a.userForm.email).fill(OP.email);
-  await userDialog.getByLabel(a.userForm.password).fill(OP.password);
-  await userDialog.getByRole("button", { name: a.userForm.ok, exact: true }).click();
-  await announced(fin, a.done.userCreated);
+  await addUser(fin, OP);
 
   // AC19.4: disable, then re-enable with a new password; only the new one signs in.
-  const off = await openRow(fin, OP.email, a.actions.disable, a.disableForm.title(OP.email));
-  await off.getByRole("button", { name: a.disableForm.ok, exact: true }).click();
-  await announced(fin, a.done.userDisabled);
-  const reopen = await openRow(fin, OP.email, a.actions.enable, a.enableForm.title(OP.email));
-  await reopen.getByLabel(a.enableForm.password).fill(NEW_PASSWORD);
-  await reopen.getByRole("button", { name: a.enableForm.ok, exact: true }).click();
-  await announced(fin, a.done.userEnabled);
-  await expect(rowOf(fin, OP.email)).toContainText(a.status.active);
+  const { confirm, done } = a.userSteps;
+  const off = await departmentStep(fin, OP.email, a.actions.disable);
+  await off.getByRole("button", { name: confirm.disable.ok, exact: true }).click();
+  await expect(off.getByRole("status")).toHaveText(done.disable);
+  const reopen = await departmentStep(fin, OP.email, a.actions.enable);
+  await reopen.getByLabel(a.userForm.newPassword, { exact: true }).fill(NEW_PASSWORD);
+  await reopen.getByRole("button", { name: confirm.enable.ok, exact: true }).click();
+  await expect(reopen.getByRole("status")).toHaveText(done.enable);
+  await expect(rowOf(fin, OP.email).first()).not.toContainText(a.users.inactiveName(OP.email));
 
   await op.goto("/");
   await op.getByLabel(tr.common.auth.email).fill(OP.email);

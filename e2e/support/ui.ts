@@ -77,6 +77,24 @@ export async function departmentStep(page: Page, name: string, action: string) {
   return area;
 }
 
+/** "Yeni kullanıcı…", filled and sent; the new row comes open and says so. */
+export async function addUser(
+  page: Page,
+  user: { email: string; password: string },
+  role: "OPERATOR" | "FINANCE" = "OPERATOR",
+) {
+  const a = tr.admin;
+  await page.getByRole("button", { name: a.actions.newUser }).click();
+  const form = departmentArea(page, a.userForm.newTitle);
+  await form.getByLabel(a.userForm.email).fill(user.email);
+  await form.getByRole("radio", { name: tr.common.roles[role] }).check();
+  await form.getByLabel(a.userForm.password, { exact: true }).fill(user.password);
+  await form.getByRole("button", { name: a.userForm.create, exact: true }).click();
+  await expect(departmentArea(page, user.email).getByRole("status")).toHaveText(
+    a.userSteps.done.new,
+  );
+}
+
 /** Something the screen said in a polite live region. */
 export const announced = (page: Page, text: string) =>
   expect(page.getByRole("status").filter({ hasText: text })).toHaveCount(1);

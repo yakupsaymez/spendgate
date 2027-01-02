@@ -1,4 +1,4 @@
-import { type ComponentProps, Fragment, type ReactNode, useId } from "react";
+import { type ComponentProps, Fragment, type ReactNode, useId, useState } from "react";
 import { formatMinor, formatMinorPlain } from "../format/money";
 import { LANGS } from "../i18n/lang";
 import { useI18n } from "../i18n/provider";
@@ -67,14 +67,17 @@ type SvFieldProps = Omit<ComponentProps<"input">, "id" | "className"> & {
   hint?: string;
   /** Writes "n / max" beside the label from four fifths of `maxLength` on. */
   counter?: boolean;
+  /** A password: hidden at first, with a button beside it that says these words. */
+  reveal?: { show: string; hide: string };
 };
 
 /**
  * Label, input and the hint or error under it. The error is no alert: it describes its own input,
  * so it is read when the focus lands there (docs/DESIGN.md §8.3).
  */
-export function SvField({ label, error, hint, counter = false, ...input }: SvFieldProps) {
+export function SvField({ label, error, hint, counter = false, reveal, ...input }: SvFieldProps) {
   const id = useId();
+  const [shown, setShown] = useState(false);
   const noteId = `${id}-note`;
   const note = error ?? hint;
   const max = input.maxLength;
@@ -83,6 +86,17 @@ export function SvField({ label, error, hint, counter = false, ...input }: SvFie
     <label className="sv-field-label" htmlFor={id}>
       {label}
     </label>
+  );
+  const box = (
+    <input
+      {...input}
+      {...(reveal && { type: shown ? "text" : "password" })}
+      id={id}
+      className="sv-input"
+      // Always written: without it a browser reports an empty required field as invalid itself.
+      aria-invalid={error !== null}
+      aria-describedby={note === undefined ? undefined : noteId}
+    />
   );
   return (
     <div className="sv-field">
@@ -99,14 +113,16 @@ export function SvField({ label, error, hint, counter = false, ...input }: SvFie
       ) : (
         name
       )}
-      <input
-        {...input}
-        id={id}
-        className="sv-input"
-        // Always written: without it a browser reports an empty required field as invalid itself.
-        aria-invalid={error !== null}
-        aria-describedby={note === undefined ? undefined : noteId}
-      />
+      {reveal ? (
+        <span className="sv-field-row">
+          {box}
+          <SvButton tone="light" disabled={input.disabled} onClick={() => setShown(!shown)}>
+            {shown ? reveal.hide : reveal.show}
+          </SvButton>
+        </span>
+      ) : (
+        box
+      )}
       {note !== undefined && (
         <span
           className={error === null ? "sv-field-hint sv-soft" : "sv-field-error sv-stop"}

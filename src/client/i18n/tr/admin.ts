@@ -2,7 +2,6 @@
 export const admin = {
   title: "Yönetim",
   archivedName: (name: string) => `${name} (arşivli)`,
-  status: { active: "Aktif", archived: "Arşivli", disabled: "Pasif" },
   departments: {
     title: "Departmanlar",
     empty: "Henüz departman yok. İlk departmanı ve onaycısını açın.",
@@ -17,13 +16,13 @@ export const admin = {
     title: "Kullanıcılar",
     empty: "Henüz kullanıcı yok.",
     you: (email: string) => `${email} (siz)`,
-    columns: {
-      email: "E-posta",
-      role: "Rol",
-      status: "Durum",
-      created: "Açılış",
-      actions: "Eylemler",
-    },
+    inactiveName: (email: string) => `${email} (pasif)`,
+    count: (active: number, inactive: number) =>
+      inactive > 0 ? `${active} aktif · ${inactive} pasif` : `${active} aktif`,
+    columns: { email: "E-posta", role: "Rol", created: "Açılış" },
+    loading: "Kullanıcılar yükleniyor…",
+    failed: "Kullanıcılar alınamadı.",
+    lastFinance: "Son aktif Finans hesabı pasife alınamaz.",
   },
   actions: {
     newDepartment: "Yeni departman…",
@@ -100,35 +99,76 @@ export const admin = {
     },
   },
   userForm: {
-    title: "Yeni kullanıcı",
+    newTitle: "Yeni kullanıcı",
     email: "E-posta",
     role: "Rol",
+    roleHint: "Rol sonradan değişmez.",
     password: "Şifre",
+    newPassword: "Yeni şifre",
     passwordHint: "En az 12 karakter.",
-    ok: "Oluştur",
+    show: "Göster",
+    hide: "Gizle",
+    create: "Oluştur",
   },
-  passwordForm: {
-    title: (email: string) => `Şifre yenile: ${email}`,
-    body: "Hesabın açık oturumları hemen kapanır; eski şifre artık çalışmaz.",
-    password: "Yeni şifre",
-    ok: "Şifreyi yenile",
+  userErrors: {
+    emailRequired: "E-posta girin.",
+    emailInvalid: "E-posta geçerli değil.",
+    emailTaken: "Bu e-posta zaten kayıtlı.",
+    passwordRequired: "Şifre girin.",
+    passwordShort: "Şifre en az 12 karakter olmalı.",
   },
-  disableForm: {
-    title: (email: string) => `${email} pasife alınsın mı?`,
-    body: "Hesabın açık oturumları hemen kapanır ve yeniden giriş yapamaz. Sonradan yeni şifreyle yeniden açılabilir.",
-    ok: "Pasife al",
-  },
-  enableForm: {
-    title: (email: string) => `Yeniden aç: ${email}`,
-    body: "Hesap yeni şifreyle açılır; eski şifre ve eski oturumlar çalışmaz.",
-    password: "Yeni şifre",
-    ok: "Yeniden aç",
-  },
-  done: {
-    userCreated: "Kullanıcı oluşturuldu",
-    passwordReset: "Şifre yenilendi",
-    userDisabled: "Kullanıcı pasife alındı",
-    userEnabled: "Kullanıcı yeniden açıldı",
+  userSteps: {
+    confirm: {
+      reset: {
+        question: "Şifre yenilensin mi?",
+        body: "Açık oturumları hemen kapanır.",
+        ok: "Şifreyi yenile",
+      },
+      resetOwn: {
+        question: "Şifreniz yenilensin mi?",
+        body: "Bu oturum kapanır; yeni şifreyle yeniden girersiniz.",
+        ok: "Şifreyi yenile",
+      },
+      disable: {
+        question: "Hesap pasife alınsın mı?",
+        body: "Açık oturumları hemen kapanır; yalnız yeni şifreyle yeniden açılır.",
+        ok: "Pasife al",
+      },
+      disableOwn: {
+        question: "Hesabınız pasife alınsın mı?",
+        body: "Bu oturum kapanır; hesabı yalnız başka bir Finans kullanıcısı yeniden açabilir.",
+        ok: "Pasife al",
+      },
+      enable: {
+        question: "Hesap yeniden açılsın mı?",
+        body: "Yeni şifreyle açılır; eskisi çalışmaz.",
+        ok: "Yeniden aç",
+      },
+    },
+    running: {
+      new: "Oluşturuluyor…",
+      reset: "Şifre yenileniyor…",
+      disable: "Pasife alınıyor…",
+      enable: "Yeniden açılıyor…",
+    },
+    done: {
+      new: "Kullanıcı açıldı.",
+      reset: "Şifre yenilendi; açık oturumları kapandı.",
+      disable: "Pasife alındı; açık oturumları kapandı.",
+      enable: "Yeniden açıldı.",
+    },
+    noAnswer: {
+      new: "Sunucudan yanıt gelmedi; kullanıcı açılmış olabilir.",
+      reset: "Sunucudan yanıt gelmedi; şifre yenilenmiş olabilir.",
+      disable: "Sunucudan yanıt gelmedi; hesap pasife alınmış olabilir.",
+      enable: "Sunucudan yanıt gelmedi; hesap yeniden açılmış olabilir.",
+    },
+    meanwhile: {
+      resetDisabled: "Şifre yenilenmedi; hesap bu arada pasife alınmış.",
+      disableDisabled: "Pasife alınmadı; hesap bu arada pasife alınmış.",
+      disableLast: "Pasife alınmadı; öteki Finans hesabı bu arada pasife alınmış.",
+      enableActive: "Yeniden açılmadı; hesap bu arada yeniden açılmış.",
+    },
   },
   events: {
     title: "Olay kaydı",

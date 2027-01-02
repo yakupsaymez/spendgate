@@ -1,5 +1,4 @@
-import "./yonetim.css";
-import { Fragment, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { AdminDepartment } from "../../api";
 import { departmentLabel } from "../../format/department";
 import { useI18n } from "../../i18n/provider";
@@ -10,9 +9,9 @@ import {
 } from "../../queries/admin";
 import { SvButton } from "../../ui/savak";
 import { EditDepartmentForm, NewDepartmentForm } from "./department-form";
-import { keepPlaces } from "./places";
+import { AdminSection, AdminTable, useKeptPlaces } from "./section";
 import { StepBar, StepStatus, useStepState } from "./step-bar";
-import type { AdminOpen, Open, Step } from "./use-admin-open";
+import type { AdminOpen, DepartmentStep, Open } from "./use-admin-open";
 
 /** The open row's buttons, with what was just done beside them. */
 function Actions({
@@ -22,7 +21,7 @@ function Actions({
 }: {
   admin: AdminOpen;
   department: AdminDepartment;
-  done: Step | null;
+  done: DepartmentStep | null;
 }) {
   const { t } = useI18n();
   const a = t.admin;
@@ -118,135 +117,54 @@ function Panel({
   if (step === "edit") return <EditDepartmentForm admin={admin} department={department} />;
   if (step === "archive" || step === "unarchive")
     return <Confirm admin={admin} id={department.id} step={step} />;
-  return <Actions admin={admin} department={department} done={open.done} />;
-}
-
-function Rows({ admin, rows }: { admin: AdminOpen; rows: AdminDepartment[] }) {
-  const { t } = useI18n();
-  const a = t.admin;
-  const c = a.departments.columns;
-  const open = admin.open?.section === "departments" ? admin.open : null;
-  return (
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">{c.name}</th>
-          <th scope="col">{c.approver}</th>
-          <th scope="col">{c.backup}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {open && open.id === null && (
-          <tr className="sv-adm-panel">
-            <td colSpan={3}>
-              <fieldset className="sv-adm-area" aria-label={a.departmentForm.newTitle}>
-                <h3>{a.departmentForm.newTitle}</h3>
-                <NewDepartmentForm admin={admin} />
-              </fieldset>
-            </td>
-          </tr>
-        )}
-        {rows.map((d) => {
-          const mine = open?.id === d.id ? open : null;
-          return (
-            <Fragment key={d.id}>
-              {/* The keyboard presses the name's button, whose click comes up to the row. */}
-              <tr
-                className={mine ? "sv-adm-row sv-adm-row--open" : "sv-adm-row"}
-                onClick={() => admin.toggle("departments", d.id)}
-              >
-                <th scope="row">
-                  <button
-                    type="button"
-                    aria-expanded={mine !== null}
-                    data-focus={`departments:row:${d.id}`}
-                  >
-                    {departmentLabel(t, d.name, d.archivedAt !== null)}
-                  </button>
-                </th>
-                <td>{d.approverEmail}</td>
-                <td>{d.backupApproverEmail}</td>
-              </tr>
-              {mine && (
-                <tr className="sv-adm-panel">
-                  <td colSpan={3}>
-                    <fieldset className="sv-adm-area" aria-label={d.name}>
-                      <Panel admin={admin} department={d} open={mine} />
-                    </fieldset>
-                  </td>
-                </tr>
-              )}
-            </Fragment>
-          );
-        })}
-      </tbody>
-    </table>
-  );
+  const done = open.done as DepartmentStep | null;
+  return <Actions admin={admin} department={department} done={done} />;
 }
 
 /** Departments and their approvers; every step happens inside the open row (Slice 37). */
 export function DepartmentsSection({ admin }: { admin: AdminOpen }) {
   const { t } = useI18n();
   const a = t.admin;
+  const d = a.departments;
   const q = useAdminDepartments();
-  const order = useRef<string[]>([]);
-  if (q.data)
-    order.current = keepPlaces(
-      order.current,
-      q.data.map((d) => d.id),
-    );
-  const rows = order.current.flatMap((id) => q.data?.find((d) => d.id === id) ?? []);
+  const rows = useKeptPlaces(q.data);
   const adding = admin.open?.section === "departments" && admin.open.id === null;
-  const active = rows.filter((d) => d.archivedAt === null).length;
-
-  // The alert leaves with its button, so the focus goes to the heading once the list arrives, and to
-  // the new alert's button when it does not.
-  const retry = async (button: HTMLButtonElement) => {
-    const { isSuccess } = await q.refetch();
-    const idle = document.activeElement === button || document.activeElement === document.body;
-    if (idle) admin.focus(isSuccess ? "departments:title" : "departments:retry");
-  };
-
-  const body = () => {
-    if (q.data) {
-      if (rows.length === 0 && !adding) return <p>{a.departments.empty}</p>;
-      return <Rows admin={admin} rows={rows} />;
-    }
-    if (q.isError) return null;
-    return (
-      <p className="sv-adm-state sv-soft" role="status">
-        {a.departments.loading}
-      </p>
-    );
-  };
+  const active = rows.filter((row) => row.archivedAt === null).length;
 
   return (
-    <section className="sv-adm" aria-labelledby="adm-departments">
-      <div className="sv-adm-head">
-        <h2 id="adm-departments" tabIndex={-1} data-focus="departments:title">
-          {a.departments.title}
-        </h2>
-        {q.data && rows.length > 0 && (
-          <span className="sv-soft">{a.departments.count(active, rows.length - active)}</span>
-        )}
-        <SvButton
-          data-focus="departments:new"
-          disabled={!q.data || admin.frozen || adding}
-          onClick={() => admin.start("departments", null, "new")}
-        >
-          {a.actions.newDepartment}
-        </SvButton>
-      </div>
-      {/* A list that could not be fetched again keeps its rows, and says they may be old. */}
-      {q.isError && (
-        <p className="sv-adm-state" role="alert">
-          <span className="sv-stop">{a.departments.failed}</span>
-          <SvButton data-focus="departments:retry" onClick={(e) => void retry(e.currentTarget)}>
-            {t.common.actions.retry.label}
-          </SvButton>
-        </p>
+    <AdminSection
+      admin={admin}
+      section="departments"
+      texts={{ ...d, newButton: a.actions.newDepartment }}
+      query={q}
+      count={rows.length > 0 ? d.count(active, rows.length - active) : null}
+      adding={adding}
+      onNew={() => admin.start("departments", null, "new")}
+    >
+      {rows.length === 0 && !adding ? (
+        <p>{d.empty}</p>
+      ) : (
+        <AdminTable
+          admin={admin}
+          section="departments"
+          columns={[d.columns.name, d.columns.approver, d.columns.backup]}
+          newTitle={a.departmentForm.newTitle}
+          newForm={<NewDepartmentForm admin={admin} />}
+          rows={rows.map((row) => ({
+            id: row.id,
+            label: departmentLabel(t, row.name, row.archivedAt !== null),
+            cells: [row.approverEmail, row.backupApproverEmail],
+            name: row.name,
+          }))}
+          panel={(id) => {
+            const department = rows.find((row) => row.id === id);
+            return (
+              department &&
+              admin.open && <Panel admin={admin} department={department} open={admin.open} />
+            );
+          }}
+        />
       )}
-      {body()}
-    </section>
+    </AdminSection>
   );
 }

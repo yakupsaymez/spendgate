@@ -76,8 +76,78 @@
     font-weight: var(--w-medium);
   }
 
-  .sv-adm thead th:first-child {
+  .sv-adm .sv-adm-table--departments thead th:first-child {
     width: 36%;
+  }
+
+  .sv-adm .sv-adm-table--users thead th:first-child {
+    width: 56%;
+  }
+
+  /* a password field alone in its confirmation */
+  .sv-adm-one {
+    max-width: var(--sv-form-w);
+  }
+
+  .sv-field-row {
+    display: flex;
+    gap: var(--sp-8);
+    min-width: 0;
+  }
+
+  .sv-field-row .sv-input {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* the button is as tall as its input */
+  .sv-field-row .sv-btn {
+    height: auto;
+  }
+
+  .sv-adm-roles {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .sv-adm-roles legend {
+    margin-bottom: var(--sp-5);
+    padding: 0;
+  }
+
+  .sv-adm-roles > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-8);
+    margin-bottom: var(--sp-5);
+  }
+
+  .sv-adm-roles label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-8);
+    min-height: var(--sv-field-h-phone);
+    padding: 0 var(--sp-14);
+    border: var(--sv-stroke) solid var(--sv-line-strong);
+    background: var(--sv-surface);
+    cursor: pointer;
+  }
+
+  .sv-adm-roles label:has(:checked) {
+    border-color: var(--sv-iron);
+    font-weight: var(--w-heading);
+  }
+
+  .sv-adm-roles input {
+    margin: 0;
+    accent-color: var(--sv-iron);
+  }
+
+  .sv-adm-roles:disabled label {
+    color: var(--sv-ink-2);
+    cursor: default;
   }
 
   .sv-adm-row {
@@ -210,6 +280,10 @@
 
     .sv-adm-row th button {
       min-height: var(--sv-btn-h-tablet);
+    }
+
+    .sv-adm-roles label {
+      min-height: var(--sv-field-h);
     }
 
     .sv-adm-fields {

@@ -3,7 +3,6 @@ import type { admin as tr } from "../tr/admin";
 export const admin: typeof tr = {
   title: "Admin",
   archivedName: (name: string) => `${name} (archived)`,
-  status: { active: "Active", archived: "Archived", disabled: "Disabled" },
   departments: {
     title: "Departments",
     empty: "No departments yet. Create the first one with its approver.",
@@ -18,13 +17,13 @@ export const admin: typeof tr = {
     title: "Users",
     empty: "No users yet.",
     you: (email: string) => `${email} (you)`,
-    columns: {
-      email: "Email",
-      role: "Role",
-      status: "Status",
-      created: "Created",
-      actions: "Actions",
-    },
+    inactiveName: (email: string) => `${email} (inactive)`,
+    count: (active: number, inactive: number) =>
+      inactive > 0 ? `${active} active · ${inactive} inactive` : `${active} active`,
+    columns: { email: "Email", role: "Role", created: "Created" },
+    loading: "Users loading…",
+    failed: "Users could not be loaded.",
+    lastFinance: "The last active Finance account cannot be deactivated.",
   },
   actions: {
     newDepartment: "New department…",
@@ -32,8 +31,8 @@ export const admin: typeof tr = {
     edit: "Edit…",
     archive: "Archive…",
     resetPassword: "Reset password…",
-    disable: "Disable…",
-    enable: "Re-enable…",
+    disable: "Deactivate…",
+    enable: "Reactivate…",
     unarchive: "Restore…",
   },
   departmentForm: {
@@ -102,35 +101,76 @@ export const admin: typeof tr = {
     },
   },
   userForm: {
-    title: "New user",
+    newTitle: "New user",
     email: "Email",
     role: "Role",
+    roleHint: "The role cannot be changed later.",
     password: "Password",
+    newPassword: "New password",
     passwordHint: "At least 12 characters.",
-    ok: "Create",
+    show: "Show",
+    hide: "Hide",
+    create: "Create",
   },
-  passwordForm: {
-    title: (email: string) => `Reset password: ${email}`,
-    body: "The account's open sessions end at once; the old password stops working.",
-    password: "New password",
-    ok: "Reset password",
+  userErrors: {
+    emailRequired: "Enter an email.",
+    emailInvalid: "This email is not valid.",
+    emailTaken: "This email is already registered.",
+    passwordRequired: "Enter a password.",
+    passwordShort: "Use at least 12 characters.",
   },
-  disableForm: {
-    title: (email: string) => `Disable ${email}?`,
-    body: "The account's open sessions end at once and it can no longer sign in. It can be re-enabled later with a new password.",
-    ok: "Disable",
-  },
-  enableForm: {
-    title: (email: string) => `Re-enable: ${email}`,
-    body: "The account opens with a new password; the old password and old sessions stay dead.",
-    password: "New password",
-    ok: "Re-enable",
-  },
-  done: {
-    userCreated: "User created",
-    passwordReset: "Password reset",
-    userDisabled: "User disabled",
-    userEnabled: "User re-enabled",
+  userSteps: {
+    confirm: {
+      reset: {
+        question: "Reset the password?",
+        body: "Open sessions end at once.",
+        ok: "Reset password",
+      },
+      resetOwn: {
+        question: "Reset your password?",
+        body: "This session ends; you sign in again with the new password.",
+        ok: "Reset password",
+      },
+      disable: {
+        question: "Deactivate this account?",
+        body: "Open sessions end at once; it can be reactivated only with a new password.",
+        ok: "Deactivate",
+      },
+      disableOwn: {
+        question: "Deactivate your account?",
+        body: "This session ends; only another Finance user can reactivate the account.",
+        ok: "Deactivate",
+      },
+      enable: {
+        question: "Reactivate this account?",
+        body: "It opens with the new password; the old one no longer works.",
+        ok: "Reactivate",
+      },
+    },
+    running: {
+      new: "Creating…",
+      reset: "Resetting…",
+      disable: "Deactivating…",
+      enable: "Reactivating…",
+    },
+    done: {
+      new: "User created.",
+      reset: "Password reset; open sessions ended.",
+      disable: "Deactivated; open sessions ended.",
+      enable: "Reactivated.",
+    },
+    noAnswer: {
+      new: "No answer from the server; the user may have been created.",
+      reset: "No answer from the server; the password may have been reset.",
+      disable: "No answer from the server; the account may have been deactivated.",
+      enable: "No answer from the server; the account may have been reactivated.",
+    },
+    meanwhile: {
+      resetDisabled: "Password not reset; the account was deactivated meanwhile.",
+      disableDisabled: "Not deactivated; the account was deactivated meanwhile.",
+      disableLast: "Not deactivated; the other Finance account was deactivated meanwhile.",
+      enableActive: "Not reactivated; the account was reactivated meanwhile.",
+    },
   },
   events: {
     title: "Event log",
@@ -152,8 +192,8 @@ export const admin: typeof tr = {
     names: {
       USER_CREATED: "User created",
       USER_PASSWORD_RESET: "Password reset",
-      USER_DISABLED: "Disabled",
-      USER_ENABLED: "Re-enabled",
+      USER_DISABLED: "Deactivated",
+      USER_ENABLED: "Reactivated",
       DEPARTMENT_CREATED: "Department created",
       DEPARTMENT_UPDATED: "Department updated",
       DEPARTMENT_ARCHIVED: "Archived",
