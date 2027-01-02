@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Layer } from "./desk-keys";
+import { focusList } from "./desk-states";
 
 export const rowButton = (id: string) =>
   document.querySelector<HTMLElement>(`.sv-desk [data-row="${id}"]`);
@@ -12,10 +13,50 @@ export function useLayerFocus(layer: Layer, setLayer: (layer: Layer) => void) {
     if (opener.current?.isConnected) opener.current.focus();
     opener.current = null;
   }, [layer]);
-  return (next: Layer) => {
+  const show = (next: Layer) => {
     if (next && !layer) opener.current = document.activeElement as HTMLElement | null;
     setLayer(next);
   };
+  /** What the layer started takes the focus itself. */
+  const forget = () => {
+    opener.current = null;
+  };
+  return [show, forget] as const;
+}
+
+/**
+ * Where the focus goes after a change that takes away what had it: the groups, the list's #main, or
+ * the full screen's document (on purpose only: its heading or first fix field).
+ */
+export function useViewFocus(full: boolean, loaded: boolean) {
+  const [head, setHead] = useState<"head" | "fix" | null>(null);
+  // What was pressed, or the row itself, leaves with the filter it changes.
+  const toGroups = useRef(false);
+  useEffect(() => {
+    if (!toGroups.current) return;
+    toGroups.current = false;
+    focusList();
+  });
+
+  // The full screen and the list each have their own #main: focus it once the list is drawn.
+  const toMain = useRef(false);
+  useEffect(() => {
+    if (full || !toMain.current) return;
+    toMain.current = false;
+    document.getElementById("main")?.focus();
+  });
+
+  useEffect(() => {
+    if (!head || !full || !loaded) return;
+    const fix =
+      head === "fix" ? document.querySelector<HTMLElement>(".full #fix [data-fix]") : null;
+    const target = fix ?? document.getElementById("pn-h");
+    if (!target) return;
+    target.focus();
+    setHead(null);
+  });
+
+  return { toGroups, toMain, setHead };
 }
 
 /** The row that gets the focus, and gets it back when it is drawn anew somewhere else. */

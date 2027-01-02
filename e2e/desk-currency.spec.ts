@@ -45,12 +45,12 @@ async function inDollars(page: Page, id: string, amounts: Record<Lang, string[]>
     const full = fullSheet(page, lang);
     for (const amount of amounts[lang]) await expect(full).toContainText(amount);
     await expect(full).not.toContainText("₺");
-    // The discard question names the amount too.
+    // The discard question stands in the row, under the amount in its own currency.
     await full.getByRole("button", { name: d.common.actions.discard.label }).click();
-    const dialog = page.getByRole("dialog", { name: d.desk.discardDialog.title });
-    await expect(dialog).toContainText(amounts[lang][0] ?? "");
-    await expect(dialog).not.toContainText("₺");
-    await dialog.getByRole("button", { name: d.common.actions.cancel.label }).click();
+    const question = page.getByRole("region", { name: d.desk.ask.discard.question });
+    await expect(open).toContainText(amounts[lang][0] ?? "");
+    await expect(open).not.toContainText("₺");
+    await question.getByRole("button", { name: d.common.actions.cancel.label }).click();
   }
   await switchLanguage(page, "tr");
 }

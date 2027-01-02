@@ -1,5 +1,4 @@
-/* Slice 18 (ADR-0011): undelivered approval email notice, resend dialog roles and the multi-link
-   band. Tokens only; the single-link band keeps its screens.css layout. */
+/* Slice 18 (ADR-0011): undelivered approval email notice and resend dialog roles. Tokens only. */
 @layer screens {
   .dl-list {
     margin: var(--sp-4) 0;
@@ -26,24 +25,5 @@
 
   .rs-role[data-disabled] {
     color: var(--mute);
-  }
-
-  #link-band.lb-many {
-    flex-wrap: wrap;
-  }
-
-  .lb-many .lb-title {
-    flex-basis: 100%;
-  }
-
-  .lb-row {
-    display: flex;
-    flex: 1 1 100%;
-    align-items: center;
-    gap: var(--sp-8);
-  }
-
-  .lb-who {
-    flex: none;
   }
 }

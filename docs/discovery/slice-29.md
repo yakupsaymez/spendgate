@@ -432,6 +432,15 @@ P5 (karantina ve mükerrer sözleri, para birimi):
 - Adresiyle okunan ve satırı henüz gelmemiş açık belgede mükerrer cümlesi yazılmaz: kayıtlı belge yalnız Masa satırından bilinir.
 - GİB biçimine uymayan, güvenilmeyen kök ve SHA-1 notlarından teknik ayrıntı ("yapı, imza zamanı…") çıktı; ayrıntı kodları tam ekranda durur.
 
+P6 (satırda sunma, elden çıkarma, onay linki). Yukarıdaki "P6'ya kadar" maddeleri bu parçayla kapandı.
+
+- Link kopyalanmadan satırın düğmeleri ve "Belgeyi aç" çizilmez (levhadaki gibi); kapalı düğme olarak durmaz.
+- Tarayıcının geri ve ileri düğmesi engellenemez: link ya da istek satırı tutarken adres geri yazılır. Sekmeyi kapatmak ve yenilemek uyarmaz; link kaybolur, "Yeniden gönder…" yenisini üretir.
+- "Yeniden gönder…" düğmesi tam ekranda eski sözüyledir ("Linki yeniden gönder…", Dilim 30); yanıtsız sunmadan sonraki cümle levhadaki "Yeniden gönder…" sözünü yazar.
+- 409 gibi bir hatada teyit açık kalır ve ana düğme yeniden dener; sorunun yerine hata cümlesi geçer.
+- Elden çıkarmadan sonra açılan iş, teyit açıldığı andaki sıradaki iştir (N ile aynı kural); sırada olmayan belge (Sunulamayanlar) elden çıkarılınca ilk iş açılır.
+- Kapat düğmesi kopyalanana kadar `aria-disabled`'dır: odak alır, basınca "Linki kopyala"ya götürür.
+
 ## Geçici seçimler
 
 Eleştirmenin önerisidir; ürün sahibi henüz onaylamadı. Dayanak: ürün sahibinin 2027-01-01 kaydı (cevap gelmezse eleştirmenin önerisiyle ilerlenir).

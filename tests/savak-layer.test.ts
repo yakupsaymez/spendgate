@@ -44,6 +44,7 @@ describe("AC25.1: the savak stylesheets", () => {
       "src/client/screens/desk/desk-row.css",
       "src/client/screens/desk/desk-strip.css",
       "src/client/screens/desk/desk.css",
+      "src/client/screens/desk/row-actions.css",
       "src/client/screens/login/login.css",
       "src/client/ui/savak.css",
     ]);

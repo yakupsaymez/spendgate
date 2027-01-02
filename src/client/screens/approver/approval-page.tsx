@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import type { ApprovalView } from "../../api";
-import { errorCodeOf } from "../../api-error";
+import { errorCodeOf, isUnanswered } from "../../api-error";
 import { departmentLabel } from "../../format/department";
 import { formatMinor } from "../../format/money";
 import { formatMoment, formatPeriod, remainingUntil } from "../../format/time";
@@ -11,7 +11,7 @@ import { fileHref } from "../../queries/documents";
 import { SvButton, SvMark, SvMoney, SvPage, SvStandingNote } from "../../ui/savak";
 import { useNow } from "../use-now";
 import { Checks, CorrectionHistory } from "./correction-history";
-import { DecisionArea, isUnanswered } from "./decision";
+import { DecisionArea } from "./decision";
 import { Facts, Items, Summary } from "./document-details";
 import {
   type DeadCode,

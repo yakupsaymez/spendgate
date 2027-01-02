@@ -14,7 +14,7 @@ export function fileHref(id: string, approval?: string): string {
   const path = api.documents[":id"].file.$path({ param: { id } });
   return approval === undefined ? path : `${path}?approval=${encodeURIComponent(approval)}`;
 }
-const detailKey = (id: string) => ["documents", id] as const;
+export const detailKey = (id: string) => ["documents", id] as const;
 
 export function useDepartments({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
@@ -61,10 +61,20 @@ export function useDocument(id: string, { enabled = true }: { enabled?: boolean 
   });
 }
 
+/**
+ * Slice 29: what moves money or sends mail is never queued. Without a connection it fails at once;
+ * the library's default would hold it and send it by itself when the connection returns.
+ */
+const NEVER_QUEUED = { networkMode: "always" } as const;
+
 /** Every document mutation answers with the fresh detail: write it, then refresh the desk. */
-function useDocumentMutation<V>(request: (vars: V) => Promise<DocumentDetail>) {
+function useDocumentMutation<V>(
+  request: (vars: V) => Promise<DocumentDetail>,
+  options: { networkMode?: "always"; onError?: () => void } = {},
+) {
   const qc = useQueryClient();
   return useMutation({
+    ...options,
     mutationFn: request,
     onSuccess: (doc) => {
       qc.setQueryData(detailKey(doc.id), doc);
@@ -92,11 +102,16 @@ export function useCorrect(id: string) {
 }
 
 export function useDiscard(id: string) {
-  return useDocumentMutation(async () => {
-    const res = await call(() => api.documents[":id"].discard.$post({ param: { id } }));
-    if (res.status !== 200) throw await failure(res);
-    return (await res.json()) as DocumentDetail;
-  });
+  const qc = useQueryClient();
+  return useDocumentMutation(
+    async () => {
+      const res = await call(() => api.documents[":id"].discard.$post({ param: { id } }));
+      if (res.status !== 200) throw await failure(res);
+      return (await res.json()) as DocumentDetail;
+    },
+    // Refused or unanswered, the document may not be what the list shows.
+    { ...NEVER_QUEUED, onError: () => void qc.invalidateQueries({ queryKey: DESK_KEY }) },
+  );
 }
 
 /**
@@ -106,6 +121,7 @@ export function useDiscard(id: string) {
 export function useSubmit(id: string) {
   const qc = useQueryClient();
   return useMutation({
+    ...NEVER_QUEUED,
     gcTime: 0,
     mutationFn: async () => {
       const res = await call(() => api.documents[":id"].submit.$post({ param: { id } }));
@@ -131,6 +147,7 @@ export function useSubmit(id: string) {
 export function useResend(id: string) {
   const qc = useQueryClient();
   return useMutation({
+    ...NEVER_QUEUED,
     gcTime: 0,
     mutationFn: async (role: ApproverRole) => {
       const res = await call(() =>

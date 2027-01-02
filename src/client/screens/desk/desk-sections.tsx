@@ -99,6 +99,7 @@ function ToSubmit({ groups }: { groups: readonly Group[] }) {
 /** The Desk's three sections: the operator's work, what waits on others, what is closed. */
 export function DeskSections({
   notice,
+  done,
   upload,
   range,
   onRange,
@@ -107,6 +108,8 @@ export function DeskSections({
   ...board
 }: Board & {
   notice: ReactNode;
+  /** What was just done, seen and said; empty until then. */
+  done: string;
   upload: ReactNode;
   range: ClosedRange;
   onRange: (range: ClosedRange) => void;
@@ -133,6 +136,10 @@ export function DeskSections({
           notice={
             <>
               {notice}
+              {/* On the page before its words, so that they are read out. */}
+              <p className="sv-pass" role="status">
+                {done}
+              </p>
               {hidden && (
                 <p className="sv-undated">
                   <span>{t.desk.periods.hidden(undated)}</span>

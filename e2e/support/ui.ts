@@ -126,20 +126,27 @@ export async function correctAndSave(page: Page, label: string, value: string) {
   await sheet(page).getByRole("button", { name: tr.common.actions.save.label }).click();
 }
 
+/** The confirmation that stands in the open row (Slice 29), named by its question. */
+export const asked = (page: Page, kind: "submit" | "resubmit" | "discard") =>
+  page.getByRole("region", { name: tr.desk.ask[kind].question, exact: true });
+
 /**
  * OPERATOR submits the selected document through the confirmation and returns the one-time
- * approval link from the band (A2). The document then lives in "Onayda".
+ * approval link from its row (A2). The document then lives in "Onayda".
  */
 export async function submitForApproval(page: Page, label = tr.common.actions.submit.label) {
   const id = openedDocumentId(page);
   await sheet(page).getByRole("button", { name: label }).click();
-  const dialog = page.getByRole("dialog", { name: tr.desk.submitDialog.title });
-  await expect(dialog.getByRole("button", { name: tr.common.actions.cancel.label })).toBeFocused();
-  await dialog.getByRole("button", { name: label, exact: true }).click();
+  const kind = label === tr.common.actions.resubmit.label ? "resubmit" : "submit";
+  const question = asked(page, kind);
+  await expect(
+    question.getByRole("button", { name: tr.common.actions.cancel.label }),
+  ).toBeFocused();
+  await question.getByRole("button", { name: tr.desk.ask[kind].ok, exact: true }).click();
   const field = page.getByRole("textbox", { name: tr.desk.band.linkLabel });
   await expect(field).toBeVisible();
   const link = await field.inputValue();
-  // The band shows an absolute URL on the app's own origin, never a bare path.
+  // The row shows an absolute URL on the app's own origin, never a bare path.
   expect(new URL(link).origin).toBe(new URL(page.url()).origin);
   expect(new URL(link).pathname).toMatch(/^\/approve\/[A-Za-z0-9_-]{43}$/);
   await openDocument(page, id);
@@ -147,15 +154,14 @@ export async function submitForApproval(page: Page, label = tr.common.actions.su
   return link;
 }
 
-/** Discard (D3) asks once more in a dialog; the document then lives in "Kapanan". */
+/** Discard (D3) asks once more in the row; the document then lives in "Kapandı". */
 export async function discardOpen(page: Page) {
   const id = openedDocumentId(page);
   await sheet(page).getByRole("button", { name: tr.common.actions.discard.label }).click();
-  await page
-    .getByRole("dialog", { name: tr.desk.discardDialog.title })
-    .getByRole("button", { name: tr.common.actions.discard.label })
+  await asked(page, "discard")
+    .getByRole("button", { name: tr.desk.ask.discard.ok, exact: true })
     .click();
-  await announced(page, tr.desk.discardDialog.done);
+  await announced(page, tr.desk.ask.discarded);
   await openDocument(page, id);
   await expectStatus(sheet(page), "DISCARDED");
 }

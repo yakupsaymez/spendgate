@@ -65,7 +65,7 @@ test("AC25.1: without the savak layer the old screens are the same to the byte, 
       }
       return count;
     });
-    expect(dropped).toBe(7);
+    expect(dropped).toBe(8);
     return before.equals(await shot());
   };
 

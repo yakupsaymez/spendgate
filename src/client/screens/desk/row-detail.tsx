@@ -13,6 +13,7 @@ import { hrefWith } from "../../route";
 import { Code } from "../../ui/marks";
 import { SvButton, SvStandingNote } from "../../ui/savak";
 import { BudgetBar } from "./budget-bar";
+import { DeskWork, RowActions } from "./row-actions";
 import { BlockDetail, DeskFacts, QuarantineWords } from "./row-reasons";
 
 const ROLES: readonly ApproverRole[] = ["PRIMARY", "BACKUP"];
@@ -28,8 +29,11 @@ const needsDetail = (row: DeskRow) =>
   (row.status === "QUARANTINED" && row.quarantineReason === "UNSUPPORTED_CONTENT") ||
   isClosed(row.status);
 
-/** Who the approval went to, and which of them it did not reach (AC29.8). */
-function Recipients({ row }: { row: DeskRow }) {
+/**
+ * Who the approval went to, and which of them it did not reach (AC29.8). While the links are shown
+ * each stands under its own address, so the address lines give way.
+ */
+function Recipients({ row, addresses }: { row: DeskRow; addresses: boolean }) {
   const { t } = useI18n();
   const d = t.desk.detail;
   const failures = ROLES.flatMap((role) => row.deliveryFailures.filter((f) => f.role === role));
@@ -40,7 +44,7 @@ function Recipients({ row }: { row: DeskRow }) {
           {d.failed[f.role]} {d.failedWhy[f.errorClass]}
         </p>
       ))}
-      {ROLES.map((role) => {
+      {(addresses ? ROLES : []).map((role) => {
         // A failed email names the address the link really went to.
         const target = row.resendTargets.find((x) => x.role === role && x.hasLink);
         const address = failures.find((f) => f.role === role)?.recipient ?? target?.recipient;
@@ -98,6 +102,8 @@ export function RowDetail({
   const { t } = useI18n();
   const d = t.desk.detail;
   const { rows, envelopes } = useContext(DeskFacts);
+  const work = useContext(DeskWork);
+  const linked = work?.link?.docId === row.id;
   const wanted = needsDetail(row);
   const doc = useDocument(row.id, { enabled: wanted });
   const closed = isClosed(row.status);
@@ -155,16 +161,20 @@ export function RowDetail({
       {row.einvoiceProfile === "TICARIFATURA" && !closed && (
         <SvStandingNote lines={[ticari.answer, ticari.untracked]} />
       )}
-      {row.status === "RESERVED" && <Recipients row={row} />}
+      {row.status === "RESERVED" && <Recipients row={row} addresses={!linked} />}
+      {row.status === "RESERVED" && work?.lostId === row.id && <p>{t.desk.ask.lost}</p>}
       <QuarantineWords row={row} doc={doc.data} />
       {stored}
       <BlockDetail row={row} envelopes={envelopes} />
       <BudgetBar row={row} rows={rows} />
-      <p className="sv-acts">
-        <a className="sv-link" href={hrefWith({ doc: row.id, open: "1" })} onClick={open}>
-          {t.desk.board.open}
-        </a>
-      </p>
+      <RowActions
+        row={row}
+        open={
+          <a className="sv-link" href={hrefWith({ doc: row.id, open: "1" })} onClick={open}>
+            {t.desk.board.open}
+          </a>
+        }
+      />
     </div>
   );
 }

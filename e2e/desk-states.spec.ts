@@ -5,6 +5,7 @@ import { openEnvelope, resetDocuments, setInvoiceDate } from "./support/db";
 import { expect, type Page, test } from "./support/test";
 import {
   accountButton,
+  asked,
   backToDesk,
   deskRow,
   list,
@@ -133,11 +134,17 @@ test("without a connection the list stays, says since when and stops what would 
   await expect(deskRow(page, id)).toHaveAttribute("aria-expanded", "true");
   await expect(uploadButton(page)).toBeDisabled();
 
+  // The row's buttons are shut and say why.
+  for (const kind of ["submit", "discard"] as const) {
+    await expect(list(page).getByRole("button", { name: tr.desk.ask[kind].open })).toBeDisabled();
+  }
+  await expect(list(page)).toContainText(states.noSubmit);
+
   // Neither the keys nor the palette start what cannot be sent.
   await deskRow(page, id).focus();
   for (const key of ["s", "Backspace"]) {
     await page.keyboard.press(key);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(asked(page, key === "s" ? "submit" : "discard")).toHaveCount(0);
   }
   await page.keyboard.press("u");
   await expect(page.getByRole("form", { name: tr.documents.upload.title })).toHaveCount(0);
@@ -188,7 +195,8 @@ test("without a connection the full screen warns too and its buttons are shut", 
   await expect(sheet(page)).toContainText(states.noSubmit);
   await expect(sheet(page).getByTestId("sheet-status")).toBeVisible();
   await page.keyboard.press("s");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(asked(page, "submit")).toHaveCount(0);
+  await expect(sheet(page)).toBeVisible();
 
   // The warning leaves under the focus: it goes to "← Masa", not to the page's body.
   await page.getByRole("button", { name: states.retry }).focus();

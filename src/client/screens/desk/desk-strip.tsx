@@ -13,7 +13,10 @@ export function DeskStrip({
   envelopes,
   onPeriod,
   onFind,
+  held,
 }: {
+  /** True while a one-time link holds the screen: no logging out over it. */
+  held: () => boolean;
   period: string | null;
   periods: readonly string[];
   envelopes: readonly { period: string; closedAt: string | null }[];
@@ -58,7 +61,13 @@ export function DeskStrip({
                   {t.common.lang[l]}
                 </button>
               ))}
-              <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!held()) logout.mutate();
+                }}
+                disabled={logout.isPending}
+              >
                 {t.common.actions.logout.label}
               </button>
             </>

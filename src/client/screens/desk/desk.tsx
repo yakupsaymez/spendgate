@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { CLOSED_STATUSES, type DeskRow } from "../../../contracts/desk";
 import type { DocumentStatus } from "../../../contracts/documents";
 import type { DocumentDetail } from "../../api";
-import { formatPeriod } from "../../format/time";
 import { useI18n } from "../../i18n/provider";
 import { useEnvelopes } from "../../queries/budget";
 import { useDesk } from "../../queries/documents";
@@ -11,34 +10,33 @@ import { Frame } from "../frame";
 import { useKeymap } from "../keys/use-keymap";
 import { useNow } from "../use-now";
 import { DeskFull } from "./desk-full";
-import { type Group, isSizde, nextJob, submitStateOf } from "./desk-groups";
+import { type Group, isSizde, nextJob } from "./desk-groups";
 import { deskKeyAction, type Layer } from "./desk-keys";
 import { DeskLayers } from "./desk-layers";
 import { moveSelection, periodsOf } from "./desk-model";
 import { type ClosedRange, shownRows } from "./desk-range";
 import { DeskSections } from "./desk-sections";
-import { ConnectionLost, focusList } from "./desk-states";
+import { ConnectionLost } from "./desk-states";
 import { DeskStrip } from "./desk-strip";
 import { DeskUpload } from "./desk-upload";
-import { type BandLink, LinkBand } from "./link-band";
+import { DeskWork } from "./row-actions";
 import { DeskFacts } from "./row-reasons";
-import { rowButton, useLayerFocus, useRowFocus } from "./use-desk-focus";
+import { rowButton, useLayerFocus, useRowFocus, useViewFocus } from "./use-desk-focus";
 import { useDeskView } from "./use-desk-view";
 import { useOpenDoc } from "./use-open-doc";
 import { useRetryFocus } from "./use-retry-focus";
+import { useRowActions } from "./use-row-actions";
 
 /** OPERATOR: the desk. Three sections of grouped rows; a row opens in place (Slice 29). */
 export function Desk() {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const desk = useDesk();
   const retry = useRetryFocus(desk);
   const now = useNow();
   const [url, setUrl] = useUrlState();
   const [layer, setLayer] = useState<Layer>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [links, setLinks] = useState<BandLink[] | null>(null);
   const [said, say] = useState("");
-  const [head, setHead] = useState<"head" | "fix" | null>(null);
   const envelopes = useEnvelopes();
 
   const rows = desk.data ?? [];
@@ -59,41 +57,48 @@ export function Desk() {
   const row = doc.linked;
   // The full screen may know a fresher status than the list.
   const status = doc.full && doc.detail.data?.id === row?.id ? doc.detail.data?.status : undefined;
-  const submittable = row !== null && submitStateOf(row, { stale, status }).kind === "ready";
   const sizde = groups.filter((g) => isSizde(g.key)).flatMap((g) => g.rows.map((r) => r.id));
   const index = docId ? sizde.indexOf(docId) : -1;
 
-  const showLayer = useLayerFocus(layer, setLayer);
+  const [showLayer, forgetOpener] = useLayerFocus(layer, setLayer);
   const focusRow = useRowFocus();
+  const { toGroups, toMain, setHead } = useViewFocus(doc.full, doc.detail.data !== undefined);
 
-  // What was pressed, or the row itself, leaves with the filter it changes.
-  const toGroups = useRef(false);
-  useEffect(() => {
-    if (!toGroups.current) return;
-    toGroups.current = false;
-    focusList();
-  });
+  const open = (r: DeskRow) => {
+    view.openGroupOf(r);
+    focusRow(r.id);
+    setUrl({ doc: r.id, open: null }, true);
+  };
 
-  // The full screen and the list each have their own #main: focus it once the list is drawn.
-  const toMain = useRef(false);
-  useEffect(() => {
-    if (doc.full || !toMain.current) return;
-    toMain.current = false;
-    document.getElementById("main")?.focus();
-  });
-
-  // Focus moves to the document only on purpose (open, save): its heading or first fix field.
-  useEffect(() => {
-    if (!head || !doc.full || !doc.detail.data) return;
-    const fix =
-      head === "fix" ? document.querySelector<HTMLElement>(".full #fix [data-fix]") : null;
-    const target = fix ?? document.getElementById("pn-h");
-    if (!target) return;
-    target.focus();
-    setHead(null);
+  const work = useRowActions({
+    desk,
+    url,
+    setUrl,
+    row,
+    status,
+    stale,
+    inPeriod: view.inPeriod,
+    // The question takes the focus itself.
+    onAsk: (r) => {
+      forgetOpener();
+      focusRow(null);
+      setUploadOpen(false);
+      view.openGroupOf(r);
+      setUrl({ doc: r.id, open: null }, true);
+    },
+    onDiscarded: (next) => {
+      const job = listed.find((r) => r.id === next);
+      if (job) return open(job);
+      toGroups.current = true;
+      setUrl({ doc: null, open: null }, true);
+    },
+    say,
+    words: { submitted: t.desk.band.submitted, closed: t.desk.band.closed },
   });
 
   const toggleRow = (id: string) => {
+    if (work.held()) return;
+    work.leave();
     view.pinGroupOf(id);
     const closing = id === docId;
     if (closing && view.lifted) toGroups.current = true;
@@ -101,28 +106,38 @@ export function Desk() {
     setUrl({ doc: closing ? null : id, open: null }, true);
   };
   const toggleGroup = (g: Group) => {
+    if (work.held()) return;
     const next = !isOpen(g);
     view.setOpen(g.key, next);
     if (!next && holds(g, openId)) {
+      work.leave();
       toGroups.current = view.lifted;
       setUrl({ doc: null }, true);
     }
   };
   const show = (r: DeskRow) => {
-    view.openGroupOf(r);
-    focusRow(r.id);
-    setUrl({ doc: r.id, open: null }, true);
+    if (work.held()) return;
+    work.leave();
+    open(r);
   };
   /** A range the operator chooses closes an open closed row with it. */
   const chooseRange = (range: ClosedRange) => {
+    if (work.held()) return;
     view.chooseRange(range);
     const closed = CLOSED_STATUSES as readonly DocumentStatus[];
     if (doc.linked && closed.includes(doc.linked.status)) {
+      work.leave();
       focusRow(null);
       setUrl({ doc: null, open: null }, true);
     }
   };
+  const choosePeriod = (p: string | null) => {
+    if (work.held()) return;
+    work.leave();
+    setUrl({ p, doc: null, open: null }, true);
+  };
   const allPeriods = () => {
+    if (work.held()) return;
     toGroups.current = true;
     choosePeriod(null);
   };
@@ -136,12 +151,6 @@ export function Desk() {
     } else if (openId) {
       toggleRow(openId);
     }
-  };
-  /** After a submit or a resend the list comes back, with the row that moved. */
-  const toList = () => {
-    if (!docId) return;
-    focusRow(docId);
-    if (doc.full) setUrl({ open: null }, true);
   };
   const go = (i: number) => {
     const id = sizde[i];
@@ -168,6 +177,8 @@ export function Desk() {
     else say(chosen ? t.desk.nextJobNone.month : t.desk.nextJobNone.all);
   };
   const openFull = (id: string, on: "head" | "fix" = "head") => {
+    if (work.held()) return;
+    work.leave();
     setHead(on);
     setUrl({ doc: id, open: "1" });
   };
@@ -175,7 +186,9 @@ export function Desk() {
     if (doc.full) document.querySelector<HTMLElement>(".full #fix [data-fix]")?.focus();
     else if (row) openFull(row.id, "fix");
   };
-  const choosePeriod = (p: string | null) => setUrl({ p, doc: null, open: null }, true);
+  const find = () => {
+    if (!work.held()) showLayer("palette");
+  };
 
   const onSaved = (saved: DocumentDetail) => {
     const c = t.documents.correction;
@@ -190,11 +203,15 @@ export function Desk() {
   useKeymap(
     deskKeyAction({
       layer,
-      setLayer: showLayer,
+      setLayer: (next) => (next === "palette" ? find() : showLayer(next)),
       uploadOpen,
       setUploadOpen,
       uploadBlocked,
-      stale,
+      asking: !doc.full && work.ask !== null && work.ask.docId === openId,
+      cancelAsk: work.cancel,
+      askSubmit: work.askSubmit,
+      askDiscard: work.askDiscard,
+      held: work.held,
       full: doc.full,
       openId,
       back,
@@ -202,39 +219,29 @@ export function Desk() {
       periods: periodsOf(listed),
       period,
       choosePeriod,
-      row,
-      submittable,
       doNextJob,
       edit,
     }),
   );
 
-  const envelope = row
-    ? t.desk.envelopeOf(row.departmentName, row.period ? formatPeriod(row.period, lang) : "—")
-    : "";
-  const band = links && (
-    <LinkBand
-      links={links}
-      onClose={() => {
-        setLinks(null);
-        say(t.desk.band.closed);
-      }}
-    />
-  );
   const lost = stale && <ConnectionLost since={desk.dataUpdatedAt} now={now} onRetry={retry} />;
   const upload = (
     <DeskUpload
       open={uploadOpen}
       disabled={uploadBlocked}
-      onToggle={setUploadOpen}
+      onToggle={(next) => {
+        if (!work.held()) setUploadOpen(next);
+      }}
       onUploaded={(uploaded) => {
         setUploadOpen(false);
         say(t.documents.upload.done);
+        work.leave();
         focusRow(uploaded.id);
         setUrl({ doc: uploaded.id, open: null, p: null }, true);
       }}
       onExisting={(id) => {
         setUploadOpen(false);
+        work.leave();
         // Its row if the list carries it, the full screen's heading if not.
         focusRow(id);
         setHead("head");
@@ -244,16 +251,15 @@ export function Desk() {
   return (
     <div className="app" data-detail={doc.full ? "" : undefined}>
       {doc.full ? (
-        <Frame onFind={() => showLayer("palette")} onHelp={() => showLayer("help")}>
-          {band}
+        <Frame onFind={find} onHelp={() => showLayer("help")}>
           <DeskFull
             open={doc}
             notice={lost}
             offline={stale}
             nav={index >= 0 ? { index, total: sizde.length, go } : null}
             onBack={back}
-            onSubmit={() => showLayer("submit")}
-            onDiscard={() => showLayer("discard")}
+            onSubmit={work.askSubmit}
+            onDiscard={work.askDiscard}
             onResend={() => showLayer("resend")}
             onSaved={onSaved}
           />
@@ -265,29 +271,32 @@ export function Desk() {
             periods={periodsOf(listed)}
             envelopes={envelopes.data ?? []}
             onPeriod={choosePeriod}
-            onFind={() => showLayer("palette")}
+            onFind={find}
+            held={work.held}
           />
           <main id="main" tabIndex={-1}>
-            {band}
             <section className="sv-desk" aria-label={t.desk.listLabel}>
               <DeskFacts value={{ rows: listed, envelopes: envelopes.data ?? [] }}>
-                <DeskSections
-                  state={state}
-                  notice={lost}
-                  upload={upload}
-                  groups={groups}
-                  isOpen={isOpen}
-                  openId={openId}
-                  now={now}
-                  range={view.range}
-                  onRange={chooseRange}
-                  undated={view.undated}
-                  onAllPeriods={allPeriods}
-                  onRetry={retry}
-                  onToggleGroup={toggleGroup}
-                  onToggleRow={toggleRow}
-                  onOpen={openFull}
-                />
+                <DeskWork value={work}>
+                  <DeskSections
+                    state={state}
+                    notice={lost}
+                    done={work.discarded ? t.desk.ask.discarded : ""}
+                    upload={upload}
+                    groups={groups}
+                    isOpen={isOpen}
+                    openId={openId}
+                    now={now}
+                    range={view.range}
+                    onRange={chooseRange}
+                    undated={view.undated}
+                    onAllPeriods={allPeriods}
+                    onRetry={retry}
+                    onToggleGroup={toggleGroup}
+                    onToggleRow={toggleRow}
+                    onOpen={openFull}
+                  />
+                </DeskWork>
               </DeskFacts>
             </section>
           </main>
@@ -301,25 +310,25 @@ export function Desk() {
         setLayer={showLayer}
         rows={listed}
         row={row}
-        submittable={submittable}
-        stale={stale}
+        submittable={work.submittable}
+        discardable={work.discardable}
         uploadBlocked={uploadBlocked}
-        envelope={envelope}
+        askSubmit={work.askSubmit}
+        askDiscard={work.askDiscard}
         show={show}
         choosePeriod={choosePeriod}
         upload={() => {
+          if (work.held()) return;
           if (doc.full) back();
           setUploadOpen(true);
         }}
         nextJob={doNextJob}
-        say={say}
-        onSent={toList}
-        onDiscarded={() => {
-          // The button that asked is gone with the document's open state.
-          if (doc.full) setHead("head");
-          else focusRow(docId);
+        onResent={(docId, link) => {
+          work.resent(docId, link);
+          say(t.desk.resendDialog.done);
+          focusRow(null);
+          setUrl({ open: null }, true);
         }}
-        onLinks={setLinks}
       />
     </div>
   );

@@ -5,7 +5,7 @@ import { errorCodeOf } from "../../api-error";
 import { useI18n } from "../../i18n/provider";
 import { useResend } from "../../queries/documents";
 import { ConfirmDialog } from "../../ui/dialog";
-import type { BandLink } from "./link-band";
+import type { BandLink } from "./link-block";
 
 /**
  * ADR-0011 (AC18.2): renew one recipient's link. The undelivered role comes preselected; a role

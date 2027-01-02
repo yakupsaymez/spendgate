@@ -163,11 +163,6 @@
     gap: var(--sp-12);
   }
 
-  .sv-acts {
-    display: flex;
-    justify-content: flex-end;
-  }
-
   /* the closed period's dates (AC29.4) */
   .sv-period dl,
   .sv-dk {

@@ -37,3 +37,6 @@ export async function call<R>(request: () => Promise<R>): Promise<R> {
 
 export const errorCodeOf = (err: unknown): ErrorCode =>
   err instanceof ApiError ? err.code : "UNEXPECTED";
+
+/** No answer, or one that is not the server's own: the request may have gone through (AC27.7). */
+export const isUnanswered = (code: ErrorCode | null) => code === "NETWORK" || code === "UNEXPECTED";

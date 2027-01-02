@@ -13,6 +13,7 @@ import {
 } from "./support/db";
 import { expect, type Page, test } from "./support/test";
 import {
+  asked,
   backToDesk,
   deskRow,
   list,
@@ -213,7 +214,9 @@ for (const expired of [false, true]) {
     });
 
     const label = expired ? tr.common.actions.resubmit.label : tr.common.actions.submit.label;
-    const dialog = page.getByRole("dialog", { name: tr.desk.submitDialog.title });
+    const kind = expired ? "resubmit" : "submit";
+    const question = asked(page, kind);
+    const rowButton = () => list(page).getByRole("button", { name: tr.desk.ask[kind].open });
     const option = (text: string) => page.getByRole("option").filter({ hasText: text });
     const openList = async () => {
       await page.goto(`/?doc=${id}`);
@@ -232,19 +235,26 @@ for (const expired of [false, true]) {
     // The twin, before the department is archived: every way asks.
     await openList();
     await page.keyboard.press("s");
-    await expect(dialog).toBeVisible();
+    await expect(question).toBeVisible();
+    await page.keyboard.press("Escape");
+    await rowButton().click();
+    await expect(question).toBeVisible();
     await page.keyboard.press("Escape");
     await openPalette();
     await option(tr.common.actions.submit.label).click();
-    await expect(dialog).toBeVisible();
+    // The palette's closing does not take the focus from the question.
+    await expect(
+      question.getByRole("button", { name: tr.common.actions.cancel.label }),
+    ).toBeFocused();
     await page.keyboard.press("Escape");
 
     // A list that could not be refreshed offers neither, in the palette too.
     await context.setOffline(true);
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
     await expect(list(page).getByRole("alert")).toBeVisible();
+    await expect(rowButton()).toBeDisabled();
     await page.keyboard.press("s");
-    await expect(dialog).toHaveCount(0);
+    await expect(question).toHaveCount(0);
     await openPalette();
     await expect(option(tr.common.actions.submit.label)).toHaveCount(0);
     await expect(option(tr.common.actions.discard.label)).toHaveCount(0);
@@ -253,19 +263,21 @@ for (const expired of [false, true]) {
 
     await openFull();
     await button().click();
-    await expect(dialog).toBeVisible();
+    await expect(question).toBeVisible();
     await page.keyboard.press("Escape");
+    await openFull();
     // Off the buttons: a single key pressed on one is left to it.
     await page.locator("#pn-h").focus();
     await page.keyboard.press("s");
-    await expect(dialog).toBeVisible();
+    await expect(question).toBeVisible();
     await page.keyboard.press("Escape");
 
     await archiveDepartment(name);
     await openList();
     await expect(deskRow(page, id)).toContainText(tr.desk.blocks.row.archived);
+    await expect(rowButton()).toHaveCount(0);
     await page.keyboard.press("s");
-    await expect(dialog).toHaveCount(0);
+    await expect(question).toHaveCount(0);
     await openPalette();
     await expect(option(tr.common.actions.submit.label)).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -278,7 +290,8 @@ for (const expired of [false, true]) {
     ).toHaveCount(0);
     await page.locator("#pn-h").focus();
     await page.keyboard.press("s");
-    await expect(dialog).toHaveCount(0);
+    await expect(question).toHaveCount(0);
+    await expect(sheet(page)).toBeVisible();
     expect(sent).toBe(0);
   });
 }

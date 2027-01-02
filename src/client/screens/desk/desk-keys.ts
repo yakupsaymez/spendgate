@@ -1,9 +1,7 @@
-import type { DeskRow } from "../../../contracts/desk";
-import { canDiscard } from "../../../domain/document";
 import type { KeyAction } from "../keys/keymap";
 import { nextPeriod } from "./desk-model";
 
-export type Layer = "palette" | "help" | "submit" | "discard" | "resend" | null;
+export type Layer = "palette" | "help" | "resend" | null;
 
 type DeskKeyContext = {
   layer: Layer;
@@ -12,8 +10,13 @@ type DeskKeyContext = {
   setUploadOpen: (update: (open: boolean) => boolean) => void;
   /** No list yet, or no connection: the upload form does not open. */
   uploadBlocked: boolean;
-  /** The list could not be refreshed: nothing is sent from it. */
-  stale: boolean;
+  /** A question stands in the open row: single keys are off and Esc answers it. */
+  asking: boolean;
+  cancelAsk: () => void;
+  askSubmit: () => boolean;
+  askDiscard: () => boolean;
+  /** True while a link or a request holds the row. */
+  held: () => boolean;
   /** The full-screen document is on; otherwise the list, with `openId`'s row open. */
   full: boolean;
   openId: string | null;
@@ -22,8 +25,6 @@ type DeskKeyContext = {
   periods: readonly string[];
   period: string | null;
   choosePeriod: (period: string | null) => void;
-  row: DeskRow | null;
-  submittable: boolean;
   doNextJob: () => void;
   edit: () => void;
 };
@@ -31,6 +32,7 @@ type DeskKeyContext = {
 /** The desk's keyboard actions (DESIGN §7): true when the key was handled. */
 export function deskKeyAction(c: DeskKeyContext) {
   return (a: KeyAction): boolean => {
+    if (c.asking && a.kind !== "escape" && a.kind !== "palette") return false;
     switch (a.kind) {
       case "palette":
         if (c.layer === "palette") c.setLayer(null);
@@ -41,6 +43,7 @@ export function deskKeyAction(c: DeskKeyContext) {
         return true;
       case "escape":
         if (c.uploadOpen) c.setUploadOpen(() => false);
+        else if (c.asking) c.cancelAsk();
         else if (c.full || c.openId) c.back();
         else return false;
         return true;
@@ -52,11 +55,11 @@ export function deskKeyAction(c: DeskKeyContext) {
         return false;
       case "nextPeriod":
         if (c.full) return false;
-        c.choosePeriod(nextPeriod(c.periods, c.period));
+        if (!c.held()) c.choosePeriod(nextPeriod(c.periods, c.period));
         return true;
       case "upload":
         if (c.full || (c.uploadBlocked && !c.uploadOpen)) return false;
-        c.setUploadOpen((v) => !v);
+        if (!c.held()) c.setUploadOpen((v) => !v);
         return true;
       case "nextJob":
         c.doNextJob();
@@ -71,13 +74,9 @@ export function deskKeyAction(c: DeskKeyContext) {
         return form !== null;
       }
       case "submit":
-        if (c.submittable) c.setLayer("submit");
-        return c.submittable;
-      case "discard": {
-        const can = !c.stale && c.row !== null && canDiscard(c.row);
-        if (can) c.setLayer("discard");
-        return can;
-      }
+        return c.askSubmit();
+      case "discard":
+        return c.askDiscard();
     }
   };
 }

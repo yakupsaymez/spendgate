@@ -2,6 +2,7 @@ import { E2E_OPERATOR } from "../playwright.config";
 import { openEnvelope, resetDocuments } from "./support/db";
 import { expect, type Page, test } from "./support/test";
 import {
+  asked,
   backToDesk,
   deskRow,
   expectStatus,
@@ -67,57 +68,25 @@ test("S and ⌫ only open a confirmation; Cancel is focused and Esc closes it", 
   await openEnvelope("Operations", "2026-11", 1_000_000);
   await login(page, E2E_OPERATOR);
   await upload(page, "fatura-onay.pdf");
-  await page.locator("#main").focus();
-  for (const [key, title] of [
-    ["s", tr.desk.submitDialog.title],
-    ["Backspace", tr.desk.discardDialog.title],
+  const id = openedDocumentId(page);
+  await backToDesk(page);
+  for (const [key, kind] of [
+    ["s", "submit"],
+    ["Backspace", "discard"],
   ] as const) {
+    await page.locator("#main").focus();
     await page.keyboard.press(key);
-    const dialog = page.getByRole("dialog", { name: title });
-    await expect(
-      dialog.getByRole("button", { name: tr.common.actions.cancel.label }),
-    ).toBeFocused();
-    // Keys meant for the desk do nothing while the dialog is open.
+    const question = asked(page, kind);
+    const cancel = question.getByRole("button", { name: tr.common.actions.cancel.label });
+    await expect(cancel).toBeFocused();
+    // Keys meant for the desk do nothing while the question is open.
     await page.keyboard.press("j");
+    await expect(cancel).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
+    await expect(question).toHaveCount(0);
   }
+  await openDocument(page, id);
   await expectStatus(sheet(page), "EXTRACTED");
-});
-
-test("the one-time link band cannot close before a copy, and survives a row click", async ({
-  // The submit closes the full screen, so the band stands above the list.
-  page,
-  context,
-}) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await openEnvelope("Operations", "2026-11", 1_000_000);
-  await login(page, E2E_OPERATOR);
-  await upload(page, "fatura-tutarli.pdf");
-  await upload(page, "fatura-onay.pdf");
-  await sheet(page).getByRole("button", { name: tr.common.actions.submit.label }).click();
-  await page
-    .getByRole("dialog", { name: tr.desk.submitDialog.title })
-    .getByRole("button", { name: tr.common.actions.submit.label, exact: true })
-    .click();
-  const band = page.getByRole("region", { name: tr.desk.band.title });
-  const close = band.getByRole("button", { name: tr.common.actions.close.label });
-  await expect(close).toHaveAttribute("aria-disabled", "true");
-  // Playwright refuses to click an aria-disabled control; a user can, and nothing closes.
-  await close.dispatchEvent("click");
-  await expect(band).toContainText(tr.desk.band.mustCopy);
-
-  // A row opens in place: no reload, the band and its link stay.
-  await rows(page).first().click();
-  await expect(band).toBeVisible();
-
-  // Copying by hand from the field unlocks Close as well as the button does.
-  const field = band.getByRole("textbox", { name: tr.desk.band.linkLabel });
-  await field.focus();
-  await page.keyboard.press("ControlOrMeta+c");
-  await expect(close).toHaveAttribute("aria-disabled", "false");
-  await close.click();
-  await expect(band).toHaveCount(0);
 });
 
 test("§8f: the budget pre-check stops in red once per row; a reservation in between is a 409", async ({
@@ -147,15 +116,20 @@ test("§8f: the budget pre-check stops in red once per row; a reservation in bet
   expect(res.status()).toBe(200);
 
   await sheet(page).getByRole("button", { name: tr.common.actions.submit.label }).click();
-  const dialog = page.getByRole("dialog", { name: tr.desk.submitDialog.title });
-  await dialog.getByRole("button", { name: tr.common.actions.submit.label, exact: true }).click();
-  await expect(dialog.getByRole("alert")).toContainText(tr.labels.errors.INSUFFICIENT_BUDGET.what);
+  const question = asked(page, "submit");
+  const ok = question.getByRole("button", { name: tr.desk.ask.submit.ok, exact: true });
+  await ok.click();
+  await expect(question.getByRole("alert")).toContainText(
+    tr.labels.errors.INSUFFICIENT_BUDGET.what,
+  );
+  // The desk refreshed: the row moved, its question and the focus with it.
+  await expect(stopsIn(second)).toHaveText(tr.desk.blocks.row.short("2.000,00 ₺"));
+  await expect(ok).toBeFocused();
   await page.keyboard.press("Escape");
-  // The desk refreshed: the same document and its row now show the shortfall.
+  await expect(deskRow(page, second)).toBeFocused();
+  await openDocument(page, second);
   await expectStatus(sheet(page), "EXTRACTED");
   await expect(sheet(page).locator(".why--stop")).toHaveText(tr.desk.reasons.short("2.000,00 ₺"));
-  await backToDesk(page);
-  await expect(stopsIn(second)).toHaveText(tr.desk.blocks.row.short("2.000,00 ₺"));
 });
 
 test("a document takes the whole screen and ← Masa returns, at every width", async ({ page }) => {

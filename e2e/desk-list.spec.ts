@@ -10,6 +10,7 @@ import {
 } from "./support/db";
 import { expect, type Page, test } from "./support/test";
 import {
+  asked,
   backToDesk,
   deskRow,
   discardOpen,
@@ -206,23 +207,24 @@ test("AC29.15: J and K walk the rows, Enter opens, N takes the next job, 1–5 d
 
   // S on the focused row asks; cancelling gives the focus back to it.
   await page.keyboard.press("s");
-  const dialog = page.getByRole("dialog", { name: tr.desk.submitDialog.title });
-  await expect(dialog).toBeVisible();
+  const question = asked(page, "submit");
+  await expect(question).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
   await expect(deskRow(page, ids[0] ?? "")).toBeFocused();
 
   await page.keyboard.press("n");
   await expect(deskRow(page, ids[1] ?? "")).toHaveAttribute("aria-expanded", "true");
   await expect(deskRow(page, ids[1] ?? "")).toBeFocused();
 
-  // ⌫ on the row: once discarded it moves to its group and keeps the focus there.
+  // ⌫ on the row: once discarded it moves to its group, and the next job opens.
   await page.keyboard.press("Backspace");
-  await page
-    .getByRole("dialog", { name: tr.desk.discardDialog.title })
-    .getByRole("button", { name: tr.common.actions.discard.label })
+  await asked(page, "discard")
+    .getByRole("button", { name: tr.desk.ask.discard.ok, exact: true })
     .click();
   await expect(group(page, b.groups.discarded).locator("button[data-row]")).toHaveCount(1);
-  await expect(deskRow(page, ids[1] ?? "")).toBeFocused();
+  await expect(deskRow(page, ids[0] ?? "")).toHaveAttribute("aria-expanded", "true");
+  await expect(deskRow(page, ids[0] ?? "")).toBeFocused();
 
   // A period that hides the document asked for gives way to it while it is open.
   await page.goto(`/?doc=${ids[0]}&p=2026-01`);

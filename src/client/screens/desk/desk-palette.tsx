@@ -1,5 +1,4 @@
 import type { DeskRow } from "../../../contracts/desk";
-import { canDiscard } from "../../../domain/document";
 import { formatPeriod } from "../../format/time";
 import type { Dictionary } from "../../i18n/dictionary";
 import type { Lang } from "../../i18n/lang";
@@ -11,9 +10,8 @@ export function deskPaletteItems(o: {
   t: Dictionary;
   lang: Lang;
   rows: readonly DeskRow[];
-  row: DeskRow | null;
   submittable: boolean;
-  stale: boolean;
+  discardable: boolean;
   uploadBlocked: boolean;
   periods: readonly string[];
   show: (row: DeskRow) => void;
@@ -54,7 +52,7 @@ export function deskPaletteItems(o: {
           },
         ]
       : []),
-    ...(!o.stale && o.row && canDiscard(o.row)
+    ...(o.discardable
       ? [
           {
             id: "discard",
