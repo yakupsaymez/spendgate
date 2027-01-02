@@ -1,4 +1,4 @@
-import { type ComponentProps, Fragment, type ReactNode, useId } from "react";
+import { type ComponentProps, Fragment, type ReactNode, useId, useState } from "react";
 import { formatMinor, formatMinorPlain } from "../format/money";
 import { LANGS } from "../i18n/lang";
 import { useI18n } from "../i18n/provider";
@@ -63,31 +63,72 @@ export function SvButton({
 type SvFieldProps = Omit<ComponentProps<"input">, "id" | "className"> & {
   label: string;
   error: string | null;
+  /** What the field is for; the error takes its place. */
+  hint?: string;
+  /** Writes "n / max" beside the label from four fifths of `maxLength` on. */
+  counter?: boolean;
+  /** A password: hidden at first, with a button beside it that says these words. */
+  reveal?: { show: string; hide: string };
 };
 
 /**
- * Label, input and the error under it. The error is no alert: it describes its own input, so it
- * is read when the focus lands there (docs/DESIGN.md §8.3).
+ * Label, input and the hint or error under it. The error is no alert: it describes its own input,
+ * so it is read when the focus lands there (docs/DESIGN.md §8.3).
  */
-export function SvField({ label, error, ...input }: SvFieldProps) {
+export function SvField({ label, error, hint, counter = false, reveal, ...input }: SvFieldProps) {
   const id = useId();
-  const errorId = `${id}-error`;
+  const [shown, setShown] = useState(false);
+  const noteId = `${id}-note`;
+  const note = error ?? hint;
+  const max = input.maxLength;
+  const length = String(input.value ?? "").length;
+  const name = (
+    <label className="sv-field-label" htmlFor={id}>
+      {label}
+    </label>
+  );
+  const box = (
+    <input
+      {...input}
+      {...(reveal && { type: shown ? "text" : "password" })}
+      id={id}
+      className="sv-input"
+      // Always written: without it a browser reports an empty required field as invalid itself.
+      aria-invalid={error !== null}
+      aria-describedby={note === undefined ? undefined : noteId}
+    />
+  );
   return (
     <div className="sv-field">
-      <label className="sv-field-label" htmlFor={id}>
-        {label}
-      </label>
-      <input
-        {...input}
-        id={id}
-        className="sv-input"
-        // Always written: without it a browser reports an empty required field as invalid itself.
-        aria-invalid={error !== null}
-        aria-describedby={error === null ? undefined : errorId}
-      />
-      {error !== null && (
-        <span className="sv-field-error sv-stop" id={errorId}>
-          {error}
+      {/* Without a counter the label stays a child of the column itself (Giriş). */}
+      {counter && max !== undefined ? (
+        <span className="sv-field-head">
+          {name}
+          {length >= max * 0.8 && (
+            <span className="sv-field-count">
+              {length} / {max}
+            </span>
+          )}
+        </span>
+      ) : (
+        name
+      )}
+      {reveal ? (
+        <span className="sv-field-row">
+          {box}
+          <SvButton tone="light" disabled={input.disabled} onClick={() => setShown(!shown)}>
+            {shown ? reveal.hide : reveal.show}
+          </SvButton>
+        </span>
+      ) : (
+        box
+      )}
+      {note !== undefined && (
+        <span
+          className={error === null ? "sv-field-hint sv-soft" : "sv-field-error sv-stop"}
+          id={noteId}
+        >
+          {note}
         </span>
       )}
     </div>

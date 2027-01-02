@@ -141,6 +141,10 @@ export const labels: typeof tr = {
       what: "The department is archived.",
       fix: "Pick an active department, or discard and re-upload frozen documents.",
     },
+    DEPARTMENT_CHANGED: {
+      what: "Not saved; the department was changed meanwhile.",
+      fix: "Close the form and open it again.",
+    },
     LAST_FINANCE_ADMIN: {
       what: "The last active Finance account cannot be disabled.",
       fix: "Create another Finance account first.",

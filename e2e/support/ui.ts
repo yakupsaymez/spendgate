@@ -22,8 +22,18 @@ export async function login(page: Page, creds: { email: string; password: string
   await expect(page.getByRole("button", { name: tr.common.actions.logout.label })).toBeVisible();
 }
 
+/** A Savak screen's account menu, named after the role in either language. */
+export const accountMenu = (page: Page) => page.getByRole("button", { name: /^(Finans|Finance)$/ });
+
+/** Presses `control` wherever it is: on an old screen's bar, or in the account menu. */
+export async function fromBar(page: Page, control: Locator) {
+  await expect(control.or(accountMenu(page)).first()).toBeVisible();
+  if (!(await control.isVisible())) await accountMenu(page).click();
+  await control.click();
+}
+
 export async function logout(page: Page) {
-  await page.getByRole("button", { name: tr.common.actions.logout.label }).click();
+  await fromBar(page, page.getByRole("button", { name: tr.common.actions.logout.label }));
   await expect(page.getByRole("button", { name: tr.common.actions.login.label })).toBeVisible();
 }
 
@@ -43,6 +53,57 @@ export const history = (page: Page) =>
 const MANAGED = new RegExp(`^(${tr.admin.departments.title}|${tr.admin.users.title})`);
 export const adminRow = (page: Page, text: string) =>
   page.getByRole("region", { name: MANAGED }).getByRole("row").filter({ hasText: text });
+
+/** The open area under a department's row, or the "new department" form; named after its subject. */
+export const departmentArea = (page: Page, name: string) =>
+  page.getByRole("group", { name, exact: true });
+
+/** Opens the row (a press on an open row would close it) and returns what is in it. */
+export async function openDepartmentRow(page: Page, name: string) {
+  await page.bringToFront();
+  const area = departmentArea(page, name);
+  if ((await area.count()) === 0) await adminRow(page, name).getByRole("button", { name }).click();
+  await expect(area).toBeVisible();
+  return area;
+}
+
+/** "Yeni departman…", filled and sent; the new row comes open and says so. */
+export async function addDepartment(page: Page, name: string, approverEmail: string) {
+  const a = tr.admin;
+  await page.getByRole("button", { name: a.actions.newDepartment }).click();
+  const form = departmentArea(page, a.departmentForm.newTitle);
+  await form.getByLabel(a.departmentForm.name).fill(name);
+  await form.getByLabel(a.departmentForm.approverEmail).fill(approverEmail);
+  await form.getByRole("button", { name: a.departmentForm.create, exact: true }).click();
+  await expect(departmentArea(page, name).getByRole("status")).toHaveText(
+    a.departmentSteps.done.new,
+  );
+}
+
+/** Opens the row, presses one of its actions and returns the area, now showing that step. */
+export async function departmentStep(page: Page, name: string, action: string) {
+  const area = await openDepartmentRow(page, name);
+  await area.getByRole("button", { name: action }).click();
+  return area;
+}
+
+/** "Yeni kullanıcı…", filled and sent; the new row comes open and says so. */
+export async function addUser(
+  page: Page,
+  user: { email: string; password: string },
+  role: "OPERATOR" | "FINANCE" = "OPERATOR",
+) {
+  const a = tr.admin;
+  await page.getByRole("button", { name: a.actions.newUser }).click();
+  const form = departmentArea(page, a.userForm.newTitle);
+  await form.getByLabel(a.userForm.email).fill(user.email);
+  await form.getByRole("radio", { name: tr.common.roles[role] }).check();
+  await form.getByLabel(a.userForm.password, { exact: true }).fill(user.password);
+  await form.getByRole("button", { name: a.userForm.create, exact: true }).click();
+  await expect(departmentArea(page, user.email).getByRole("status")).toHaveText(
+    a.userSteps.done.new,
+  );
+}
 
 /** Something the screen said in a polite live region. */
 export const announced = (page: Page, text: string) =>

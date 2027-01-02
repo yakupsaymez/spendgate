@@ -8,6 +8,14 @@ export const common = {
   screens: { label: "Ekranlar", desk: "Masa", budget: "Bütçe", admin: "Yönetim" },
   find: "Belge ara ya da komut",
   shortcuts: "Klavye kısayolları",
+  search: "Ara",
+  account: { label: "Hesap", role: (role: string) => `Rol: ${role}` },
+  leave: {
+    question: "Yazılanlar silinsin mi?",
+    unsaved: (n: number) => `${n} değer kaydedilmedi.`,
+    discard: "Sil ve çık",
+    stay: "Forma dön",
+  },
   auth: {
     title: "Giriş",
     intro: "Operatör ya da Finans hesabınızla girin.",

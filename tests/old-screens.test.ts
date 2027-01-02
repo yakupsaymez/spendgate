@@ -28,7 +28,7 @@ describe("AC27.1: the short date belongs to the screens that moved to Savak", ()
 
   it("the old screens still write their instants with formatInstant", () => {
     const users = usersOf("formatInstant", TIME);
-    for (const screen of ["admin", "budget", "desk"]) {
+    for (const screen of ["budget", "desk"]) {
       expect(
         users.some((p) => p.startsWith(`src/client/screens/${screen}/`)),
         screen,

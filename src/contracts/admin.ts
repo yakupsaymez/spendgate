@@ -17,9 +17,10 @@ export const resetPasswordSchema = z.object({ password: newPasswordSchema });
  * Display name: trimmed, inner whitespace collapsed, case kept. Uniqueness is case-insensitive in
  * the database (`departments_name_ci_idx`).
  */
+const collapse = (s: string) => s.trim().replace(/\s+/g, " ");
 const departmentName = z
   .string()
-  .transform((s) => s.trim().replace(/\s+/g, " "))
+  .transform(collapse)
   .pipe(
     z
       .string()
@@ -34,6 +35,41 @@ export const departmentInputSchema = z.object({
   /** ADR-0008 §7: optional; null (or absent) means the department has one approver. */
   backupApproverEmail: emailSchema.nullable().default(null),
 });
+
+/**
+ * ADR-0024 §3: an update also says what the form held when it was opened. `expected` is compared
+ * exactly as sent, so it has no transform and no default.
+ */
+export const departmentUpdateSchema = departmentInputSchema.extend({
+  expected: z.object({
+    name: z.string(),
+    approverEmail: z.string(),
+    backupApproverEmail: z.string().nullable(),
+  }),
+});
+
+type DepartmentValues = {
+  name: string;
+  approverEmail: string;
+  backupApproverEmail: string | null;
+};
+
+/**
+ * AC37.2: the fields whose typed text would change what the form was opened with, normalized as
+ * `departmentInputSchema` normalizes them. The text need not be valid yet; "" is no backup.
+ */
+export function departmentChanges(
+  opened: DepartmentValues,
+  typed: DepartmentValues,
+): (keyof DepartmentValues)[] {
+  const address = (s: string | null) => (s ?? "").trim().toLowerCase();
+  const changed = {
+    name: collapse(typed.name) !== collapse(opened.name),
+    approverEmail: address(typed.approverEmail) !== address(opened.approverEmail),
+    backupApproverEmail: address(typed.backupApproverEmail) !== address(opened.backupApproverEmail),
+  };
+  return (["name", "approverEmail", "backupApproverEmail"] as const).filter((k) => changed[k]);
+}
 
 /** AC18.8: both addresses are already trimmed and lower-cased by `emailSchema`. */
 export const sameApprovers = (d: { approverEmail: string; backupApproverEmail: string | null }) =>

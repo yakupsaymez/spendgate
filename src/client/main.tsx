@@ -5,6 +5,7 @@ import "./screens/screens.css";
 import "./ui/savak.css";
 import "./screens/login/login.css";
 import "./screens/approver/approver.css";
+import "./screens/admin/events.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -18,7 +19,7 @@ import { currentScreen } from "./screens/frame";
 import { LoginScreen, OpeningScreen } from "./screens/login/login";
 import { createQueryClient, useMe } from "./session";
 
-/** DESIGN §6.1: OPERATOR → Desk; FINANCE → Budget, or Admin under `?view=admin` (§8.8). */
+/** DESIGN §6.1: OPERATOR → Desk; FINANCE → Budget, or Admin under `?view=admin` (§9.10). */
 function App() {
   const me = useMe();
   const [url] = useUrlState();

@@ -7,9 +7,11 @@ import { assertTestDatabaseName, truncateTestTables } from "../tests/db-guard";
 import { flattenDictionary } from "../tests/i18n-flatten";
 import { expect, type Locator, type Page, test } from "./support/test";
 import {
-  announced,
+  addDepartment,
+  addUser,
   decide,
   expectStatus,
+  fromBar,
   login,
   logout,
   openDocument,
@@ -65,7 +67,7 @@ async function expectCleanEmpty(page: Page, scope: Locator) {
 }
 
 const setLang = (page: Page, lang: "tr" | "en") =>
-  page.getByRole("button", { name: (lang === "en" ? tr : en).common.lang[lang] }).click();
+  fromBar(page, page.getByRole("button", { name: (lang === "en" ? tr : en).common.lang[lang] }));
 
 async function bothLanguages(page: Page, check: (d: typeof tr) => Promise<void>) {
   await check(tr);
@@ -105,24 +107,11 @@ test("AC14.3: from an empty installation to POSTED through the UI only", async (
   page,
   browser,
 }) => {
-  const a = tr.admin;
   await login(page, FINANCE);
   await page.getByRole("link", { name: tr.common.screens.admin }).click();
 
-  await page.getByRole("button", { name: a.actions.newDepartment }).click();
-  const deptDialog = page.getByRole("dialog", { name: a.departmentForm.newTitle });
-  await deptDialog.getByLabel(a.departmentForm.name).fill(DEPT);
-  await deptDialog.getByLabel(a.departmentForm.approverEmail).fill(APPROVER);
-  await deptDialog.getByRole("button", { name: a.departmentForm.create, exact: true }).click();
-  await announced(page, a.done.departmentCreated);
-
-  await page.getByRole("button", { name: a.actions.newUser }).click();
-  const userDialog = page.getByRole("dialog", { name: a.userForm.title });
-  await userDialog.getByLabel(a.userForm.email).fill(OPERATOR.email);
-  await userDialog.getByLabel(a.userForm.role).selectOption({ label: tr.common.roles.OPERATOR });
-  await userDialog.getByLabel(a.userForm.password).fill(OPERATOR.password);
-  await userDialog.getByRole("button", { name: a.userForm.ok, exact: true }).click();
-  await announced(page, a.done.userCreated);
+  await addDepartment(page, DEPT, APPROVER);
+  await addUser(page, OPERATOR);
 
   // A department now exists: the Budget's next step is the envelope; the ledger is still empty.
   await page.getByRole("link", { name: tr.common.screens.budget }).click();
