@@ -58,7 +58,7 @@ async function balanceOf(tx: Tx, env: Envelope) {
 }
 
 /** Read-only overview; `available` is informational, decisions recompute it under lock. */
-export async function listEnvelopes(db: Db) {
+export async function listEnvelopes(db: Db | Tx) {
   const rows = await db
     .select({
       id: budgetEnvelopes.id,

@@ -108,7 +108,7 @@ test("rows 9, 12, 17: FINANCE sets the envelope, OPERATOR submits, APPROVER post
   expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
   const lines = bytes.toString("utf8").slice(1).trim().split("\r\n");
   expect(lines).toHaveLength(2);
-  expect(lines[1]).toContain(";-350000;");
+  expect(lines[1]).toContain(";-3500,00;");
 
   // AC10.3: nothing is held any more, so FINANCE can close the period behind a confirmation.
   await zarf.getByRole("button", { name: b.close.button }).click();
