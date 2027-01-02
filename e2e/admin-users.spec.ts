@@ -1,4 +1,4 @@
-import { E2E_FINANCE } from "../playwright.config";
+import { E2E_FINANCE, E2E_OPERATOR } from "../playwright.config";
 import { isolateAdminFixtures } from "./support/db";
 import { expect, type Page, test } from "./support/test";
 import {
@@ -163,14 +163,17 @@ test("the new user form: field errors, the hidden password and the sorted place"
   await expect(pass).toHaveValue("");
   await page.keyboard.press("Escape");
 
-  const added = account("aaa-sorted");
+  // Last in the alphabet, so only its role can put it above the Finance account.
+  const added = account("zzz-sorted");
   await addUser(page, added);
   await expect(areaOf(page, added.email)).toBeVisible();
   await expect(adminRow(page, added.email).first().getByRole("button")).toBeFocused();
-  // Operators come before Finance, whatever the address.
+  // Operators come before Finance, whatever the address; within a role the address decides.
   const rows = section(page, a.users.title).locator("tbody th");
   const names = await rows.allTextContents();
   const at = (email: string) => names.findIndex((n) => n.startsWith(email));
+  expect(at(E2E_OPERATOR.email)).toBeGreaterThanOrEqual(0);
+  expect(at(added.email)).toBeGreaterThan(at(E2E_OPERATOR.email));
   expect(at(added.email)).toBeLessThan(at(E2E_FINANCE.email));
 });
 
