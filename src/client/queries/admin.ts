@@ -1,10 +1,4 @@
-import {
-  keepPreviousData,
-  type QueryClient,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AdminEvent, AdminSubjectKind } from "../../contracts/admin";
 import type { Role } from "../../contracts/auth";
 import { type AdminDepartment, api } from "../api";
@@ -149,11 +143,14 @@ type EventQuery = {
   subjectKind?: AdminSubjectKind;
 };
 
-/** AC19.6: one page of the administration trail, newest first. */
+/**
+ * AC19.6: one page of the administration trail, newest first. Offline, the request runs and fails
+ * (`networkMode`), so the log can say so; the section keeps the page it had.
+ */
 export function useAdminEvents(query: EventQuery) {
   return useQuery({
     queryKey: [...EVENTS_KEY, query],
-    placeholderData: keepPreviousData,
+    networkMode: "always",
     queryFn: async () => {
       const res = await call(() => api.admin.events.$get({ query }));
       if (res.status !== 200) throw await failure(res);

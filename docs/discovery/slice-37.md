@@ -184,6 +184,10 @@ P2–P4 arasında yeni bölümler eski üst çubuğun altında görünür; yeni 
 
 P2'nin ilk adımı `gh issue view 97` ve `gh issue view 98`'dir; metinler bu belgeye eklenir ve her biri için önce başarısız test yazılır. Okunamazsa P2'nin kalanı yapılır, kusur tahmin edilmez, AC37.4 ve L202 "kapandı" yazılmaz ve PR'dan önce eleştirmene dönülür.
 
+**P2 sonucu: #97 ve #98 OKUNAMADI.** Yazan oturumun araçlarında `gh` yoktu; metinler depoda ve tasarım kaynağında da yok. Bu iki kusur için test ya da kod yazılmadı. **AC37.4 ve L202 kapanmadı; PR'dan önce eleştirmene dönülür.** #101 ve #102 testleriyle giderildi (`e2e/admin-event-log.spec.ts`).
+
+Yazan oturum `shasum -a 256 -c SHA256SUMS` de koşamadı (G37.1); koşulduğuna dair depoda kayıt yok.
+
 ### Testler
 
 - AC37.1: `tests/admin-department-conflict.test.ts` (eski `expected`, eşzamanlı iki istek, olay sayısı, 400'ler); `e2e/admin-departments.spec.ts` iki oturum ve cümle.

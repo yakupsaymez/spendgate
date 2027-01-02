@@ -1,0 +1,151 @@
+/*
+ * Yönetim's event log (docs/DESIGN.md §8). Three columns; the old rows stay while a filter or a
+ * page loads. It stands on Savak's ground inside the old frame until the new strip comes.
+ */
+@layer savak {
+  .sv-events {
+    margin-top: var(--sp-40);
+    padding: var(--sp-18) var(--sp-16);
+    background: var(--sv-ground);
+    color: var(--sv-ink);
+    font-family: var(--sv-font);
+    font-size: var(--fs-body);
+    font-variant-numeric: tabular-nums lining-nums;
+    line-height: var(--sv-lh);
+  }
+
+  .sv-events :focus-visible {
+    outline: var(--stroke-strong) solid var(--sv-focus);
+    outline-offset: var(--sp-2px);
+  }
+
+  .sv-events-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-4) var(--sp-18);
+    margin-bottom: var(--sp-8);
+  }
+
+  .sv-events-head h2 {
+    margin: 0;
+    font-size: var(--fs-title);
+    font-weight: var(--w-heading);
+  }
+
+  .sv-events-head span {
+    font-size: var(--fs-note);
+  }
+
+  /* one line that says how things stand, with its retry */
+  .sv-events-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-6) var(--sp-14);
+    min-height: var(--sv-touch);
+  }
+
+  .sv-events-filters,
+  .sv-events-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-8) var(--sp-18);
+    padding: var(--sp-8) 0;
+  }
+
+  .sv-events-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-8);
+  }
+
+  .sv-events-filter select {
+    height: var(--sv-btn-h-phone);
+    padding: 0 var(--sp-8);
+    border: var(--sv-stroke) solid var(--sv-line-strong);
+    border-radius: 0;
+    background: var(--sv-surface);
+    color: var(--sv-ink);
+    font-family: var(--sv-font);
+    font-size: var(--fs-body);
+  }
+
+  .sv-events table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  .sv-events th {
+    padding: var(--sp-8) var(--sp-10);
+    border-bottom: var(--stroke) solid var(--sv-line-strong);
+    color: var(--sv-ink-2);
+    font-size: var(--fs-ui);
+    font-weight: var(--w-medium);
+    text-align: left;
+  }
+
+  .sv-events td {
+    padding: var(--sp-9) var(--sp-10);
+    border-bottom: var(--stroke) solid var(--sv-line);
+    background: var(--sv-surface);
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .sv-events th:first-child {
+    width: 1%;
+  }
+
+  .sv-events th:last-child {
+    width: 32%;
+  }
+
+  .sv-events td:first-child {
+    white-space: nowrap;
+  }
+
+  .sv-events b {
+    font-weight: var(--w-heading);
+  }
+
+  .sv-events-detail {
+    margin-top: var(--sp-2px);
+    color: var(--sv-ink-2);
+    font-size: var(--fs-note);
+  }
+
+  /* the rows on screen are the ones from before the choice just made */
+  .sv-events-waiting {
+    opacity: 0.55;
+  }
+
+  .sv-events-empty {
+    padding: var(--sp-14) 0;
+  }
+
+  .sv-events-turn {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-10);
+    margin-left: auto;
+  }
+
+  @media (min-width: 768px) {
+    .sv-events {
+      padding: var(--sp-18) var(--sp-24);
+    }
+
+    .sv-events-filter select {
+      height: var(--sv-btn-h-tablet);
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .sv-events-filter select {
+      height: var(--sv-btn-h);
+    }
+  }
+}

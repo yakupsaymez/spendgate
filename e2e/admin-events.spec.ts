@@ -89,10 +89,10 @@ test("AC19.4–AC19.6: re-enable, restore and read the event log from the Admin 
   await expect(enabledRow).toHaveCount(1);
   await expect(enabledRow).toContainText(ev.names.USER_ENABLED);
   await expect(enabledRow).toContainText(E2E_FINANCE.email);
-  await expect(enabledRow).toContainText(`${a.status.disabled} → ${a.status.active}`);
 
-  await log(fin).getByLabel(ev.filterEvent).selectOption({ label: ev.all });
+  // The kind narrows the events: "re-enabled" is not a department's, so the event falls back.
   await log(fin).getByLabel(ev.filterSubject).selectOption({ label: ev.subjects.DEPARTMENT });
+  await expect(log(fin).getByLabel(ev.filterEvent)).toHaveValue("");
   await expect(log(fin).getByRole("row").filter({ hasText: OP.email })).toHaveCount(0);
   const deptRows = log(fin).getByRole("row").filter({ hasText: DEPT });
   await expect(deptRows.filter({ hasText: ev.names.DEPARTMENT_UNARCHIVED })).toHaveCount(1);

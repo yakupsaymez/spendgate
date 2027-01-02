@@ -11,8 +11,9 @@ import {
 } from "../../queries/admin";
 import { Field } from "../../ui/controls";
 import { ConfirmDialog } from "../../ui/dialog";
+import type { DoneKey } from "./admin";
 
-type Done = (message: string) => void;
+type Done = (done: DoneKey) => void;
 type Props = { onClose: () => void; onDone: Done };
 type Values = { name: string; approverEmail: string; backupApproverEmail: string | null };
 type Save = {
@@ -38,7 +39,7 @@ function DepartmentForm({
   ok: string;
   initial: Values;
   save: Save;
-  done: string;
+  done: DoneKey;
 }) {
   const { t } = useI18n();
   const f = t.admin.departmentForm;
@@ -101,7 +102,7 @@ export function NewDepartmentDialog(props: Props) {
       ok={f.create}
       initial={{ name: "", approverEmail: "", backupApproverEmail: null }}
       save={save}
-      done={t.admin.done.departmentCreated}
+      done="departmentCreated"
     />
   );
 }
@@ -131,7 +132,7 @@ export function EditDepartmentDialog({
       ok={f.save}
       initial={opened}
       save={save}
-      done={t.admin.done.departmentSaved}
+      done="departmentSaved"
     />
   );
 }
@@ -150,7 +151,7 @@ export function UnarchiveDepartmentDialog({
       title={f.title(department.name)}
       ok={f.ok}
       onConfirm={() =>
-        restore.mutate(undefined, { onSuccess: () => onDone(t.admin.done.departmentUnarchived) })
+        restore.mutate(undefined, { onSuccess: () => onDone("departmentUnarchived") })
       }
       onClose={onClose}
       pending={restore.isPending}
@@ -174,9 +175,7 @@ export function ArchiveDepartmentDialog({
     <ConfirmDialog
       title={f.title(department.name)}
       ok={f.ok}
-      onConfirm={() =>
-        archive.mutate(undefined, { onSuccess: () => onDone(t.admin.done.departmentArchived) })
-      }
+      onConfirm={() => archive.mutate(undefined, { onSuccess: () => onDone("departmentArchived") })}
       onClose={onClose}
       pending={archive.isPending}
       error={archive.isError ? errorCodeOf(archive.error) : null}

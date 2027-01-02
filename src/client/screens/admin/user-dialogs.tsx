@@ -12,8 +12,9 @@ import {
 } from "../../queries/admin";
 import { Field } from "../../ui/controls";
 import { ConfirmDialog } from "../../ui/dialog";
+import type { DoneKey } from "./admin";
 
-type Props = { onClose: () => void; onDone: (message: string) => void };
+type Props = { onClose: () => void; onDone: (done: DoneKey) => void };
 
 /** Local schema failure first, then the server's contract code. */
 const problem = (invalid: boolean, err: unknown): ErrorCode | null =>
@@ -57,8 +58,7 @@ export function NewUserDialog({ onClose, onDone }: Props) {
   const onConfirm = () => {
     const parsed = createUserSchema.safeParse({ email, role, password });
     setInvalid(!parsed.success);
-    if (parsed.success)
-      create.mutate(parsed.data, { onSuccess: () => onDone(t.admin.done.userCreated) });
+    if (parsed.success) create.mutate(parsed.data, { onSuccess: () => onDone("userCreated") });
   };
   return (
     <ConfirmDialog
@@ -108,7 +108,7 @@ export function ResetPasswordDialog({ user, onClose, onDone }: Props & { user: A
     const parsed = resetPasswordSchema.safeParse({ password });
     setInvalid(!parsed.success);
     if (parsed.success) {
-      reset.mutate(parsed.data.password, { onSuccess: () => onDone(t.admin.done.passwordReset) });
+      reset.mutate(parsed.data.password, { onSuccess: () => onDone("passwordReset") });
     }
   };
   return (
@@ -137,7 +137,7 @@ export function EnableUserDialog({ user, onClose, onDone }: Props & { user: Admi
     const parsed = resetPasswordSchema.safeParse({ password });
     setInvalid(!parsed.success);
     if (parsed.success) {
-      enable.mutate(parsed.data.password, { onSuccess: () => onDone(t.admin.done.userEnabled) });
+      enable.mutate(parsed.data.password, { onSuccess: () => onDone("userEnabled") });
     }
   };
   return (
@@ -164,9 +164,7 @@ export function DisableUserDialog({ user, onClose, onDone }: Props & { user: Adm
     <ConfirmDialog
       title={f.title(user.email)}
       ok={f.ok}
-      onConfirm={() =>
-        disable.mutate(undefined, { onSuccess: () => onDone(t.admin.done.userDisabled) })
-      }
+      onConfirm={() => disable.mutate(undefined, { onSuccess: () => onDone("userDisabled") })}
       onClose={onClose}
       pending={disable.isPending}
       error={problem(false, disable.error)}

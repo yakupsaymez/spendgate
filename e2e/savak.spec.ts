@@ -65,10 +65,9 @@ test("AC25.1: without the savak layer the old screens are the same to the byte, 
       }
       return count;
     });
-    expect(dropped).toBe(3);
+    expect(dropped).toBe(4);
     return before.equals(await shot());
   };
-
   await openForm(page);
   expect(await unchanged(page), "Giriş").toBe(false);
 
@@ -87,8 +86,9 @@ test("AC25.1: without the savak layer the old screens are the same to the byte, 
   await expect(page.getByRole("link", { name: tr.common.screens.budget })).toBeVisible();
   expect(await unchanged(page), "Bütçe").toBe(true);
   await page.goto("/?view=admin");
-  await expect(page.getByRole("button", { name: tr.admin.actions.newUser })).toBeVisible();
-  expect(await unchanged(page), "Yönetim").toBe(true);
+  await page.setViewportSize({ width: 1280, height: 6000 }); // the old frame scrolls inside itself
+  await expect(page.locator(".sv-events tbody tr").first()).toBeVisible(); // Slice 37: Savak's log
+  expect(await unchanged(page), "Yönetim").toBe(false);
 });
 
 test("AC25.2: Giriş loads only from its own address, in its own fonts", async ({ page }) => {

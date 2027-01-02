@@ -1,5 +1,6 @@
 import "./admin.css";
 import { useState } from "react";
+import type { Dictionary } from "../../i18n/dictionary";
 import { useI18n } from "../../i18n/provider";
 import { navigate } from "../../route";
 import { DoneNotice } from "../../ui/notice";
@@ -22,6 +23,9 @@ import {
   ResetPasswordDialog,
 } from "./user-dialogs";
 
+/** What was done is kept by name, not as words, so the notice follows the language (#102). */
+export type DoneKey = keyof Dictionary["admin"]["done"];
+
 function DialogView({
   dialog,
   onClose,
@@ -29,7 +33,7 @@ function DialogView({
 }: {
   dialog: AdminDialog;
   onClose: () => void;
-  onDone: (message: string) => void;
+  onDone: (done: DoneKey) => void;
 }) {
   const props = { onClose, onDone };
   switch (dialog.kind) {
@@ -60,7 +64,7 @@ export function Admin() {
   const { t } = useI18n();
   const [layer, setLayer] = useState<"palette" | "help" | null>(null);
   const [dialog, setDialog] = useState<AdminDialog | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<DoneKey | null>(null);
   const a = t.admin;
 
   const open = (next: AdminDialog) => {
@@ -103,7 +107,7 @@ export function Admin() {
       <Frame onFind={() => setLayer("palette")} onHelp={() => setLayer("help")}>
         <div className="admin">
           <h1 className="visually-hidden">{a.title}</h1>
-          {done && <DoneNotice>{done}</DoneNotice>}
+          {done && <DoneNotice>{a.done[done]}</DoneNotice>}
           <DepartmentsSection onOpen={open} />
           <UsersSection onOpen={open} />
           <EventsSection />
@@ -113,9 +117,9 @@ export function Admin() {
         <DialogView
           dialog={dialog}
           onClose={() => setDialog(null)}
-          onDone={(message) => {
+          onDone={(key) => {
             setDialog(null);
-            setDone(message);
+            setDone(key);
           }}
         />
       )}
